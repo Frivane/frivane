@@ -73,7 +73,7 @@ of every earlier split (up to 19 were seen before this change). The upstream fil
 `AEGIS-CHROME-*.diff` files contain only functional hunks.
 
 This is not measured full Chrome equivalence; the carrier flag remains false.
-See `docs/operations/quic-first-flight.md` and the beta follow-ups for limitations
+See private notes (not included) and the beta follow-ups for limitations
 and required BUILD/wire measurement. No new profile registration occurs.
 
 ## Custody

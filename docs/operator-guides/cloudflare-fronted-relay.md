@@ -80,7 +80,7 @@ files, not `--bundle` pointing to a tar archive. See the primary guide for the
 complete privileged client command. A tarball delivered by the bundle endpoint
 still needs release verification.
 For enrolled devices use authenticated four-file public-profile delivery and
-[device enrollment](../operations/device-enrollment-v1.md), with an explicit
+device enrollment, with an explicit
 outer CA and a device-owned private key.
 
 ## Troubleshooting

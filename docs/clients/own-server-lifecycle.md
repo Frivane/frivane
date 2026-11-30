@@ -4,7 +4,7 @@
 На этой source-ветке выпускной key ceremony ещё не выполнен: compiled key roster
 пуст, поэтому install/release gates закрыты. Эти команды не означают, что уже
 выпущен/принят рабочий production artifact. Подробности —
-[ключ и build floor](../operations/own-server-package-security.md).
+ключ и build floor.
 Старый сервер без `own-server` subcommand сначала обновите обычным подписанным
 пакетом. Никакой загрузки unsigned helper или нового Python-шага для этих
 действий нет. G-06/G-07/G-08 этим изменением не затрагиваются.

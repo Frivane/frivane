@@ -12,7 +12,7 @@ do not establish installed-client, field or release acceptance.
 
 ## Historical backend references
 
-- Earlier operator selector and defaults (archived: `docs/archive/design-baselines/linux-operator-modes.md`)
-- Earlier scoped IPv6 TUN design (archived: `docs/archive/design-baselines/linux-tun-smoltcp-ipv6-relay-design.md`)
+- Earlier operator selector and defaults (archived: private archive (not included))
+- Earlier scoped IPv6 TUN design (archived: private archive (not included))
 
 Use [INSTALL](../../../INSTALL.md) and [full-wide](../../operator-guides/full-wide-tun.md) for current profile selection.

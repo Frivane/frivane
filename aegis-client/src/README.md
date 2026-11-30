@@ -95,7 +95,7 @@ proof does not accept a deployed or signed release.
 The hidden `profile bundle-ca` operation is an installer protocol, not a trust
 policy selector. It validates a complete typed configuration and only relocates
 the three explicitly supported bundle-relative CA references. See
-[MASQUE installation and checks](../../docs/operations/masque-association-testing.md)
+MASQUE installation and checks
 for ownership, preservation and native-acceptance limits.
 
 The hidden `profile project-license` operation accepts only `LICENSE-MIT`,
@@ -116,6 +116,6 @@ protocol; `profile_auto_transaction.rs` owns the durable phase contract.
 Capture/prepare/render, stage authority, filesystem publication and state
 publication have separate owners. The Linux backend composes these APIs;
 other platforms explicitly refuse administrative execution.
-Administrative AUTO configuration (archived: `docs/operations/linux-auto-configuration.md`)
+Administrative AUTO configuration (archived: private notes (not included))
 records the module map and recovery protocol. Ordinary public AUTO planning
 remains in `profile_auto.rs`; this integration does not close native acceptance.

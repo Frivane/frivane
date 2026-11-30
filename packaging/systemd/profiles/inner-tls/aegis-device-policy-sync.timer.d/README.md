@@ -4,4 +4,4 @@
 
 This is a replica role: a successful pull does not renew the authoritative snapshot's lifetime. The corresponding service, pinned authority configuration, protected state paths and runtime adoption checks must already be provisioned. Install only on the selected role and review the effective timer after reloading systemd.
 
-Use the parent [inner-TLS runbook](../README.md) for activation and drift checks and [device-policy operations](../../../../../docs/operations/device-policy-ssh-pull.md) for authority boundaries. Source timer tests are not an observation of a live host's current lease, generation or service health. Preserve all monotonic timer semantics when changing the override.
+Use the parent [inner-TLS runbook](../README.md) for activation and drift checks and device-policy operations for authority boundaries. Source timer tests are not an observation of a live host's current lease, generation or service health. Preserve all monotonic timer semantics when changing the override.

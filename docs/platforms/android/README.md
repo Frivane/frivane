@@ -1,12 +1,7 @@
 # Android
 
-Android is in real use on phones and is in the first-release plan. The app is developed on a separate branch, so it is not in this tree, and formal acceptance of an exact build remains open.
+The client release targets Android 10+ on arm64. Get the APK from [Releases](https://github.com/Frivane/frivane/releases).
 
-[Android JNI](../../../aegis-android-jni/README.md) is the integration boundary in this tree. This folder does not add an install procedure or a VpnService workflow.
+The app is maintained separately from this source tree. [Android JNI](../../../aegis-android-jni/README.md) contains the native integration code included here.
 
-## Local documents
-
-Use the linked source/operation guide; there is no separate duplicate procedure here.
-
-Parent: [documentation](../../README.md). Source/design documents and procedures
-do not establish installed-client, field or release acceptance.
+Parent: [platforms](../README.md).

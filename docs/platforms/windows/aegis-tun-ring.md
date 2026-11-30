@@ -7,8 +7,8 @@ The userspace half is `aegis-core/src/aegis_tun_ring.rs`; Windows device setup
 is `aegis-core/src/windows_tunnel/aegis_tun.rs`. The kernel half is
 `drivers/windows/aegis-tun/src/ring_core.c` (validation, host-tested) and the
 driver around it; `drivers/windows/aegis-tun/DESIGN.md` describes the
-lifecycle. `scripts/qa/b04/test_aegis_tun_ring_source.py` checks that the Rust
-and C constants are equal; the two sides must not diverge.
+lifecycle. A separate private check compares the Rust
+and C constants; the two sides must not diverge.
 
 ## Directions
 

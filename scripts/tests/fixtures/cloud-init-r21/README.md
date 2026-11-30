@@ -2,7 +2,7 @@
 
 These files are copied from disposable, network-isolated cloud-init runs made
 on 29 October 2026 for the r21 cloud-init design (custody
-`r21/design-cloudinit-probes-r1`, manifest `SHA256SUMS` SHA-256
+private test records (not included), manifest `SHA256SUMS` SHA-256
 `93d1537941466b1bb1cef52dfdc00993e99530c999da3eb8852d001aa31161b1`).
 
 - `noble-*`: the cached Lima Ubuntu 24.04 `release-20260705` image (image

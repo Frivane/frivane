@@ -5,15 +5,15 @@ model defines adversarial scope and evidence boundaries; it does not claim that
 AEGIS defeats every listed attack. The [RKN/TSPU summary](../threat-model-rkn-tspu.md)
 is a compatibility view of this model. The archived design model is historical.
 
-The [October 10 security disposition register](../operations/security-audit-2026-10-10-findings.md)
-and [repair/acceptance record](../operations/security-audit-2026-10-10.md) track all
+The October 10 security disposition register
+and repair/acceptance record track all
 92 findings. Source repair, controlled proof, deployed acceptance and release
 approval are separate states. This documentation update closes none of those
 findings, the eleven research acceptance gates, or beta exit.
 
-The September 9 privacy review (archived: `docs/audit/user-data-protection-2026-09-09.md`) and
-September 10 source audit (archived: `docs/audit/comprehensive-security-audit-2026-09-10.md`)
-are historical checkpoints. September 11 remediation (archived: `docs/audit/security-remediation-2026-09-11.md`)
+The September 9 privacy review (archived: private notes (not included)) and
+September 10 source audit (archived: private notes (not included))
+are historical checkpoints. September 11 remediation (archived: private notes (not included))
 records successor source changes, including whole-stream inner TLS (F05),
 device credentials/revocation (F07), selected state-key storage (F09), private
 diagnostics (F10) and bootstrap freshness (F11). Older defects in those reviews
@@ -49,7 +49,7 @@ profile. The current register retains remaining acceptance requirements.
   policy delivery and revocation are implemented in source. Dated local and fleet
   observations establish only their recorded configuration and lifecycle, not
   current acceptance of every relay/device or an automatic rollout. See
-  [online enrollment](../operations/device-online-enrollment.md).
+  online enrollment.
 - **Relay administrator:** the relay terminates inner TLS and sees destinations,
   timing/volume and application protocols without their own encryption. AEGIS
   provides neither anonymity from its relay nor end-to-end secrecy to the final
@@ -87,14 +87,14 @@ profile. The current register retains remaining acceptance requirements.
   migration verifies readback and removes the adjacent file rather than always
   duplicating a successful keyring write. It does not erase old snapshots, and
   systemd encryption/TPM provisioning remains operator policy. See
-  [state-key storage](../operations/state-key-storage.md).
+  state-key storage.
 - **Diagnostics and forensic mode:** private defaults emit allowed event/error
   codes rather than raw destinations, fields or spans. An explicit JSONL path
   can persist those private codes; the supplied Linux service sets such a path.
   Runtime/build forensic policy does not initialize the event sink and constrains
   diagnostic/state behavior. Logging constructors, stderr/journal, existing
   files, OS metadata and other applications remain. This is not complete forensic
-  privacy or a no-trace guarantee. See [private diagnostics](../operations/private-diagnostics.md).
+  privacy or a no-trace guarantee. See private diagnostics.
 - **Initial bootstrap:** authenticate the launcher/key/checker independently.
   Later signatures and hashes cannot repair an attacker-replaced initial trust
   anchor. Signed freshness/minimum-sequence and highest-seen-floor checks are
@@ -121,8 +121,8 @@ and can be filtered by domain; this does not impose a half-CDN blocking cost.
 Direct-origin paths and historical address disclosure remain separate exposure.
 
 The legacy feature-enabled AWS-LC/BoringSSL-family TCP and QUIC paths have
-dated canonical JA4 (`evidence-archive/live/2026-08-10/chrome-canonical-ja4-parity/result.json`)
-and QUIC JA4 (`evidence-archive/live/2026-08-11/quic-masque-ja4-parity`)
+dated canonical JA4 (private archive (not included))
+and QUIC JA4 (private archive (not included))
 observations against live Chrome. The earlier custom cipher/extension hash
 omitted signature algorithms and is superseded by the canonical observation.
 Matching a JA4 string is not proof of byte-identical ClientHello or a whole
@@ -131,19 +131,19 @@ but a featureless client build can use rustls. Enrollment is not a universal
 rustls selector: Chrome157 enrolled canonical first-flight fixture comparisons
 exist in source. They do not qualify every current installed/wire path or a
 whole browser session; HTTP/2, QUIC, switching and flow shape retain their own
-gates ([B-07](../operations/beta-exit-roadmap.md#b-07)).
+gates (B-07).
 
 Opt-in pinned ECH has a fail-closed source contract. Backend and offered ECH
 depend on the actual profile/build; neither ECH nor enrollment alone proves
 rustls-only operation or a qualified combined fingerprint. Signed enrolled
 QUIC is distinct from legacy MASQUE UDP, not a substitute for its credentials.
 ECH discovery, configuration deployment, current installed and target-network
-acceptance remain separate ([B-06](../operations/beta-exit-roadmap.md#b-06),
-[B-07](../operations/beta-exit-roadmap.md#b-07),
-[B-08](../operations/beta-exit-roadmap.md#b-08)).
+acceptance remain separate (B-06,
+B-07,
+B-08).
 
 The decoy keeps one stable identity per process and handles HEAD. The retained
-active-probe artifact (`evidence-archive/live/2026-08-11/active-probe-resistance/result.json`)
+active-probe artifact (private archive (not included))
 records **0.375 against a 0.8 target, FAIL** (five of eight probes distinguished
 its chosen control). Later notes identify control/metric instability and
 individual fixes; they do not establish a passing adversarial gate. Current
@@ -151,7 +151,7 @@ branded primary paths remain finding #8. Active-probe resistance is **PARTIAL**.
 
 Compatibility shaping changes application write sizes and timing; probabilistic
 legacy write splitting does not insert padding or guarantee TLS-record splits.
-[Opt-in traffic-privacy mechanisms](../operations/traffic-privacy.md) and the
+Opt-in traffic-privacy mechanisms and the
 [composition matrix](../research/implementation-and-composition.md) have distinct
 source/runtime contracts. Inner application records and controlled local
 composition do not prove fixed physical packets, trained-classifier immunity,
@@ -164,11 +164,11 @@ an assertion that a named test currently passes.
 
 | ID | Attack | Detection / Test | Mitigation and current boundary | Evidence gate |
 |---|---|---|---|---|
-| T1 | Static TLS fingerprint classification | Path-specific client handshake/witness capture | Legacy JA4 observations and enrolled Chrome157 canonical source fixtures, not universal installed parity ([B-07](../operations/beta-exit-roadmap.md#b-07)) | Current exact-profile capture plus independent classifier evidence; no whole-session claim |
+| T1 | Static TLS fingerprint classification | Path-specific client handshake/witness capture | Legacy JA4 observations and enrolled Chrome157 canonical source fixtures, not universal installed parity (B-07) | Current exact-profile capture plus independent classifier evidence; no whole-session claim |
 | T2 | DPI signature blocking | Adversarial rules and target-network trials | Transport selection and optional shaping; handshake/flow metadata remain | Reproducible adversarial result with declared classifier and distribution |
 | T3 | Active probing against relay | Probe scenarios with justified controls | Stable per-process decoy; retained 0.375 FAIL and branded-path gap | PARTIAL; current justified corpus and reproducible passing result required |
 | T4 | TCP reset injection | Bounded RST/failover scenario | Retry and failure classification subject to authenticated no-replay policy | Exact-profile recovery and delivery evidence |
-| T5 | QUIC/MASQUE disruption | Fragmentation/loss/UDP-policy scenario | Legacy MASQUE UDP and signed enrolled QUIC streams are separate source paths, with profile-specific fallback ([B-08](../operations/beta-exit-roadmap.md#b-08)) | Path-specific disruption and authenticated refusal evidence |
+| T5 | QUIC/MASQUE disruption | Fragmentation/loss/UDP-policy scenario | Legacy MASQUE UDP and signed enrolled QUIC streams are separate source paths, with profile-specific fallback (B-08) | Path-specific disruption and authenticated refusal evidence |
 | T6 | Primary relay block | Runtime endpoint block test | Admitted pool and health/recent-outcome selection | Recovery KPI with independent delivered-application evidence |
 | T7 | Primary bundle host block | Blocked-host fixture and dated mirror readback | `file://` fallback mechanism; public RC18 Yandex mirror, both architectures/nine files | Public distribution observation is separate from private enrollment and current reachability |
 | T8 | Client binary string fingerprinting | Exact release-artifact opsec gate | Scanner is wired before signing/publication; bounded denylist coverage | Exact artifact PASS; does not prove no discoverable signature |
@@ -213,7 +213,7 @@ claim. Operators can create individual markers through isolated per-user relays,
 pinned profiles or distinguishable configuration.
 
 Drill J on 2026-05-31 examined a shared-relay topology
-(`evidence-archive/live/2026-05-31/stable-wire-identity-audit/`). Its historical report
+(private archive (not included)). Its historical report
 found no persistent `auth_key_id`-class per-user marker in the measured direct
 and Cloudflare-fronted sessions. It reported no server resumption ticket or
 QUIC NEW_TOKEN, fresh session CIDs, local-only fake-IP state, and a remaining

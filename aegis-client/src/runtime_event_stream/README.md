@@ -55,9 +55,9 @@ synthetic log/state/seed bytes and log permissions must remain unchanged. The
 real state loader also stays in memory despite explicit Direct persistence
 consent and a false runtime forensic flag.
 
-The [2026-10-10 audit register](../../../docs/operations/security-audit-2026-10-10.md)
+The 2026-10-10 audit register
 tracks acceptance. Workspace-local evidence at
-`evidence-archive/testing/2026-10-10/audit18-calibration-live-ram-r1/compiled-forensic-measurement-r1/receipt.json`
+private archive (not included)
 records a successful production check, **1 sink test + 5 privacy tests passed**,
 and 72.279 seconds for the cold build and checks. This is scoped local evidence;
 full Darwin, native and exact final-commit CI acceptance remain separate. The

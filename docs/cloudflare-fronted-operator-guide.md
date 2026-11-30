@@ -62,8 +62,8 @@ sudo /private/operator/aegis-kit/install-server.sh \
 `aegis-vEXACT` denotes one approved distribution directory, not a moving release
 alias. This installer creates a legacy server; it does not configure device
 enrollment. Configure exclusive inner TLS and device enrollment through
-[inner TLS](operations/inner-tls-v1.md) and
-[device enrollment](operations/device-enrollment-v1.md) for the enrolled profile.
+inner TLS and
+device enrollment for the enrolled profile.
 Fresh installation generates a certificate signed by a local private CA. It
 does not provision a Cloudflare-trusted origin certificate or configure the
 zone's Full (strict) setting. Before distributing fronted access, obtain a
@@ -182,7 +182,7 @@ enrollment and renewal to a loopback authority on the same public authority
 and port ("variant B"). Direct origin hits, RFC 8441 and HTTP/1.1 receive the
 decoy. The prepared, unexecuted deployment procedure with zone tool and
 rollback is the
-[fronted enrolled runbook](operations/cloudflare-fronted-enrolled-runbook.md);
+fronted enrolled runbook;
 the design and local evidence are in
 [cloudflare-enrolled-design.md](transports/cloudflare-enrolled-design.md).
 Real Cloudflare acceptance of this mode remains open.
@@ -192,8 +192,8 @@ Real Cloudflare acceptance of this mode remains open.
 Use the four public files `bundle.json`, `outer-ca.pem`, `inner-ca.pem`, and
 `device-ca.pem`, pinned through an authenticated operator channel. The device
 creates and retains its own private key. Use the applicable
-[offline installation procedure](operations/offline-device-installation.md) or
-[online enrollment procedure](operations/device-online-enrollment.md).
+offline installation procedure or
+online enrollment procedure.
 Do not use the legacy shared-token bundle issuer for this profile. Explicit ECH
 is described in [public-profile-ech.md](transports/public-profile-ech.md); it
 requires Rustls and adds no default routing or automatic discovery.
@@ -232,9 +232,9 @@ The current RFC 8441 `https_ws` path is not accepted by the audited edge, and
 MASQUE-through-orange-cloud is outside the claim. Historical receipts retain
 their original build/date/profile scope:
 
-- Provider constraints (archived: `docs/archive/checkpoints/fronted-provider-constraints-cloudflare.md`)
-- Historical status (archived: `docs/archive/pre-0.3.49/STATUS.md`)
-- Historical work log (archived: `docs/archive/checkpoints/WORKLOG.md`)
+- Provider constraints (archived: private archive (not included))
+- Historical status (archived: private archive (not included))
+- Historical work log (archived: private archive (not included))
 
 This reconciliation checks documentation, installer arguments and configuration
 metadata. Protected gRPC implementation/native tests and real CDN acceptance

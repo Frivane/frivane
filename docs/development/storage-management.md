@@ -12,7 +12,7 @@ is not reproducible from source.
 | Cargo `.fingerprint`, `incremental`, `deps`, `build` in an identified inactive cache | Rebuildable; remove only after checking active compiler/build processes and needed binaries |
 | `target/worktrees/<name>` | Real source checkouts; inspect Git state and preserve uncommitted/unpushed work before archival/removal |
 | VM home, `.qcow2`, `.raw`, `.img`, `.utm` or guest state | User data; verify ownership, usage and explicit removal scope, not just whether a process is stopped |
-| Local evidence directories (receipts, logs, signed packages, failed attempts) and the [evidence archive](../operations/evidence-archive.md) | Evidence; preserve originals and references; never add to Git |
+| Local evidence directories (receipts, logs, signed packages, failed attempts) and the evidence archive | Evidence; preserve originals and references; never add to Git |
 | Normal `.git` packs, indexes, refs and worktree metadata | Git history; never treat as build cache |
 | `.git/objects/pack/tmp_pack_*` | Potential interrupted operation output; only consider removal after no Git operation/lock/open file and unchanged normal indexed packs are established |
 

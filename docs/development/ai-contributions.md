@@ -47,4 +47,4 @@ AI-assisted development must also be disclosed and attributed. See the official
 previous AEGIS sessions already have complete provenance records.
 
 See [governance](../../GOVERNANCE.md), [contribution workflow](../../CONTRIBUTING.md)
-and [grant readiness](../operations/grant-readiness-2026-10-11.md).
+and grant readiness.

@@ -28,18 +28,18 @@ These rules are implemented in
 [client startup](aegis-client/src/main.rs),
 [Brain state admission](aegis-client/src/brain_state.rs) and the
 [direct configuration](aegis-core/src/config_types.rs). See
-[private diagnostics](docs/operations/private-diagnostics.md) for exact flags and
+private diagnostics for exact flags and
 configuration distinctions. Installed-host verification remains separate.
 
 ## Operators and third parties
 
 For the own-VPS source profile, Mac DNS questions travel inside the tunnel to
-the user's VPS and then leave it as ordinary UDP to `9.9.9.9:53`. Hosting,
+the user's VPS and then leave it as ordinary UDP to the Quad9 public resolver. Hosting,
 transit networks and that resolver may observe the names. This is not encrypted
 upstream DNS, zero third-party contact or proof of global DNS leak freedom.
 Software distribution/bootstrap and the hosting provider are separate external
 dependencies; none implies a central AEGIS runtime relay service. See the
-[own-server audit disposition](docs/operations/ownserver-wire-20261116.md).
+own-server audit disposition.
 
 Relay, reverse proxy, authority, hosting provider and OS logs have separate
 settings. Their actual retention and access controls are not established by this

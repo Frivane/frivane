@@ -31,8 +31,8 @@ candidate because its persistent-UDP transport telemetry is false. RC15 is now
 signed and its delivery independently verified. It includes the RC13 reliability
 corrections, the adaptive installer and its limited-bundle flag cleanup. Wider
 onboarding still depends on the remaining acceptance gates recorded at that date in the
-11 September state checkpoint (archived: `docs/archive/checkpoints/STATE.md`). Current gates
-are in [README readiness](../../README.md#readiness) and the change log.
+11 September state checkpoint (archived: private archive (not included)). Current gates
+are in [README readiness](../../README.md) and the change log.
 
 RC15 provides [automatic installation](ubuntu-install-profiles.md#automatic-installation-rc15).
 With the signed bootstrap and access bundle, omitting `--profile` checks the
@@ -80,8 +80,8 @@ Hand `CONFIG_BUNDLE_URL` and `RELEASE_URL` to the user over a trusted channel.
 This historical RC15 recipe described host TCP, DNS preview and intended
 guard refusal for unsupported UDP/QUIC/IPv6. It does not prove current native
 or DNS no-leak coverage; do not use it as current onboarding
-([B-02](../operations/beta-exit-roadmap.md#b-02),
-[B-14](../operations/beta-exit-roadmap.md#b-14)). The old root command is retained below as history:
+(B-02,
+B-14). The old root command is retained below as history:
 
 ```bash
 # fetch the release tarball through Cloudflare (no GitHub needed)

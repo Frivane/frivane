@@ -100,7 +100,7 @@ sticky.
   `dns_preview_*` lines in `/etc/aegis/client/aegis.toml` manually
   (the runtime enable adds them then strips them on disable). See the
   fake-IP architecture diagnosis in
-  `evidence-archive/live/2026-05-19/final-linux-wide-closure/summary.md`.
+  private archive (not included).
 
 ## Verification
 

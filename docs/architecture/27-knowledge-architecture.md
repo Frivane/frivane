@@ -127,7 +127,7 @@ The installed client keeps learned destination/route state in RAM by default.
 `[direct] persist_state = true` enables disk state only in direct/auto mode;
 relay and forensic modes remain RAM-only even when the option is set. Importing
 an explicit public calibration snapshot does not authorize loading old learned
-destination state. See [private diagnostics](../operations/private-diagnostics.md).
+destination state. See private diagnostics.
 
 The Ghost-LURK observed-IPG EMA blend helpers in
 `aegis-core/src/ghost_lurk.rs` have only test callers; they are not a runtime

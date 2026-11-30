@@ -6,7 +6,7 @@ records the audit of the device-enrolled, CDN-fronted path at the Linux source
 the local checks actually executed, and the remaining work. Nothing here is a
 real-Cloudflare, installed-client, target-network or leak acceptance. The real
 deployment is prepared, not executed, in the
-[runbook](../operations/cloudflare-fronted-enrolled-runbook.md).
+runbook.
 
 "Integrated" follows the carrier-program definition: enabled in the installed
 Linux DEB and notarized macOS NE client, real TCP and UDP to destinations
@@ -99,7 +99,7 @@ bundle endpoint, QUIC disabled, explicit trusted proxy ranges, origin keys on
 clean absolute paths separate from both TLS private keys, distinct rotation
 keys, a lowercase DNS authority and a non-wildcard forward address.
 
-Runtime behaviour (aegis-server `session/fronted.rs`, `session/grpc.rs`):
+Runtime behaviour (aegis-server `aegis-server/src/session/fronted.rs`, `aegis-server/src/session/grpc.rs`):
 
 1. **Gate before anything (A1).** Requests failing any gate check receive the
    same per-process decoy as unknown paths. Client-supplied origin-key
@@ -201,9 +201,9 @@ edge CA set requires an explicit profile migration (G2); current
 | Fronted gate type, origin-key custody, ECH-independent enrollment path constant | `aegis-core/src/fronted_origin.rs`, `aegis-core/src/https_bridge.rs` |
 | gRPC OK trailers on half-close | `aegis-core/src/h2_stream.rs` |
 | Config table and validation | `aegis-server/src/config.rs` |
-| Gate dispatch, no RFC 8441, per-stream admission, GOAWAY drain, trailers, HTTP/1.1 decoy, no QUIC | `aegis-server/src/session/{grpc,secure,quic}.rs`, `session.rs`, `lib.rs`, `session/fronted.rs` |
+| Gate dispatch, no RFC 8441, per-stream admission, GOAWAY drain, trailers, HTTP/1.1 decoy, no QUIC | `aegis-server/src/session/{grpc,secure,quic}.rs`, `session.rs`, `lib.rs`, `aegis-server/src/session/fronted.rs` |
 | Variant B forwarder | `aegis-server/src/session/fronted_forward.rs` |
-| ECH rotation, ECHConfigList and HTTPS RR parsers | `aegis-client/src/ech_policy.rs`, `relay/secure.rs`, `prepared_outer_tls.rs` |
+| ECH rotation, ECHConfigList and HTTPS RR parsers | `aegis-client/src/ech_policy.rs`, `aegis-client/src/relay/secure.rs`, `prepared_outer_tls.rs` |
 | Operator command `device ech-from-https-record` | `aegis-client/src/device_identity.rs` |
 | CDN-like gRPC edge fixture | `tests/support/cdn_grpc_proxy.rs` |
 | Prepared zone tool (snapshot, plan, apply with owner approval, verify, rollback, Origin CA) | `tools/cloudflare/fronted_zone.py` |

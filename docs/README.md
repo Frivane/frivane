@@ -8,14 +8,14 @@
 | Install as an operator and issue access for a device | [Installation](../INSTALL.md) · [Self-hosting and enrollment](users/self-hosted.md) |
 | Check which servers are accepted and what to prepare | [What to prepare](users/self-hosted.md#what-to-prepare) |
 | Choose a Linux client mode or recover an installation | [Modes](users/linux/modes.md) · [Installation](users/linux/install.md) · [Recovery](users/linux/recovery.md) |
-| Use the Mac client | [Install and enable](platforms/macos/install-and-enable.md) · [Troubleshooting](platforms/macos/troubleshooting.md) |
+| Use the Mac client | [Install and enable](platforms/macos/install-and-enable.md) · [User guide](platforms/macos/user-guide.md) |
 
 ## Understand or change the code
 
 | Question | Reference |
 | --- | --- |
 | Which crate owns this behavior? | [Workspace map](PROJECT-MAP.md) with an entry for each package and links to the crate guides |
-| How does Brain choose a path? | [Brain](../README.md#brain-how-a-path-is-chosen) · [Carrier pool](transports/carrier-pool.md) · [Source](../aegis-core/src/brain/README.md) |
+| How does Brain choose a path? | [Brain](../aegis-core/src/brain/README.md) · [Carrier pool](transports/carrier-pool.md) |
 | How do devices authenticate, and how do streams and datagrams reach the relay? | [Protocols and transports](transports/README.md) |
 | How do I build, test or submit a change? | [Local development](development/local-development.md) · [Contributing](../CONTRIBUTING.md) |
 | What can a relay or an observer see? | [Threat model](security/22-threat-model.md) · [Transport and platform limits](architecture/profile-limits.md) |

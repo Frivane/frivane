@@ -5,7 +5,7 @@ The source contains both the NFQUEUE observer and the enforce consumer. The old
 laboratory procedure: `setup-wide-linux-nfqueue.sh` remains absent from the public
 client package. Current source includes it in the private operator bundle,
 package-root and installer helper-copy paths; see
-[private helper delivery](../operations/linux-nfqueue-packaging.md). Source
+private helper delivery. Source
 inclusion is not evidence of a built/signed package or a ready native consumer. A named
 `full-wide-nfqueue` profile in the CLI does not prove that its queue layer was
 installed. Use [public installation profiles](ubuntu-install-profiles.md) to
@@ -71,9 +71,9 @@ Decoder and isolated helper fixtures do not establish installed queue behavior,
 consumer readiness, packet capture, reboot/crash safety or restricted-network
 acceptance. Retain failed attempts with distinct names. Earlier June scaffold
 and later policy proofs are dated evidence; they do not certify a newly selected
-package. The historical roadmap (archived: `docs/archive/pre-0.3.49/08-active-roadmap.md`) is
+package. The historical roadmap (archived: private archive (not included)) is
 preserved planning history, not today's readiness ledger.
 
 See [current Linux profiles](ubuntu-install-profiles.md), [full-wide TUN](full-wide-tun.md)
-and [private diagnostics](../operations/private-diagnostics.md) for their separate
+and private diagnostics for their separate
 capture, release and destination-logging contracts.

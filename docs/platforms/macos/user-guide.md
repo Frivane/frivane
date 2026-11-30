@@ -2,16 +2,14 @@
 
 This guide is for people who were invited to try AEGIS on their Mac. It
 covers the AEGIS menu-bar app, which arrived with AEGIS 0.1.0 build 39.
-AEGIS is a test version: it has not been released, and it may still fail
-in ways this guide does not describe. If something looks wrong, send the
-diagnostics (see the end of this guide) to the person who invited you.
+Get the current app from [Releases](https://github.com/Frivane/frivane/releases). If something looks wrong, send private diagnostics (see the end of this guide) to your server administrator.
 
 The tunnel/guard source is intended to route controlled traffic through the
 inviter's relay. This build-39 UI guide is not evidence that every interface,
 DNS path, pre-existing socket or lifecycle scenario is protected. Current
 exact-app installed acceptance and platform DNS checks remain open
-([B-06](../../operations/beta-exit-roadmap.md#b-06),
-[B-14](../../operations/beta-exit-roadmap.md#b-14)).
+(B-06,
+B-14).
 
 ## What you need
 
@@ -40,8 +38,8 @@ folder by itself.
    want to open an app downloaded from the internet; click **Open** (AEGIS
    may have been signed/notarized only for its recorded diagnostic identity).
    Verify the approved exact artifact; an older Apple verdict does not certify
-   this candidate ([B-05](../../operations/beta-exit-roadmap.md#b-05),
-   [B-06](../../operations/beta-exit-roadmap.md#b-06)).
+   this candidate (B-05,
+   B-06).
 
 AEGIS has no window and no Dock icon. It lives in the **menu bar** at the
 top right of the screen, as a small shield. Click the shield to open the
@@ -117,12 +115,12 @@ the leak guard and the certificate (your access).
 | Setup needed: add the VPN configuration | The VPN configuration is missing. | Choose **Continue Setup…** (or just **Connect**). |
 | Update ready: finish installing it | You installed a newer AEGIS. | Choose **Finish Update…** (while disconnected). |
 | Disconnected | Ready; the Mac uses its normal network. | **Connect** when you want the tunnel. |
-| Connecting… | Tunnel startup is reported; this label alone does not prove complete capture/blocking ([B-06](../../operations/beta-exit-roadmap.md#b-06)). | Wait a few seconds. |
-| Connected | The app reports a connected session and *on, guarding traffic*, not independent whole-device/DNS acceptance ([B-06](../../operations/beta-exit-roadmap.md#b-06), [B-14](../../operations/beta-exit-roadmap.md#b-14)). | Follow the approved build's acceptance procedure. |
+| Connecting… | Tunnel startup is reported; this label alone does not prove complete capture/blocking (B-06). | Wait a few seconds. |
+| Connected | The app reports a connected session and *on, guarding traffic*, not independent whole-device/DNS acceptance (B-06, B-14). | Follow the approved build's acceptance procedure. |
 | Disconnecting… | The tunnel is stopping. | Wait. If it lasts, **Force Stop Tunnel…** appears. |
-| Blocked by leak guard (reconnecting) | The app reports relay loss/recovery with its guard intended to retain the deny; this is not a packet-capture proof ([B-06](../../operations/beta-exit-roadmap.md#b-06)). | Follow the approved build's recovery procedure; do not infer a bounded recovery time from the label. |
+| Blocked by leak guard (reconnecting) | The app reports relay loss/recovery with its guard intended to retain the deny; this is not a packet-capture proof (B-06). | Follow the approved build's recovery procedure; do not infer a bounded recovery time from the label. |
 | Blocked by leak guard (still connecting) | The tunnel has been starting for more than 45 seconds; your traffic is held. | **Disconnect** or **Force Stop Tunnel…**, check your internet connection, then **Connect** again. If it keeps happening, send the diagnostics. |
-| Certificate expired: traffic blocked | Expiry is reported with an intended guard block, not a universal no-leak verdict ([B-06](../../operations/beta-exit-roadmap.md#b-06), [B-14](../../operations/beta-exit-roadmap.md#b-14)). | **Disconnect** (or **Force Stop Tunnel…**), then ask for a new invitation and import it. |
+| Certificate expired: traffic blocked | Expiry is reported with an intended guard block, not a universal no-leak verdict (B-06, B-14). | **Disconnect** (or **Force Stop Tunnel…**), then ask for a new invitation and import it. |
 | Certificate expired | Your access has expired, or the relay no longer accepts it. | Ask for a new invitation, then **Import Invitation…**. |
 | Certificate renewing | AEGIS is renewing your access; it finishes when you connect. | **Connect**. |
 | Network extension not responding | The AEGIS extension does not answer. | Restart the Mac. If that does not help, send the diagnostics. |

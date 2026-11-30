@@ -23,7 +23,7 @@ explicit. Do not duplicate secret examples or spread changing release versions
 across every README.
 
 Evidence stays outside Git: local evidence directories are Git-ignored and the
-historical evidence tree is in the [evidence archive](../operations/evidence-archive.md).
+historical evidence tree is in the evidence archive.
 A dated local receipt path is a workspace-only locator; only a reviewed fixture
 that a CI check reads enters `scripts/tests/fixtures/`. Mark this scope near the register;
 do not describe a local link, file hash or local test as hosted/public evidence.

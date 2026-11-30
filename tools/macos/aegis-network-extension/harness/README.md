@@ -17,9 +17,9 @@ Options: `--relay IPV4:PORT` (port 1..65535), `--rollback-seconds 1..90`
 `--artifacts-dir ABS`. Options can only tighten the bounds: the rollback
 never fires later than the hard timeout.
 
-The harness refuses (exit 3, or 4 for the reviewer_a timing lock) and runs nothing
+The harness refuses (exit 3, or 4 for the the coordinating reviewer timing lock) and runs nothing
 further unless all of these hold:
-`~/.aegis-lab/locks/timing-reviewer_a` is absent; no rollback of an earlier run
+the private coordination record is absent; no rollback of an earlier run
 is still alive (its `rollback.log` under the artifacts directory has neither
 `rollback_cancelled` nor `rollback_done`); the app and its `aegis-ne-host`
 exist; `systemextensionsctl list` has exactly one `[activated enabled]` line
@@ -29,8 +29,8 @@ generation and service id, `intent_valid=true` and `on_demand_enabled=false`;
 `scutil --nc list` lists that service; the relay accepts a TCP connect; the
 service is Disconnected and the default route is on a physical interface with
 no interface holding 198.19.255.1. It then creates
-`~/.aegis-lab/locks/timing-reviewer_b` exclusively (start time, purpose, run
-token) and re-checks the reviewer_a lock.
+the private coordination record exclusively (start time, purpose, run
+token) and re-checks the the coordinating reviewer lock.
 
 Before `--connect` the window writes a provisional `receipt.json` (outcome
 `in_progress`) and arms the rollback outside the harness process tree: the
@@ -80,7 +80,7 @@ preconditions, connect, checks, disconnect, rollback and lock events,
 outcome, exit code, harness and host SHA-256), `events.tsv`, `fields.tsv`,
 `commands.log`, `rollback.log` and each command's stdout/stderr. Nothing in
 them is key material. Exit codes: 0 pass, 1 check or connect failure,
-2 usage, 3 refused, 4 reviewer_a timing lock, 5 hard timeout, 6 disconnect not
+2 usage, 3 refused, 4 the coordinating reviewer timing lock, 5 hard timeout, 6 disconnect not
 verified (rollback and lock left in place), 129/130/143 interrupted.
 
 ## Real-relay window rows: UTC start and end, and the session summary (B-06 v31)
@@ -1134,7 +1134,7 @@ and `ifconfig <to>` once a second for up to `IFSWITCH_ATTACH_WAIT_S`
 have shown the target for `IFSWITCH_ATTACH_SETTLE_S` (6, 2..30) in a row
 (a disappearance restarts the settle), then reads the hardware ports again
 (so the new interface counts as one), repeats the physical-primary check
-and the `timing-reviewer_a` check (exit 4), and runs every check above
+and the the private coordination record check (exit 4), and runs every check above
 unchanged; `ifswitch_preflight` adds `attach_after=<s>s settle=<s>s`. When
 nothing attaches in time the usual refusal gets `(not attached within
 <N>s)` and the names (never addresses) of any new hardware port. All of it
@@ -1302,9 +1302,9 @@ commands (`RealRelayWindowOwnerModeTests`), never against this Mac.
 `harness/endurance-load.sh` (sourced by the window after `controls.sh`)
 adds two unattended modes for the B-06 GO gates "endurance" and "burst
 behaviour under heavy inbound load with the filter on". Neither needs
-sudo. The window's connect, detached tunnel rollback, `timing-reviewer_b` lock
+sudo. The window's connect, detached tunnel rollback, the private coordination record lock
 (held for the whole window, its line now naming the mode and an
-`ends_by=<UTC>`), `timing-reviewer_a` refusal (exit 4) and verified disconnect
+`ends_by=<UTC>`), the private coordination record refusal (exit 4) and verified disconnect
 are unchanged. Both run after the baseline and IPv6 rows and before the
 disconnect. Without an explicit `ROLLBACK_S` the tunnel rollback grows by
 the mode's worst case. A given `ROLLBACK_S` that is shorter than
@@ -1316,10 +1316,10 @@ Every refusal below exits 3 before the lock, the rollback, any capture or
 any connect.
 
 Every window, with or without these modes, also refuses (exit 3, right
-after the `timing-reviewer_a` check) while a detached tunnel rollback of an
+after the the private coordination record check) while a detached tunnel rollback of an
 earlier window is still armed: a live process whose arguments name a
-`rollback.cancel` and this `timing-reviewer_b`. Such a rollback stops whatever
-tunnel is up when it fires. A rollback that fires releases `timing-reviewer_b`
+`rollback.cancel` and this the private coordination record. Such a rollback stops whatever
+tunnel is up when it fires. A rollback that fires releases the private coordination record
 only while the lock still holds the line its own window wrote
 (`lock_released`, else `lock_kept not_ours` in its `rollback.log`).
 
@@ -1435,7 +1435,7 @@ missed. Its columns are:
 - `rebuild_pending`: `1` for a loss not rebuilt before the probes,
   `unknown` for a loss that a failed read hid from an earlier cycle, `-`
   for a failed read;
-- `reviewer_a_lock`: whether `timing-reviewer_a` existed;
+- the private coordination record: whether the private coordination record existed;
 - `run_ms`: the cycle's start on the schedule's clock, in ms since the
   first slot (for a missed cycle, when it was found missed).
 
@@ -1509,7 +1509,7 @@ could cancel it is gone. To end the window by hand:
 2. Disarm the rollback. Its pid is on the `armed pid=<pid>` line of
    `OUT/rollback.log`. Check that `ps -o args= -p <pid>` names
    `OUT/rollback.cancel`, then run `kill -KILL <pid>`.
-3. Only then remove `timing-reviewer_b` by hand.
+3. Only then remove the private coordination record by hand.
 
 The same holds after `disconnect_verified fail` ("rollback stays armed"):
 the window keeps the lock and leaves its rollback armed until it fires,
@@ -1743,11 +1743,11 @@ harness. Source only: run against fake commands on a virtual clock
 and `EnduranceReviewTests` on made-up records; v34: `LoadReviewTests` on
 synthetic provider logs and filter reads), never against this Mac. The v34
 LOAD windows and their acceptance criteria, declared before any run, are in
-[v34 load acceptance](../../../../docs/platforms/macos/v34-load-acceptance.md).
+v34 load acceptance.
 
 ### The v35 A/B: socket samplers and the paired review
 
-The [v35 load acceptance](../../../../docs/platforms/macos/v35-load-acceptance.md)
+The v35 load acceptance
 runs W1 to W3 and a paired A/B of the v35 window (T) against the fixed
 window (C) in one installed build, in the order of
 [v35-ab-plan.json](../../../../docs/platforms/macos/v35-ab-plan.json).
@@ -1870,7 +1870,7 @@ OUT=<new dir> ZIP=<abs stapled zip> ZIP_SHA256=<hex> IDENTITY_SRC=<abs 0700 dir>
     harness/uninstall-reinstall-window.sh
 ```
 
-It refuses (exit 3; 4 for `timing-reviewer_a`) and runs nothing further while any
+It refuses (exit 3; 4 for the private coordination record) and runs nothing further while any
 `~/.aegis-lab/locks/timing-*` lock exists, an AEGIS service in
 `scutil --nc list` or a saved profile's service is not Disconnected, an
 interface holds 198.19.255.1 or fd00:ae61::1, or the default route is on a
@@ -1887,7 +1887,7 @@ of its version (a reachable or unavailable provider) or a pending
 reinstall of this ZIP (below) lets it run, because `uninstall-app.sh`
 would remove the profile and then stop at a forget it cannot verify.
 Nothing is uninstalled that could not be put back. It then holds
-`timing-reviewer_b` (with its token) for the cycle.
+the private coordination record (with its token) for the cycle.
 
 Rows in `$OUT/results.tsv` (name, verdict, detail, UTC): the baseline (app
 version, `systemextensionsctl list` state, `--list`, `--ping`,
@@ -1925,7 +1925,7 @@ filter restored" and marks `filter.txt` `phase=restored`. `app_moved` also
 accepts a v25 copy whose host `uninstall-app.sh` replaced with
 `aegis-ne-host.removed`.
 
-Exit 0 pass, 1 a failed check, 2 an existing `OUT`, 3 refused, 4 reviewer_a
+Exit 0 pass, 1 a failed check, 2 an existing `OUT`, 3 refused, 4 the coordinating reviewer
 lock, 7 the deactivation completes after a reboot (reboot, then run it
 again with a new `OUT`), 8 the activation awaits an approval in System
 Settings or a reboot (`install` row `pending`; approve or reboot, then run

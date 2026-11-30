@@ -1,16 +1,8 @@
 # Your VPS → invite your devices → connect the client
 
-**No central AEGIS service.** The product is a client and a server on **your
-VPS**, administered by you. Project relays are a temporary beta test stand;
-they are neither a hosted offering nor a required bootstrap/enrollment hop.
-There is no promise of their availability. Do not reuse test-stand credentials
-or copy its private CA/registry as your server's identity.
+**No central service.** You administer the server on your VPS and invite your own devices. The installer creates a separate server identity and device registry for you.
 
-This guide follows the commands that exist in the source. It is not a finished
-one-click release. Signed packages and tests on installed systems are still
-needed; see [profile limits](../architecture/profile-limits.md). Run one command
-at a time and stop on any refusal. No command below was run against a VPS while
-writing this guide.
+This guide covers the command-line setup. For the app, see the [Own Server guide](../clients/own-server-user-guide.en.md). Run one command at a time and stop if it reports an error.
 
 ## 0. Obtain software and your own management access
 
@@ -18,9 +10,7 @@ You need a compatible trusted `aegis-provision` and `aegis-client`, a signed
 own-server package for your VPS architecture, and its independently trusted
 Ed25519 public key. Binary/software distribution is not a central runtime
 service. A checksum/signature generated *after* receiving an untrusted binary
-does not authenticate that binary. The list of trusted release keys is empty in
-this revision, so a regular build refuses every package. See
-[Check a developer-built server package](#check-a-developer-built-server-package).
+does not authenticate that binary. Use the package authorized by the installer's [release-key policy](../../aegis-own-server-policy/README.md); a valid signature from an arbitrary key is not enough. The [developer package example](#check-a-developer-built-server-package) below is for local development.
 
 ### What to prepare
 
@@ -75,7 +65,7 @@ aegis-provision pack --build-number 1 --server /trusted/linux-x86_64/aegis-serve
 aegis-provision verify --package "$PRIVATE/own-server-x86_64.aegis" --pub "$PRIVATE/own-server.pub"
 ```
 
-The commands above exercise package signing and verification locally. A new key does not authorize installation by the standard client. The [package policy](../../aegis-own-server-policy/README.md) requires an approved release key; its compiled list is currently empty.
+The commands above exercise package signing and verification locally. A new key does not authorize installation by the standard client. The [package policy](../../aegis-own-server-policy/README.md) requires an approved release key; its compiled list contains the approved Own Server release key.
 
 ## 1. Install on your VPS and issue the first device invitation
 
@@ -127,7 +117,7 @@ On another device, first create its own fresh private parent and set PRIVATE
 to that local path. Place only its `first-device/bundle` and private invitation
 under it; keep SSH administration state and package-signing keys on the
 administrative machine. The following shell examples are Unix source/CLI
-procedures; Windows uses the separate ACL-aware winctl procedure linked below.
+procedures; system-wide installation uses the platform-specific guides linked below.
 
 ```sh
 aegis-provision enroll-local --client-bin /trusted/aegis-client \
@@ -154,8 +144,7 @@ carrier behavior on your network.
 
 For a system-wide client use the **platform-specific** approved profile and
 installation procedure, not this foreground SOCKS example:
-[Linux](linux/install.md), [Mac](../platforms/macos/install-and-enable.md),
-[Windows](../platforms/windows/windows-system-tunnel.md). Do not reuse user-owned
+[Linux](linux/install.md) or [macOS](../platforms/macos/install-and-enable.md). Windows is not included in this release. Do not reuse user-owned
 CLI identity paths as root/service credentials, and do not bypass the bootstrap,
 guard, signing or DNS checks to make a refused installation proceed.
 

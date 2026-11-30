@@ -46,9 +46,9 @@ and actual callers rather than duplicating implementation instructions globally.
 | Cross-module contract / event ownership | `docs/architecture/` |
 | Build/review/language/cache workflow | `docs/development/` |
 | Native OS behavior or install profile | `docs/platforms/<os>/` / operator guide |
-| Enrollment, relay, delivery or privileged operational procedure | `docs/operations/` |
+| Enrollment, relay, delivery or privileged operational procedure | private notes (not included) |
 | Model premises, algorithms and controlled research | `docs/research/` |
 | Exact dated result | Existing audit/artifact path; preserve original bytes |
-| Superseded status/spec | `docs/archive/`, with its date and original scope |
+| Superseded status/spec | private archive (not included), with its date and original scope |
 
 Parent: [documentation](../README.md).

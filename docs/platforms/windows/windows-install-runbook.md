@@ -1,11 +1,11 @@
 # Windows client developer kit
 
 The IPv4/IPv6 tunnel, DNS, guard, enrollment and upgrade **source procedures**
-are documented in [Windows system tunnel](windows-system-tunnel.md), not
+are documented in [Windows system tunnel](../../windows-system-tunnel.md), not
 accepted as a complete Windows product. The commands below retain a historical
 13 September SOCKS developer recipe; current builders/kit schemas must be
-checked separately ([B-04](../../operations/beta-exit-roadmap.md#b-04),
-[B-05](../../operations/beta-exit-roadmap.md#b-05)).
+checked separately (B-04,
+B-05).
 
 Updated: 2026-09-13. This is a Windows x64 development build, separate from the
 signed Linux release. Windows 10/11 with NTFS is the intended platform.
@@ -44,8 +44,8 @@ $source = git rev-parse HEAD
 The output directory must be new. The old four-file kit description is not the
 current inventory: legal texts, including THIRD-PARTY-NOTICES in new schemas,
 are mandatory according to the exact selected manifest. Do not bypass a builder
-that rejects these old flags/contents ([B-04](../../operations/beta-exit-roadmap.md#b-04),
-[B-10](../../operations/beta-exit-roadmap.md#b-10)). It contains no configuration,
+that rejects these old flags/contents (B-04,
+B-10). It contains no configuration,
 credentials, server executable, source tree or driver. Build output includes the
 manifest SHA-256. Transfer that pin through an authenticated channel independently
 of the package. Hash verification detects modification; it is not a publisher
@@ -145,6 +145,6 @@ $env:AEGIS_TEST_WINCTL = (Resolve-Path target\debug\aegis-winctl.exe).Path
 cargo test --locked -p aegis-winctl -- --include-ignored
 ```
 
-See Windows WFP development (archived: `docs/archive/design-baselines/windows-wide-capture-plan.md`) for the separate
+See Windows WFP development (archived: private archive (not included)) for the separate
 controlled IPv4 TCP lab. Historical reboot/browser receipts do not establish a
 current-build system-wide or reboot acceptance result.

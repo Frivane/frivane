@@ -13,6 +13,6 @@ This directory contains service/timer templates and explicit operator drop-ins. 
 | `aegis-calibration-refresh.*` | Optional summary refresh from separately collected evidence; shipped disabled and not a permission to perturb production networking. |
 | `25-relay-geneva-profile.conf` | Explicit privileged relay/Geneva profile with owned recovery state; not a base-unit default. |
 
-[Client forensic configuration](aegis-client.service.d/README.md), [private recovery profiles](profiles/README.md), [disabled presets](../systemd-preset/README.md) and [state templates](../tmpfiles/README.md) are separate pieces. Read [device-policy SSH pull](../../docs/operations/device-policy-ssh-pull.md) and [enrollment operations](../../docs/operations/device-online-enrollment.md) before provisioning those roles.
+[Client forensic configuration](aegis-client.service.d/README.md), [private recovery profiles](profiles/README.md), [disabled presets](../systemd-preset/README.md) and [state templates](../tmpfiles/README.md) are separate pieces. Read device-policy SSH pull and enrollment operations before provisioning those roles.
 
 Render and inspect the chosen unit/drop-ins before `daemon-reload` or activation. Those operations require Linux/systemd and suitable host authority; native recovery/timer contracts use explicitly disposable resources. Source validation does not establish loaded state, policy freshness, service health, reboot recovery or traffic acceptance. Private registry and key material never belongs in public package templates.

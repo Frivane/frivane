@@ -57,7 +57,7 @@ The page explains the problem (what a censor on a centralized DPI path can do),
 the idea (traffic that looks like a browser visiting an ordinary website), how
 AEGIS approaches it, why, and the platforms it runs on (Linux, macOS, Android). Every product claim must agree with the root
 [README](../README.md), the
-[beta-exit register](../docs/operations/beta-exit-roadmap.md) and the documents
+beta-exit register and the documents
 they cite; the change log entries `CHG-2026-11-16-LANDING-REDESIGN` and
 `CHG-2026-11-16-LANDING-COPY` record the claims and their sources.
 
@@ -181,10 +181,4 @@ package and served from [vendor/three](vendor/three/README.md) with its
 the footer without implying endorsement and without NASA insignia. Serve all
 three directories with the page.
 
-The page links to repository files by relative path: the AEGIS mark
-`../assets/branding/aegis-mark.png` (branding lives in
-[assets](../assets/README.md); documentation changes preserve image bytes), the
-[MIT](../LICENSE-MIT), [Apache-2.0](../LICENSE-APACHE) and [NOTICE](../NOTICE)
-files, and the README, SECURITY and PRIVACY documents. A static host must serve
-them at the same relative paths or supply the matching approved documentation
-URLs. Workspace metadata declares `MIT OR Apache-2.0`.
+The page links to the [MIT](../LICENSE-MIT), [Apache-2.0](../LICENSE-APACHE) and [NOTICE](../NOTICE) files, and the README, SECURITY and PRIVACY documents. A static host must serve them at the same relative paths or supply matching documentation URLs. Workspace metadata declares `MIT OR Apache-2.0`.

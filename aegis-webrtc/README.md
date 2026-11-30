@@ -39,6 +39,6 @@ Run from the repository root. The native `webrtc` command paths require explicit
 ## Documentation responsibility
 
 This README owns this module’s purpose and entrypoints. Shared procedures live
-in the [focused guide](../docs/operations/webrtc-native.md); cross-component boundaries are in
+in the focused guide; cross-component boundaries are in
 [component ownership](../docs/architecture/OWNERSHIP.md). Link to those documents
 when changing a shared contract; do not duplicate their instructions here.

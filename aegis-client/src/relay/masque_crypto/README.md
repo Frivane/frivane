@@ -60,4 +60,4 @@ and reads remain synchronous; the byte limit is not a kernel latency bound.
 Chrome reopens the configured CA path after prevalidation, so concurrent file
 replacement has no atomic same-descriptor guarantee. The mode is explicit
 because narrowing trust can reject previously accepted public certificates.
-See [association testing](../../../../docs/operations/masque-association-testing.md).
+See association testing.

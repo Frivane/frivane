@@ -1,25 +1,25 @@
 # AEGIS release runbook
 
 How a release is built and published. The release workflow
-(`.github/workflows/release.yml`) may build unsigned private artifacts on `v*`
+(private notes (not included)) may build unsigned private artifacts on `v*`
 tag pushes. Assembly, signing and publication require an eligible manual
 dispatch from protected `main`; `build_only=true` retains unsigned private test
 inputs without those later jobs. Signing and publication to `example-org/aegis-release` require
 `workflow_dispatch` from protected `main`, matching channel metadata and the
-[external governance and OPSEC contract](../operations/release-governance-and-opsec.md).
+external governance and OPSEC contract.
 The workflow refuses missing protection or secret isolation; it does not configure
 GitHub settings or migrate credentials itself.
 
 This is a source procedure, not authorization to sign or publish. Current
 production roles/approvals and the final exact signed artifact set remain
-open ([B-05](../operations/beta-exit-roadmap.md#b-05),
-[B-13](../operations/beta-exit-roadmap.md#b-13)); every prerequisite,
+open (B-05,
+B-13); every prerequisite,
 including owner decisions, must be satisfied before an authorized release.
 
 > Operational hold recorded 10 October 2026: `Release` is disabled pending
 > independent review and credential scope. The steps below are the procedure
 > after authorized restoration, not a claim that dispatch is currently available.
-> See the [hold](../operations/release-governance-and-opsec.md#temporary-operational-hold--10-october-2026).
+> See the hold.
 
 ## Steps
 
@@ -35,7 +35,7 @@ including owner decisions, must be satisfied before an authorized release.
    `windows-rust` and `dependency-security` are examples, not a complete
    acceptance roster. All required jobs must succeed on the final SHA on owned
    runners; no paid GitHub-hosted fallback is authorized by this guide
-   ([B-01](../operations/beta-exit-roadmap.md#b-01)). Required CI also runs for
+   (B-01). Required CI also runs for
    docs-only changes: protected `main` requires the same check contexts, so
    suppressing that workflow would leave the PR permanently blocked.
    Before merge, update README's capability/platform table and dated readiness

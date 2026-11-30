@@ -75,10 +75,10 @@ CI runs this narrow gate independently of the Rust build. It reports excluded
 binary/large/other files; it does not inspect Git history or archives, recognize
 every possible credential encoding, verify revocation or replace a full secret
 audit. It inventories the retained evidence fixtures under
-`scripts/tests/fixtures/evidence/`; other evidence stays outside Git (see the
-[evidence archive](../../docs/operations/evidence-archive.md)). A fixture enters
+private notes (not included); other evidence stays outside Git (see the
+evidence archive). A fixture enters
 the tree only after review and must contain no credentials or raw private
-captures. See the [October security repair record](../../docs/operations/security-audit-2026-10-10.md).
+captures. See the October security repair record.
 
 ## Separately staged public source verification
 
@@ -160,16 +160,18 @@ independent full capture duration and total traffic including cover/overhead.
 Output contains fixed codes and aggregate state, without input IDs or paths.
 A valid record never certifies consent, real measurements or privacy acceptance.
 
+Set `PRIVATE_GRANT_REGISTER` to your private register before running the final check below.
+
 ```sh
 python3 -B -m unittest discover -s scripts/security -p 'test_grant_register.py' -v
 python3 -B -m unittest discover -s scripts/security -p 'test_study_receipt.py' -v
-python3 scripts/security/check-grant-register.py docs/operations/grant-readiness-2026-10-11.md
+python3 scripts/security/check-grant-register.py "$PRIVATE_GRANT_REGISTER"
 python3 scripts/security/check-study-receipt.py docs/grants/study-receipt-example.json
 ```
 
-The [grant-preparation workflow](../../.github/workflows/grant-preparation.yml)
+The grant-preparation workflow
 runs these synthetic checks and the not-run example. The
-[field protocol](../../docs/grants/field-study-protocol.md) retains consent,
+field protocol retains consent,
 capture/rollback, retention and actual field-evidence gates separately.
 
 ## Nested ring notice policy
@@ -226,7 +228,7 @@ a lock that is not that commit refuses. They do not by themselves accept a
 release.
 
 The separate [Rust shipping inventory producer](../../tools/measure/src/shipping_client_inventory.rs)
-and [public delivery contract](../../docs/operations/public-client-delivery.md#shipping-client-cargo-inventory)
+and public delivery contract
 now bind the Linux client's explicit producer recipe, actual compiler-artifact
 root features, target, revision, lock and staged binary hash to its selected
 Cargo graph. The public v3 archive carries that JSON inventory, not the old

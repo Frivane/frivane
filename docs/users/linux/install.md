@@ -390,13 +390,15 @@ sudo aegis-client profile show
 ```
 
 These are configuration observations, not installed acceptance. For full-wide,
-the checks below inspect the TUN, DNS, IPv4/IPv6 reachability and guard:
+the checks below inspect the TUN, DNS, IPv4/IPv6 reachability and guard.
+Set `IPV4_TEST_URL` and `IPV6_TEST_URL` to HTTPS endpoints you control that are
+reachable over the respective address families:
 
 ```sh
 ip link show aegis-tun0
 getent ahostsv4 example.com
-curl --noproxy '*' -4 --fail --max-time 20 https://1.1.1.1/ >/dev/null
-curl --noproxy '*' -6 --fail --max-time 20 'https://[2606:4700:4700::1111]/' >/dev/null
+curl --noproxy '*' -4 --fail --max-time 20 "$IPV4_TEST_URL" >/dev/null
+curl --noproxy '*' -6 --fail --max-time 20 "$IPV6_TEST_URL" >/dev/null
 sudo nft list table inet aegis_device_guard
 ```
 
@@ -571,9 +573,9 @@ after Start, repeat the checks above. Service Stop is not an uninstall or a
 request to restore native networking.
 Neither service state nor a successful probe establishes every-interface/DNS
 coverage or reliable recovery on the current candidate
-([B-02](../../operations/beta-exit-roadmap.md#b-02),
-[B-03](../../operations/beta-exit-roadmap.md#b-03),
-[B-14](../../operations/beta-exit-roadmap.md#b-14)).
+(B-02,
+B-03,
+B-14).
 
 ### Enrolled SOCKS-only device
 

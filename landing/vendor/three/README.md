@@ -37,7 +37,7 @@ about 2.1 MB and carry dozens of reference links in comments. `0.184.0` is
 used for its minified ES-module build (about 750 KB). The page uses only this
 core build: geometry, materials and shader materials, lights, render
 targets, the WebGL renderer, the core texture loader (for the NASA images in
-`../../assets/earth`) and the generator of a reflection environment that the
+the optional deployment image set described in [assets](../../assets/README.md)) and the generator of a reflection environment that the
 page draws in code. It uses no addon: the glow pass is the page's own
 (`../../js/scene-bloom.js`), written with these core parts.
 

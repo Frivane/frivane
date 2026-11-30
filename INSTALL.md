@@ -1,176 +1,36 @@
-# Installing and running AEGIS
+# Install Frivane
 
-Use an **approved exact package and profile** for the host you intend to test.
-AEGIS remains a controlled beta. Source builds, unsigned engineering kits and
-historical published packages have different trust and acceptance scopes.
-For source exploration use [local development](docs/development/local-development.md).
+Programs and packages are currently named `aegis`. You need a server you control and a separate invitation for each device. There is no central account or shared project server to sign up for.
 
-## Choose the role and platform
+## Get and verify the software
 
-| Role / platform | Procedure | Boundary |
-|---|---|---|
-| Linux relay | Verified server facade or approved operator archive | Requires reachable listener, private TLS material and explicit target policy |
-| Linux client | Authenticated launcher / offline client kit | SOCKS and privileged full-wide profiles are separate choices |
-| Windows x64 client | [System tunnel guide](docs/platforms/windows/windows-system-tunnel.md), [controller](tools/windows/aegis-winctl/README.md) | Deferred until after the first release. Source covers the tunnel, traffic filter and service; the adapter driver is not in the kit until Microsoft attestation, and production Authenticode signing is not provisioned |
-| macOS client | [Install and enable](docs/platforms/macos/install-and-enable.md); experimental SOCKS kit or [VM lab](docs/operations/macos-utun-vm.md) | Menu app, packet tunnel and Own Server window are in source. Acceptance of one exact notarized build remains open. An experimental kit is not that acceptance |
-| Android | [JNI boundary in this tree](aegis-android-jni/README.md) | In real use on phones. The app is developed on a separate branch and is not an install path in this tree. Formal acceptance of an exact build remains open. First release |
+Choose your platform's files from [Releases](https://github.com/Frivane/frivane/releases). Linux packages target Ubuntu 24.04/26.04, Debian 13 and AlmaLinux 9.8 on x86_64 or arm64. Client releases also cover macOS and Android 10+ (arm64). Windows is not included.
 
-The public binary repository is `example-org/aegis-release`. Private source and
-operator packages belong in their authorized private channels. The presence of
-an asset in a release does not establish trust in a new profile or current
-installed-host acceptance. Do not choose `latest` implicitly for a controlled test.
+Before executing an installer, follow [download verification](README.md#verify-downloads). Check the signed Linux manifest and the package hashes it contains. Keep the platform's signature checks enabled on macOS and Android.
 
-## Carrier and ingress choice
+## Set up your server
 
-| Goal | Mode | Boundary |
-|---|---|---|
-| Cloudflare HTTP fronting | `grpc_stream` | Forced HTTPS/H2 carrier; not RFC 8441 WebSocket or CDN MASQUE |
-| Application-only proxy | SOCKS | Applications must select the configured local proxy |
-| Full-wide capture | Selected native profile | Platform-specific privilege, lifecycle and capture acceptance |
+Prepare a Linux VPS with SSH access and confirm its SSH host-key fingerprint through your hosting console. The Own Server installer supports Ubuntu 22.04/24.04/26.04 and Debian 12/13 on x86_64 or arm64; these server prerequisites differ from the Linux client platform list above.
 
-## Before installation
+- The [self-hosting guide](docs/users/self-hosted.md) covers the command-line route, signed server packages and the first invitation.
+- The [Own Server guide](docs/clients/own-server-user-guide.en.md) explains the app's server form, fingerprint check, installation and device management.
 
-Obtain these through an authenticated operator channel:
+Keep SSH credentials and server authority keys private. Transfer only the access bundle and invitation intended for the receiving device.
 
-1. Exact version/source and package manifest, signature and independently trusted
-   verification pins appropriate to the platform.
-2. The host's private access bundle/profile and enrollment scope. Invitation
-   tokens, device keys and local proxy passwords are distinct from OS login passwords.
-3. The selected ingress profile, expected egress and bounded lifecycle/recovery
-   plan. Stop an existing ingress only as instructed by that plan.
+## Connect a device
 
-Validate the signed package and archive checksums before executing its installer.
-A checksum downloaded from the same untrusted endpoint is not an independent
-trust root. A Windows unsigned kit's hash verification is not Authenticode.
-See [signing and freshness](docs/operations/release-signing-and-freshness.md).
+Redeem the one-time invitation on the device. For the command-line route, follow [enroll and connect](docs/users/self-hosted.md#2-enroll-and-connect-that-client).
 
-## Linux client
+| Client | Guide |
+| --- | --- |
+| Linux | [Installation](docs/users/linux/install.md), [traffic modes](docs/users/linux/modes.md), [recovery](docs/users/linux/recovery.md) |
+| macOS | [User guide](docs/platforms/macos/user-guide.md), [installation reference](docs/platforms/macos/install-and-enable.md) |
+| Android | Use the APK from the release. The [Android source note](docs/platforms/android/README.md) explains which integration code is in this repository. |
 
-The authenticated launcher contract is documented in
-[verified installation](docs/operations/verified-installation.md). The operator
-renders a Linux launcher from an independently trusted pin profile:
+A SOCKS proxy carries traffic from applications configured to use it. A system tunnel requires the platform's installation and permission steps. Choose the mode for your intended use and follow its prerequisites.
 
-```sh
-aegis-server install-launcher --pins /trusted/client-launcher-pins.json > install-client.sh
-```
+## Maintain your installation
 
-This command renders a launcher; it does not enroll or install a device. Deliver
-it over the authenticated channel. Use its exact package pins and the separately
-supplied private URL record. The record must be an absolute, owner-controlled
-regular file with mode `0600`; inline `--bundle-url` is refused. See
-[private installer inputs](docs/operations/private-installer-inputs.md).
+Issue a new invitation for each additional device. Use the [server lifecycle guide](docs/clients/own-server-lifecycle.md) for updates and device revocation, and the platform guide for client updates or removal. Store invitations, device identities and diagnostic logs privately.
 
-For an already authenticated current bootstrap, an exact public client release
-can be selected explicitly. The selected signed manifest must include a valid
-`aegis_release_policy_v1` policy: matching release identity/authority and sequence,
-issue time and unexpired validity of at most 30 days. The current bootstrap
-requires this policy by default; a historical RC18 manifest is not automatically
-eligible merely because its signature is valid.
-
-```sh
-sudo bash /trusted/bootstrap-install.sh client \
-  --source https://github.com/example-org/aegis-release/releases/download/EXACT_TAG/client-release.manifest.json \
-  --bundle-url-file /root/aegis-access/client-access-url.txt \
-  --profile auto
-```
-
-Obtain the bootstrap digest and exact source/policy pins independently before
-trusting `/trusted/bootstrap-install.sh`. Replace `EXACT_TAG` from the approved
-receipt; a release URL alone does not authenticate the first script. Root must
-own the private URL record and its trusted private parent directories. Remote
-bundle acquisition requires HTTPS; an explicit insecure acquisition also requires
-an independently authenticated SPKI pin and a downloader that can enforce it.
-
-For an offline client software kit, follow
-[offline delivery](docs/operations/public-client-delivery.md#offline-delivery).
-Individual certificate enrollment has its separate
-[offline device procedure](docs/operations/offline-device-installation.md).
-The selected installer owns configuration and state locations; check the
-resulting install receipt instead of assuming a historical path. Root Linux
-receipts use `/var/lib/aegis-install/client/install-manifest.json`.
-
-Choose the profile before activation:
-
-- [Linux profiles](docs/operator-guides/ubuntu-install-profiles.md): available
-  profiles and dependency requirements.
-- [Full-wide TUN](docs/operator-guides/full-wide-tun.md): privileged capture,
-  fail-closed routing and scoped DNS/UDP limits.
-- Historical operator modes (archived: `docs/archive/design-baselines/linux-operator-modes.md`):
-  earlier design vocabulary; use the selected current profile and installed helpers
-  for activation and rollback.
-- [Reboot persistence](docs/operator-guides/wide-mode-reboot-persistence.md):
-  service lifecycle and recovery, separate from a foreground connectivity check.
-
-Do not enable a wide profile to fix an application's proxy settings. SOCKS routes
-only traffic from applications configured to use it.
-
-## Linux relay
-
-The server facade itself must already be trusted. Supply an independently
-obtained bootstrap digest and an exact release base, as required by
-[the facade contract](docs/operations/verified-installation.md):
-
-```sh
-sudo bash /trusted/install-server.sh \
-  --release-base 'https://operator-downloads.example.org/EXACT_TAG' \
-  --bootstrap-sha256 INDEPENDENT_BOOTSTRAP_SHA256
-```
-
-`EXACT_TAG`, the private operator release base and the digest come from the approved
-receipt. That base must serve the signed operator `release.manifest.json`, the
-matching bootstrap and server archive; the public client-only repository cannot
-satisfy this server procedure. Installation can provision a service and private credentials; use the
-operator's selected options. Validate the actual private configuration before
-starting a manually prepared relay:
-
-```sh
-aegis-server --config /absolute/private/server.toml config-check
-```
-
-For device authority roles and enrollment use
-[device enrollment](docs/operations/device-enrollment-v1.md) and
-[online enrollment](docs/operations/device-online-enrollment.md). Keep authority,
-relay and client credentials separate. Owned HTTPS uses its own
-[bridge procedure](docs/operations/https-bridge.md); Cloudflare is optional and
-has [specific carrier constraints](docs/cloudflare-fronted-operator-guide.md).
-
-## Windows and macOS
-
-Windows's complete source tunnel path is documented separately from the older
-[SOCKS developer kit](docs/platforms/windows/windows-install-runbook.md). Match the kit's source,
-feature set, manifest pin and driver trust to the chosen profile. Do not disable
-platform verification to present an unsigned engineering kit as production.
-
-On macOS, the OS login/Keychain authorization prompt and local proxy authentication
-serve different purposes. A repeated browser proxy prompt must be diagnosed
-against the generated proxy credentials and Keychain custody, not by repeatedly
-entering the OS password. See the [macOS worker runtime](docs/operations/macos-worker-runtime.md),
-[parent capture](docs/operations/macos-parent-capture.md) and VM procedure.
-A lab system tunnel does not inherit signed NetworkExtension acceptance.
-
-## Verify, then test the lifecycle
-
-Check installed `--version` build metadata and the installation receipt, validate
-the actual profile, and confirm ingress readiness. For a SOCKS profile, set the
-application's proxy to the configured loopback listener and use its actual
-private credentials through the documented credential interface. Then compare
-application egress and the authenticated relay outcome.
-
-A changed IP does not prove all native services are captured. Test TCP, DNS,
-UDP, IPv6, failure, restart, revocation and recovery only within the selected
-profile's approved scope. The [candidate acceptance procedure](docs/operations/device-candidate-acceptance.md)
-and [full-wide acceptance](docs/operations/device-fullwide-acceptance.md) keep
-producer, observer, exact package and capture interval distinct.
-
-## Stop, upgrade and recover
-
-Use the installed profile's service/controller and owned rollback procedure.
-Preserve credentials and state for an upgrade; reinstall/purge can intentionally
-remove them and must use their explicit operator mode. Do not recursively remove
-project `target/`: it can hold VM disks and source worktrees.
-
-For diagnostics retain private bounded logs and the failed attempt under a new
-artifact name. Never publish bundle URLs, keys or raw private diagnostics.
-[Private diagnostics](docs/operations/private-diagnostics.md) explains custody.
-The archived earlier guide (archived: `docs/archive/installation-guide-before-directory-audit.md`)
-retains old examples but is not current onboarding.
+For source builds, see [local development](docs/development/local-development.md). For security reports, follow the [security policy](SECURITY.md).

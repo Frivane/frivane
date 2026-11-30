@@ -3,8 +3,8 @@
 **Status:** operator-side deployment guidance.
 **Scope:** `mode=tproxy` (wide TPROXY gateway) on Linux/Ubuntu.
 **Closes:** the operational gap flagged in
-`evidence-archive/live/2026-05-19/full-ubuntu-acceptance/summary.md` and
-`evidence-archive/live/2026-05-19/tproxy-forwarded-kernel-investigation/`.
+private archive (not included) and
+private archive (not included).
 
 ## TL;DR
 
@@ -150,7 +150,7 @@ source IP (the upstream target) and the cloud fabric drops them.
 
 The GRE tunnel wraps the spoofed inner reply inside an outer IP header
 that carries the gateway's REAL assigned IP, which passes anti-spoof.
-See `evidence-archive/live/2026-05-19/tproxy-gre-tunnel-gateway-pass/summary.md`
+See private archive (not included)
 for the full diagnosis and live evidence.
 
 The two-host GRE recipe is the only multi-host TPROXY gateway pattern
@@ -178,6 +178,6 @@ Both leave the host in a clean state (no `AEGIS_WIDE_*` chains, no
 
 - `scripts/aegis-wide-enable.sh` — `--interface=NAME` CLI argument
 - `scripts/aegis-gre-gateway-setup.sh` — GRE two-host recipe
-- `evidence-archive/live/2026-05-19/tproxy-gre-tunnel-gateway-pass/summary.md` — multi-host PASS evidence
-- `evidence-archive/live/2026-05-19/final-tproxy-ipv6-closure/summary.md` — IPv6 BLOCK in tproxy mode
-- `evidence-archive/live/2026-05-19/full-ubuntu-acceptance/summary.md` — origin of this warning
+- private archive (not included) — multi-host PASS evidence
+- private archive (not included) — IPv6 BLOCK in tproxy mode
+- private archive (not included) — origin of this warning

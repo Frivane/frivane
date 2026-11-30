@@ -10,7 +10,7 @@ enrolled-носителей, HTTP/2 fetch POST, enrolled QUIC и WebRTC/SFU за
 37 уже как у Chrome 157, а открыты три пункта: GREASE в `signature_algorithms`,
 позиция `0x12e0`/`0xca34`, версия LiveKit 9 вместо 15. Ниже то, что видно по
 коду и по фикстурам этого дерева. Коммиты задачи 37 предками `bd2e7bf5` не
-являются: `50da7e46` (`docs/operations/grant-readiness-2026-10-11.md:70`) и
+являются: `50da7e46` (private grant notes (not included)) и
 `09d9ec28`, где лежит `aegis-webrtc/src/chrome_rtp.rs`. RTP header extensions
 и правки сигнального запроса из той ветки в этом коммите отсутствуют. Реестр
 готовности это уже фиксирует; абзац дорожной карты — нет.
@@ -36,7 +36,7 @@ enrolled-носителей, HTTP/2 fetch POST, enrolled QUIC и WebRTC/SFU за
 внешним. Первая версия патча (пятый проход; тема коммита — в журнале у CHG-2026-11-11-17) тянула для
 внешнего ClientHello независимую перестановку и ломала принятое ECH.
 Проверки — `CHG-2026-11-11-17` в
-[журнале изменений](../operations/change-and-incident-log.md).
+журнале изменений.
 
 ## Дополнение16 ноября: ранее неучтённый QUIC first-flight gap
 
@@ -47,12 +47,12 @@ DCID8 противdefault20; Initial1250 против1200; PN1/2 и head+tail/sp
 CRYPTO/PING/PADDING противPN0/1/contiguousCrypto/endPadding; silent-peer
 повторы≈0.3/0.9/2.1s и отказ≈4s противначальногоPTO≈1s.
 
-[RED/исходный candidate GREEN/инварианты/команды измерения](../operations/quic-first-flight.md).
+RED/исходный candidate GREEN/инварианты/команды измерения.
 Новая реализация только actual Chrome crypto-provider client opt-in, default
 rustls/server не меняются. До BUILD+независимого захвата наших GREEN bytes
 gap **не закрыт**, carrier flag=false. Это не расширение квалифицированного
 каталога и не обещание совпадения всех QUIC/H3/Retry/resumption/OS/Finch путей.
-[Решения поостальным TLS/H2/gRPC пробелам передбетой](../operations/chrome-wire-beta-followups.md).
+Решения поостальным TLS/H2/gRPC пробелам передбетой.
 
 ## 1. GREASE в `signature_algorithms` (только TCP)
 
@@ -211,7 +211,7 @@ GREASE хвост из двух типов всегда равен `{0x12e0, 0xc
 сравнивает множество расширений, не позицию
 (`chrome_live_quic_tests.rs:304-307`).
 
-Старый шов `relay/tls_backend` эти расширения не шлёт вовсе
+Старый шов `aegis-client/src/relay/tls_backend` эти расширения не шлёт вовсе
 (`aws_lc.rs:819-822`). Это отдельный пункт 5.
 
 ### Варианты
@@ -268,7 +268,7 @@ GREASE хвост из двух типов всегда равен `{0x12e0, 0xc
 Исходников LiveKit и `livekit-client` в дереве и в `~/.cargo/registry` нет.
 Протобуф, на который опирается декодер, назван в коде и в аудите:
 `livekit/protocol` `a935cd67`
-(`docs/operations/sfu-livekit-signal-response-audit.md`,
+(private notes (not included),
 `aegis-webrtc/src/sfu_peer.rs:117`). Предикаты версии сняты с бинаря LiveKit
 1.13.9 в FINDING задачи 37 (`2512c726`), не с Go-файла. Повторять разбор бинаря
 здесь нельзя: linux-builder недоступен. Ниже — только этот FINDING и то, как наш

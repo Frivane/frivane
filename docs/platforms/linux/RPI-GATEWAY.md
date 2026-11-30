@@ -3,7 +3,7 @@
 Historical TCP-only gateway recipe, not an accepted Raspberry Pi/LAN offering.
 It does not meet the current strict DNS policy unmodified; do not use it as a
 protected-phone quickstart. Hardware, AP forwarding and installed recovery
-need their own acceptance ([B-14](../../operations/beta-exit-roadmap.md#b-14)).
+need their own acceptance (B-14).
 
 ## Topology — you need TWO network paths
 The Pi must have a separate **uplink** (to the internet) and **AP** (for clients):
@@ -28,7 +28,7 @@ transferred private access record. Raspberry Pi hardware and AP forwarding
 acceptance are separate from the portable ARM64 build; this recipe does not
 assert that the current package has passed those gates. Follow
 [INSTALL](../../../INSTALL.md) for independent package/script pins and
-[private input custody](../../operations/private-installer-inputs.md).
+private input custody.
 
 ```bash
 sudo bash /trusted/bootstrap-install.sh client \
@@ -87,5 +87,5 @@ This old `capture_dns=false` recipe leaves AP-client DNS/UDP on the native
 uplink, so it is not an approved strict-DNS configuration. An ad-hoc DoH/DoT
 forwarder is not acceptance or permission to bypass the policy. Before use,
 implement/verify downstream enforcement and the installed scenario matrix;
-no DNS leak-free claim is permitted ([B-14](../../operations/beta-exit-roadmap.md#b-14),
-[DNS policy §8](../../operations/dns-enforcement-policy.md?plain=1#L20)).
+no DNS leak-free claim is permitted (B-14,
+DNS policy §8).

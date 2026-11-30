@@ -1,9 +1,6 @@
 # Own server
 
-**The product is your client plus your server on your VPS, not a central AEGIS
-service.** Project relays are a temporary beta test stand without an availability
-commitment. Your VPS authority issues invitations for your own devices. This
-guide describes source/test behavior, not readiness on every platform.
+**You run the server on your own VPS and invite your devices.** There is no central service or project account.
 See [VPS → invitation/bundle → client](../users/self-hosted.md) for the complete
 CLI route without the project stand.
 
@@ -14,9 +11,7 @@ and send no synthetic DNS name; updates keep the existing certificates and profi
 identity so enrolled devices keep working. A site with a private certificate
 authority does not look the same as a publicly trusted website.
 
-This guide describes how the source behaves. It is not a released Android, iPhone
-or Mac product, and laboratory results with a Mac and a VPS do not prove that the
-current app works on your server.
+The installer checks the server requirements below before making changes.
 
 The source package format carries an embedded signed server package and checks it
 before transfer. The installer limits secret output and wipes the buffers it owns.

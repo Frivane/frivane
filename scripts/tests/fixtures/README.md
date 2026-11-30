@@ -134,7 +134,7 @@ listing with its `SystemState` from the earlier shutdown-redesign probes.
 
 Both files are gzip (mtime 0) of compact JSON; the source custody paths and
 hashes are in the archived change and incident log under the r20 B+ entry
-(`docs/operations/evidence-archive.md`). They are parser fixtures, not installed or native acceptance.
+(private archive (not included)). They are parser fixtures, not installed or native acceptance.
 
 ## Rollback timer/service static-unit readbacks (r20, L-F1)
 
@@ -162,7 +162,7 @@ are parser inputs for the exact device capture verifier, not a traffic claim.
 
 The device capture now carries two mDNS returns (`203.0.113.228` and `ff02::fb`,
 UDP 5353). On 17 November 2026 `present` of both fixtures was re-recorded with
-`scripts/qa/record-device-capture-fixture.sh` (its output is committed byte for
+private notes (not included) (its output is committed byte for
 byte; `residue` of the 1.0.9 fixture is the earlier guest recording). Each run
 used a disposable container on an aarch64 Colima VM (kernel 6.8), only
 CAP_NET_ADMIN, its own network namespace, and `--cgroupns host

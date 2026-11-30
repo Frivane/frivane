@@ -20,7 +20,7 @@ sudo ./install.sh client --profile <mode> --bundle-url-file /root/aegis-access/c
 ```
 
 Use the verified installer from an approved exact client release, as described in
-[INSTALL](../../INSTALL.md) and [private installer inputs](../operations/private-installer-inputs.md).
+[INSTALL](../../INSTALL.md) and private installer inputs.
 The URL record must already exist with mode `0600`, root ownership for a root
 invocation, and trusted private ancestors. An already unpacked local access
 bundle can instead use `--bundle /absolute/private/client-bundle`. The path must
@@ -42,7 +42,7 @@ Other families require those packages to be present already. Offline and
 download-only modes stop if prerequisites are missing instead of installing OS
 packages. This package-manager support is not native acceptance of every family.
 
-The RC15 lifecycle audit (archived: `docs/audit/linux-rc15-adaptive-installer-2026-09-07.md`) records
+The RC15 lifecycle audit (archived: private notes (not included)) records
 signed full and limited Ubuntu installation. A reused full-profile bundle has
 stale TUN/generic-UDP flags cleared before service activation in limited mode.
 A later upgrade preserves that limited scope. The historical RC14 defect and
@@ -103,7 +103,7 @@ IPv4 UDP, IPv6 TCP, IPv6 UDP) is carried through AEGIS — the only mode where I
 UDP is carried bidirectionally rather than fail-closed. It combines the REDIRECT
 backend (v4) and the TUN+smoltcp backend (v6); fail-closed on relay error (no
 native leak within the selected capture contract). June 2026 five-leg proofs on
-Ubuntu 26.04 (`evidence-archive/live/2026-06-07/ubuntu-full-wide-ready/`) are dated
+Ubuntu 26.04 (private archive (not included)) are dated
 legacy-topology evidence. They do not accept the current enrolled runtime,
 changed guard, signed package or installed reboot/crash lifecycle.
 
@@ -127,8 +127,8 @@ release installation choice.
 
 The following evidence predates the current TUN profile. Its lab-only IPv6
 limitations describe that NFQUEUE contour, not today's `full-wide-tun` source.
-The 11 September state checkpoint (archived: `docs/archive/checkpoints/STATE.md`) records historical
-release decisions. Use [current readiness](../../README.md#readiness) and the
+The 11 September state checkpoint (archived: private archive (not included)) records historical
+release decisions. Use [current readiness](../../README.md) and the
 [change log](../../CHANGELOG.md) for later gates.
 
 `full-wide-nfqueue` is a **PARTIAL** profile:
@@ -138,14 +138,14 @@ release decisions. Use [current readiness](../../README.md#readiness) and the
   this profile. They are relayed only if you opt into `wide-udp-direct`: there a
   REDIRECT proxy carries IPv4 generic UDP **bidirectionally** over MASQUE direct
   (the app receives the response — live-proven on Ubuntu 26.04,
-  `evidence-archive/live/2026-06-08/.../udp-bidirectional-live/`, verdict
+  private archive (not included), verdict
   `BIDIRECTIONAL_UDP_PASS`), falling **fail-closed** (no native egress) when the
   relay is unreachable. IPv6 generic UDP is **not** carried (stays fail-closed).
 - **IPv6** in `full-wide-nfqueue` is **observed** by NFQUEUE and then
   **fail-closed (DROP)**. Separately, **IPv6 TCP can now be carried** via the
   TUN+smoltcp relay-bridge path (an ordinary `curl -6` flow is captured and
   carried through the relay; the app receives the response — live-proven on
-  Ubuntu 26.04, `evidence-archive/live/2026-06-07/.../ipv6-carried-live/`, verdict
+  Ubuntu 26.04, private archive (not included), verdict
   `IPV6_TCP_CARRIED_PASS`, real `::/0` not touched). At that June checkpoint,
   this carry was a controlled CLI lab (`--tun-ipv6-relay-bridge-lab`), **not yet a turnkey install
   profile**, and **IPv6 generic UDP is not carried** (TCP-only) — it stays
@@ -192,7 +192,7 @@ stop the consumer you created. Do not assume that helper or a service named
 stopping the client leave the independent deny guard armed. The wide-disable
 command explicitly disarms only the legacy guard. It does not disarm an enrolled
 device's `device-guard.conf` or `inet aegis_device_guard`. Follow the installed
-device's [recovery/migration procedure](../operations/device-online-enrollment.md#installed-renewal-and-explicit-migration)
+device's recovery/migration procedure
 and retain its helpers and ownership records until that procedure succeeds.
 
 ## What AEGIS does NOT claim here

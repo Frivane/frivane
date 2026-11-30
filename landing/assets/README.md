@@ -1,6 +1,8 @@
 # Landing page assets
 
-## Earth and star images of the connection diagram
+## Optional deployment images
+
+The image files described below are deployment inputs and are not included in this source export. Generate them with [tools/landing-3d](../../tools/landing-3d/README.md) before serving the diagram with imagery. The source page has a fallback when imagery is unavailable.
 
 The 3D diagram floats in front of the Earth seen from orbit. The planet and
 the sky are drawn from NASA imagery, converted for the web by
@@ -12,12 +14,12 @@ planet with its atmosphere.
 
 | File | Bytes | SHA-256 | Source | License | From |
 | --- | --- | --- | --- | --- | --- |
-| `earth/earth-day-5400.webp` | 867726 | `2148cf7c64f53f6838e29f76663c5025f5f6a277e12410b0c90de9d77899420b` | NASA Blue Marble Next Generation, September 2004 | public domain | `world.topo.2004-09.png` |
-| `earth/earth-day-2048.webp` | 132656 | `372100163dc254d12cec51b42e30a52bc7b09bae0c7b7d7e222875a9ef04d62c` | NASA Blue Marble Next Generation, September 2004 | public domain | `world.topo.2004-09.png` |
-| `earth/earth-lights-5400.webp` | 522582 | `1f835c253fc93c786c1808486fab86358fe51fd9d26302cec8e2789156c980b1` | NASA Earth at Night 2012 (Suomi NPP VIIRS) | public domain | `earthatnight2012.png` |
-| `earth/earth-lights-2048.webp` | 84376 | `55d8ecbc794c5788f01c6d24b106033656f0a4a4c18d8f1fb8efb6841d06df8c` | NASA Earth at Night 2012 (Suomi NPP VIIRS) | public domain | `earthatnight2012.png` |
-| `earth/stars-4096.webp` | 326162 | `eb31aa85589cedea77c5e63218e55cdd3de5f3a45c4ba48c92cccc6fcdb0e429` | NASA Deep Star Maps 2020 | public domain | `starmap_2020_8k.exr` |
-| `earth/stars-2048.webp` | 65082 | `6fcc0a71ebfcf091039ebb63f6ee92bc03e20d1e392aba2fd20d5a0b8c302c31` | NASA Deep Star Maps 2020 | public domain | `starmap_2020_8k.exr` |
+| `earth-day-5400.webp` | 867726 | `2148cf7c64f53f6838e29f76663c5025f5f6a277e12410b0c90de9d77899420b` | NASA Blue Marble Next Generation, September 2004 | public domain | `world.topo.2004-09.png` |
+| `earth-day-2048.webp` | 132656 | `372100163dc254d12cec51b42e30a52bc7b09bae0c7b7d7e222875a9ef04d62c` | NASA Blue Marble Next Generation, September 2004 | public domain | `world.topo.2004-09.png` |
+| `earth-lights-5400.webp` | 522582 | `1f835c253fc93c786c1808486fab86358fe51fd9d26302cec8e2789156c980b1` | NASA Earth at Night 2012 (Suomi NPP VIIRS) | public domain | `earthatnight2012.png` |
+| `earth-lights-2048.webp` | 84376 | `55d8ecbc794c5788f01c6d24b106033656f0a4a4c18d8f1fb8efb6841d06df8c` | NASA Earth at Night 2012 (Suomi NPP VIIRS) | public domain | `earthatnight2012.png` |
+| `stars-4096.webp` | 326162 | `eb31aa85589cedea77c5e63218e55cdd3de5f3a45c4ba48c92cccc6fcdb0e429` | NASA Deep Star Maps 2020 | public domain | `starmap_2020_8k.exr` |
+| `stars-2048.webp` | 65082 | `6fcc0a71ebfcf091039ebb63f6ee92bc03e20d1e392aba2fd20d5a0b8c302c31` | NASA Deep Star Maps 2020 | public domain | `starmap_2020_8k.exr` |
 
 ### Originals
 

@@ -8,7 +8,7 @@ and does not establish active-probe resistance.
 
 ## Historical motivation
 
-The preserved `evidence-archive/live/2026-05-16/active-probe-corpus-v2-decoy/` measurement
+The preserved private archive (not included) measurement
 observed a short TLS error fragment for its plain-HTTP and random-byte probes.
 That observation belongs to the recorded build and corpus. It does not describe
 the current pre-TLS dispatcher, and it did not measure any proposed HAProxy or

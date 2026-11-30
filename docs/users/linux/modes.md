@@ -6,8 +6,8 @@ comes first. A traffic mode does not select or subscribe to a project server.
 
 For an operator-approved beta artifact, `--profile auto` examines source-defined
 host prerequisites; choosing a mode is not installed acceptance or a general
-support verdict ([B-02](../../operations/beta-exit-roadmap.md#b-02),
-[B-03](../../operations/beta-exit-roadmap.md#b-03)). Use a named profile only when the
+support verdict (B-02,
+B-03). Use a named profile only when the
 operator has approved its scope and prerequisites. A selected mode can carry
 some traffic and deliberately block other traffic; a changed public IP alone
 does not prove the whole device is protected.
@@ -15,7 +15,7 @@ does not prove the whole device is protected.
 | Mode | What it captures | DNS, UDP and IPv6 boundary |
 | --- | --- | --- |
 | `socks-only` | Only applications explicitly configured for the local SOCKS proxy | Other applications use their normal host route. Configure each app and its DNS behavior deliberately. |
-| `wide-redirect-safe` (Limited) | Source-defined local IPv4 TCP guarded redirect, including DNS over TCP | Local resolver preview; unsupported IPv6/direct UDP is intended to be blocked, not carried. This is not a blanket no-leak claim; validate the installed guard/DNS scenarios ([B-02](../../operations/beta-exit-roadmap.md#b-02), [B-14](../../operations/beta-exit-roadmap.md#b-14)). |
+| `wide-redirect-safe` (Limited) | Source-defined local IPv4 TCP guarded redirect, including DNS over TCP | Local resolver preview; unsupported IPv6/direct UDP is intended to be blocked, not carried. This is not a blanket no-leak claim; validate the installed guard/DNS scenarios (B-02, B-14). |
 | `full-wide-tun` | Selected IPv4 and IPv6 TCP/UDP through the guarded redirect/TUN path | Names resolved through the system resolver get the local DNS preview; DNS sent directly to a remote resolver is carried through the relay like other UDP. Enrolled UDP uses authenticated `grpc_datagram`; DNS and all declared families need separate observed acceptance. Missing relay or guard authority closes traffic. |
 
 In `wide-redirect-safe`, restarting `aegis-client` (by hand, or automatically

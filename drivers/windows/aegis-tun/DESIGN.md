@@ -31,7 +31,7 @@ WDK и проверена враждебными тестами на хосте 
 Пользовательская половина ABI — `aegis-core/src/aegis_tun_ring.rs` и
 `aegis-core/src/windows_tunnel/aegis_tun.rs`. Контракт —
 `docs/platforms/windows/aegis-tun-ring.md`. Константы Rust и C сверяет
-`scripts/qa/b04/test_aegis_tun_ring_source.py`.
+the private ring-ABI check (not included).
 
 ## Формат колец (ABI версии 2)
 

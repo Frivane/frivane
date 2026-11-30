@@ -7,11 +7,11 @@ current backend or release acceptance. Current legacy builds with
 `chrome-like-tls` use the optional AWS-LC Chrome-like ClientHello backend;
 feature-less builds can use rustls. Enrollment/ECH alone does not choose one
 backend: Chrome157 enrolled canonical source fixtures exist, without current
-installed/whole-session qualification ([B-07](../operations/beta-exit-roadmap.md#b-07)). Consult
+installed/whole-session qualification (B-07). Consult
 [transport profiles](protocols-and-transports.md) and the later scoped historical
-observations: canonical TCP JA4, 2026-08-10 (`evidence-archive/live/2026-08-10/chrome-canonical-ja4-parity/result.json`)
-and QUIC/MASQUE JA4, 2026-08-11 (`evidence-archive/live/2026-08-11/quic-masque-ja4-parity/result.json`).
-The retained `evidence-archive/live/2026-07-04/chrome-like-tls-ja4-parity/` receipts use
+observations: canonical TCP JA4, 2026-08-10 (private archive (not included))
+and QUIC/MASQUE JA4, 2026-08-11 (private archive (not included)).
+The retained private archive (not included) receipts use
 an older custom/noncanonical JA4 dialect, superseded by those later observations
 for canonical parity claims. Each later result retains its recorded build and
 comparison scope. JA4 parity is scoped evidence, not byte identity, complete
@@ -23,7 +23,7 @@ No wire measurements were rerun for this documentation reconciliation.
 The generic Chrome/Firefox/Safari and RFC8701 assertions below are preserved
 foundation assumptions, not current measured family compatibility. They cannot
 qualify another browser or override the Chrome-only source/catalog boundary
-([B-07](../operations/beta-exit-roadmap.md#b-07)).
+(B-07).
 
 **Status:** Rust foundation landed; the actual ClientHello byte
 injection is gated on a rustls upstream/fork stage that is
@@ -132,7 +132,7 @@ options are:
    candidates: `boring` (BoringSSL bindings, distinct fingerprint), a
    maintained uTLS port, or a forked rustls with a custom extension
    emit order. Estimated 3–6 month engineering track (see
-   historical active roadmap (archived: `docs/archive/pre-0.3.49/08-active-roadmap.md`) browser-class remediation roadmap).
+   historical active roadmap (archived: private archive (not included)) browser-class remediation roadmap).
 2. **rustls fork.** Maintain a downstream branch of rustls that
    exposes a `ClientHelloAdapter` hook. Lower scope than option 1
    but pinned to the rustls upstream cadence.
@@ -168,7 +168,7 @@ delta on top of a proven base. The honest status remains:
 
 - `aegis-fingerprint/src/grease.rs` — sampler module (5/5 tests PASS)
 - `aegis-fingerprint/src/legacy_tls12_audit.rs` — audit module (5/5 tests PASS)
-- historical active roadmap (archived: `docs/archive/pre-0.3.49/08-active-roadmap.md`) § "Browser-class TLS mimicry — RESEARCH track"
-- `evidence-archive/live/2026-05-16/browser-class-tls-pcap-baseline/result.json` —
+- historical active roadmap (archived: private archive (not included)) § "Browser-class TLS mimicry — RESEARCH track"
+- private archive (not included) —
   the 4-marker breakdown that motivated this batch
 - Memory rules: `feedback_aegis_mimicry_implementation_rules.md`

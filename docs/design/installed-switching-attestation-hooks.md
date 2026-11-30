@@ -2,8 +2,8 @@
 
 CHG-2026-11-16-TLS-ATTESTATION-HOOKS. Base `d6df9a71`.
 This is the product-side follow-up to the
-[guest producer design](../operations/aegis-trusted-guest-producer-design.md) and
-[QA protocol/ingress](../operations/aegis-trusted-guest-producer.md).
+guest producer design and
+QA protocol/ingress.
 **Design + one minimal Rust point, not a complete producer or native acceptance.**
 No root/SSH/Cargo/download/push or installed experiment performed here.
 

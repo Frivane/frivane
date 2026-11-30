@@ -9,7 +9,7 @@ or admission through an IP/domain allowlist.
 The legacy library TCP default is `[https_ws, grpc_stream, masque_derived]`.
 The shipped `config.example.toml` no longer adds `legacy_tls` to that default;
 raw legacy TLS is compatibility opt-in, not a fronted/enrolled fallback
-([B-09](../operations/beta-exit-roadmap.md#b-09)). Use an explicit
+(B-09). Use an explicit
 `[grpc_stream]` plan for the fronted profile.
 
 | Transport | Wire | Audited normal Cloudflare edge | Profile scope |
@@ -33,19 +33,19 @@ This is not the full current digest-pinned carrier program: enrolled QUIC and ot
 explicit route roles now have source implementations; own-server QUIC can lead
 direct H2. TLS backend is selected by profile/build, not enrollment alone.
 Shared-token and native Direct/Auto are not authentication fallbacks
-([B-06](../operations/beta-exit-roadmap.md#b-06),
-[B-07](../operations/beta-exit-roadmap.md#b-07),
-[B-08](../operations/beta-exit-roadmap.md#b-08)). The ordinary H2 enrolled service uses the fixed path
+(B-06,
+B-07,
+B-08). The ordinary H2 enrolled service uses the fixed path
 `/tunnel.v1.Channel/Connect`, bypassing the legacy path pool. An opt-in private
 HTTPS bridge uses its paired provisioned path while retaining inner device
-identity. See [inner TLS](../operations/inner-tls-v1.md).
+identity. See inner TLS.
 
 An isolated B-08 source candidate adds an optional digest-pinned v4
 `carrier_program` for direct/fronted **relay endpoint** order inside that same
 enrolled gRPC/H2 trust model. Here `direct_h2` names an origin route, not
 Direct/Auto mode or a native-egress fallback. The candidate's UDP plan uses
 only its admitted direct/own-bridge route; fronted gRPC datagrams remain
-unaccepted. [Carrier program and complete channel-state register](../operations/carrier-program.md)
+unaccepted. Carrier program and complete channel-state register
 distinguishes source, installation and network acceptance.
 
 ## Selection and failure boundaries
@@ -91,5 +91,5 @@ and enrolled real-CDN acceptance retain their separate evidence boundaries.
 
 See [Cloudflare relay runbook](cloudflare-fronted-relay.md),
 [Cloudflare operator guide](../cloudflare-fronted-operator-guide.md),
-[legacy path catalog](../operations/relay-path-catalog.md), and
+legacy path catalog, and
 [private HTTPS bridge](https-bridge.md).

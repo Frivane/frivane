@@ -10,4 +10,4 @@ From the repository root, run the focused module with:
 cargo test --offline --locked -p aegis-server --lib legacy_fallback_decoy_tests -- --test-threads=1
 ```
 
-See [the parent module](../README.md) for session contracts. Baseline and repair evidence are retained in `artifacts/testing/2026-10-10/audit08-legacy-fallback-r1`.
+See [the parent module](../README.md) for session contracts. Baseline and repair evidence are retained in private archive (not included).

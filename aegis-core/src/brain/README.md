@@ -28,7 +28,7 @@ The installed client constructs runtime state in RAM by default. Its
 `[direct] persist_state` opt-in enables disk learning only in direct/auto mode;
 relay and forensic modes remain RAM-only. This policy is applied before state
 paths are opened. Library callers choosing `AsyncStateStore::load` themselves
-still own persistence and retention. See [private diagnostics](../../../docs/operations/private-diagnostics.md)
+still own persistence and retention. See private diagnostics
 for destination-history and key-storage limits.
 
 ## Key files

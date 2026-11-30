@@ -7,9 +7,9 @@ Start with [your server → your device invitation → client](../self-hosted.md
 
 These instructions require an exact beta test artifact approved for the named
 host, not a current stable-release support claim. Final lifecycle/native and
-release acceptance remain open ([B-02](../../operations/beta-exit-roadmap.md#b-02),
-[B-03](../../operations/beta-exit-roadmap.md#b-03),
-[B-13](../../operations/beta-exit-roadmap.md#b-13)). AEGIS is
+release acceptance remain open (B-02,
+B-03,
+B-13). AEGIS is
 still a controlled beta: a file named `latest`, an unsigned source checkout, or
 an old package is not an approved release. Obtain the release identity, trusted
 verification pins, private access bundle and chosen profile through the

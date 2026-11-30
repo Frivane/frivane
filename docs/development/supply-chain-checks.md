@@ -29,7 +29,7 @@ The wrapper also rejects missing registry checksums or unknown local dependency
 identities and verifies recorded vendored source/patch provenance without
 executing those sources. Describing the tungstenite fork as uncommitted is
 obsolete; source custody still does not prove final payload/SBOM/legal coverage
-([B-10](../operations/beta-exit-roadmap.md#b-10)).
+(B-10).
 Private workspace crates are checked. The narrow, version-specific exceptions
 are `option-ext` 0.2.0 (MPL-2.0) and `zlib-rs` 0.6.7 (Zlib); each requires retention
 of its upstream notices. These exceptions are policy choices for dependency

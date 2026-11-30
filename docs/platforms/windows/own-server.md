@@ -3,18 +3,18 @@
 Продукт — клиент и свой VPS, не центральный сервис AEGIS. Реле проекта —
 временный стенд беты; от него не зависит ваш УЦ/выдача приглашений.
 Общий [self-hosted путь](../../users/self-hosted.md) не объявляет принятой
-Windows-поставку: native/driver/signing gates остаются в [B-04](../../operations/beta-exit-roadmap.md#b-04).
+Windows-поставку: native/driver/signing gates остаются в B-04.
 
 Ниже — source-процедура Windows own-server, а не подтверждённая установка и
 подключение обычного ПК. Native Windows, драйвер и подписанная поставка
-требуют отдельной приёмки ([B-04](../../operations/beta-exit-roadmap.md#b-04),
-[B-05](../../operations/beta-exit-roadmap.md#b-05)). Вход на VPS предусмотрен по SSH-ключу или паролю. Ядро то же,
+требуют отдельной приёмки (B-04,
+B-05). Вход на VPS предусмотрен по SSH-ключу или паролю. Ядро то же,
 что у окна macOS «Свой сервер…»: библиотека `aegis-provision` (russh, проверка
 подписи пакета, установщик, приглашение). Порядок экрана, тексты и коды ошибок
 описаны в [own-server-flow.md](../../clients/own-server-flow.md); здесь только
 то, чем Windows отличается.
 
-## Фаза 1 — `aegis-winctl own-server`: source, не native acceptance ([B-04](../../operations/beta-exit-roadmap.md#b-04))
+## Фаза 1 — `aegis-winctl own-server`: source, не native acceptance (B-04)
 
 Код: [own_server.rs](../../../tools/windows/aegis-winctl/src/own_server.rs),
 вопросы к консоли — [own_server/console.rs](../../../tools/windows/aegis-winctl/src/own_server/console.rs).
@@ -101,7 +101,7 @@ own-<id>\config\aegis-online.toml  профиль системного тунн�
 
 **Подключение этого компьютера.** Если рядом лежит `aegis-client.exe` (или
 указан `--client`) и PowerShell запущен от администратора, команда сразу
-выполняет шаги [онлайн-зачисления Windows](windows-system-tunnel.md#managed-online-certificates):
+выполняет шаги [онлайн-зачисления Windows](../../windows-system-tunnel.md):
 `device prepare-system` (ключ в `%ProgramData%\AEGIS-Identity\<id>`),
 `bundle-inspect`, `redeem` по файлу приглашения, `bundle-render`. Затем
 пишет `aegis-online.toml` — тот же перевод, что `client prepare-config`:
@@ -143,7 +143,7 @@ WebView2, WinUI, .NET, Qt и других каркасов нет, ничего 
   «Свой сервер…», «Поделиться журналом», «Запускать при входе в Windows»,
   «Выход». Все строки двуязычные, `tr("English", "Русский")`; язык — язык
   интерфейса Windows (`GetUserDefaultUILanguage`) или `--lang ru|en`.
-  Значок — знак AEGIS из `assets/branding/aegis-mark.png`, собранная в `.ico`
+  Значок — знак AEGIS из генератора [make-mark.py](../../../assets/branding/make-mark.py), собранная в `.ico`
   скриптом `tools/windows/aegis-winctl/assets/make-tray-icon.py` и вшитая в
   программу (`CreateIconFromResourceEx`, без компилятора ресурсов);
   состояние показывает оттенок значка.
@@ -219,7 +219,7 @@ WebView2, WinUI, .NET, Qt и других каркасов нет, ничего 
 запускалось.
 
 Фаза 1 — подробно в записи CHG-2026-11-11-25 в
-[журнале изменений](../../operations/change-and-incident-log.md). Коротко:
+журнале изменений. Коротко:
 22 юнит-теста команды (каждое из десяти ослаблений правил ловится), clippy
 без предупреждений, проверка типов для `x86_64-pc-windows-gnu`, сквозной
 прогон той же команды, собранной для Linux, против одноразовой ВМ Ubuntu

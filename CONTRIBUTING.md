@@ -33,7 +33,7 @@ export process.
 6. Update local README/runbook links and add one product-level entry per
    batch to [CHANGELOG.md](CHANGELOG.md). Keep receipts and failed attempts
    under unique names in the evidence archive outside Git
-   ([evidence archive](docs/operations/evidence-archive.md)); do not
+   (evidence archive); do not
    overwrite evidence.
 7. Submit a focused PR. Required CI must complete for the final exact source;
    review or a PASS on a previous commit does not approve a later change.
@@ -81,24 +81,21 @@ Owner rules of 2026-11-16, enforced in CI as ratchets that only tighten:
 - Source size: new functionality goes into its own module; a new file stays
   within about 800 lines. Do not inflate a large file: add a module next to it
   and keep only the hook there. Move code in a separate commit without logic
-  changes. `scripts/qa/check-source-size-ratchet.py` lets a file that had more
+  changes. The private size ratchet lets a file that had more
   than 800 lines at the baseline grow by at most max(2 %, 50 lines) and keeps
   every other source file at or below 800 lines.
 - Runtime language: new logic that runs for users (packages, services,
   installers, helpers, the own-server package) is Rust only; Python stays for
-  tests, QA, builds and unshipped tools. `scripts/qa/check-runtime-python-ratchet.py`
+  tests, QA, builds and unshipped tools. The private runtime ratchet
   refuses new shipped `.py`, Python systemd units and new Python calls from
   non-test Rust or shipped shell such as `install.sh`.
 
 Baselines only shrink, through the owner's `--write-baseline` after an agreed
-split or port. A justified temporary exception goes into the matching
-`scripts/qa/*-exceptions.json` with owner, reason and expiry date.
+split or port. Document any justified temporary exception with an owner, reason and expiry date.
 
 ## Review and publication
 
-Source changes belong in the private `example-org/aegis` repository. Public
-release delivery uses its explicit package allowlist and signing process; it is
-not a place for source, enrollment secrets or operator archives.
+Follow the contribution policy above before preparing a change. Keep enrollment secrets and operator archives out of source changes and release packages.
 
 A PR description should explain the problem, resulting behavior, validation
 and remaining scope. Cite saved evidence by path/hash where applicable. Keep

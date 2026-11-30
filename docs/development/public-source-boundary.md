@@ -39,7 +39,7 @@ rotation where required, and a public security contact. A scanner must report
 finding classes and opaque indices without printing paths or matched values. Current private
 source and history have not passed that public-export acceptance.
 
-The [grant checklist](../operations/grant-readiness-2026-10-11.md) records the
+The grant checklist records the
 remaining work. Source publication, a grant submission and a stable release are
 separate decisions.
 

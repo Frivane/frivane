@@ -22,7 +22,7 @@ This directory orchestrates the Rust client, server and measurement tools, host 
 and an extracted local copy function with temporary files. It verifies helper
 bytes and executable mode, public-style absence and copy failure without
 executing a helper, builder or network operation. CI discovers this contract
-through `run-unwired-contracts.sh`. See [private NFQUEUE delivery](../docs/operations/linux-nfqueue-packaging.md)
+through `run-unwired-contracts.sh`. See private NFQUEUE delivery
 for the remaining package, consumer and native acceptance boundaries.
 
 The project-license fixture passed six methods; the Windows handoff fixture
@@ -47,7 +47,7 @@ Run repository wrappers from the repository root unless their usage says otherwi
 
 `audit.sh` runs broad formatter/compiler/test checks; it is not a documentation check. Some shell contracts build binaries, use root networking or require a disposable OS. Use the actual job in [CI](../.github/workflows/README.md) to understand the relevant lane instead of running all scripts indiscriminately. Preserve failed artifacts and give retries distinct output locations.
 
-The product is Rust-first. Python files here include disposable-VM controllers, capture parsers and contract helpers; their presence does not mean the client data path has moved to Python. Follow [orchestration ownership](../docs/development/shell-orchestration-policy.md), [candidate acceptance](../docs/operations/device-candidate-acceptance.md), [full-wide acceptance](../docs/operations/device-fullwide-acceptance.md) and [release operations](../docs/operator-guides/release-runbook.md). Public archives, private device access, signing inputs and provider administration remain separate. Never copy credentials, invitations or private keys into reports, public bundles or mirrors. Local/source checks do not establish release signing, installed lifecycle, restricted-network behavior, DPI resistance or beta exit.
+The product is Rust-first. Python files here include disposable-VM controllers, capture parsers and contract helpers; their presence does not mean the client data path has moved to Python. Follow [orchestration ownership](../docs/development/shell-orchestration-policy.md), candidate acceptance, full-wide acceptance and [release operations](../docs/operator-guides/release-runbook.md). Public archives, private device access, signing inputs and provider administration remain separate. Never copy credentials, invitations or private keys into reports, public bundles or mirrors. Local/source checks do not establish release signing, installed lifecycle, restricted-network behavior, DPI resistance or beta exit.
 
 ## Server upgrade and client purge scope
 
@@ -73,7 +73,7 @@ validated-reinstall retention and dry-run/verify behavior using synthetic
 bytes; its generic native cleanup callback is explicitly inert, and the
 original uninstall/purge contracts remain separate checks. These fixtures do
 not accept native service/network teardown.
-See [installation records](../docs/operations/verified-installation.md#installation-records).
+See installation records.
 
 The ordinary Linux contract discovery in `run-unwired-contracts.sh` selects
 explicit shell wrappers. Their Python companions are QA; these contracts also
@@ -117,8 +117,8 @@ local archives and inert OS tools avoid starting services or modifying the real
 Keychain or proxy. Darwin CI checks and runs all eight existing CA tests and six
 private-filesystem descriptor regressions before this contract, retaining its
 10-minute bound. Root UID0, native installed lifecycle, cross-filesystem mounts
-and release authenticity are separate gates. See [CA installation and evidence
-limits](../docs/operations/masque-association-testing.md) and
+and release authenticity are separate gates. See CA installation and evidence
+limits and
 [project-text packaging](../packaging/README.md#authored-project-license-texts).
 
 ## Dependency security
@@ -193,7 +193,7 @@ not accept privileged native cgroup/firewall/routing behavior.
 
 `generate-relay-materials.sh` now uses the supplied deployment identity for its
 private CA subject. The real OpenSSL contract retains SAN, chain, key-mode and
-SPKI controls. The [TLS material guide](../docs/operations/relay-tls-materials.md)
+SPKI controls. The TLS material guide
 owns issuance, existing-client trust/pin migration and deployment boundaries;
 no live certificate rotation is implied by a generator source change.
 
@@ -201,7 +201,7 @@ no live certificate rotation is implied by a generator source change.
 
 `test-device-egress-guard-native.py` explicitly runs the pinned v1 production
 renderer through native nft check/apply and 20 isolated local IPv4/IPv6 DNS/data
-outcomes. Read [its prerequisites, command and evidence limits](../docs/operations/device-egress-guard-native-smoke.md)
+outcomes. Read its prerequisites, command and evidence limits
 before execution. Linux user/network/PID/mount namespaces and native tools are
 required; no existing VM, installed client or host routing mutation is used.
 The driver never escalates itself; CI explicitly selects one `sudo -n` invocation
@@ -259,7 +259,7 @@ acceptance. Exact-commit CI remains a separate result.
 ## Shipping client inventory checks
 
 The release builder and Rust measure tool emit the versioned Linux client
-Cargo inventory described in [public delivery](../docs/operations/public-client-delivery.md#shipping-client-cargo-inventory).
+Cargo inventory described in public delivery.
 `test-shipping-client-inventory-consumers-contract.sh` executes the actual
 embedded installer/bootstrap and offline controller/CI verification bodies
 on inert inputs. `test-public-client-bootstrap-contract.sh` separately checks

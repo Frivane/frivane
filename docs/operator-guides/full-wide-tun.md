@@ -27,8 +27,8 @@ select direct MASQUE for an enrolled device or certify every installation.
 - **IPv4/IPv6 UDP** — the source capture/relay plan is per-flow; H2 enrolled
   profiles use `grpc_datagram` or disable UDP. Signed enrolled QUIC for TCP is
   a separate route, not legacy MASQUE UDP permission or installed acceptance
-  ([B-06](../operations/beta-exit-roadmap.md#b-06),
-  [B-08](../operations/beta-exit-roadmap.md#b-08)). The capture-policy ID
+  (B-06,
+  B-08). The capture-policy ID
   `masque_direct` does not mean that an enrolled packet uses MASQUE on the wire.
 - **Legacy shared-token UDP** — an explicitly configured direct endpoint may
   use `["masque_derived", "grpc_datagram"]`, trying direct MASQUE before H2/TCP.
@@ -71,8 +71,8 @@ the new policy when these checks fail. Modern enrolled device profiles retain
 their separate device guard and existing port mapping.
 
 These are source and isolated lifecycle-fixture contracts, not guarantees for
-every installed candidate ([B-02](../operations/beta-exit-roadmap.md#b-02),
-[B-03](../operations/beta-exit-roadmap.md#b-03)). Kernel nft behavior,
+every installed candidate (B-02,
+B-03). Kernel nft behavior,
 installed systemd ordering, network-manager DHCP renewal, initramfs networking
 and native reboot/crash-loop captures still require controlled Linux acceptance
 before deployment. The guard begins in the root OS; it does not certify traffic
@@ -99,14 +99,14 @@ sudo bash /trusted/install.sh client --profile full-wide-tun \
 an archive, verify it and unpack it privately before selecting the directory
 containing `aegis-client.toml` and `ca.pem`. URL-file acquisition performs its own
 archive extraction. These paths must already exist with
-[trusted custody](../operations/private-installer-inputs.md).
+trusted custody.
 `192.0.2.10` is an example address, not a deployable relay. A root invocation
 requires a root-owned mode-`0600` URL record with trusted private ancestors;
 remote acquisition requires HTTPS and authenticated CA/SPKI trust.
 
 For an enrolled device, use the v2 offline or v3/v4 online public profile
-procedure instead: [offline enrollment](../operations/offline-device-installation.md)
-and [online enrollment](../operations/device-online-enrollment.md). The trusted
+procedure instead: offline enrollment
+and online enrollment. The trusted
 public profile determines full-wide scope; do not add MASQUE/Geneva overrides.
 
 The client runs as root (the TUN engine needs `CAP_NET_ADMIN` for `/dev/net/tun` + `ip` route
@@ -130,7 +130,7 @@ the low-level helper's `teardown` or stopping the client releases capture only.
 enactment steps; it does not perform this disconnect or activate a new profile.
 The wide-disable command disarms the **legacy** guard only. An enrolled device
 retains `device-guard.conf` and `inet aegis_device_guard`; use its
-[profile-specific recovery procedure](../operations/device-online-enrollment.md#installed-renewal-and-explicit-migration)
+profile-specific recovery procedure
 and preserve its helpers and ownership records until that procedure succeeds.
 
 For a Cloudflare-fronted TCP bundle, keep `relay.transport_priority =
@@ -147,7 +147,7 @@ older config, the client preserves the backward-compatible `relay.server_name`.
 ## Verify
 
 - `ip link show aegis-tun0` and `ip -6 route show | grep '::/1'` — capture is up.
-- `ip -6 route get 2606:4700:4700::1111` — checks one route; it is not independent packet/DNS no-leak evidence ([B-03](../operations/beta-exit-roadmap.md#b-03), [B-14](../operations/beta-exit-roadmap.md#b-14)).
+- `ip -6 route get 2606:4700:4700::1111` — checks one route; it is not independent packet/DNS no-leak evidence (B-03, B-14).
 - `curl -6 https://[2606:4700:4700::1111]/` — carried through the relay.
 - Retain private event codes and independent packet/egress observations. Detailed
   destination fields require explicit bounded diagnostics; normal logging omits them.

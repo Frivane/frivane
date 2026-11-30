@@ -1,6 +1,6 @@
 # B-14 LAN gateway: proposed design and threat model
 
-**Historical design snapshot (28 October 2026).** This paragraph describes the boundary before B-14 implementation. The current source and acceptance state are tracked by the [beta-exit register](../../operations/beta-exit-roadmap.md) and [detailed roadmap](../../ROADMAP.md); later source and KVM checks do not complete final installed acceptance. The existing B-14 contract and A01–A10 matrix (archived: `docs/operations/linux-auto-configuration.md`) remain normative. B-03 installed routing and package evidence, then the applicable B-05/B-09 and independent release gates, remain dependencies. This design grants no acceptance credit to B-02 or the older TPROXY gateway recipes.
+**Historical design snapshot (28 October 2026).** This paragraph describes the boundary before B-14 implementation. The current source and acceptance state are tracked by the beta-exit register and detailed roadmap; later source and KVM checks do not complete final installed acceptance. The existing B-14 contract and A01–A10 matrix (archived: private notes (not included)) remain normative. B-03 installed routing and package evidence, then the applicable B-05/B-09 and independent release gates, remain dependencies. This design grants no acceptance credit to B-02 or the older TPROXY gateway recipes.
 
 ## Scope and trust boundaries
 

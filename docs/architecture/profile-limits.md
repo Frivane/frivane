@@ -99,7 +99,7 @@ separate owners and lifetimes.
 The operating systems accepted by the own-server installer are listed in
 [What to prepare](../users/self-hosted.md#what-to-prepare).
 
-The [Windows system tunnel guide](../platforms/windows/windows-system-tunnel.md) describes its
+The [Windows system tunnel guide](../windows-system-tunnel.md) describes its
 implementation. Production Authenticode signing is not yet provisioned.
 
 ## Readiness
@@ -113,11 +113,11 @@ clients, independent capture, acceptance on target networks and in day-long runs
 independent review and release approval. A result recorded for an earlier build
 is not acceptance of the current source.
 
-The [owned HTTPS guide](../operations/https-bridge.md) describes private
+The owned HTTPS guide describes private
 credential custody, role separation and supported manual preparation. A reachable
 endpoint IP is still required. Additional opt-in Rust commands provide an
-[owned web-response stream](../operations/web-response-carrier.md) and an
-[owned WebRTC DataChannel](../operations/webrtc-native.md), both preserving
+owned web-response stream and an
+owned WebRTC DataChannel, both preserving
 inner device authentication and target policy. Their real client/server loopback
 tests cover data transfer, refusal and cancellation; they are development
 source, outside current installed-release acceptance. WebRTC requires an explicit
@@ -125,7 +125,7 @@ build feature and verified private signaling. In the ordinary release build,
 a service-mediated SFU call and
 cloud-provider ephemeral ingress are not connected.
 
-The [traffic privacy runtime](../operations/traffic-privacy.md) adds optional
+The traffic privacy runtime adds optional
 bounded framing, recent-outcome route selection and a measured leakage/cost
 report. Its finite MEC codec and binary-query privacy accountant have restricted
 mathematical scopes; the whole network flow has no differential-privacy guarantee.

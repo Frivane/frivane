@@ -196,4 +196,4 @@
   сервера) из окна не делается: используйте `aegis-winctl client upgrade`.
 
 Технические подробности: [own-server.md](own-server.md), запись
-CHG-2026-11-12-01 в [журнале изменений](../../operations/change-and-incident-log.md).
+CHG-2026-11-12-01 в журнале изменений.

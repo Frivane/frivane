@@ -15,4 +15,4 @@ commitment. You own your server's enrollment authority and device invitations.
 
 Self-hosted does not mean release-ready, anonymous from your VPS/provider,
 browser-indistinguishable or DNS leak-free. Current acceptance remains in
-[B-13](../operations/beta-exit-roadmap.md#b-13) and its prerequisite rows.
+B-13 and its prerequisite rows.

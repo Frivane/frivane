@@ -1,7 +1,7 @@
 # Официальный снимок AlmaLinux 9.8
 
 Дата получения: 23.11.2026. Источник: официальный BaseOS x86_64 и каталог ISO 9.8.
-Сценарий `scripts/qa/almalinux/prepare-fixtures.py` воспроизводит цепочку:
+Внешний сценарий подготовки снимка воспроизводит цепочку:
 закреплённый SHA256 ключа → полный fingerprint → подпись repomd → compressed/open
 checksum primary → точная NEVRA и SHA256 выбранного RPM. Затем Rust отдельно
 проверяет OpenPGP заголовка, payload и таблицу файлов каждого настоящего RPM.

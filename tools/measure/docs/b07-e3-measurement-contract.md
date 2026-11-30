@@ -24,7 +24,7 @@ their 64/0.10 thresholds are unchanged; they do not construct full-law evidence.
 ## Invocation and outer custody
 
 Use the existing `installed-eleven` manifest/journal/observer trust options in
-`docs/research/b07-shared-gate-report.md` at repository root. Both journal
+private notes (not included) at repository root. Both journal
 `directions` must be **identical**, exactly:
 
 ```json

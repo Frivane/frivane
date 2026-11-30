@@ -56,7 +56,7 @@ Brain state in RAM. Emitted failures retain only structural event/error codes;
 forensic output contains neither destination text nor destination hashes. A hash
 would not be a non-reversible browsing-history guarantee. This does not erase
 old files, backups, OS metadata or a running machine's memory. See
-[private diagnostics](../operations/private-diagnostics.md).
+private diagnostics.
 
 ### 2. Volatile journal — bounded retention (operator)
 
