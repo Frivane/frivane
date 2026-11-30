@@ -1,0 +1,42 @@
+objc2 / objc2-encode / objc2-foundation / block2 — MIT
+(upstream LICENSE.md at the commits below).
+Authors: Mads Marquart (Cargo.toml authors of objc2, objc2-encode and block2).
+objc2-foundation 0.3.2 has no authors field; the family attribution above
+does not invent a current copyright or an absent package authors field.
+
+objc2 0.6.3 / block2 0.6.2:
+  b4167b582b2f75f9a1be75495c41b765344fd03c
+objc2-encode 4.1.0:
+  8d214f5477365ffcbcbb7de058c86ed9a518efb7
+objc2-foundation 0.3.2:
+  7b1abfd750a2cacaea71d6a56ecfb83cb7de560b
+Repository: https://github.com/madsmtm/objc2
+
+No license file in these .crate archives; upstream LICENSE.md at these
+commits states MIT with a link, but contains no current copyright line
+and no full MIT permission text. The standard MIT (SPDX identifier MIT)
+permission and disclaimer are supplied separately in MIT-SPDX.txt.
+
+Historical copyright of the original objc crate:
+Copyright (c) Steven Sheldon (LICENSE.txt at
+757cd841d0293341dbefd9b99d7548dec244ffde, removed 2025-01-22).
+This is historical attribution, NOT a claim about current copyright.
+The exact historical LICENSE.txt is retained as historical-LICENSE.txt.
+
+objc2-core-foundation 0.3.2 / objc2-system-configuration 0.3.2:
+Zlib OR Apache-2.0 OR MIT; upstream LICENSE.md at
+7b1abfd750a2cacaea71d6a56ecfb83cb7de560b. MIT option selected here.
+Their Cargo.toml has no authors field; no copyright line is supplied by
+upstream LICENSE.md. The same standard MIT permission/disclaimer follows.
+Upstream's Apple SDK discussion is preserved verbatim in LICENSE-*.md;
+this supplement does not claim SDK redistribution clearance.
+
+dispatch2 0.3.0 — Zlib OR Apache-2.0 OR MIT; upstream LICENSE.md at
+e68410e22a2d29d5f37a0b4c1b7e8e194808eade.
+objc2-network-extension 0.3.2 / objc2-security 0.3.2 /
+objc2-system-extensions 0.3.2 — Zlib OR Apache-2.0 OR MIT; upstream
+LICENSE.md at 7b1abfd750a2cacaea71d6a56ecfb83cb7de560b.
+MIT option selected for all four; the same LICENSE.md bytes at both commits.
+Authors of dispatch2 0.3.0: Mads Marquart, Mary (Cargo.toml authors). The other
+three have no authors field. No copyright line is supplied by that LICENSE.md and
+none is invented here.

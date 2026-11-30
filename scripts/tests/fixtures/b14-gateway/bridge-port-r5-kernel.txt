@@ -1,0 +1,7 @@
+table bridge aegis_b14_port_probe { # handle 2
+	chain ingress { # handle 1
+		type filter hook input priority -320; policy accept;
+		meta ibrname "b14br" iif 4 counter packets 3 bytes 148 accept # handle 2
+		meta ibrname "b14br" counter packets 8 bytes 488 drop # handle 3
+	}
+}

@@ -1,0 +1,46 @@
+--- a/src/proto/mod.rs
++++ b/src/proto/mod.rs
+@@ -23,8 +23,43 @@
+ 
+ use bytes::Buf;
+ 
++use std::sync::Arc;
+ use tokio::io::AsyncWrite;
+ 
++/// Notified with the number of DATA payload bytes that left a stream's send
++/// buffer: they were written, or the queue was cleared. No frame is added.
++/// `None` keeps upstream behavior. Aegis uses this to release a process-wide
++/// send budget. The hook must not re-enter this connection.
++#[derive(Clone)]
++pub(crate) struct SendBufferRelease(Option<Arc<dyn Fn(usize) + Send + Sync>>);
++
++impl std::fmt::Debug for SendBufferRelease {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_struct("SendBufferRelease")
++            .field("set", &self.0.is_some())
++            .finish()
++    }
++}
++
++impl SendBufferRelease {
++    pub(crate) fn none() -> Self {
++        Self(None)
++    }
++
++    pub(crate) fn new(hook: Arc<dyn Fn(usize) + Send + Sync>) -> Self {
++        Self(Some(hook))
++    }
++
++    pub(crate) fn call(&self, n: usize) {
++        if n == 0 {
++            return;
++        }
++        if let Some(hook) = &self.0 {
++            hook(n);
++        }
++    }
++}
++
+ pub type PingPayload = [u8; 8];
+ 
+ pub type WindowSize = u32;

@@ -1,0 +1,17 @@
+AEGIS client Debian packaging notes
+==================================
+
+This package installs the Linux-first client runtime role only.
+
+The installed `/usr/share/aegis/install.sh` is reserved for the package's
+sealed post-install recovery of an already enrolled device. Do not use that
+copy for a fresh AUTO or SOCKS lifecycle. Run `install.sh` from the
+authenticated administrative release bundle instead; that bundle contains
+this exact client DEB, its checksum and the recovery provenance required for
+safe update and rollback.
+
+It intentionally does not auto-enable `aegis-client.service`.
+Prepare `/etc/default/aegis-client` and `/etc/aegis/client/aegis.toml`, then
+enable the unit explicitly with:
+
+  systemctl enable --now aegis-client.service

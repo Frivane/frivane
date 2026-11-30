@@ -1,0 +1,34 @@
+--- a/src/connection/packet_builder.rs
++++ b/src/connection/packet_builder.rs
+@@ -86,7 +86,14 @@
+ 
+         let span = trace_span!("send", space = ?space_id, pn = exact_number).entered();
+ 
+-        let number = PacketNumber::new(exact_number, space.largest_acked_packet.unwrap_or(0));
++        let number = if space_id == SpaceId::Initial
++            && conn.chrome_initial.is_some()
++            && (2..65536).contains(&exact_number)
++        {
++            PacketNumber::U16(exact_number as u16)
++        } else {
++            PacketNumber::new(exact_number, space.largest_acked_packet.unwrap_or(0))
++        };
+         let header = match space_id {
+             SpaceId::Data if space.crypto.is_some() => Header::Short {
+                 dst_cid,
+@@ -148,11 +155,14 @@
+ 
+         // pn_len + payload_len + tag_len >= sample_size + 4
+         // payload_len >= sample_size + 4 - pn_len - tag_len
+-        let min_size = Ord::max(
++        let mut min_size = Ord::max(
+             buffer.len() + (sample_size + 4).saturating_sub(number.len() + tag_len),
+             partial_encode.start + dst_cid.len() + 6,
+         );
+         let max_size = buffer_capacity.saturating_sub(tag_len);
++        if space_id == SpaceId::Initial && conn.chrome_initial.is_some() {
++            min_size = max_size;
++        }
+         // A peer-provided Initial token can consume the space needed after the header.
+         // Leave room for both a CONNECTION_CLOSE and a CRYPTO frame with data. The
+         // CRYPTO writer uses a strict `< max_size` check, hence the extra byte;

@@ -1,0 +1,91 @@
+name: Windows ARM64 Clang NEON cross-check
+
+on:
+  workflow_call:
+    inputs:
+      microsoft_sdk_license:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      microsoft_sdk_license:
+        description: 'Confirm repository owner approval of the Microsoft SDK license for this run'
+        required: true
+        type: choice
+        default: decline
+        options:
+          - decline
+          - accept
+
+permissions:
+  contents: read
+
+jobs:
+  arm64-cross:
+    if: ${{ inputs.microsoft_sdk_license == 'accept' }}
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Overlay source contracts
+        run: python3 -I scripts/windows/test-prepare-arm64-clang-neon.py
+      - name: Install Rust 1.97.1 with Windows ARM64 target
+        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.97.1
+          targets: aarch64-pc-windows-msvc
+      - name: Install pinned cross tools
+        run: |
+          brew install llvm@21 lld@21
+          cargo install xwin --version 0.10.0 --locked
+      - name: Fetch pinned Microsoft SDK and CRT inputs
+        run: |
+          xwin --accept-license --arch aarch64 \
+            --sdk-version 10.0.26100 --crt-version 14.44.17.14 \
+            --cache-dir "$RUNNER_TEMP/aegis-xwin-cache" \
+            splat --output "$RUNNER_TEMP/aegis-xwin-root"
+      - name: Verify inputs and prepare matching Clang headers
+        run: |
+          clang_path="$(brew --prefix llvm@21)/bin/clang"
+          python3 -I scripts/windows/prepare-arm64-clang-neon.py \
+            --clang "$clang_path" --xwin "$(command -v xwin)" \
+            --xwin-root "$RUNNER_TEMP/aegis-xwin-root" \
+            --out "$RUNNER_TEMP/aegis-arm64-clang" \
+            > "$RUNNER_TEMP/aegis-arm64-clang-wrapper.txt"
+          printf 'CC_aarch64_pc_windows_msvc=%s\n' "$(cat "$RUNNER_TEMP/aegis-arm64-clang-wrapper.txt")" >> "$GITHUB_ENV"
+          printf 'AR_aarch64_pc_windows_msvc=%s\n' "$(brew --prefix llvm@21)/bin/llvm-lib" >> "$GITHUB_ENV"
+          printf 'CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER=%s\n' "$(brew --prefix lld@21)/bin/lld-link" >> "$GITHUB_ENV"
+          printf 'RUSTFLAGS=-Lnative=%s/sdk/lib/um/aarch64 -Lnative=%s/sdk/lib/ucrt/aarch64 -Lnative=%s/crt/lib/aarch64\n' \
+            "$RUNNER_TEMP/aegis-xwin-root" "$RUNNER_TEMP/aegis-xwin-root" "$RUNNER_TEMP/aegis-xwin-root" >> "$GITHUB_ENV"
+          printf '%s\n' "$(brew --prefix lld@21)/bin" >> "$GITHUB_PATH"
+      - name: Check winctl and link full measure test package
+        run: |
+          cargo check --locked -p aegis-winctl --target aarch64-pc-windows-msvc -j 2
+          cargo check --locked --tests -p aegis-measure --target aarch64-pc-windows-msvc -j 2
+          cargo test --locked --no-run -p aegis-measure --bin aegis-measure --target aarch64-pc-windows-msvc -j 2
+      - name: Force HRSS object into a native ARM64 test executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws_source="$(find "$HOME/.cargo/registry/src" -maxdepth 2 -type d -name 'aws-lc-sys-0.45.0' -print -quit)"
+          aws_lib="$(find target/aarch64-pc-windows-msvc/debug/build -name 'aws_lc_0_45_0_crypto.lib' -print -quit)"
+          test -n "$aws_source" && test -n "$aws_lib"
+          if "$(brew --prefix llvm@21)/bin/llvm-nm" -u "$aws_lib" | grep -E 'neon_[[:alnum:]_]+'; then
+            echo 'Unresolved MSVC neon_* symbols in AWS-LC' >&2
+            exit 1
+          fi
+          "$CC_aarch64_pc_windows_msvc" -fuse-ld=lld \
+            -DBORINGSSL_PREFIX=aws_lc_0_45_0 \
+            -I "$aws_source/generated-include" -I "$aws_source/aws-lc/include" \
+            -L "$RUNNER_TEMP/aegis-xwin-root/sdk/lib/um/aarch64" \
+            -L "$RUNNER_TEMP/aegis-xwin-root/sdk/lib/ucrt/aarch64" \
+            -L "$RUNNER_TEMP/aegis-xwin-root/crt/lib/aarch64" \
+            scripts/windows/hrss-arm64-golden.c "$aws_lib" \
+            -o "$RUNNER_TEMP/aegis-hrss-arm64-golden.exe"
+          shasum -a 256 "$RUNNER_TEMP/aegis-hrss-arm64-golden.exe"
+
+# This is a manual cross-check: it links native ARM64 code but executes zero
+# Windows methods. Guest/native CI and signed installed release gates are separate.

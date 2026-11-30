@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "major": 157,
+  "provenance": "source-derived (chromium 157.0.8103.38 user_agent_utils.cc blob bf4a8960a0d6cd2268b5a497edcdd761a1b67360)",
+  "capture_pending": true,
+  "source_commit": "a733b5afbb3ba618844ff8876b89ad1a774b2f18",
+  "source_blob_sha1": "bf4a8960a0d6cd2268b5a497edcdd761a1b67360",
+  "source_sha256": "ef18c93ab393e38414b35bf860af05aa07bf16499690de330706963202aead94",
+  "assumptions": {
+    "reduced_ua": true,
+    "use_mobile_user_agent": true,
+    "headless": false,
+    "android_desktop_or_xr": false,
+    "chromium_branding": true,
+    "additional_brand": false
+  },
+  "qualification_gate": "Real Chrome 157/158 Android capture required before mobile mimicry readiness; source derivation is not capture qualification.",
+  "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36",
+  "headers": {
+    "sec-ch-ua": "\"Chromium\";v=\"157\", \"Not-A.Brand\";v=\"99\"",
+    "sec-ch-ua-mobile": "?1",
+    "sec-ch-ua-platform": "\"Android\""
+  }
+}

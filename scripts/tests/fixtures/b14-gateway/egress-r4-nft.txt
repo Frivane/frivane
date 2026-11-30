@@ -1,0 +1,14 @@
+table inet aegis_b14_gateway { # handle 2
+	set live_ifindex { # handle 1
+		type iface_index
+		timeout 500ms
+	}
+
+	chain egress { # handle 2
+		type filter hook output priority 1000; policy accept;
+		socket cgroupv2 level 1 "aegisgateway.slice" ip daddr 198.51.100.10 tcp dport 443 return # handle 3
+		socket cgroupv2 level 1 "aegisgateway.slice" ip daddr 203.0.113.11 tcp dport 9447 return # handle 4
+		socket cgroupv2 level 1 "aegisgateway.slice" oifname "b14host" oif @live_ifindex ip daddr 10.253.14.0/30 ct original ip saddr 10.253.14.0/30 ct mark 0x00000b14 return # handle 5
+		socket cgroupv2 level 1 "aegisgateway.slice" drop # handle 6
+	}
+}

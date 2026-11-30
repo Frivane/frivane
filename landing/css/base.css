@@ -1,0 +1,141 @@
+/* Base tokens, typography, header and shared controls.
+   Fonts are unmodified OFL files from ../fonts (see fonts/README.md). Neither
+   family covers Cyrillic or most accented Latin, so body text uses the system
+   stack; Orbitron and Rajdhani are only used for Latin-only marks and tags. */
+@font-face {
+  font-family: "Orbitron";
+  font-style: normal;
+  font-weight: 500 900;
+  font-display: swap;
+  src: url("../fonts/orbitron/Orbitron-VariableFont_wght.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Rajdhani";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/rajdhani/Rajdhani-Regular.ttf") format("truetype");
+}
+
+:root {
+  --bg: #050a14;
+  --bg-2: #08111f;
+  --panel: #0c1628;
+  --panel-2: #101d34;
+  --line: rgba(130, 180, 240, 0.2);
+  --line-strong: rgba(130, 190, 255, 0.42);
+  --ink: #e8eff8;
+  --muted: #a7b7cc;
+  --cyan: #54d6ff;
+  --cyan-soft: #9fe8ff;
+  --violet: #c4abff;
+  --green: #6fe3ae;
+  --amber: #ffc56b;
+  --red: #ff7b7b;
+  --focus: #ffe27a;
+  --radius: 14px;
+  --gutter: 20px;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mark: "Orbitron", var(--font-body);
+  --font-tag: "Rajdhani", var(--font-body);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(1100px 600px at 85% -10%, rgba(40, 110, 200, 0.22), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(84, 214, 255, 0.08), transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.6 var(--font-body);
+  overflow-x: hidden;
+}
+img, svg { max-width: 100%; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 0.6em; }
+h2 { font-size: clamp(26px, 3.4vw, 36px); font-weight: 750; letter-spacing: -0.01em; }
+h3 { font-size: 19px; font-weight: 700; }
+p { margin: 0 0 1em; }
+a { color: var(--cyan-soft); text-underline-offset: 3px; }
+a:hover { color: #fff; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+
+.wrap { max-width: 1140px; margin: 0 auto; padding: 0 var(--gutter); }
+@media (max-width: 480px) { :root { --gutter: 16px; } body { font-size: 16px; } }
+
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 50;
+  background: var(--focus); color: #111; padding: 10px 14px; border-radius: 8px; font-weight: 700;
+}
+.skip:focus { top: 12px; }
+
+.kicker {
+  font-family: var(--font-tag); font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: 10px;
+}
+.intro, .statement { color: var(--muted); max-width: 70ch; }
+.statement { color: var(--ink); font-size: clamp(19px, 2.1vw, 23px); line-height: 1.5; }
+
+/* Header */
+.site-header {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(5, 10, 20, 0.86); border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.header-row { display: flex; align-items: center; gap: 18px; min-height: 60px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.brand-mark { width: 30px; height: 30px; color: var(--cyan); }
+.wordmark-small { font-family: var(--font-mark); font-weight: 800; letter-spacing: 0.16em; font-size: 17px; }
+.nav-inline { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.nav-inline a, .nav-menu nav a {
+  color: var(--muted); text-decoration: none; padding: 8px 10px; border-radius: 8px; font-size: 15px;
+}
+.nav-inline a:hover, .nav-menu nav a:hover { color: var(--ink); background: rgba(84, 214, 255, 0.08); }
+.header-tools { display: flex; align-items: center; gap: 10px; }
+.nav-menu { display: none; position: relative; }
+.nav-menu summary {
+  list-style: none; cursor: pointer; padding: 8px 12px; border: 1px solid var(--line-strong);
+  border-radius: 8px; font-size: 15px;
+}
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu nav {
+  position: absolute; right: 0; top: calc(100% + 8px); display: grid; min-width: 190px;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; padding: 6px;
+}
+
+.lang { display: none; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; }
+html.js .lang { display: inline-flex; }
+.lang button {
+  font: 600 14px/1 var(--font-tag); letter-spacing: 0.08em; color: var(--muted);
+  background: transparent; border: 0; padding: 9px 10px; cursor: pointer; min-width: 40px;
+}
+.lang button[aria-pressed="true"] { background: rgba(84, 214, 255, 0.18); color: #fff; }
+.lang button:hover { color: #fff; }
+
+@media (max-width: 900px) {
+  .nav-inline { display: none; }
+  .nav-menu { display: block; }
+  .header-tools { margin-left: auto; }
+}
+
+/* Buttons and chips */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line-strong);
+  color: var(--ink); text-decoration: none; font-weight: 600; background: rgba(12, 22, 40, 0.6);
+}
+.btn:hover { border-color: var(--cyan); color: #fff; }
+.btn.primary { background: linear-gradient(135deg, #1f78c4, #155391); border-color: #3aa6ef; }
+.chip {
+  font: 600 14px/1.2 var(--font-body); color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line-strong); border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer;
+}
+.chip:hover { border-color: var(--cyan); }
+.chip[aria-pressed="true"] { background: rgba(84, 214, 255, 0.2); border-color: var(--cyan); color: #fff; }
+.chip:disabled { opacity: 0.45; cursor: default; }
+.chip.dev { border-style: dashed; }

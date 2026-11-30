@@ -1,0 +1,90 @@
+--- a/src/extension/mod.rs
++++ b/src/extension/mod.rs
+@@ -84,6 +84,16 @@
+     UseExtendedMasterSecret(ExtensionUseExtendedMasterSecret),
+     /// The renegotiation info extension.
+     RenegotiationInfo(ExtensionRenegotiationInfo),
++    /// An extension carried as bytes. Chrome's DTLS ClientHello uses this for
++    /// `supported_versions`, `psk_key_exchange_modes`, `signature_algorithms`,
++    /// `supported_groups` and `key_share`, which this DTLS 1.2 stack does not
++    /// negotiate. The bytes stay in the handshake transcript.
++    Opaque {
++        /// IANA extension type.
++        extension_type: u16,
++        /// Extension body, without the type and length prefix.
++        data: Vec<u8>,
++    },
+ }
+ 
+ impl Extension {
+@@ -97,6 +107,7 @@
+             Extension::UseSrtp(ext) => ext.extension_value(),
+             Extension::UseExtendedMasterSecret(ext) => ext.extension_value(),
+             Extension::RenegotiationInfo(ext) => ext.extension_value(),
++            Extension::Opaque { .. } => ExtensionValue::Unsupported,
+         }
+     }
+ 
+@@ -112,6 +123,7 @@
+             Extension::UseSrtp(ext) => ext.size(),
+             Extension::UseExtendedMasterSecret(ext) => ext.size(),
+             Extension::RenegotiationInfo(ext) => ext.size(),
++            Extension::Opaque { data, .. } => 2 + data.len(),
+         };
+ 
+         len
+@@ -123,6 +135,16 @@
+     ///
+     /// Fails on a write error, or if a field exceeds the length its wire format allows.
+     pub fn marshal<W: Write>(&self, writer: &mut W) -> Result<()> {
++        if let Extension::Opaque {
++            extension_type,
++            data,
++        } = self
++        {
++            writer.write_u16::<BigEndian>(*extension_type)?;
++            writer.write_u16::<BigEndian>(data.len() as u16)?;
++            writer.write_all(data)?;
++            return Ok(writer.flush()?);
++        }
+         writer.write_u16::<BigEndian>(self.extension_value() as u16)?;
+         match self {
+             Extension::ServerName(ext) => ext.marshal(writer),
+@@ -132,6 +154,7 @@
+             Extension::UseSrtp(ext) => ext.marshal(writer),
+             Extension::UseExtendedMasterSecret(ext) => ext.marshal(writer),
+             Extension::RenegotiationInfo(ext) => ext.marshal(writer),
++            Extension::Opaque { .. } => unreachable!("opaque extensions marshal above"),
+         }
+     }
+ 
+@@ -141,7 +164,8 @@
+     ///
+     /// Fails if `reader` is truncated or its contents are not a valid encoding.
+     pub fn unmarshal<R: Read>(reader: &mut R) -> Result<Self> {
+-        let extension_value: ExtensionValue = reader.read_u16::<BigEndian>()?.into();
++        let raw_type = reader.read_u16::<BigEndian>()?;
++        let extension_value: ExtensionValue = raw_type.into();
+         match extension_value {
+             ExtensionValue::ServerName => Ok(Extension::ServerName(
+                 ExtensionServerName::unmarshal(reader)?,
+@@ -164,7 +188,15 @@
+             ExtensionValue::RenegotiationInfo => Ok(Extension::RenegotiationInfo(
+                 ExtensionRenegotiationInfo::unmarshal(reader)?,
+             )),
+-            _ => Err(Error::ErrInvalidExtensionType),
+-        }
+-    }
+-}
++            ExtensionValue::Unsupported => {
++                let len = reader.read_u16::<BigEndian>()? as usize;
++                let mut data = vec![0; len];
++                reader.read_exact(&mut data)?;
++                Ok(Extension::Opaque {
++                    extension_type: raw_type,
++                    data,
++                })
++            }
++        }
++    }
++}

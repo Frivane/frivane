@@ -1,0 +1,19 @@
+{
+  "dispatch_admitted": true,
+  "existing_ci_workflow_sha256": "17ef436d2982051ca926a891c3e07934a415f1ad09df9c8d2ec426a4825cc715",
+  "frozen_recipe_sha256": {
+    "scripts/qa/auto-native/cohort-source-binding-r9.json": "55ae6262e1b472306e243066b3d5c88e42c6da3204f1361e74eed60d90ab2e3b",
+    "scripts/qa/auto-native/compiled-list-controls-r9.py": "70a45f3ac0b8ab08dba681ceba6354e9d8d9067ada02919652d2f5b36eb3350c",
+    "scripts/qa/auto-native/inert-supervisor-exception-fixture.py": "6d79e66bf8f40c70177e00f5b40f5bcfa4be8e321833ab14275b46e8a6db5467",
+    "scripts/qa/auto-native/original-r3-supervisor.py": "d9affac68df4c6f005e6902c54e0a64754f02ab9eae54300102b3f686a3f2e49",
+    "scripts/qa/auto-native/retain-failed-diagnostics.py": "ad64a4bf8eeb6753969aa7f15a6ea369d41119511f6b32b39d57f729b6ec7892",
+    "scripts/qa/auto-native/run-lane.py": "e1eb8244d91999bead591b398574ceee8ceef7c7e259cf7b0735d4f886e23237",
+    "scripts/qa/auto-native/test-real-fd-admission.py": "fcd04b0c374f88812be108bdaa1180d77de30e1ea8b7cf78f95d903005bff494",
+    "scripts/qa/auto-native/test-safe-native-failure-location.py": "f67db9b36ab3b9c7493e3f90f47fed7be383f1ae7bb2e2c71f06e736afec27df",
+    "scripts/security/installer-auto-native-selection.json": "90cff3871dcfeff01d9c53888332a87030e39a7d43fc526777eff20333e00058",
+    "scripts/security/run-installer-auto-native-ci.py": "a56b15deff855eec87dfb89c0a55d8caba84664d06a6a0a97ca96211c1e8491b"
+  },
+  "pure22_excluded": "Already rootportable source-only QA, no repeated native execution.",
+  "reason": "Root adopted independently reviewed exact source and workflow bindings for scoped filesystem QA only; native execution and release acceptance remain open.",
+  "schema": 1
+}

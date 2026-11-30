@@ -1,0 +1,11 @@
+{
+  "package": {
+    "name": "dracut-network",
+    "arch": "x86_64",
+    "epoch": "0",
+    "ver": "057",
+    "rel": "120.git20260728.el9_8",
+    "sha256": "825c0c8bd10fee9d509e1205cead6c0a0140309d69344b6901bb4b27bea097bd",
+    "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-network-057-120.git20260728.el9_8.x86_64.rpm"
+  }
+}

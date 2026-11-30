@@ -1,0 +1,106 @@
+--- a/src/flight/flight3.rs
++++ b/src/flight/flight3.rs
+@@ -1,29 +1,16 @@
+ use super::flight5::*;
+ use super::*;
+-use crate::compression_methods::*;
++use crate::cipher_suite::cipher_suite_for_id;
+ use crate::config::*;
+-use crate::content::*;
+-use crate::extension::extension_server_name::*;
+-use crate::extension::extension_supported_elliptic_curves::*;
+-use crate::extension::extension_supported_point_formats::*;
+-use crate::extension::extension_supported_signature_algorithms::*;
+-use crate::extension::extension_use_extended_master_secret::*;
+ use crate::extension::extension_use_srtp::*;
+ use crate::extension::*;
+-use crate::handshake::handshake_message_client_hello::*;
+ use crate::handshake::handshake_message_server_key_exchange::*;
+ use crate::handshake::*;
++use crate::prf::{prf_pre_master_secret, prf_psk_pre_master_secret};
+ use crate::record_layer::record_layer_header::*;
+-use crate::record_layer::*;
++use crate::{find_matching_cipher_suite, find_matching_srtp_profile};
++use log::*;
+ use shared::error::Error;
+-
+-use crate::cipher_suite::cipher_suite_for_id;
+-use crate::prf::{prf_pre_master_secret, prf_psk_pre_master_secret};
+-use crate::{find_matching_cipher_suite, find_matching_srtp_profile};
+-
+-use crate::extension::renegotiation_info::ExtensionRenegotiationInfo;
+-
+-use log::*;
+ use std::fmt;
+ 
+ #[derive(Debug, PartialEq)]
+@@ -337,65 +324,10 @@
+         _cache: &HandshakeCache,
+         cfg: &HandshakeConfig,
+     ) -> Result<Vec<Packet>, (Option<Alert>, Option<Error>)> {
+-        let mut extensions = vec![
+-            Extension::SupportedSignatureAlgorithms(ExtensionSupportedSignatureAlgorithms {
+-                signature_hash_algorithms: cfg.local_signature_schemes.clone(),
+-            }),
+-            Extension::RenegotiationInfo(ExtensionRenegotiationInfo {
+-                renegotiated_connection: 0,
+-            }),
+-        ];
+-
+-        if cfg.local_psk_callback.is_none() {
+-            extensions.extend_from_slice(&[
+-                Extension::SupportedEllipticCurves(ExtensionSupportedEllipticCurves {
+-                    elliptic_curves: cfg.local_named_curves.clone(),
+-                }),
+-                Extension::SupportedPointFormats(ExtensionSupportedPointFormats {
+-                    point_formats: vec![ELLIPTIC_CURVE_POINT_FORMAT_UNCOMPRESSED],
+-                }),
+-            ]);
+-        }
+-
+-        if !cfg.local_srtp_protection_profiles.is_empty() {
+-            extensions.push(Extension::UseSrtp(ExtensionUseSrtp {
+-                protection_profiles: cfg.local_srtp_protection_profiles.clone(),
+-            }));
+-        }
+-
+-        if cfg.extended_master_secret == ExtendedMasterSecretType::Request
+-            || cfg.extended_master_secret == ExtendedMasterSecretType::Require
+-        {
+-            extensions.push(Extension::UseExtendedMasterSecret(
+-                ExtensionUseExtendedMasterSecret { supported: true },
+-            ));
+-        }
+-
+-        if !cfg.server_name.is_empty() {
+-            extensions.push(Extension::ServerName(ExtensionServerName {
+-                server_name: cfg.server_name.clone(),
+-            }));
+-        }
+-
+-        Ok(vec![Packet {
+-            record: RecordLayer::new(
+-                PROTOCOL_VERSION1_2,
+-                0,
+-                Content::Handshake(Handshake::new(HandshakeMessage::ClientHello(
+-                    HandshakeMessageClientHello {
+-                        version: PROTOCOL_VERSION1_2,
+-                        random: state.local_random.clone(),
+-                        cookie: state.cookie.clone(),
+-
+-                        cipher_suites: cfg.local_cipher_suites.clone(),
+-                        compression_methods: default_compression_methods(),
+-                        extensions,
+-                    },
+-                ))),
+-            ),
+-            should_encrypt: false,
+-            reset_local_sequence_number: false,
+-        }])
++        match super::chrome_client_hello::chrome_client_hello_packet(state, cfg) {
++            Ok(packet) => Ok(vec![packet]),
++            Err(error) => Err((None, Some(error))),
++        }
+     }
+ }
+ 

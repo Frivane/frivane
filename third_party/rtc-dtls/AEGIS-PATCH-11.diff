@@ -1,0 +1,67 @@
+--- a/src/handshake/handshake_message_hello_verify_request/handshake_message_hello_verify_request_test.rs
++++ b/src/handshake/handshake_message_hello_verify_request/handshake_message_hello_verify_request_test.rs
+@@ -1,6 +1,64 @@
+ use super::*;
+ 
+ use std::io::{BufReader, BufWriter};
++
++#[test]
++fn test_hello_verify_request_rejects_trailing_cookie_bytes() {
++    for body in [&[0xfe, 0xff, 0x01, 0xaa, 0xbb][..], &[0xfe, 0xff, 0, 0xbb]] {
++        let mut reader = body;
++        assert!(
++            HandshakeMessageHelloVerifyRequest::unmarshal(&mut reader).is_err(),
++            "accepted bytes beyond the declared cookie: {body:02x?}"
++        );
++    }
++}
++
++#[test]
++fn test_hello_verify_request_respects_handshake_length() -> Result<()> {
++    let mut raw = vec![3, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 4, 0xfe, 0xff, 1, 0xaa];
++    raw.push(0xbb); // Outside the declared handshake body, not part of the cookie.
++    let mut reader = raw.as_slice();
++    let handshake = Handshake::unmarshal(&mut reader)?;
++    let HandshakeMessage::HelloVerifyRequest(hello) = handshake.handshake_message else {
++        panic!("expected HelloVerifyRequest");
++    };
++    assert_eq!(hello.cookie, [0xaa]);
++    assert_eq!(reader, [0xbb]);
++    Ok(())
++}
++
++#[test]
++fn test_hello_verify_request_rejects_truncated_cookie() {
++    for body in [&[0xfe, 0xff, 2, 0xaa][..], &[0xfe, 0xff, 1]] {
++        let mut reader = body;
++        assert!(HandshakeMessageHelloVerifyRequest::unmarshal(&mut reader).is_err());
++    }
++    // A byte after the handshake boundary must not complete a truncated cookie.
++    let raw = [
++        3, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 4, 0xfe, 0xff, 2, 0xaa, 0xbb,
++    ];
++    assert!(Handshake::unmarshal(&mut &raw[..]).is_err());
++    // The declared handshake body itself must also be complete.
++    let raw = [3, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 5, 0xfe, 0xff, 1, 0xaa];
++    assert!(Handshake::unmarshal(&mut &raw[..]).is_err());
++}
++
++#[test]
++fn test_hello_verify_request_exact_cookie_lengths() -> Result<()> {
++    for length in [0, 1, 255] {
++        let hello = HandshakeMessageHelloVerifyRequest {
++            version: PROTOCOL_VERSION1_0,
++            cookie: vec![0xaa; length],
++        };
++        let mut raw = vec![];
++        hello.marshal(&mut raw)?;
++        assert_eq!(
++            HandshakeMessageHelloVerifyRequest::unmarshal(&mut raw.as_slice())?,
++            hello
++        );
++    }
++    Ok(())
++}
+ 
+ #[test]
+ fn test_handshake_message_hello_verify_request() -> Result<()> {

@@ -1,0 +1,79 @@
+[package]
+name = "aegis-winctl"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+sha2 = { workspace = true }
+ring = "0.17"
+toml = { workspace = true }
+tempfile = "3"
+aegis-core = { version = "0.3.50", path = "../../../aegis-core" }
+
+[dev-dependencies]
+rcgen = { workspace = true }
+
+[features]
+default = []
+own-server-lab = ["aegis-provision/own-server-lab"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = ["Win32_System_SystemInformation", "Win32_System_WindowsProgramming", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Services", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Memory"] }
+
+# own-server (src/own_server.rs): the same SSH provisioning core as the macOS
+# «Свой сервер…» window. Kept in separate tables so other winctl work merges.
+[dependencies.aegis-provision]
+path = "../../../aegis-provision"
+version = "0.3.50"
+
+[dependencies.tokio]
+workspace = true
+
+[dependencies.zeroize]
+workspace = true
+
+[target.'cfg(unix)'.dependencies.libc]
+version = "0.2"
+
+# No-echo console prompts (ReadConsoleW, SetConsoleMode).
+[target.'cfg(target_os = "windows")'.dependencies.windows-sys]
+version = "0.61.2"
+features = ["Win32_Foundation", "Win32_System_Console"]
+
+# aegis-tray (src/tray_main.rs): the notification-area app. A second binary
+# of this crate, so its own-server window runs `own_server`, not a copy. Its
+# logic (src/tray) is tested on every platform by `cargo test -p aegis-winctl
+# --bin aegis-tray`. Kept in its own tables so other winctl work merges.
+[[bin]]
+name = "aegis-tray"
+path = "src/tray_main.rs"
+
+# Win32 window, notification icon, menus, file dialog, clipboard, registry
+# autostart and UAC start for aegis-tray.
+[target.'cfg(target_family = "windows")'.dependencies.windows-sys]
+version = "0.61.2"
+features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Com",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Registry",
+  "Win32_System_Services",
+  "Win32_System_Threading",
+  "Win32_UI_Controls",
+  "Win32_UI_Controls_Dialogs",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+]

@@ -1,0 +1,4 @@
+# The independent reviewer has repository write access. GitHub branch protection
+# must require CODEOWNER approval and dismiss stale reviews for this to enforce
+# a review boundary; this file alone is not release approval.
+* @example-org

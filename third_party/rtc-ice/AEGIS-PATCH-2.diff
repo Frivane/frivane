@@ -1,0 +1,14 @@
+--- a/src/agent/agent_config.rs
++++ b/src/agent/agent_config.rs
+@@ -10,7 +10,10 @@
+ pub(crate) const DEFAULT_CHECK_INTERVAL: Duration = Duration::from_millis(200);
+ 
+ /// The interval used to keep candidates alive.
+-pub(crate) const DEFAULT_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(2);
++/// Chrome 157's selected-pair consent interval on the controlled peer was
++/// 2.5 seconds. The controlling peer measured 2.66 seconds; 2.5 is the
++/// libwebrtc stable writable interval.
++pub(crate) const DEFAULT_KEEPALIVE_INTERVAL: Duration = Duration::from_millis(2500);
+ 
+ /// The default time till an Agent transitions disconnected.
+ pub(crate) const DEFAULT_DISCONNECTED_TIMEOUT: Duration = Duration::from_secs(5);

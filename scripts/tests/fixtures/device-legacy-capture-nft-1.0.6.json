@@ -1,0 +1,1120 @@
+{
+ "present": {
+  "nft": {
+   "nftables": [
+    {
+     "metainfo": {
+      "version": "1.0.6",
+      "release_name": "Lester Gooch #5",
+      "json_schema_version": 1
+     }
+    },
+    {
+     "table": {
+      "family": "ip",
+      "name": "nat",
+      "handle": 1
+     }
+    },
+    {
+     "chain": {
+      "family": "ip",
+      "table": "nat",
+      "name": "AEGIS_WIDE_OUTPUT",
+      "handle": 3
+     }
+    },
+    {
+     "chain": {
+      "family": "ip",
+      "table": "nat",
+      "name": "AEGIS_WIDE_PREROUTING",
+      "handle": 11
+     }
+    },
+    {
+     "chain": {
+      "family": "ip",
+      "table": "nat",
+      "name": "OUTPUT",
+      "handle": 16,
+      "type": "nat",
+      "hook": "output",
+      "prio": -100,
+      "policy": "accept"
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 4,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "oifname"
+          }
+         },
+         "right": "lo"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 5,
+      "expr": [
+       {
+        "xt": {
+         "type": "match",
+         "name": "cgroup"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 6,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "tcp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "tcp",
+           "field": "dport"
+          }
+         },
+         "right": 15080
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 7,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "tcp"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "xt": {
+         "type": "target",
+         "name": "REDIRECT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 8,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 15081
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 9,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "ip",
+           "field": "daddr"
+          }
+         },
+         "right": "203.0.113.228"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 5353
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_OUTPUT",
+      "handle": 10,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "xt": {
+         "type": "target",
+         "name": "REDIRECT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_PREROUTING",
+      "handle": 12,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "tcp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "tcp",
+           "field": "dport"
+          }
+         },
+         "right": 15080
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_PREROUTING",
+      "handle": 13,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 15080
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_PREROUTING",
+      "handle": 14,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "tcp"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "xt": {
+         "type": "target",
+         "name": "REDIRECT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "AEGIS_WIDE_PREROUTING",
+      "handle": 15,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 53
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "xt": {
+         "type": "target",
+         "name": "REDIRECT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "OUTPUT",
+      "handle": 17,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "tcp"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "jump": {
+         "target": "AEGIS_WIDE_OUTPUT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "nat",
+      "chain": "OUTPUT",
+      "handle": 18,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "jump": {
+         "target": "AEGIS_WIDE_OUTPUT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "table": {
+      "family": "ip",
+      "name": "filter",
+      "handle": 2
+     }
+    },
+    {
+     "chain": {
+      "family": "ip",
+      "table": "filter",
+      "name": "AEGIS_WIDE_FILTER",
+      "handle": 3
+     }
+    },
+    {
+     "chain": {
+      "family": "ip",
+      "table": "filter",
+      "name": "AEGIS_WIDE_FORWARD",
+      "handle": 8
+     }
+    },
+    {
+     "chain": {
+      "family": "ip",
+      "table": "filter",
+      "name": "FORWARD",
+      "handle": 10,
+      "type": "filter",
+      "hook": "forward",
+      "prio": 0,
+      "policy": "accept"
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_FILTER",
+      "handle": 4,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "oifname"
+          }
+         },
+         "right": "lo"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_FILTER",
+      "handle": 5,
+      "expr": [
+       {
+        "xt": {
+         "type": "match",
+         "name": "cgroup"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_FILTER",
+      "handle": 6,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 15080
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_FILTER",
+      "handle": 7,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 15081
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_FORWARD",
+      "handle": 9,
+      "expr": [
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "drop": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip",
+      "table": "filter",
+      "chain": "FORWARD",
+      "handle": 11,
+      "expr": [
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "jump": {
+         "target": "AEGIS_WIDE_FORWARD"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "table": {
+      "family": "ip6",
+      "name": "filter",
+      "handle": 3
+     }
+    },
+    {
+     "chain": {
+      "family": "ip6",
+      "table": "filter",
+      "name": "AEGIS_WIDE_V6",
+      "handle": 3
+     }
+    },
+    {
+     "chain": {
+      "family": "ip6",
+      "table": "filter",
+      "name": "AEGIS_WIDE_FORWARD",
+      "handle": 11
+     }
+    },
+    {
+     "chain": {
+      "family": "ip6",
+      "table": "filter",
+      "name": "FORWARD",
+      "handle": 13,
+      "type": "filter",
+      "hook": "forward",
+      "prio": 0,
+      "policy": "accept"
+     }
+    },
+    {
+     "chain": {
+      "family": "ip6",
+      "table": "filter",
+      "name": "OUTPUT",
+      "handle": 15,
+      "type": "filter",
+      "hook": "output",
+      "prio": 0,
+      "policy": "accept"
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 4,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "oifname"
+          }
+         },
+         "right": "lo"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 5,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "oifname"
+          }
+         },
+         "right": "aegis-tun0"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 6,
+      "expr": [
+       {
+        "xt": {
+         "type": "match",
+         "name": "cgroup"
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 7,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "tcp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "tcp",
+           "field": "dport"
+          }
+         },
+         "right": 15080
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 8,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "meta": {
+           "key": "l4proto"
+          }
+         },
+         "right": "udp"
+        }
+       },
+       {
+        "xt": {
+         "type": "match",
+         "name": "addrtype"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 15080
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 9,
+      "expr": [
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "ip6",
+           "field": "daddr"
+          }
+         },
+         "right": "ff02::fb"
+        }
+       },
+       {
+        "match": {
+         "op": "==",
+         "left": {
+          "payload": {
+           "protocol": "udp",
+           "field": "dport"
+          }
+         },
+         "right": 5353
+        }
+       },
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "return": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_V6",
+      "handle": 10,
+      "expr": [
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "xt": {
+         "type": "target",
+         "name": "REJECT"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "AEGIS_WIDE_FORWARD",
+      "handle": 12,
+      "expr": [
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "drop": null
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "FORWARD",
+      "handle": 14,
+      "expr": [
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "jump": {
+         "target": "AEGIS_WIDE_FORWARD"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "rule": {
+      "family": "ip6",
+      "table": "filter",
+      "chain": "OUTPUT",
+      "handle": 16,
+      "expr": [
+       {
+        "counter": {
+         "packets": 0,
+         "bytes": 0
+        }
+       },
+       {
+        "jump": {
+         "target": "AEGIS_WIDE_V6"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "ip": "# Generated by iptables-save v1.8.9 (nf_tables) on Tue Nov 17 03:20:57 2026\n*filter\n:INPUT ACCEPT [0:0]\n:FORWARD ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n:AEGIS_WIDE_FILTER - [0:0]\n:AEGIS_WIDE_FORWARD - [0:0]\n-A FORWARD -j AEGIS_WIDE_FORWARD\n-A AEGIS_WIDE_FILTER -o lo -j RETURN\n-A AEGIS_WIDE_FILTER -m cgroup --path \"system.slice/aegis-client.service\" -j RETURN\n-A AEGIS_WIDE_FILTER -p udp -m addrtype --dst-type LOCAL -m udp --dport 15080 -j RETURN\n-A AEGIS_WIDE_FILTER -p udp -m addrtype --dst-type LOCAL -m udp --dport 15081 -j RETURN\n-A AEGIS_WIDE_FORWARD -j DROP\nCOMMIT\n# Completed on Tue Nov 17 03:20:57 2026\n# Generated by iptables-save v1.8.9 (nf_tables) on Tue Nov 17 03:20:57 2026\n*nat\n:PREROUTING ACCEPT [0:0]\n:INPUT ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n:POSTROUTING ACCEPT [0:0]\n:AEGIS_WIDE_OUTPUT - [0:0]\n:AEGIS_WIDE_PREROUTING - [0:0]\n-A OUTPUT -p tcp -j AEGIS_WIDE_OUTPUT\n-A OUTPUT -p udp -j AEGIS_WIDE_OUTPUT\n-A AEGIS_WIDE_OUTPUT -o lo -j RETURN\n-A AEGIS_WIDE_OUTPUT -m cgroup --path \"system.slice/aegis-client.service\" -j RETURN\n-A AEGIS_WIDE_OUTPUT -p tcp -m addrtype --dst-type LOCAL -m tcp --dport 15080 -j RETURN\n-A AEGIS_WIDE_OUTPUT -p tcp -j REDIRECT --to-ports 15080\n-A AEGIS_WIDE_OUTPUT -p udp -m addrtype --dst-type LOCAL -m udp --dport 15081 -j RETURN\n-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN\n-A AEGIS_WIDE_OUTPUT -p udp -j REDIRECT --to-ports 15081\n-A AEGIS_WIDE_PREROUTING -p tcp -m addrtype --dst-type LOCAL -m tcp --dport 15080 -j RETURN\n-A AEGIS_WIDE_PREROUTING -p udp -m addrtype --dst-type LOCAL -m udp --dport 15080 -j RETURN\n-A AEGIS_WIDE_PREROUTING -p tcp -j REDIRECT --to-ports 15080\n-A AEGIS_WIDE_PREROUTING -p udp -m udp --dport 53 -j REDIRECT --to-ports 15080\nCOMMIT\n# Completed on Tue Nov 17 03:20:57 2026\n",
+  "ip6": "# Generated by ip6tables-save v1.8.9 (nf_tables) on Tue Nov 17 03:20:57 2026\n*filter\n:INPUT ACCEPT [0:0]\n:FORWARD ACCEPT [0:0]\n:OUTPUT ACCEPT [0:0]\n:AEGIS_WIDE_FORWARD - [0:0]\n:AEGIS_WIDE_V6 - [0:0]\n-A FORWARD -j AEGIS_WIDE_FORWARD\n-A OUTPUT -j AEGIS_WIDE_V6\n-A AEGIS_WIDE_FORWARD -j DROP\n-A AEGIS_WIDE_V6 -o lo -j RETURN\n-A AEGIS_WIDE_V6 -o aegis-tun0 -j RETURN\n-A AEGIS_WIDE_V6 -m cgroup --path \"system.slice/aegis-client.service\" -j RETURN\n-A AEGIS_WIDE_V6 -p tcp -m addrtype --dst-type LOCAL -m tcp --dport 15080 -j RETURN\n-A AEGIS_WIDE_V6 -p udp -m addrtype --dst-type LOCAL -m udp --dport 15080 -j RETURN\n-A AEGIS_WIDE_V6 -d ff02::fb/128 -p udp -m udp --dport 5353 -j RETURN\n-A AEGIS_WIDE_V6 -j REJECT --reject-with icmp6-port-unreachable\nCOMMIT\n# Completed on Tue Nov 17 03:20:57 2026\n"
+ },
+ "source": "present: real iptables-nft in a private network namespace after replaying the capture helper argv for the device full-wide unit (scripts/qa/record-device-capture-fixture.sh); PRETTY_NAME=\"Debian GNU/Linux 12 (bookworm)\" VERSION_ID=\"12\" Linux 6.8.0-117-generic aarch64 iptables 1.8.9-2 arm64 libnftables1 1.0.6-2+deb12u2 arm64 libnftnl11 1.2.4-2 arm64 nftables 1.0.6-2+deb12u2 arm64 iptables v1.8.9 (nf_tables) nftables v1.0.6 (Lester Gooch #5) /usr/sbin/xtables-nft-multi netns=current tree=/cur. Counters as observed."
+}

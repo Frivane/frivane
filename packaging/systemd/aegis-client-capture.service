@@ -1,0 +1,62 @@
+# F20 (experimental; installed only by install.sh client --profile
+# full-wide-tun --client-privsep). The narrow privileged owner of the
+# full-wide TUN capture: it creates aegis-tun0, owns its anchor address and the
+# IPv6 capture/exclusion routes, and hands exactly one already-open TUN
+# descriptor to aegis-client.service running as the dedicated worker account.
+# It never parses relay or media payloads; its only other answer is a bounded
+# conntrack original-destination lookup for one REDIRECTed IPv4 UDP flow.
+# The worker drop-in Requires= this unit; it has no [Install] section.
+[Unit]
+Description=AEGIS full-wide TUN capture owner (privileged helper)
+Before=aegis-client.service
+After=network-online.target
+Wants=network-online.target
+# Stop (removing the capture) once no active or auto-restarting worker needs
+# it. A failing worker keeps the capture closed while systemd restarts it.
+StopWhenUnneeded=yes
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=root
+# The runtime directory, socket and generation file are root:<worker group>
+# (0710/0660/0640) without CAP_CHOWN.
+Group=__AEGIS_CAPTURE_WORKER_GROUP__
+ExecStart=__AEGIS_CLIENT_BIN__ capture-helper serve --worker-user __AEGIS_CAPTURE_WORKER_USER__ --ifname aegis-tun0
+# SIGKILL-safe removal, identical to the legacy root TUN drop-in.
+ExecStopPost=/bin/sh -c 'ip -6 route del ::/1 dev aegis-tun0 2>/dev/null; ip -6 route del 8000::/1 dev aegis-tun0 2>/dev/null; ip link del aegis-tun0 2>/dev/null; true'
+Restart=on-failure
+RestartSec=1
+TimeoutStopSec=15
+RuntimeDirectory=aegis-client-capture
+RuntimeDirectoryMode=0710
+# F43: the owner records each WAN exclude pin here before adding it. Unlike
+# the runtime directory it survives a SIGKILL and restart, so the next owner
+# start (or a purge) deletes the pins of an owner that died.
+StateDirectory=aegis-client-capture
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@resources
+SystemCallErrorNumber=EPERM

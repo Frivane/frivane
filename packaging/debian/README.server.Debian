@@ -1,0 +1,35 @@
+AEGIS server Debian packaging notes
+==================================
+
+This package installs the relay-server role only.
+
+It intentionally does not auto-enable `aegis-server.service`.
+Prepare `/etc/default/aegis-server` and `/etc/aegis/server/...`, then enable the
+unit explicitly with:
+
+  systemctl enable --now aegis-server.service
+
+Syscall allowlist and rollback (security audit finding 20)
+----------------------------------------------------------
+
+`aegis-server.service` applies `SystemCallFilter=@system-service`, removes
+privileged and resource-control calls (keeping `@chown` for owner-preserving
+state replacement) and returns `EPERM` for a refused call. A package upgrade
+never restarts a running relay; the filter applies from its next restart.
+
+If a host-specific operation is refused, roll back without changing the
+package by resetting the filter in a separate drop-in, then restart:
+
+  install -d /etc/systemd/system/aegis-server.service.d
+  printf '[Service]\nSystemCallFilter=\n' \
+    > /etc/systemd/system/aegis-server.service.d/90-syscall-filter-rollback.conf
+  systemctl daemon-reload
+  systemctl restart aegis-server.service
+
+The rendered drop-in contains exactly:
+
+  [Service]
+  SystemCallFilter=
+
+Remove that file and reload to return to the shipped allowlist. Record the
+refused operation (journal `SECCOMP`/`EPERM` evidence) with the incident log.

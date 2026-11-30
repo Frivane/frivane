@@ -1,0 +1,29 @@
+[Unit]
+Description=AEGIS B-14 explicit LAN gateway apply transaction
+After=network-online.target
+OnFailure=aegis-auto-gateway-recover.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py apply --config /etc/aegis/gateway.json
+UMask=0077
+NoNewPrivileges=yes
+PrivateNetwork=no
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+# PID1 creates both exact root-owned 0755 drop-in directories before the
+# sandboxed command starts, so ReadWritePaths= never names a missing path
+# (the split DEB does not ship them; install.sh also creates them).
+ConfigurationDirectory=systemd/system/aegis-client.service.d systemd/system/aegis-auto-gateway-identity.service.d
+ConfigurationDirectoryMode=0755
+ReadWritePaths=/etc/systemd/system/aegis-auto-gateway-identity.service.d
+ReadWritePaths=/etc/systemd/system/aegis-client.service.d
+ProtectKernelTunables=no
+# CAP_CHOWN only: hand the root-written private view to the data account
+# (leaves first, directories bottom-up); no CAP_FOWNER or CAP_DAC_OVERRIDE.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_CHOWN
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_CHOWN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

@@ -1,0 +1,97 @@
+{
+  "snapshot": "20261118T000000Z",
+  "inrelease_sha256": "0584fba32e13e0ab8285fb16c27adea1ec03a73669c18702821094fd6ca86675",
+  "index_sha256": "7778d3e3f303b7ddb8ce0fe7c8d57473a076c6bf2e8f241f75421d2396352498",
+  "packages": [
+    {
+      "name": "busybox",
+      "version": "1:1.37.0-6+b9",
+      "architecture": "amd64",
+      "sha256": "b88c3b899e16bf64347d63235128df9efbcf1f964e4841bc9b37d7856bed35bf"
+    },
+    {
+      "name": "cloud-init",
+      "version": "25.1.4-1+deb13u1",
+      "architecture": "all",
+      "sha256": "1b120a44110e7234c9cf9ccde78fb5d5ea1292c94ef0ca70d09a580f72980df3"
+    },
+    {
+      "name": "coreutils",
+      "version": "9.7-3",
+      "architecture": "amd64",
+      "sha256": "1299ab6f9389a288eb2f5f3dd222c26cc777b9a2d5ecb6ee4cbd340cebcdada2"
+    },
+    {
+      "name": "cpio",
+      "version": "2.15+dfsg-2",
+      "architecture": "amd64",
+      "sha256": "d8faece250bcf72e91ac15a5fef198be173af18c9f48bae257e7ee937fbc6cdc"
+    },
+    {
+      "name": "dash",
+      "version": "0.5.12-12",
+      "architecture": "amd64",
+      "sha256": "a8902cb6d8650134764a25fb80aec8589d858ef71ece1680a62e84816c37bb04"
+    },
+    {
+      "name": "libc6",
+      "version": "2.41-12+deb13u4",
+      "architecture": "amd64",
+      "sha256": "967aa62605721081c3eb2a17650611a792aa802d76a6511d1840242623d204c9"
+    },
+    {
+      "name": "gzip",
+      "version": "1.13-1+deb13u1",
+      "architecture": "amd64",
+      "sha256": "74cf12212beee4ab8d473bdc0107abf9e8cef737492198e2f4944a19f142b0ac"
+    },
+    {
+      "name": "initramfs-tools",
+      "version": "0.148.4",
+      "architecture": "all",
+      "sha256": "4c65a6c385a3815aa65706066ae3a35395bf4ae7e13c9d4df4c655bd1d1ef956"
+    },
+    {
+      "name": "initramfs-tools-bin",
+      "version": "0.148.4",
+      "architecture": "amd64",
+      "sha256": "e4cbca64522133f8a9e23810029b217f496a40dc6d98a6082fc2eece8a95d69b"
+    },
+    {
+      "name": "initramfs-tools-core",
+      "version": "0.148.4",
+      "architecture": "all",
+      "sha256": "03cb11b8acd188e3b441526698536694f515ea6f2f5a20aef5ae70e5eb485a7a"
+    },
+    {
+      "name": "klibc-utils",
+      "version": "2.0.14-1",
+      "architecture": "amd64",
+      "sha256": "6d4d6b154f3147771709e47ac2fca84c38d9bd57407cf0bc1f806f9fc082b9fc"
+    },
+    {
+      "name": "libklibc",
+      "version": "2.0.14-1",
+      "architecture": "amd64",
+      "sha256": "8c71660ca790ef06f46a4e64febc6ad515499a7364aa9aa98c88b5655f9c5bda"
+    },
+    {
+      "name": "kmod",
+      "version": "34.2-2",
+      "architecture": "amd64",
+      "sha256": "d56f9311beb17cd15447d11d91fd4de94d23a47d4619e8806b1b807b40c72e53"
+    },
+    {
+      "name": "systemd",
+      "version": "257.13-1~deb13u1",
+      "architecture": "amd64",
+      "sha256": "ee81302a1d5b7434762b6e784a572854d4b6cf6235e33e2d104ad4e1cae71ab4"
+    },
+    {
+      "name": "udev",
+      "version": "257.13-1~deb13u1",
+      "architecture": "amd64",
+      "sha256": "a9d751b4d73a489120ef68a21caedf0b58fba80598fb22a17f85060f308bfe7e"
+    }
+  ]
+}

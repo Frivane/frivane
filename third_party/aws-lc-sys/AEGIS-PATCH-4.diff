@@ -1,0 +1,31 @@
+--- a/builder/main.rs
++++ b/builder/main.rs
+@@ -1,3 +1,5 @@
++// Modified by AEGIS: require the vendored library and reject system substitution.
++// See ../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
+ // Copyright (c) 2022, Google Inc.
+ // SPDX-License-Identifier: ISC
+ // Modifications copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+@@ -881,8 +883,20 @@
+         SYS_SANITIZER = optional_env_crate_target("SANITIZER").map(|v| v.to_lowercase());
+         SYS_LINK_WHOLE_ARCHIVE = env_crate_var_to_bool("LINK_WHOLE_ARCHIVE").unwrap_or(false);
+         SYS_STATIC = env_crate_var_to_bool("STATIC");
+-        SYS_SYSTEM_DIR = optional_env_crate_target("SYSTEM_DIR").map(PathBuf::from);
+-        SYS_USE_SYSTEM = env_crate_var_to_bool("USE_SYSTEM");
++        // AEGIS: this fork carries the Chrome 157 ClientHello patch in its own
++        // aws-lc/ssl sources (AEGIS-PATCH.md). A system AWS-LC lacks it, so
++        // both system-library requests are refused and auto-detection is off:
++        // the build always compiles the vendored, patched source.
++        let system_dir = optional_env_crate_target("SYSTEM_DIR");
++        let use_system = env_crate_var_to_bool("USE_SYSTEM");
++        assert!(
++            system_dir.is_none() && use_system != Some(true),
++            "AEGIS vendored aws-lc-sys builds only its patched source: unset {} and {}=1",
++            crate_env_var_name("SYSTEM_DIR"),
++            crate_env_var_name("USE_SYSTEM"),
++        );
++        SYS_SYSTEM_DIR = None;
++        SYS_USE_SYSTEM = Some(false);
+         SYS_SYSTEM_BINDINGS = optional_env_crate_target("SYSTEM_BINDINGS").map(PathBuf::from);
+         SYS_SYSTEM_SKIP_VERSION_CHECK =
+             env_crate_var_to_bool("SYSTEM_SKIP_VERSION_CHECK").unwrap_or(false);

@@ -1,0 +1,7 @@
+table inet aegis_b14_gateway {
+	set live_ifindex { # handle 1
+		type iface_index
+		timeout 500ms
+		elements = { "eth0" expires 417ms }
+	}
+}

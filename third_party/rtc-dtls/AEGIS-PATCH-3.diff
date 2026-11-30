@@ -1,0 +1,30 @@
+--- a/src/conn/mod.rs
++++ b/src/conn/mod.rs
+@@ -412,7 +412,10 @@
+         Ok(raw_packets)
+     }
+ 
+-    fn fragment_handshake(maximum_transmission_unit: usize, h: &Handshake) -> Result<Vec<Vec<u8>>> {
++    pub(crate) fn fragment_handshake(
++        maximum_transmission_unit: usize,
++        h: &Handshake,
++    ) -> Result<Vec<Vec<u8>>> {
+         let mut content = vec![];
+         {
+             let mut writer = BufWriter::<&mut Vec<u8>>::new(content.as_mut());
+@@ -421,7 +424,14 @@
+ 
+         let mut fragmented_handshakes = vec![];
+ 
+-        let mut content_fragments = split_bytes(&content, maximum_transmission_unit);
++        // Chrome fits the DTLS record in 1200 bytes: 13-byte record header plus
++        // 12-byte handshake header, so the first fragment of a large ClientHello
++        // is 1175 bytes.
++        let split_at = maximum_transmission_unit
++            .saturating_sub(crate::record_layer::record_layer_header::RECORD_LAYER_HEADER_SIZE)
++            .saturating_sub(crate::handshake::handshake_header::HANDSHAKE_HEADER_LENGTH)
++            .max(1);
++        let mut content_fragments = split_bytes(&content, split_at);
+         if content_fragments.is_empty() {
+             content_fragments = vec![vec![]];
+         }

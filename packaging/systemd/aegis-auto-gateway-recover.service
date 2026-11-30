@@ -1,0 +1,26 @@
+[Unit]
+Description=AEGIS B-14 source-bound closed apply recovery
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py recover
+UMask=0077
+NoNewPrivileges=yes
+PrivateNetwork=no
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+# PID1 creates both exact root-owned 0755 drop-in directories before the
+# sandboxed command starts, so ReadWritePaths= never names a missing path
+# (the split DEB does not ship them; install.sh also creates them).
+ConfigurationDirectory=systemd/system/aegis-client.service.d systemd/system/aegis-auto-gateway-identity.service.d
+ConfigurationDirectoryMode=0755
+ReadWritePaths=/etc/systemd/system/aegis-auto-gateway-identity.service.d
+ReadWritePaths=/etc/systemd/system/aegis-client.service.d
+ProtectKernelTunables=no
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

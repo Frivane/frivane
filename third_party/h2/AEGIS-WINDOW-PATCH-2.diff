@@ -1,0 +1,86 @@
+--- a/src/proto/streams/streams.rs
++++ b/src/proto/streams/streams.rs
+@@ -78,6 +78,10 @@
+ 
+     /// The number of stream refs to this shared state.
+     refs: usize,
++
++    /// Client HEADERS PRIORITY: dependency, wire weight octet, exclusive.
++    /// `None` writes no PRIORITY flag.
++    headers_priority: Option<(u32, u8, bool)>,
+ }
+ 
+ #[derive(Debug)]
+@@ -317,8 +321,13 @@
+         }
+ 
+         // Convert the message
+-        let headers =
+-            client::Peer::convert_send_message(stream_id, request, protocol, end_of_stream)?;
++        let headers = client::Peer::convert_send_message(
++            stream_id,
++            request,
++            protocol,
++            end_of_stream,
++            me.headers_priority,
++        )?;
+ 
+         let mut stream = me.store.insert(stream.id, stream);
+ 
+@@ -374,6 +383,11 @@
+         let me = self.inner.lock().unwrap();
+         me.counts.max_recv_streams()
+     }
++
++    /// Remember the HEADERS PRIORITY this connection writes on client requests.
++    pub fn set_headers_priority(&self, priority: Option<(u32, u8, bool)>) {
++        self.inner.lock().unwrap().headers_priority = priority;
++    }
+ }
+ 
+ impl<B> DynStreams<'_, B> {
+@@ -459,6 +473,7 @@
+             },
+             store: Store::new(),
+             refs: 1,
++            headers_priority: None,
+         }))
+     }
+ 
+@@ -1555,6 +1570,36 @@
+             .release_capacity(capacity, &mut stream, &mut me.actions.task)
+     }
+ 
++    /// AEGIS PATCH (receive window): see `FlowControl::grow_window`.
++    pub(crate) fn grow_recv_window(&mut self, capacity: WindowSize) -> Result<(), Reason> {
++        let mut me = self.inner.lock().unwrap();
++        let me = &mut *me;
++
++        let mut stream = me.store.resolve(self.key);
++
++        me.actions
++            .recv
++            .grow_window(capacity, &mut stream, &mut me.actions.task)
++    }
++
++    /// AEGIS PATCH (receive window): see `FlowControl::shrink_window`.
++    pub(crate) fn shrink_recv_window(&mut self, capacity: WindowSize) -> Result<(), Reason> {
++        let mut me = self.inner.lock().unwrap();
++        let me = &mut *me;
++
++        let mut stream = me.store.resolve(self.key);
++
++        me.actions.recv.shrink_window(capacity, &mut stream)
++    }
++
++    /// AEGIS PATCH (receive window): see `FlowControl::peer_window_size`.
++    pub(crate) fn peer_recv_window(&self) -> WindowSize {
++        let me = self.inner.lock().unwrap();
++        let me = &*me;
++
++        me.store[self.key].recv_flow.window_size()
++    }
++
+     /// Clear the receive queue and set the status to no longer receive data frames.
+     pub(crate) fn clear_recv_buffer(&mut self) {
+         let mut me = self.inner.lock().unwrap();

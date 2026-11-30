@@ -1,0 +1,28 @@
+[Unit]
+Description=AEGIS B-14 separate scheduled identity renewal owner
+PartOf=aegis-auto-gateway-authority.service
+Requires=aegisgateway.slice
+After=network-online.target aegisgateway.slice
+ConditionPathExists=/var/lib/aegis-install/client/gateway-b14.json
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+Slice=aegisgateway.slice
+ExecStart=/usr/local/bin/aegis-client device gateway-renew
+TimeoutStartSec=125s
+StandardOutput=null
+UMask=0077
+RuntimeDirectory=aegis-gateway-renewal
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK

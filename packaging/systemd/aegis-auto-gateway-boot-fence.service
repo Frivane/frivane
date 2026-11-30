@@ -1,0 +1,33 @@
+[Unit]
+Description=AEGIS B-14 early boot closed LAN forwarding fence
+DefaultDependencies=no
+Requires=aegisgateway.slice
+RequiresMountsFor=/usr/local/lib/aegis/helpers/lib /etc/aegis /var/lib/aegis-install/client
+After=local-fs.target aegisgateway.slice
+Before=sysinit.target network-pre.target network.target
+# Early firewall loaders may flush the ruleset; load after them.
+After=nftables.service ufw.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+# Static failsafe before any controller code runs (forward drop and LAN DNS
+# drop, never ssh): if the fence cannot run or refuses, forwarding stays
+# closed. The controller removes it only after its owned deny is in place.
+ExecStartPre=-/usr/sbin/nft delete table inet aegis_b14_failsafe
+ExecStartPre=/usr/sbin/nft "table inet aegis_b14_failsafe { chain forward { type filter hook forward priority -400; policy drop; }; chain input { type filter hook input priority -400; policy accept; iifname != \"lo\" meta l4proto { tcp, udp } th dport 53 drop; }; }"
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py boot-fence
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+# Wanted, not required: a fence failure must not fail sysinit.target (and
+# with it ssh). The ExecStartPre= failsafe keeps forwarding and LAN DNS closed.
+WantedBy=sysinit.target

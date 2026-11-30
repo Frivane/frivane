@@ -1,0 +1,33 @@
+[Unit]
+Description=AEGIS B-14 scoped transparent socket broker
+Requires=aegis-auto-gateway-authority.service aegisgateway.slice
+BindsTo=aegis-auto-gateway-authority.service aegisgateway.slice
+After=aegis-auto-gateway-authority.service aegisgateway.slice
+Before=aegis-client.service
+ConditionPathExists=/var/lib/aegis-install/client/gateway-b14.json
+
+[Service]
+Type=simple
+User=root
+# Group-owned helper socket (root:aegis-gateway 0660) without CAP_CHOWN.
+Group=aegis-gateway
+Slice=aegisgateway.slice
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_socket_broker.py
+Restart=always
+RestartSec=1s
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ReadWritePaths=/run/aegis-auto-gateway
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+# CAP_NET_BIND_SERVICE only here: a transparent UDP reply socket binds the
+# original destination, which is port 53 for LAN DNS.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_NET_BIND_SERVICE
+RestrictAddressFamilies=AF_UNIX AF_INET AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

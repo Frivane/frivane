@@ -1,0 +1,26 @@
+[Unit]
+Description=AEGIS B-14 closed policy recovery after early boot deny
+Wants=network-online.target
+After=aegis-auto-gateway-boot-fence.service local-fs.target network-online.target
+Before=aegis-auto-gateway-authority.service aegis-auto-gateway-sockets.service aegis-client.service
+RequiresMountsFor=/usr/local/lib/aegis/helpers/lib /etc/aegis /var/lib/aegis-install/client
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py boot-recover
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+ProtectKernelTunables=yes
+# CAP_CHOWN only: republish this boot's CLOSED private view to the data
+# account (same write-then-chown order as apply).
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_CHOWN
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH CAP_CHOWN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,27 @@
+table inet aegis_b14_emergency { # handle 3
+	chain ingress { # handle 1
+		type filter hook prerouting priority -320; policy accept;
+		iifname "lan0" meta nfproto ipv6 drop # handle 7
+		iifname "lan0" ip saddr 127.0.0.0/8 drop # handle 8
+		iifname "lan0" ip daddr 127.0.0.0/8 drop # handle 9
+		iifname "lan0" udp dport 53 drop # handle 10
+		iifname "lan0" tcp dport 53 drop # handle 11
+		iifname "lan0" fib daddr type local return # handle 12
+		iifname "lan0" drop # handle 13
+	}
+
+	chain forward { # handle 2
+		type filter hook forward priority -320; policy accept;
+		iifname "lan0" drop # handle 14
+	}
+
+	chain reply { # handle 3
+		type filter hook output priority mangle; policy accept;
+		ct mark 0x00000b14 drop # handle 6
+	}
+
+	chain egress { # handle 4
+		type filter hook output priority 900; policy accept;
+		socket cgroupv2 level 1 "system.slice" drop # handle 5
+	}
+}

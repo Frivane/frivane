@@ -1,0 +1,20 @@
+--- a/src/handshake/mod.rs
++++ b/src/handshake/mod.rs
+@@ -279,9 +279,14 @@
+             HandshakeType::ServerHello => {
+                 HandshakeMessage::ServerHello(HandshakeMessageServerHello::unmarshal(reader)?)
+             }
+-            HandshakeType::HelloVerifyRequest => HandshakeMessage::HelloVerifyRequest(
+-                HandshakeMessageHelloVerifyRequest::unmarshal(reader)?,
+-            ),
++            HandshakeType::HelloVerifyRequest => {
++                let mut body = reader.take(handshake_header.length as u64);
++                let hello = HandshakeMessageHelloVerifyRequest::unmarshal(&mut body)?;
++                if body.limit() != 0 {
++                    return Err(Error::ErrBufferTooSmall);
++                }
++                HandshakeMessage::HelloVerifyRequest(hello)
++            }
+             HandshakeType::Certificate => {
+                 HandshakeMessage::Certificate(HandshakeMessageCertificate::unmarshal(reader)?)
+             }

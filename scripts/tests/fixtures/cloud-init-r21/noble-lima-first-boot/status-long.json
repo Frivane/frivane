@@ -1,0 +1,43 @@
+{
+  "boot_status_code": "enabled-by-generator",
+  "datasource": "nocloud",
+  "detail": "DataSourceNoCloud [seed=/dev/vdb]",
+  "errors": [],
+  "extended_status": "degraded done",
+  "init": {
+    "errors": [],
+    "finished": 9.32,
+    "recoverable_errors": {
+      "DEPRECATED": [
+        "Deprecated cloud-config provided: users.0.ssh-authorized-keys:  Deprecated in version 18.3. Use **ssh_authorized_keys** instead., users.0.uid:  Changed in version 22.3. The use of ``string`` type is deprecated. Use an ``integer`` instead."
+      ]
+    },
+    "start": 7.41
+  },
+  "init-local": {
+    "errors": [],
+    "finished": 5.26,
+    "recoverable_errors": {},
+    "start": 4.31
+  },
+  "last_update": "Thu, 01 Jan 1970 00:00:11 +0000",
+  "modules-config": {
+    "errors": [],
+    "finished": 10.21,
+    "recoverable_errors": {},
+    "start": 9.94
+  },
+  "modules-final": {
+    "errors": [],
+    "finished": 11.79,
+    "recoverable_errors": {},
+    "start": 11.48
+  },
+  "recoverable_errors": {
+    "DEPRECATED": [
+      "Deprecated cloud-config provided: users.0.ssh-authorized-keys:  Deprecated in version 18.3. Use **ssh_authorized_keys** instead., users.0.uid:  Changed in version 22.3. The use of ``string`` type is deprecated. Use an ``integer`` instead."
+    ]
+  },
+  "stage": null,
+  "status": "done"
+}

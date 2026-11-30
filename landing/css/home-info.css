@@ -1,0 +1,54 @@
+/* Information panel: slides in on the side away from the block on wide screens,
+   rises from the bottom on phones. It is a non-modal dialog; Esc or the close button closes it. */
+.info {
+  position: fixed; z-index: 40; top: 16px; right: 16px; bottom: 16px; width: min(420px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; overflow-y: auto;
+  color: var(--ink); border-radius: 14px;
+  background: linear-gradient(180deg, rgba(10, 28, 52, 0.96), rgba(5, 14, 30, 0.97));
+  border: 1.5px solid rgba(90, 220, 255, 0.75);
+  box-shadow: 0 0 22px rgba(40, 170, 255, 0.35), 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.info[hidden] { display: none; }
+.info.info-left { right: auto; left: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .info { animation: info-in-right 0.32s cubic-bezier(.2, .8, .2, 1); }
+  .info.info-left { animation-name: info-in-left; }
+}
+@keyframes info-in-right { from { transform: translateX(40px); opacity: 0; } }
+@keyframes info-in-left { from { transform: translateX(-40px); opacity: 0; } }
+.info-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.info-group { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan-2); }
+.info-close { appearance: none; border: 1px solid rgba(90, 220, 255, 0.45); background: rgba(10, 30, 60, 0.8); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; flex: none; }
+.info-close svg { width: 18px; height: 18px; }
+.info-close:hover { background: rgba(56, 225, 255, 0.2); }
+.info-close:focus-visible, .info-more:focus-visible, .info-related button:focus-visible, .info-dl a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.info-title { font-size: 24px; font-weight: 700; line-height: 1.2; white-space: pre-line; text-shadow: 0 0 12px rgba(120, 200, 255, 0.35); }
+.info-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.info-body { font-size: 16px; line-height: 1.55; color: var(--ink-2); }
+.info-label { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.info-related ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.info-related button {
+  appearance: none; cursor: pointer; font: 600 13px/1.2 var(--font); color: var(--ink);
+  border: 1px solid rgba(90, 220, 255, 0.45); background: rgba(10, 30, 60, 0.7); border-radius: 999px; padding: 6px 10px; white-space: normal; text-align: left;
+}
+.info-related button:hover { background: rgba(56, 225, 255, 0.18); }
+.info-more { align-self: flex-start; margin-top: auto; color: #04121f; background: linear-gradient(90deg, var(--cyan), #6fb4ff); font-weight: 700; text-decoration: none; padding: 9px 16px; border-radius: 999px; box-shadow: 0 0 12px rgba(56, 225, 255, 0.45); }
+.info-more::after { content: " →"; }
+
+/* Download block of a platform */
+.info-dl { display: grid; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid rgba(90, 220, 255, 0.35); background: rgba(6, 20, 40, 0.7); }
+.info-dl[hidden] { display: none; }
+.dl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 18px; border-radius: 10px; font: 700 16px/1 var(--font); text-decoration: none; color: #04121f; background: linear-gradient(90deg, var(--green-2), var(--cyan)); box-shadow: 0 0 14px rgba(70, 255, 160, 0.4); }
+.dl-btn svg { width: 20px; height: 20px; }
+.dl-btn[aria-disabled="true"] { color: var(--ink-2); background: rgba(40, 60, 90, 0.55); box-shadow: none; cursor: default; border: 1px dashed rgba(150, 190, 230, 0.45); }
+.dl-meta { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+
+/* The element whose panel is open */
+.hit.is-open { outline: 2px solid rgba(255, 226, 122, 0.85); outline-offset: 2px; border-radius: 8px; }
+
+@media (max-width: 640px) {
+  .info, .info.info-left { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 72vh; }
+  /* Without prefers-reduced-motion: no-preference the animation has no duration. */
+  .info, .info.info-left { animation-name: info-in-up; }
+}
+@keyframes info-in-up { from { transform: translateY(40px); opacity: 0; } }

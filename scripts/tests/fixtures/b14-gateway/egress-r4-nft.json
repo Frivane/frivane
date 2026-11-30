@@ -1,0 +1,254 @@
+{
+  "nftables": [
+    {
+      "metainfo": {
+        "json_schema_version": 1,
+        "release_name": "Old Doc Yak #3",
+        "version": "1.0.9"
+      }
+    },
+    {
+      "table": {
+        "family": "inet",
+        "handle": 2,
+        "name": "aegis_b14_gateway"
+      }
+    },
+    {
+      "set": {
+        "family": "inet",
+        "flags": [
+          "timeout"
+        ],
+        "handle": 1,
+        "name": "live_ifindex",
+        "table": "aegis_b14_gateway",
+        "timeout": 0,
+        "type": "iface_index"
+      }
+    },
+    {
+      "chain": {
+        "family": "inet",
+        "handle": 2,
+        "hook": "output",
+        "name": "egress",
+        "policy": "accept",
+        "prio": 1000,
+        "table": "aegis_b14_gateway",
+        "type": "filter"
+      }
+    },
+    {
+      "rule": {
+        "chain": "egress",
+        "expr": [
+          {
+            "match": {
+              "left": {
+                "socket": {
+                  "key": "cgroupv2"
+                }
+              },
+              "op": "==",
+              "right": "aegisgateway.slice"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "payload": {
+                  "field": "daddr",
+                  "protocol": "ip"
+                }
+              },
+              "op": "==",
+              "right": "198.51.100.10"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "payload": {
+                  "field": "dport",
+                  "protocol": "tcp"
+                }
+              },
+              "op": "==",
+              "right": 443
+            }
+          },
+          {
+            "return": null
+          }
+        ],
+        "family": "inet",
+        "handle": 3,
+        "table": "aegis_b14_gateway"
+      }
+    },
+    {
+      "rule": {
+        "chain": "egress",
+        "expr": [
+          {
+            "match": {
+              "left": {
+                "socket": {
+                  "key": "cgroupv2"
+                }
+              },
+              "op": "==",
+              "right": "aegisgateway.slice"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "payload": {
+                  "field": "daddr",
+                  "protocol": "ip"
+                }
+              },
+              "op": "==",
+              "right": "203.0.113.11"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "payload": {
+                  "field": "dport",
+                  "protocol": "tcp"
+                }
+              },
+              "op": "==",
+              "right": 9447
+            }
+          },
+          {
+            "return": null
+          }
+        ],
+        "family": "inet",
+        "handle": 4,
+        "table": "aegis_b14_gateway"
+      }
+    },
+    {
+      "rule": {
+        "chain": "egress",
+        "expr": [
+          {
+            "match": {
+              "left": {
+                "socket": {
+                  "key": "cgroupv2"
+                }
+              },
+              "op": "==",
+              "right": "aegisgateway.slice"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "meta": {
+                  "key": "oifname"
+                }
+              },
+              "op": "==",
+              "right": "b14host"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "meta": {
+                  "key": "oif"
+                }
+              },
+              "op": "==",
+              "right": "@live_ifindex"
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "payload": {
+                  "field": "daddr",
+                  "protocol": "ip"
+                }
+              },
+              "op": "==",
+              "right": {
+                "prefix": {
+                  "addr": "10.253.14.0",
+                  "len": 30
+                }
+              }
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "ct": {
+                  "dir": "original",
+                  "key": "ip saddr"
+                }
+              },
+              "op": "==",
+              "right": {
+                "prefix": {
+                  "addr": "10.253.14.0",
+                  "len": 30
+                }
+              }
+            }
+          },
+          {
+            "match": {
+              "left": {
+                "ct": {
+                  "key": "mark"
+                }
+              },
+              "op": "==",
+              "right": 2836
+            }
+          },
+          {
+            "return": null
+          }
+        ],
+        "family": "inet",
+        "handle": 5,
+        "table": "aegis_b14_gateway"
+      }
+    },
+    {
+      "rule": {
+        "chain": "egress",
+        "expr": [
+          {
+            "match": {
+              "left": {
+                "socket": {
+                  "key": "cgroupv2"
+                }
+              },
+              "op": "==",
+              "right": "aegisgateway.slice"
+            }
+          },
+          {
+            "drop": null
+          }
+        ],
+        "family": "inet",
+        "handle": 6,
+        "table": "aegis_b14_gateway"
+      }
+    }
+  ]
+}

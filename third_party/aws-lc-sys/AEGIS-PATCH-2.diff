@@ -1,0 +1,178 @@
+--- a/aws-lc/ssl/extensions.cc
++++ b/aws-lc/ssl/extensions.cc
+@@ -1,3 +1,5 @@
++// Modified by AEGIS: Chrome-compatible signature GREASE and outer extension order.
++// See ../../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
+ // Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
+ // Copyright (c) 1998-2007 The OpenSSL Project.  All rights reserved.
+ // SPDX-License-Identifier: Apache-2.0
+@@ -962,6 +964,19 @@
+ //
+ // https://tools.ietf.org/html/rfc5246#section-7.4.1.4.1
+ 
++// AEGIS: Chrome 157 prepends one GREASE signature scheme on TCP
++// ClientHellos. It is not a verify preference: |verify_sigalgs| is unchanged,
++// so a peer certificate is never checked against the GREASE value. QUIC and
++// DTLS captures have no signature GREASE.
++static bool aegis_add_tcp_sigalg_grease(const SSL_HANDSHAKE *hs, CBB *out) {
++  if (!hs->ssl->ctx->grease_enabled || hs->ssl->quic_method != nullptr ||
++      SSL_is_dtls(hs->ssl)) {
++    return true;
++  }
++  return CBB_add_u16(out,
++                     ssl_get_grease_value(hs, ssl_grease_signature_algorithm));
++}
++
+ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+                                         CBB *out_compressible,
+                                         ssl_client_hello_type_t type) {
+@@ -973,6 +988,7 @@
+   if (!CBB_add_u16(out_compressible, TLSEXT_TYPE_signature_algorithms) ||
+       !CBB_add_u16_length_prefixed(out_compressible, &contents) ||
+       !CBB_add_u16_length_prefixed(&contents, &sigalgs_cbb) ||
++      !aegis_add_tcp_sigalg_grease(hs, &sigalgs_cbb) ||
+       !tls12_add_verify_sigalgs(hs, &sigalgs_cbb) ||
+       !CBB_flush(out_compressible)) {
+     return false;
+@@ -3247,9 +3263,54 @@
+                   sizeof(((SSL_HANDSHAKE *)NULL)->extensions.received) * 8,
+               "too many extensions for received bitset");
+ 
++static size_t aegis_num_client_custom_extensions(const SSL_HANDSHAKE *hs) {
++  if (hs->ssl->server || hs->ssl->ctx->client_custom_extensions == nullptr) {
++    return 0;
++  }
++  return sk_SSL_CUSTOM_EXTENSION_num(hs->ssl->ctx->client_custom_extensions);
++}
++
++// AEGIS: the outer ClientHello order, drawn once so a HelloRetryRequest
++// repeats it. Built-in extensions keep |extension_permutation|: the inner ECH
++// ClientHello lists its compressed extensions in that order, and the server
++// requires the same relative order in ClientHelloOuter. With permutation on,
++// each client custom extension is then inserted at a uniformly random slot,
++// so the whole order is a uniform permutation, as in Chrome 157. Without
++// permutation, custom extensions trail the built-ins, as upstream.
++static bool aegis_fill_outer_extension_order(SSL_HANDSHAKE *hs) {
++  const size_t num_custom = aegis_num_client_custom_extensions(hs);
++  Array<uint16_t> outer;
++  if (!outer.Init(kNumExtensions + num_custom)) {
++    return false;
++  }
++  for (size_t i = 0; i < kNumExtensions; i++) {
++    outer[i] = hs->extension_permutation.empty()
++                   ? static_cast<uint16_t>(i)
++                   : hs->extension_permutation[i];
++  }
++  size_t filled = kNumExtensions;
++  for (size_t custom = 0; custom < num_custom; custom++) {
++    size_t slot = filled;
++    if (hs->config->permute_extensions) {
++      uint32_t seed;
++      if (!RAND_bytes(reinterpret_cast<uint8_t *>(&seed), sizeof(seed))) {
++        return false;
++      }
++      slot = seed % (filled + 1);
++    }
++    for (size_t i = filled; i > slot; i--) {
++      outer[i] = outer[i - 1];
++    }
++    outer[slot] = static_cast<uint16_t>(kNumExtensions + custom);
++    filled++;
++  }
++  hs->aegis_outer_extension_order = std::move(outer);
++  return true;
++}
++
+ bool ssl_setup_extension_permutation(SSL_HANDSHAKE *hs) {
+   if (!hs->config->permute_extensions) {
+-    return true;
++    return aegis_fill_outer_extension_order(hs);
+   }
+ 
+   static_assert(kNumExtensions <= UINT8_MAX,
+@@ -3268,7 +3329,7 @@
+     std::swap(permutation[i], permutation[seeds[i - 1] % (i + 1)]);
+   }
+   hs->extension_permutation = std::move(permutation);
+-  return true;
++  return aegis_fill_outer_extension_order(hs);
+ }
+ 
+ static const struct tls_extension *tls_extension_find(uint32_t *out_index,
+@@ -3435,30 +3496,41 @@
+     return false;
+   }
+ 
++  // AEGIS: client custom extensions share this order instead of trailing
++  // the built-ins. Built-ins keep their |extension_permutation| order, so
++  // ech_outer_extensions still matches. The inner ECH hello returned above.
++  if (hs->aegis_outer_extension_order.empty()) {
++    OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
++    return false;
++  }
++
+   bool last_was_empty = false;
+-  for (size_t unpermuted = 0; unpermuted < kNumExtensions; unpermuted++) {
+-    size_t i = hs->extension_permutation.empty()
+-                   ? unpermuted
+-                   : hs->extension_permutation[unpermuted];
+-    const size_t len_before = CBB_len(&extensions);
+-    if (!kExtensions[i].add_clienthello(hs, &extensions, &extensions, type)) {
+-      OPENSSL_PUT_ERROR(SSL, SSL_R_ERROR_ADDING_EXTENSION);
+-      ERR_add_error_dataf("extension %u", (unsigned)kExtensions[i].value);
+-      return false;
+-    }
+-
+-    const size_t bytes_written = CBB_len(&extensions) - len_before;
+-    if (bytes_written != 0) {
+-      hs->extensions.sent |= (1u << i);
+-    }
+-    // If the difference in lengths is only four bytes then the extension had
+-    // an empty body.
+-    last_was_empty = (bytes_written == 4);
+-  }
+-
+-  if (!custom_ext_add_clienthello(hs, &extensions)) {
+-    OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
+-    return 0;
++  for (uint16_t slot : hs->aegis_outer_extension_order) {
++    if (slot < kNumExtensions) {
++      const size_t i = slot;
++      const size_t len_before = CBB_len(&extensions);
++      if (!kExtensions[i].add_clienthello(hs, &extensions, &extensions, type)) {
++        OPENSSL_PUT_ERROR(SSL, SSL_R_ERROR_ADDING_EXTENSION);
++        ERR_add_error_dataf("extension %u", (unsigned)kExtensions[i].value);
++        return false;
++      }
++
++      const size_t bytes_written = CBB_len(&extensions) - len_before;
++      if (bytes_written != 0) {
++        hs->extensions.sent |= (1u << i);
++      }
++      // If the difference in lengths is only four bytes then the extension had
++      // an empty body.
++      last_was_empty = (bytes_written == 4);
++    } else {
++      const size_t custom_index = static_cast<size_t>(slot) - kNumExtensions;
++      const size_t len_before = CBB_len(&extensions);
++      if (!custom_ext_add_clienthello_index(hs, &extensions, custom_index)) {
++        OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
++        return false;
++      }
++      last_was_empty = (CBB_len(&extensions) - len_before) == 4;
++    }
+   }
+ 
+   if (ssl->ctx->grease_enabled) {
+@@ -4368,3 +4440,11 @@
+   return extension_value == TLSEXT_TYPE_padding ||
+          tls_extension_find(&index, extension_value) != NULL;
+ }
++
++// AEGIS: link-time marker of the vendored patch (third_party/aws-lc-sys/
++// AEGIS-PATCH.md). The AEGIS contract tests call it. A stock or system AWS-LC
++// does not define it, so a test binary linked against one does not link.
++extern "C" const char *AEGIS_aws_lc_sys_chrome157_patch(void);
++extern "C" const char *AEGIS_aws_lc_sys_chrome157_patch(void) {
++  return "aegis-aws-lc-sys-0.44.0-chrome157-r2";
++}

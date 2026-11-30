@@ -1,0 +1,123 @@
+--- a/src/endpoint.rs
++++ b/src/endpoint.rs
+@@ -300,6 +300,9 @@
+     use crate::cipher_suite::CipherSuiteId;
+     use crate::config::ConfigBuilder;
+     use crate::crypto::Certificate;
++    use crate::extension::extension_use_srtp::SrtpProtectionProfile;
++    use crate::flight::{Flight, Packet, flight1::Flight1, flight3::Flight3};
++    use crate::handshake::handshake_cache::HandshakeCache;
+     use crypto::{CryptoError, RTCCrypto, RTCCryptoProvider, RTCRandom};
+ 
+     fn client_addr() -> SocketAddr {
+@@ -346,6 +349,7 @@
+         let mut builder = ConfigBuilder::default()
+             .with_crypto_provider(provider.clone())
+             .with_cipher_suites(suites.to_vec())
++            .with_srtp_protection_profiles(vec![SrtpProtectionProfile::Srtp_Aes128_Cm_Hmac_Sha1_80])
+             .with_insecure_skip_verify(true);
+         let is_psk = |suite: &CipherSuiteId| {
+             matches!(
+@@ -398,6 +402,67 @@
+         exchange_with_server(&mut server, client_provider, client_addr(), client_suite)
+     }
+ 
++    /// A non-Chrome PSK peer for server interoperability tests only. Production clients
++    /// must keep Chrome's cipher list, which does not offer any PSK cipher suites.
++    #[derive(Debug)]
++    struct PskClientHelloFlight(bool);
++
++    impl std::fmt::Display for PskClientHelloFlight {
++        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++            if self.0 {
++                Flight3.fmt(f)
++            } else {
++                Flight1.fmt(f)
++            }
++        }
++    }
++
++    impl Flight for PskClientHelloFlight {
++        fn parse(
++            &self,
++            state: &mut State,
++            cache: &HandshakeCache,
++            cfg: &HandshakeConfig,
++        ) -> std::result::Result<Box<dyn Flight>, (Option<crate::alert::Alert>, Option<Error>)>
++        {
++            let next = if self.0 {
++                Flight3.parse(state, cache, cfg)
++            } else {
++                Flight1.parse(state, cache, cfg)
++            }?;
++            Ok(if next.to_string() == Flight3.to_string() {
++                Box::new(Self(true))
++            } else {
++                next
++            })
++        }
++
++        fn generate(
++            &self,
++            state: &mut State,
++            cache: &HandshakeCache,
++            cfg: &HandshakeConfig,
++        ) -> std::result::Result<Vec<Packet>, (Option<crate::alert::Alert>, Option<Error>)>
++        {
++            let mut packets = if self.0 {
++                Flight3.generate(state, cache, cfg)?
++            } else {
++                Flight1.generate(state, cache, cfg)?
++            };
++            for packet in &mut packets {
++                if let crate::content::Content::Handshake(handshake) = &mut packet.record.content
++                    && let crate::handshake::HandshakeMessage::ClientHello(hello) =
++                        &mut handshake.handshake_message
++                {
++                    hello.cipher_suites.clone_from(&cfg.local_cipher_suites);
++                    *handshake =
++                        crate::handshake::Handshake::new(handshake.handshake_message.clone());
++                }
++            }
++            Ok(packets)
++        }
++    }
++
+     /// Drives one client through a handshake and a record exchange against an existing server,
+     /// so several clients can be served by the one endpoint and configuration.
+     fn exchange_with_server(
+@@ -408,7 +473,17 @@
+     ) -> Result<()> {
+         let client_config = config(client_provider, true, &[client_suite])?;
+         let mut client = Endpoint::new(client_addr, TransportProtocol::UDP, None);
+-        client.connect(Instant::now(), server_addr(), client_config, None)?;
++        if client_config.local_psk_callback.is_some() {
++            let mut conn = DTLSConn::new(client_config, true, None);
++            conn.current_flight = Box::new(PskClientHelloFlight(false));
++            conn.handshake(Instant::now())?;
++            while let Some(message) = conn.outgoing_raw_packet() {
++                server.read(Instant::now(), client_addr, None, message)?;
++            }
++            client.connections.insert(server_addr(), conn);
++        } else {
++            client.connect(Instant::now(), server_addr(), client_config, None)?;
++        }
+ 
+         let mut client_complete = false;
+         let mut server_complete = false;
+@@ -427,6 +502,15 @@
+             client_complete && server_complete,
+             "DTLS handshake did not complete for a {client_suite:?} client"
+         );
++        for state in [
++            client.get_connection_state(server_addr()),
++            server.get_connection_state(client_addr),
++        ] {
++            assert_eq!(
++                state.expect("connected peer").srtp_protection_profile,
++                SrtpProtectionProfile::Srtp_Aes128_Cm_Hmac_Sha1_80,
++            );
++        }
+ 
+         client.write(Instant::now(), server_addr(), b"provider-backed DTLS")?;
+         let transmit = client

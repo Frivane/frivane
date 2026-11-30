@@ -1,0 +1,80 @@
+name: Supply chain metadata
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: supply-chain-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dependency-policy-and-sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Verify Linux X64 runner identity
+        shell: bash
+        run: |
+          case "$RUNNER_ENVIRONMENT" in
+            github-hosted) ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.97.1
+      - name: Check SBOM source commit custody
+        run: python3 -I -B scripts/test-sbom-source-commit-contract.py
+      - name: Check shipped-binary SBOM bytes
+        run: |
+          python3 -I -B scripts/security/test_generate_binary_sbom.py
+          python3 -I -B scripts/security/test_generate_deb_artifact_sbom.py
+          python3 -I -B scripts/security/test_generate_gap_artifact_sboms.py
+      - name: Check upstream notice confinement and shipping profile coverage
+        run: |
+          python3 -I -B scripts/test_notice_member_bindings.py
+          python3 -I -B scripts/test-third-party-notice-source-custody.py
+          python3 -I -B scripts/test-third-party-notice-supplements.py
+          # Both lock digests in the notice header and the Mac product pin
+          # must name the committed bytes; Cargo is not needed for this half.
+          python3 -I -B scripts/test-third-party-notices-lock-binding.py
+          python3 -I -B scripts/test-license-profile-coverage.py
+          # The Mac product assembly pins the notice bytes; a regenerated
+          # notice without the matching pin refuses every product build.
+          python3 -I -B tools/macos/aegis-network-extension/tests/test_assemble_legal_resources.py
+      - name: Check isolated supply tool installation contract
+        run: python3 -I -B scripts/test-supply-chain-tool-install-contract.py
+      - name: Install pinned verification tools
+        # A fresh per-run root keeps `cargo install` from meeting an untracked
+        # binary in a reused CARGO_HOME. Build the pinned tools into a fresh per-run
+        # root so every run uses tools compiled from the locked versions.
+        run: |
+          tool_root="$(mktemp -d "$RUNNER_TEMP/aegis-supply-tools.XXXXXXXX")"
+          cargo install cargo-deny --version '=0.20.2' --locked --root "$tool_root"
+          cargo install cargo-audit --version '=0.22.2' --locked --root "$tool_root"
+          cargo install cargo-cyclonedx --version '=0.5.9' --locked --root "$tool_root"
+          echo "$tool_root/bin" >> "$GITHUB_PATH"
+      - name: Populate locked dependency metadata
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path tools/macos/aegis-network-extension/Cargo.toml
+      - name: Enforce dependency license, origin and vulnerability policy
+        run: bash scripts/security/check-supply-chain.sh
+      - name: Repeat Cargo-metadata SBOM generation
+        run: |
+          mkdir -p target
+          bash scripts/security/generate-sbom.sh "target/supply-chain-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" x86_64-unknown-linux-gnu
+      - name: Preserve private SBOM attempts and receipt
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cargo-metadata-sbom-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            target/supply-chain-${{ github.run_id }}-${{ github.run_attempt }}/
+            target/supply-chain-policy-${{ github.run_id }}-${{ github.run_attempt }}-*/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,51 @@
+# cargo-audit includes every package retained in Cargo.lock, including disabled
+# optional dependencies. smoltcp 0.13 declares defmt as optional; AEGIS builds
+# it with default-features=false and never enables defmt, so proc-macro-error2
+# is absent from Cargo's resolved graph. The contract
+# test-cargo-audit-policy-contract.sh fails if that assumption stops being true.
+#
+# RUSTSEC-2023-0071 (rsa, Marvin timing side channel): russh 0.65.1 (latest
+# release) pins rsa =0.10.0-rc.18; the fixed rsa 0.10.0 (2026-11-08) cannot be
+# selected until russh releases against it. rc.18 already uses crypto-bigint
+# constant-time exponentiation (RustCrypto/RSA#394); the later hardening and
+# PKCS#1 v1.5 implicit rejection are not in it. AEGIS reaches rsa only through
+# russh in aegis-provision: RSA is used for the user's SSH public-key signature
+# and host-key verification, never for decryption, at most once per installer
+# connection on the user's own device. The Windows own-server UI calls the
+# same aegis-provision SSH implementation; it is the only admitted dependent
+# and has no dependents of its own.
+# test-cargo-audit-policy-contract.sh fails if rsa leaves rc.18, russh changes
+# version, another package reaches this branch (in any lockfile), or code
+# outside aegis-provision names rsa/russh/ssh-key - each forces re-review.
+#
+# RUSTSEC-2026-0543 (chrono unmaintained; informational, no vulnerability, no
+# patched version). chrono 0.4.45 is in Cargo.lock only because russh-util
+# 0.52.0 (latest; also used by russh 0.65.2) declares it for
+# cfg(target_arch = "wasm32"). AEGIS builds no wasm32 target, so chrono is
+# never compiled; no first-party crate names it, and vendored rtc-ice,
+# rtc-dtls and webrtc-util name it only as unresolved dev-dependencies.
+# check-chrono-advisory-exposure.py (run by the contract) fails if chrono,
+# russh-util or russh changes version, source or checksum, chrono gains a
+# dependent, chrono/russh-util enter another lockfile, a manifest declares
+# chrono outside the hyphenated dev-dependencies of those three crates
+# (including dev_dependencies, build_dependencies, [workspace.dependencies]
+# and [patch]), [advisories] gains a key other than ignore, or after the
+# 2027-02-17 review date. The contract also requires chrono to be absent
+# from eleven workspace graphs: Linux gnu x86_64/aarch64, macOS
+# x86_64/aarch64, Android aarch64/armv7/x86_64, Windows MSVC x86_64/aarch64,
+# x86_64-unknown-linux-musl (scripts/build-musl-release.sh) and
+# armv7-unknown-linux-gnueabihf (scripts/build-package-root.sh and
+# scripts/build-release-bundle.sh on an armv7l host), plus the macOS
+# extension graphs x86_64-apple-darwin and aarch64-apple-darwin.
+# aarch64-unknown-linux-musl is not covered (no build script), although the
+# license audit takes into account the linux-client profile on this triple.
+# aarch64-apple-ios is not covered (no CI job and no build script here).
+# [advisories] stays exactly the ignore list below. informational_warnings
+# and severity_threshold are not set; either key would change which
+# advisories cargo-audit reports. Replacement: B-10-ADV-CHRONO.
+[advisories]
+ignore = ["RUSTSEC-2026-0173", "RUSTSEC-2023-0071", "RUSTSEC-2026-0543"]
+
+[output]
+deny = ["warnings"]
+quiet = false

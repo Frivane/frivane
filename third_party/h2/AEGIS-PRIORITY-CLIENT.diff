@@ -1,0 +1,76 @@
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -333,6 +333,12 @@
+ 
+     /// Initial `Settings` frame to send as part of the handshake.
+     settings: Settings,
++
++    /// HEADERS PRIORITY for requests on this connection: dependency, wire
++    /// weight octet, exclusive. `None` (the default) writes no PRIORITY
++    /// flag, as upstream h2 does; only a caller that passes the profile
++    /// writes one.
++    headers_priority: Option<(u32, u8, bool)>,
+ 
+     /// The stream ID of the first (lowest) stream. Subsequent streams will use
+     /// monotonically increasing stream IDs.
+@@ -663,9 +669,19 @@
+             settings: Default::default(),
+             stream_id: 1.into(),
+             local_max_error_reset_streams: Some(proto::DEFAULT_LOCAL_RESET_COUNT_MAX),
++            headers_priority: None,
+         }
+     }
+ 
++    /// Set the HEADERS PRIORITY flag written on each request of this client.
++    ///
++    /// `weight` is the wire octet. Chrome's netlog prints that octet plus one.
++    /// Aegis passes the fetch POST measurement from `aegis-chrome-profile`.
++    pub fn headers_priority(&mut self, dependency: u32, weight: u8, exclusive: bool) -> &mut Self {
++        self.headers_priority = Some((dependency, weight, exclusive));
++        self
++    }
++
+     /// Indicates the initial window size (in octets) for stream-level
+     /// flow control for received data.
+     ///
+@@ -1324,12 +1340,14 @@
+             .buffer(builder.settings.clone().into())
+             .expect("invalid SETTINGS frame");
+ 
++        let headers_priority = builder.headers_priority;
+         let inner = proto::Connection::new(
+             codec,
+             proto::Config {
+                 next_stream_id: builder.stream_id,
+                 initial_max_send_streams: builder.initial_max_send_streams,
+                 max_send_buffer_size: builder.max_send_buffer_size,
++                send_buffer_release: crate::proto::SendBufferRelease::none(),
+                 reset_stream_duration: builder.reset_stream_duration,
+                 reset_stream_max: builder.reset_stream_max,
+                 remote_reset_stream_max: builder.pending_accept_reset_stream_max,
+@@ -1337,6 +1355,7 @@
+                 settings: builder.settings,
+             },
+         );
++        inner.streams().set_headers_priority(headers_priority);
+         let send_request = SendRequest {
+             inner: inner.streams().clone(),
+             pending: None,
+@@ -1606,6 +1625,7 @@
+         request: Request<()>,
+         protocol: Option<Protocol>,
+         end_of_stream: bool,
++        priority: Option<(u32, u8, bool)>,
+     ) -> Result<Headers, SendError> {
+         use http::request::Parts;
+ 
+@@ -1656,6 +1676,9 @@
+ 
+         // Create the HEADERS frame
+         let mut frame = Headers::new(id, pseudo, headers);
++        if let Some((dependency, weight, exclusive)) = priority {
++            frame.set_measured_chrome_priority(dependency, weight, exclusive);
++        }
+ 
+         if end_of_stream {
+             frame.set_end_stream()

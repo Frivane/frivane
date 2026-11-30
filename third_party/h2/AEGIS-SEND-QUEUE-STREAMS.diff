@@ -1,0 +1,12 @@
+--- a/src/proto/streams/mod.rs
++++ b/src/proto/streams/mod.rs
+@@ -48,6 +48,9 @@
+     /// Max amount of DATA bytes to buffer per stream.
+     pub local_max_buffer_size: usize,
+ 
++    /// Called when DATA payload bytes leave a stream send buffer.
++    pub send_buffer_release: crate::proto::SendBufferRelease,
++
+     /// The stream ID to start the next local stream with
+     pub local_next_stream_id: StreamId,
+ 

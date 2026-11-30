@@ -1,0 +1,8 @@
+{
+  "comment": "Download buttons of the home page. Fill an entry when a build is published: href is a relative path served by this site, size is human-readable (for example 24 MB), sha256 is the file's lowercase hex digest. An entry with an empty href shows an inactive Coming soon button.",
+  "platforms": [
+    { "platform": "linux", "name": "Linux (DEB)", "href": "", "size": "", "sha256": "", "version": "" },
+    { "platform": "macos", "name": "macOS", "href": "", "size": "", "sha256": "", "version": "" },
+    { "platform": "android", "name": "Android (APK)", "href": "", "size": "", "sha256": "", "version": "" }
+  ]
+}

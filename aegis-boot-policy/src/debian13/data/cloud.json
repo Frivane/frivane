@@ -1,0 +1,114 @@
+[
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/cloud-init/ds-identify",
+    "sha256": "03ecf6559d1b922fc090b7ad27c50be9932b3d0955993137fdf7ecf6c6b2ec34",
+    "size": 67930,
+    "mode": 493
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/cloud-init/hook-hotplug",
+    "sha256": "7a3bd4e7431bae44f87454a63132c058ed90b7e19b3004e5acb293d6faed2bad",
+    "size": 1016,
+    "mode": 493
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/cloud-init/uncloud-init",
+    "sha256": "4f9424ea6007cc8d0d9ca367c8777d1834997115724b75def8c6ce8ea6bb930c",
+    "size": 4092,
+    "mode": 493
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/cloud-init/write-ssh-key-fingerprints",
+    "sha256": "6efe13aa324a20715703d96619d8db3d3b39bef557ed7a8215146639dcfd051c",
+    "size": 1970,
+    "mode": 493
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system-generators/cloud-init-generator",
+    "sha256": "cfc54cf84dbd88c112c297edd656261e344af96f1a3edc39353c70be72a339e9",
+    "size": 3094,
+    "mode": 493
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-config.service",
+    "sha256": "2d263047d08eb1de6d88abad0bf7c99791770f669a91302b62fe653554db5de5",
+    "size": 1203,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-config.target",
+    "sha256": "6d6d9d13579f3714344cc236b02f4d952df14de63832b204836ca34cc91477d1",
+    "size": 899,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-final.service",
+    "sha256": "59a08661b062c05f0748a904700db3225e74b1967de998eea0fcfe44e84aeed3",
+    "size": 1304,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-init-hotplugd.service",
+    "sha256": "256c9f14673a5a642da2036e36914a45c34e7ad8a944f2f55fbd1b7beb8e6f62",
+    "size": 1053,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-init-hotplugd.socket",
+    "sha256": "1810b1c81f31103442b594cd117fe65bbe72730d89e1d5150954cc948d794fa8",
+    "size": 665,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-init-local.service",
+    "sha256": "4c9b6b26d91bb2170426dc628a76216c1a196fc53c37e005417016ba79604e37",
+    "size": 1291,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-init-main.service",
+    "sha256": "d27b6d41b68370bbc8572f9bd5c311803fa8a3c1491a4297fd48f2fa4fc929d0",
+    "size": 1014,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-init-network.service",
+    "sha256": "38e06eccdf60562b42d5d3717cba155ae8451c84f3cebea9f1454c9f1efe2805",
+    "size": 1515,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/cloud-init.target",
+    "sha256": "d9fdbc55f79e76333ce010f530e70fbc1f6d80370fc17e2021656fc709bc54a5",
+    "size": 674,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/systemd/system/sshd-keygen@.service.d/disable-sshd-keygen-if-cloud-init-active.conf",
+    "sha256": "1d435e1d79784e95f1982b534a7c5f79a32fc3b91eda3f6cd67c97d23e0d1346",
+    "size": 410,
+    "mode": 420
+  },
+  {
+    "package": "cloud-init",
+    "path": "/usr/lib/udev/rules.d/66-azure-ephemeral.rules",
+    "sha256": "667c9de8deeab80f02218c5976d0a2587f3c38e8542d2131fdff5fc0066bd207",
+    "size": 1951,
+    "mode": 420
+  }
+]

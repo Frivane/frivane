@@ -1,0 +1,61 @@
+# Rendered by install.sh during packaged or repo-based installation.
+[Unit]
+Description=AEGIS relay server
+# The relay binds wildcard local sockets and does not need an address/default
+# route before startup. Waiting for network-online can stall boot for 120s on
+# ifupdown hosts that accidentally have systemd-networkd-wait-online enabled.
+# If the optional origin guard is enabled, order the listener after its pinned
+# local nftables policy without pulling the guard onto direct relays.
+After=network.target aegis-origin-guard.service
+Wants=network.target
+# A fresh registry policy may arrive after an extended authority outage.
+# Keep retrying without authorizing clients against expired policy.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-__AEGIS_SERVER_ENV_FILE__
+WorkingDirectory=__AEGIS_SERVER_STATE_DIR__
+ExecStart=__AEGIS_SERVER_BIN__ --config __AEGIS_SERVER_CONFIG__
+User=__AEGIS_SERVER_USER__
+Group=__AEGIS_SERVER_GROUP__
+Restart=on-failure
+RestartSec=30
+LimitNOFILE=65536
+# Keep the packaged Ubuntu contour writable only where the runtime actually
+# needs it: config stays readable, state/log paths stay writable.
+NoNewPrivileges=true
+UMask=0077
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+# F20: explicit kernel interface allowlist for the relay. @system-service
+# without privileged and resource-control calls; @chown stays because state
+# replacement preserves the existing owner with fchown (a no-op for the
+# service's own files). A refused call returns EPERM instead of killing the
+# relay. Rollback without a package change: a drop-in that assigns an empty
+# SystemCallFilter= (see README.server.Debian). Native operations remain the
+# Linux acceptance gate.
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallFilter=@chown
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+PrivateDevices=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+
+[Install]
+WantedBy=multi-user.target

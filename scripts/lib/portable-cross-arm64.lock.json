@@ -1,0 +1,48 @@
+{
+ "files": {
+  "/usr/bin/aarch64-linux-gnu-ar": "953d293f275c969e2a9058b66021c12122f166dcb1c8480bc68738f54b8db542",
+  "/usr/bin/aarch64-linux-gnu-as": "a315904827ba6f80ad0b58ac3a4672f56a76e639cec2d6833f80b475a28445a3",
+  "/usr/bin/aarch64-linux-gnu-g++-13": "8e4174bb36ea623ea1690321f762da6c25f8c2760ee6eb5973f3b123688b3243",
+  "/usr/bin/aarch64-linux-gnu-gcc-13": "cd90adc7801f4595267f61a5d25bd3a0c6beb2f9f1f107ab919a97a12972dc9a",
+  "/usr/bin/aarch64-linux-gnu-ld.bfd": "7c903ac277dd1f5c4397277db865f12d8239fe45782f71afbeb3d42180a4b1ae",
+  "/usr/bin/aarch64-linux-gnu-nm": "96dbed79b11f6cc13b060dd5ca705a277bb5bdecd714df1c470ffaafb2513727",
+  "/usr/bin/aarch64-linux-gnu-objcopy": "560a78c0f5009483135e94ecb6d05f0e02be7cc74d3144bd6caf3f82ebf015db",
+  "/usr/bin/aarch64-linux-gnu-ranlib": "3b034a2ef4ad406199ce386e3ceae19059a88712be38342ee0d0ab4b7d2ebcee",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/crtbegin.o": "d4c28fc2bd7e697ba53b0f6b1c751dbf84acfd31019077c2e4e246d2030262e8",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/crtbeginS.o": "2d0881b2018ca7b1c7a7af19ef91b9f42739d8f51c214f0faf22a2dc49c4c002",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/crtbeginT.o": "772152265b97c58d4d0df6ec4ecbf27265b1ec62bfdcb6edcef7400854cc9927",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/crtend.o": "3da9c42040eca63e3432014ee4b0a98a24ea1f7c4a33e1b40c2b02cc7a15c208",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/crtendS.o": "3da9c42040eca63e3432014ee4b0a98a24ea1f7c4a33e1b40c2b02cc7a15c208",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/libgcc.a": "4bc354241987926aa0489ba1d925e8b10356556323307944f08209f370a28ad6",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/libgcc_eh.a": "ba85797b21e8eb241afccce977b0b2ca607a9764e3ae15bb966415824a8ee8a4",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/libgcc_s.so": "69a56a9993b7729b29b274e65016031c81f2397f176ed5ad44d59bd50425e0bd",
+  "/usr/lib/x86_64-linux-gnu/libbfd-2.42-arm64.so": "eb19acf35ed15756325bde74089ffa578f248e5766fa9c4743bbcc7fbb378e89",
+  "/usr/lib/x86_64-linux-gnu/libopcodes-2.42-arm64.so": "6eae7a6c8f66f0eca97818607262c626417ace7a4307fb83b805b520be1e68e8",
+  "/usr/libexec/gcc-cross/aarch64-linux-gnu/13/cc1": "a7f69616cf8ddbf5c52a5b61bc4c11f504ed9421e282e9083f0a7a22a3268dad",
+  "/usr/libexec/gcc-cross/aarch64-linux-gnu/13/cc1plus": "cb6da0e00c87c3296416c23e2c946bf0ba23cfe283d46ca650f5510e465d6833",
+  "/usr/libexec/gcc-cross/aarch64-linux-gnu/13/collect2": "9cf2eeb7b62183cd18107e7e2645dea6d3545e803a386569f24e98265ba1d79c",
+  "/usr/libexec/gcc-cross/aarch64-linux-gnu/13/liblto_plugin.so": "8b1ae4fdc15f7088b92c5ab0facbb8ea550042d52df6e13cba5dfa7f51651511"
+ },
+ "packages": {
+  "binutils-aarch64-linux-gnu": "2.42-4ubuntu2.10",
+  "cpp-13-aarch64-linux-gnu": "13.3.0-6ubuntu2~24.04.1cross1",
+  "g++-13-aarch64-linux-gnu": "13.3.0-6ubuntu2~24.04.1cross1",
+  "gcc-13-aarch64-linux-gnu": "13.3.0-6ubuntu2~24.04.1cross1",
+  "libgcc-13-dev-arm64-cross": "13.3.0-6ubuntu2~24.04.1cross1",
+  "libstdc++-13-dev-arm64-cross": "13.3.0-6ubuntu2~24.04.1cross1"
+ },
+ "rust": {
+  "cargo": "828980723df339d62434390e9fb8ef8831036583343ae2316b7ab5646b5c1953",
+  "cargo command": "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55",
+  "rustc": "d3a664c970a9fd8361b64194861bebc1ae37b9054e5ee3400dc1c9e691797eea",
+  "rustc command": "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55",
+  "std": "359e666d42b663e6fd03e7f6d4a728fbdbb5ad18abfaf1e39241023d4caf0db7"
+ },
+ "rust_toolchain": "1.97.1",
+ "schema": "aegis-portable-cross-arm64/1",
+ "target": "aarch64-unknown-linux-gnu",
+ "trees": {
+  "/usr/aarch64-linux-gnu/include/c++/13": "aafd6429d7c580ab5cff5af014c6a6dd8e9d3081f99b1b477f0f23d794536c57",
+  "/usr/lib/gcc-cross/aarch64-linux-gnu/13/include": "aec517a4235ba2462f072df24e9c00f36e187ee38c3e8261ee05977fd27b9fed"
+ }
+}

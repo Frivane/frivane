@@ -1,0 +1,47 @@
+--- a/aws-lc/ssl/internal.h
++++ b/aws-lc/ssl/internal.h
+@@ -1,3 +1,5 @@
++// Modified by AEGIS: declare signature GREASE and retained ClientHello order state.
++// See ../../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
+ // Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
+ // Copyright (c) 1998-2007 The OpenSSL Project.  All rights reserved.
+ // Copyright 2002 Sun Microsystems, Inc. ALL RIGHTS RESERVED.
+@@ -1098,6 +1100,11 @@
+ void SSL_CUSTOM_EXTENSION_free(SSL_CUSTOM_EXTENSION *custom_extension);
+ 
+ int custom_ext_add_clienthello(SSL_HANDSHAKE *hs, CBB *extensions);
++// AEGIS: emit one client custom extension so the outer ClientHello can
++// place it inside the built-in permutation. |index| is into
++// |SSL_CTX::client_custom_extensions|.
++int custom_ext_add_clienthello_index(SSL_HANDSHAKE *hs, CBB *extensions,
++                                     size_t index);
+ int custom_ext_parse_serverhello(SSL_HANDSHAKE *hs, int *out_alert,
+                                  uint16_t value, const CBS *extension);
+ int custom_ext_parse_clienthello(SSL_HANDSHAKE *hs, int *out_alert,
+@@ -1750,7 +1757,9 @@
+   ssl_grease_version,
+   ssl_grease_ticket_extension,
+   ssl_grease_ech_config_id,
+-  ssl_grease_last_index = ssl_grease_ech_config_id,
++  // AEGIS: Chrome 157 TCP signature_algorithms GREASE. Not a verify preference.
++  ssl_grease_signature_algorithm,
++  ssl_grease_last_index = ssl_grease_signature_algorithm,
+ };
+ 
+ enum tls12_server_hs_state_t {
+@@ -2015,6 +2024,15 @@
+   // extensions. It maps indices into the |kExtensions| table into other
+   // indices.
+   Array<uint8_t> extension_permutation;
++
++  // AEGIS: order of the outer ClientHello extensions, including client
++  // custom extensions. Values below |kNumExtensions| are built-in indices.
++  // Larger values are |kNumExtensions| plus an index into
++  // |SSL_CTX::client_custom_extensions|. Computed once so a
++  // HelloRetryRequest repeats it. Built-in indices keep the relative order of
++  // |extension_permutation|, which the inner ECH ClientHello uses for its
++  // compressed extensions. The inner hello does not emit custom extensions.
++  Array<uint16_t> aegis_outer_extension_order;
+ 
+   // cert_compression_alg_id, for a server, contains the negotiated certificate
+   // compression algorithm for this client. It is only valid if

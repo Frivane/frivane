@@ -1,0 +1,67 @@
+{
+  "schema": "aegis_portable_glibc_lock_v1",
+  "baseline": "2.35",
+  "keyring": {
+    "path": "/usr/share/keyrings/ubuntu-archive-keyring.gpg",
+    "bytes": 3607,
+    "sha256": "80a36b0a6de2f69f49d2df75ef473ccde121e9e190b9ea01d20a4f63778d5c31"
+  },
+  "signer": {
+    "primary": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+    "name": "Ubuntu Archive Automatic Signing Key (2018) <ftpmaster@ubuntu.com>"
+  },
+  "packages": {
+    "amd64": {
+      "archive": "https://archive.ubuntu.com/ubuntu",
+      "packages": {
+        "libc6": {
+          "version": "2.35-0ubuntu3.18",
+          "suite": "jammy-updates",
+          "bytes": 3235596,
+          "sha256": "cbed4dfa159019c759edae73ece1af67817e163686ad8925a26c90849ba1660a",
+          "filename": "pool/main/g/glibc/libc6_2.35-0ubuntu3.18_amd64.deb"
+        },
+        "libc6-dev": {
+          "version": "2.35-0ubuntu3.18",
+          "suite": "jammy-updates",
+          "bytes": 2100056,
+          "sha256": "4f1ca098ff488496629324ffcd8a5ad2b4dc5763078f3a511a2918fca0119d74",
+          "filename": "pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.18_amd64.deb"
+        },
+        "linux-libc-dev": {
+          "version": "5.15.0-204.214",
+          "suite": "jammy-updates",
+          "bytes": 1423300,
+          "sha256": "c0a5e8f8714df4956ad4b90d4a611ed5fb0ff5493d23469a4628c09b9740214f",
+          "filename": "pool/main/l/linux/linux-libc-dev_5.15.0-204.214_amd64.deb"
+        }
+      }
+    },
+    "arm64": {
+      "archive": "https://ports.ubuntu.com/ubuntu-ports",
+      "packages": {
+        "libc6": {
+          "version": "2.35-0ubuntu3.18",
+          "suite": "jammy-updates",
+          "bytes": 2709712,
+          "sha256": "552390697756c005f8eff39b03392b2d8c6e148420c3e237d779fb44e54b5e72",
+          "filename": "pool/main/g/glibc/libc6_2.35-0ubuntu3.18_arm64.deb"
+        },
+        "libc6-dev": {
+          "version": "2.35-0ubuntu3.18",
+          "suite": "jammy-updates",
+          "bytes": 1548526,
+          "sha256": "debdc254b6dd8a95d91411475683b589e2094bfa7c5038b4fc5408120d3f3eab",
+          "filename": "pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.18_arm64.deb"
+        },
+        "linux-libc-dev": {
+          "version": "5.15.0-204.214",
+          "suite": "jammy-updates",
+          "bytes": 1399918,
+          "sha256": "62d9258e5796861041b8cc1eb29060f4940be04da4da508f1c5ec6f05a74db76",
+          "filename": "pool/main/l/linux/linux-libc-dev_5.15.0-204.214_arm64.deb"
+        }
+      }
+    }
+  }
+}

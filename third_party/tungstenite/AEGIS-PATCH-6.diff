@@ -1,0 +1,12 @@
+--- a/src/error.rs
++++ b/src/error.rs
+@@ -220,6 +220,9 @@
+     /// Reserved bits in frame header are non-zero.
+     #[error("Reserved bits are non-zero")]
+     NonZeroReservedBits,
++    /// A permessage-deflate payload did not inflate within the message limit.
++    #[error("Invalid permessage-deflate payload")]
++    InvalidCompressedFrame,
+     /// The server must close the connection when an unmasked frame is received.
+     #[error("Received an unmasked frame from client")]
+     UnmaskedFrameFromClient,

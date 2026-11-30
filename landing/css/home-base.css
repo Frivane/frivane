@@ -1,0 +1,123 @@
+/* Infographic home page: tokens, background, stage, panel frames and shared
+   controls. Mobile-first: blocks flow in one column; home-desktop.css places
+   them on the 1672x941 stage from 1100px wide. Orbitron (OFL, ../fonts) draws
+   only Latin marks; Cyrillic and body text use the system stack. */
+@font-face {
+  font-family: "Orbitron";
+  font-style: normal;
+  font-weight: 500 900;
+  font-display: swap;
+  src: url("../fonts/orbitron/Orbitron-VariableFont_wght.ttf") format("truetype");
+}
+
+:root {
+  --bg: #030913;
+  --ink: #f3f7fc;
+  --ink-2: #d5e1ee;
+  --muted: #9fb3c9;
+  --cyan: #38e1ff;
+  --cyan-2: #7fe9ff;
+  --blue: #3b8cff;
+  --violet: #9b7bff;
+  --violet-2: #c3a8ff;
+  --green: #31d97a;
+  --green-2: #57ff8f;
+  --red: #ff3b5c;
+  --red-2: #ff7d8f;
+  --focus: #ffe27a;
+  --edge: rgba(70, 200, 255, 0.62);
+  --edge-soft: rgba(70, 200, 255, 0.28);
+  --card: linear-gradient(180deg, rgba(10, 34, 58, 0.78), rgba(5, 18, 34, 0.86));
+  --panel: linear-gradient(180deg, rgba(8, 26, 48, 0.62), rgba(4, 12, 26, 0.74));
+  --glow: 0 0 10px rgba(56, 200, 255, 0.35), 0 0 26px rgba(40, 140, 255, 0.16);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mark: "Orbitron", var(--font);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body.home {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 400 15px/1.3 var(--font);
+  background:
+    radial-gradient(900px 520px at 50% 34%, rgba(30, 90, 190, 0.22), transparent 70%),
+    radial-gradient(700px 420px at 72% 88%, rgba(120, 60, 220, 0.18), transparent 70%),
+    radial-gradient(620px 380px at 18% 70%, rgba(30, 150, 220, 0.12), transparent 70%),
+    radial-gradient(800px 400px at 90% 12%, rgba(40, 70, 160, 0.20), transparent 70%),
+    linear-gradient(180deg, #040c1a 0%, #030913 55%, #050a1c 100%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+.sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 50; padding: 8px 14px; background: var(--focus); color: #111; border-radius: 6px; }
+.skip:focus { left: 8px; }
+
+ul, ol { list-style: none; margin: 0; padding: 0; }
+h2 { margin: 0; font-size: inherit; }
+p { margin: 0; }
+.nl { white-space: pre-line; }
+
+/* Every block is a button: reset to look like the drawing, keep a visible focus ring. */
+.hit {
+  appearance: none; border: 0; margin: 0; padding: 0; background: none;
+  color: inherit; font: inherit; text-align: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hit:focus { outline: none; }
+.hit:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
+
+svg.ico { width: 32px; height: 32px; color: var(--cyan); filter: drop-shadow(0 0 4px rgba(56, 225, 255, 0.55)); flex: none; }
+svg.ok { width: 19px; height: 19px; color: var(--green); flex: none; filter: drop-shadow(0 0 3px rgba(49, 217, 122, 0.6)); }
+.ico-violet { color: var(--violet-2) !important; filter: drop-shadow(0 0 4px rgba(170, 130, 255, 0.6)) !important; }
+
+/* Frame: on desktop it holds the scaled stage; on narrow screens a column. */
+.frame { position: relative; z-index: 1; }
+.stage { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 24px; }
+
+/* Panel frame: glass card with a glowing edge drawn by a masked gradient border. */
+.panel {
+  position: relative;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px rgba(70, 200, 255, 0.10) inset, 0 0 18px rgba(40, 150, 255, 0.20), 0 0 2px rgba(120, 220, 255, 0.6);
+  padding: 12px 14px 14px;
+}
+.panel::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.6px; pointer-events: none;
+  background: var(--edge-grad, linear-gradient(135deg, rgba(90, 220, 255, 0.95), rgba(60, 150, 255, 0.55) 45%, rgba(80, 200, 255, 0.85)));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.p-arch { --edge-grad: linear-gradient(100deg, rgba(80, 230, 255, 0.95), rgba(70, 140, 255, 0.7) 40%, rgba(150, 110, 255, 0.85) 75%, rgba(90, 210, 255, 0.95)); }
+.p-cycle { --edge-grad: linear-gradient(160deg, rgba(90, 225, 255, 0.95), rgba(120, 120, 255, 0.7) 55%, rgba(170, 110, 255, 0.95)); }
+.p-flow { --edge-grad: linear-gradient(90deg, rgba(90, 220, 255, 0.9), rgba(80, 160, 255, 0.55) 40%, rgba(140, 100, 255, 0.7) 70%, rgba(90, 220, 255, 0.9)); }
+.p-mim { --edge-grad: linear-gradient(90deg, rgba(90, 210, 255, 0.85), rgba(150, 110, 255, 0.85)); }
+.p-res { --edge-grad: linear-gradient(90deg, rgba(130, 110, 255, 0.85), rgba(90, 220, 255, 0.9)); }
+
+.p-title { font-size: 22px; font-weight: 650; letter-spacing: 0.005em; color: var(--ink); text-shadow: 0 0 10px rgba(120, 200, 255, 0.35); }
+.p-title .hit { display: inline-block; }
+
+/* Shared inner card */
+.card, .mod, .pipe, .cyc, .ts, .fl-aegis, .fl-apps {
+  position: relative; border-radius: 9px; background: var(--card);
+  border: 1.3px solid var(--edge);
+  box-shadow: inset 0 0 14px rgba(40, 170, 255, 0.12), 0 0 8px rgba(40, 170, 255, 0.22);
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s, background 0.25s;
+}
+
+/* Page controls: language, motion, links */
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.lang { display: inline-flex; border: 1px solid var(--edge-soft); border-radius: 999px; overflow: hidden; }
+.lang button, .ctl-motion { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 600 12px/1 var(--font); padding: 6px 9px; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: rgba(56, 225, 255, 0.22); color: #fff; }
+.ctl-motion { border: 1px solid var(--edge-soft); border-radius: 999px; }
+.ctl-link { color: var(--cyan-2); text-decoration: none; border: 1px solid var(--edge-soft); border-radius: 999px; padding: 5px 10px; font-weight: 600; font-size: 12px; }
+.ctl-link:hover, .lang button:hover, .ctl-motion:hover { color: #fff; background: rgba(56, 225, 255, 0.14); }
+.ctl a:focus-visible, .ctl button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.home-foot { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 18px 16px 34px; color: var(--muted); font-size: 13px; text-align: center; display: grid; gap: 6px; }
+.home-foot a { color: var(--cyan-2); }

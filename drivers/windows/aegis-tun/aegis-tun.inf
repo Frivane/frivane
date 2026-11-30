@@ -1,0 +1,74 @@
+;
+; aegis-tun.inf - AEGIS virtual L3 tunnel adapter (NDIS 6.30 miniport).
+;
+; The adapter is a software device: the AEGIS service creates it with
+; SwDeviceCreate (enumerator AEGIS, hardware ID AEGIS\TUN) and it disappears
+; when the service closes the device handle or exits. Nothing in this INF
+; creates a device on install.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Net
+ClassGuid   = {4d36e972-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = aegis-tun.cat
+DriverVer   = 11/11/2026,1.0.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+AegisTun.CopyFiles = 13
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+aegis-tun.sys = 1
+
+[Manufacturer]
+%ManufacturerName% = AegisTun, NTamd64.10.0...19041, NTarm64.10.0...19041
+
+[AegisTun.NTamd64.10.0...19041]
+%AegisTun.DeviceDesc% = AegisTun.Install, AEGIS\TUN
+
+[AegisTun.NTarm64.10.0...19041]
+%AegisTun.DeviceDesc% = AegisTun.Install, AEGIS\TUN
+
+[AegisTun.Install]
+Characteristics     = 0x1 ; NCF_VIRTUAL
+*IfType             = 53  ; IF_TYPE_PROP_VIRTUAL
+*MediaType          = 19  ; NdisMediumIP: raw IPv4/IPv6, no link-layer header
+*PhysicalMediaType  = 0   ; NdisPhysicalMediumUnspecified
+*IfConnectorPresent = 0   ; virtual, no connector
+*ConnectionType     = 1   ; NET_IF_CONNECTION_DEDICATED
+*DirectionType      = 0   ; NET_IF_DIRECTION_SENDRECEIVE
+*AccessType         = 3   ; NET_IF_ACCESS_POINT_TO_POINT
+*HardwareLoopback   = 0
+AddReg              = AegisTun.Ndi
+CopyFiles           = AegisTun.CopyFiles
+
+[AegisTun.Install.Services]
+AddService = AegisTun, 2, AegisTun.Service ; SPSVCINST_ASSOCSERVICE
+
+[AegisTun.Ndi]
+HKR, Ndi,            Service,    0, "AegisTun"
+HKR, Ndi\Interfaces, UpperRange, 0, "ndis5"
+HKR, Ndi\Interfaces, LowerRange, 0, "nolower"
+
+[AegisTun.Service]
+DisplayName   = %AegisTun.ServiceName%
+Description   = %AegisTun.ServiceDesc%
+ServiceType   = 1 ; SERVICE_KERNEL_DRIVER
+StartType     = 3 ; SERVICE_DEMAND_START
+ErrorControl  = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\aegis-tun.sys
+
+[AegisTun.CopyFiles]
+aegis-tun.sys
+
+[Strings]
+ManufacturerName     = "AEGIS"
+DiskName             = "AEGIS tunnel adapter driver"
+AegisTun.DeviceDesc  = "AEGIS Tunnel"
+AegisTun.ServiceName = "AEGIS tunnel adapter"
+AegisTun.ServiceDesc = "AEGIS virtual L3 network adapter (aegis-tun)"

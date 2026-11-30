@@ -1,0 +1,33 @@
+{
+  "schema": "aegis.d6.t33.structural_projection.v1",
+  "reference_sha256": "e51afcfbd68b0e089b2f68a68f11e5f06604f80eceab98b0b28123d7e4a37efd",
+  "provenance_sha256": "ef6c62667ebf5213c7f1577c4c51d22ab4087bf62d83ea9803f9fd074531bcae",
+  "sha256sums_sha256": "2603bb0f683bd4484129aa34207b0dc759253234a5b1a9ccc35fa9152811484b",
+  "parent_review_sha256": "b135d630d473b6660e592590c6e31e2cbde0658a1a2a7b796134dff33b8ef05f",
+  "coordinator_authorization_sha256": "abb18454207dcddd278510eb89fd667206777949fef4c42d04250acdf036894c",
+  "scope": "structural, synthetic source, macOS; NOT natural, timing, bitrate, Linux SDP, NACK timing or no-leak acceptance",
+  "reviewed_runs": ["r1", "r2", "r4"],
+  "additional_r5_used": false,
+  "mid": "1",
+  "payload_type": 96,
+  "rtx_payload_type": 97,
+  "macos_answer_payload_types": [96,108,114,45,98,118,49,115,109,97,50,119,99,46],
+  "layers": [
+    {"rid":"q","width":320,"height":180,"structure":"c000018002044eaaaf2860414d34538a0940404fc02cc0"},
+    {"rid":"h","width":640,"height":360,"structure":"8000048002044eaaaf2860414d34538a0940409fc059c0"},
+    {"rid":"f","width":1280,"height":720,"structure":"8000078002044eaaaf2860414d34538a0940413fc0b3c0"}
+  ],
+  "media_initial": [4,9,10,13],
+  "media_after_rr": [4,13],
+  "rtx_payload_extensions": [4,13,9,11],
+  "rtx_padding_extensions": [9,11,4],
+  "equal_rate_cycle": [[5,[3]],[3,[6]],[5,[3]],[2,[12]],[5,[9,3]],[4,[12,6]],[5,[3]],[0,[12]]],
+  "example_ext_blocks": {
+    "media_q_mid_rid_structure_two_byte":"040200020901310a01710d17c000018002044eaaaf2860414d34538a0940404fc02cc000",
+    "media_q_mid_rid_one_byte":"4100119031a071d2c5000200",
+    "media_f_steady_one_byte":"410d54d58504ae1309000000",
+    "rtx_f_padding_only":"9031b06641000100",
+    "rtx_f_payload":"41003ad24000079031b06600"
+  },
+  "r4_frames": [["q",1,0,null,true],["q",2,5,null,false],["q",3,3,null,false],["q",4,0,null,true],["h",5,0,null,true],["h",6,5,null,false],["q",7,5,[3],false],["h",8,3,[3],false],["q",9,3,[5],false],["h",10,5,[2],false],["q",11,0,null,true],["h",12,0,null,true],["f",13,0,null,true],["f",14,5,null,false],["q",15,5,[4],false],["h",16,5,[4],false],["f",17,3,[4],false],["q",18,3,[7],false],["f",19,5,[2],false],["h",20,3,[8],false],["f",21,2,[8],false],["q",22,5,[4],false],["h",23,5,[3],false],["f",24,5,[7,3],false],["q",25,2,[14],false],["f",26,4,[9,5],false],["h",27,2,[15],false],["f",28,5,[2],false],["q",29,5,[11,4],false],["h",30,5,[10,3],false],["f",31,0,[10],false],["q",32,4,[14,7],false],["f",33,5,[2],false],["h",34,4,[14,7],false],["f",35,3,[4],false],["q",36,5,[4],false],["h",37,5,[3],false],["f",38,5,[3],false],["q",39,0,[14],false],["f",40,2,[9],false],["h",41,0,[14],false],["f",42,5,[7,2],false],["q",43,5,[4],false],["h",44,5,[3],false],["f",45,4,[10,5],false],["q",46,3,[7],false],["f",47,5,[2],false],["h",48,3,[7],false],["f",49,0,[9],false],["q",50,5,[4],false],["h",51,5,[3],false],["f",52,5,[3],false],["q",53,2,[14],false],["f",54,3,[5],false],["h",55,2,[14],false],["f",56,5,[2],false],["q",57,5,[11,4],false],["h",58,5,[10,3],false],["f",59,2,[10],false],["q",60,4,[14,7],false],["f",61,5,[7,2],false],["h",62,4,[14,7],false],["f",63,4,[9,4],false],["q",64,5,[4],false],["h",65,5,[3],false],["f",66,5,[3],false],["q",67,0,[14],false],["f",68,0,[9],false],["h",69,0,[14],false],["f",70,5,[2],false],["q",71,5,[4],false],["h",72,5,[3],false],["f",73,3,[5],false],["q",74,3,[7],false],["f",75,5,[2],false],["h",76,3,[7],false],["f",77,2,[9],false],["q",78,5,[4],false],["h",79,5,[3],false],["f",80,5,[7,3],false],["q",81,2,[14],false],["f",82,4,[9,5],false],["h",83,2,[14],false],["f",84,0,null,true],["q",85,5,[11,4],false],["h",86,5,[10,3],false],["f",87,5,[3],false],["q",88,4,[14,7],false],["f",89,3,[5],false],["h",90,4,[14,7],false]]
+}

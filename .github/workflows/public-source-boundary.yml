@@ -1,0 +1,66 @@
+name: Public source boundary
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  inert-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Linux X64 runner identity
+        shell: bash
+        run: |
+          case "$RUNNER_ENVIRONMENT" in
+            github-hosted) ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Inert verifier contracts only
+        run: |
+          python3 -I -B scripts/security/test_public_source_tree.py
+          python3 -I -B scripts/security/test_b09_next3_decoder_refusal.py
+          python3 -I -B -m unittest discover -s scripts/security -p test_b09_f84_rest.py
+          python3 -I -B -m unittest discover -s scripts/security -p test_b09_f84_encodings_r2.py
+          python3 -I -B -m unittest discover -s scripts/security -p test_b09_f84_r3.py
+          python3 -I -B scripts/security/test_public_exception_reviews.py
+          python3 -I -B scripts/security/test_exception_migration.py
+          python3 -I -B scripts/qa/test_release_evidence_manifest.py
+          python3 -I -B scripts/security/test_release_manifest_p2.py
+      - name: Fleet and personal-path source boundary
+        env:
+          FLEET_DENYLIST: ${{ secrets.AEGIS_FLEET_DENYLIST }}
+          AEGIS_FLEET_DENYLIST_FILE: ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          control="$(mktemp "$RUNNER_TEMP/fleet-denylist.XXXXXXXX")"
+          trap 'rm -f -- "$control"' EXIT
+          chmod 600 "$control"
+          if test -n "$FLEET_DENYLIST"; then
+            printf '%s\n' "$FLEET_DENYLIST" > "$control"
+            python3 -I -B scripts/security/check-fleet-scrub.py --denylist-file "$control" --minimum-denylist-values 17
+          else
+            python3 -I -B scripts/security/check-fleet-scrub.py
+          fi
+          unset FLEET_DENYLIST
+          python3 -I -B scripts/security/test_fleet_scrub.py
+          python3 -I -B scripts/security/test_fleet_scrub_custody.py
+          python3 -I -B scripts/security/test_scrub_equivalence.py
+          python3 -I -B scripts/security/test_rewrite_pcap_fixture_addresses.py
+      - name: Inert exporter contracts only
+        run: |
+          python3 -I -B scripts/security/test_export_public_source_tree.py
+          python3 -I -B -m unittest discover -s scripts/security -p test_public_python_closure.py

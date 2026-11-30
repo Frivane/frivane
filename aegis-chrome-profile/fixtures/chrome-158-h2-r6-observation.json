@@ -1,0 +1,57 @@
+{
+  "chrome_executable_sha256": "76bcde21a2f8c9d4fbbf42afbeab011817d000552d093e5f5e89c9b8808f4231",
+  "connection_window_increment": 15663105,
+  "field_evidence_sha256": "1d4498c602c938c4809c5f286aa289fa8b7aa1f42202f0190c726253323cd181",
+  "field_review_result_sha256": "81080ddd812268fbd9cc68193eac388d2e09a804d0cb56191d13d5a81f4ecab7",
+  "headers_priority": {
+    "dependency": 0,
+    "exclusive": true,
+    "weight": 220
+  },
+  "netlog_sha256": "709fe5498ad189d65821d0404052bfb952f293177448c45835cf2418a7c37d11",
+  "ordinary_header_order": [
+    "content-length",
+    "sec-ch-ua-platform",
+    "user-agent",
+    "sec-ch-ua",
+    "content-type",
+    "sec-ch-ua-mobile",
+    "accept",
+    "origin",
+    "sec-fetch-site",
+    "sec-fetch-mode",
+    "sec-fetch-dest",
+    "accept-encoding",
+    "accept-language",
+    "priority"
+  ],
+  "preface_sha256": "b2a79807ccc6099c6f1d592bc6462301f12ceeabe250610dc658a427bcbc1c40",
+  "pseudo_header_order": [
+    ":method",
+    ":authority",
+    ":scheme",
+    ":path"
+  ],
+  "qualified": false,
+  "schema": "aegis_chrome158_h2_r6_candidate_observation_v1",
+  "selected_stream_id": 1,
+  "settings": [
+    [
+      1,
+      65536
+    ],
+    [
+      2,
+      0
+    ],
+    [
+      4,
+      6291456
+    ],
+    [
+      6,
+      262144
+    ]
+  ],
+  "transcript_sha256": "ce3f70c973e3801387405cb47ceccbc58409e7266d207bae72aee94d628789df"
+}

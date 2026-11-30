@@ -1,0 +1,19 @@
+--- a/src/proto/connection.rs
++++ b/src/proto/connection.rs
+@@ -78,6 +78,8 @@
+     pub next_stream_id: StreamId,
+     pub initial_max_send_streams: usize,
+     pub max_send_buffer_size: usize,
++    /// See [`crate::proto::SendBufferRelease`].
++    pub send_buffer_release: crate::proto::SendBufferRelease,
+     pub reset_stream_duration: Duration,
+     pub reset_stream_max: usize,
+     pub remote_reset_stream_max: usize,
+@@ -108,6 +110,7 @@
+             streams::Config {
+                 initial_max_send_streams: config.initial_max_send_streams,
+                 local_max_buffer_size: config.max_send_buffer_size,
++                send_buffer_release: config.send_buffer_release.clone(),
+                 local_next_stream_id: config.next_stream_id,
+                 local_push_enabled: config.settings.is_push_enabled().unwrap_or(true),
+                 extended_connect_protocol_enabled: config

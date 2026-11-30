@@ -1,0 +1,12 @@
+[Unit]
+Description=AEGIS B-14 identity renewal checks during gateway ownership
+PartOf=aegis-auto-gateway-authority.service
+After=aegis-auto-gateway-authority.service
+ConditionPathExists=/var/lib/aegis-install/client/gateway-b14.json
+
+[Timer]
+OnActiveSec=60s
+OnUnitInactiveSec=60s
+AccuracySec=1s
+RandomizedDelaySec=12s
+Unit=aegis-auto-gateway-identity.service

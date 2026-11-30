@@ -1,0 +1,147 @@
+--- a/aws-lc/ssl/custom_extensions.cc
++++ b/aws-lc/ssl/custom_extensions.cc
+@@ -1,3 +1,5 @@
++// Modified by AEGIS: emit one registered client custom extension by index.
++// See ../../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
+ // Copyright (c) 2014, Google Inc.
+ // SPDX-License-Identifier: ISC
+ 
+@@ -49,6 +51,65 @@
+   return 1;
+ }
+ 
++static int custom_ext_add_one(SSL_HANDSHAKE *hs, CBB *extensions,
++                              STACK_OF(SSL_CUSTOM_EXTENSION) *stack,
++                              size_t index) {
++  SSL *const ssl = hs->ssl;
++  if (index >= sk_SSL_CUSTOM_EXTENSION_num(stack)) {
++    OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
++    return 0;
++  }
++  const SSL_CUSTOM_EXTENSION *ext = sk_SSL_CUSTOM_EXTENSION_value(stack, index);
++
++  if (ssl->server &&
++      !(hs->custom_extensions.received & (1u << index))) {
++    // Servers cannot echo extensions that the client didn't send.
++    return 1;
++  }
++
++  const uint8_t *contents;
++  size_t contents_len;
++  int alert = SSL_AD_DECODE_ERROR;
++  CBB contents_cbb;
++
++  switch (ext->add_callback(ssl, ext->value, &contents, &contents_len, &alert,
++                            ext->add_arg)) {
++    case 1:
++      if (!CBB_add_u16(extensions, ext->value) ||
++          !CBB_add_u16_length_prefixed(extensions, &contents_cbb) ||
++          !CBB_add_bytes(&contents_cbb, contents, contents_len) ||
++          !CBB_flush(extensions)) {
++        OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
++        ERR_add_error_dataf("extension %u", (unsigned) ext->value);
++        if (ext->free_callback && 0 < contents_len) {
++          ext->free_callback(ssl, ext->value, contents, ext->add_arg);
++        }
++        return 0;
++      }
++
++      if (ext->free_callback && 0 < contents_len) {
++        ext->free_callback(ssl, ext->value, contents, ext->add_arg);
++      }
++
++      if (!ssl->server) {
++        assert((hs->custom_extensions.sent & (1u << index)) == 0);
++        hs->custom_extensions.sent |= (1u << index);
++      }
++      break;
++
++    case 0:
++      break;
++
++    default:
++      ssl_send_alert(ssl, SSL3_AL_FATAL, alert);
++      OPENSSL_PUT_ERROR(SSL, SSL_R_CUSTOM_EXTENSION_ERROR);
++      ERR_add_error_dataf("extension %u", (unsigned) ext->value);
++      return 0;
++  }
++
++  return 1;
++}
++
+ static int custom_ext_add_hello(SSL_HANDSHAKE *hs, CBB *extensions) {
+   SSL *const ssl = hs->ssl;
+   STACK_OF(SSL_CUSTOM_EXTENSION) *stack = ssl->ctx->client_custom_extensions;
+@@ -61,52 +122,8 @@
+   }
+ 
+   for (size_t i = 0; i < sk_SSL_CUSTOM_EXTENSION_num(stack); i++) {
+-    const SSL_CUSTOM_EXTENSION *ext = sk_SSL_CUSTOM_EXTENSION_value(stack, i);
+-
+-    if (ssl->server &&
+-        !(hs->custom_extensions.received & (1u << i))) {
+-      // Servers cannot echo extensions that the client didn't send.
+-      continue;
+-    }
+-
+-    const uint8_t *contents;
+-    size_t contents_len;
+-    int alert = SSL_AD_DECODE_ERROR;
+-    CBB contents_cbb;
+-
+-    switch (ext->add_callback(ssl, ext->value, &contents, &contents_len, &alert,
+-                              ext->add_arg)) {
+-      case 1:
+-        if (!CBB_add_u16(extensions, ext->value) ||
+-            !CBB_add_u16_length_prefixed(extensions, &contents_cbb) ||
+-            !CBB_add_bytes(&contents_cbb, contents, contents_len) ||
+-            !CBB_flush(extensions)) {
+-          OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
+-          ERR_add_error_dataf("extension %u", (unsigned) ext->value);
+-          if (ext->free_callback && 0 < contents_len) {
+-            ext->free_callback(ssl, ext->value, contents, ext->add_arg);
+-          }
+-          return 0;
+-        }
+-
+-        if (ext->free_callback && 0 < contents_len) {
+-          ext->free_callback(ssl, ext->value, contents, ext->add_arg);
+-        }
+-
+-        if (!ssl->server) {
+-          assert((hs->custom_extensions.sent & (1u << i)) == 0);
+-          hs->custom_extensions.sent |= (1u << i);
+-        }
+-        break;
+-
+-      case 0:
+-        break;
+-
+-      default:
+-        ssl_send_alert(ssl, SSL3_AL_FATAL, alert);
+-        OPENSSL_PUT_ERROR(SSL, SSL_R_CUSTOM_EXTENSION_ERROR);
+-        ERR_add_error_dataf("extension %u", (unsigned) ext->value);
+-        return 0;
++    if (!custom_ext_add_one(hs, extensions, stack, i)) {
++      return 0;
+     }
+   }
+ 
+@@ -115,6 +132,17 @@
+ 
+ int custom_ext_add_clienthello(SSL_HANDSHAKE *hs, CBB *extensions) {
+   return custom_ext_add_hello(hs, extensions);
++}
++
++int custom_ext_add_clienthello_index(SSL_HANDSHAKE *hs, CBB *extensions,
++                                     size_t index) {
++  SSL *const ssl = hs->ssl;
++  if (ssl->server || ssl->ctx->client_custom_extensions == nullptr) {
++    OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
++    return 0;
++  }
++  return custom_ext_add_one(hs, extensions, ssl->ctx->client_custom_extensions,
++                            index);
+ }
+ 
+ int custom_ext_parse_serverhello(SSL_HANDSHAKE *hs, int *out_alert,

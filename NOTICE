@@ -1,0 +1,85 @@
+AEGIS
+
+Authored workspace packages declare MIT OR Apache-2.0 in Cargo.toml.
+The project license texts do not relicense third-party code or historical
+operational evidence.
+
+Third-party components include:
+
+* Geneva, https://github.com/Kkevsterrr/geneva, BSD-3-Clause.
+  Copyright (c) 2020, University of Maryland College Park.
+  The AEGIS Geneva engine follows upstream behavior in Rust. AEGIS did not pin a Geneva revision.
+  Full LICENSE in THIRD-PARTY-NOTICES and packaging/licenses/geneva/LICENSE is
+  upstream master HEAD 61a4a5104641ddbba6dd0526013e85a5be875203, resolved
+  2026-11-16; this does not establish the revision of the earlier Rust port.
+  No project relicensing is implied.
+* tomli 2.3.1, https://github.com/hukkin/tomli, MIT licensed.
+  Copyright (c) 2021 Taneli Hukkinen. The renamed aegis_gateway_tomli copy
+  retains its LICENSE; packaging carries that text and its CycloneDX record.
+* h2, vendored under third_party/h2, MIT licensed. Preserve its LICENSE and
+  upstream notices. AEGIS-PATCH.md records the local pseudo-header-order patch.
+* tungstenite, vendored under third_party/tungstenite, MIT OR Apache-2.0.
+  Its LICENSE-MIT and LICENSE-APACHE accompany the shipped components;
+  AEGIS-PATCH.md records the local changes.
+* webrtc-util, vendored under third_party/webrtc-util, MIT OR Apache-2.0,
+  retains upstream license texts and the documented manifest change. It is
+  currently a development/test dependency, not a declared runtime component.
+  For tungstenite, quinn-proto, rtc-dtls, rtc-ice and webrtc-util upstream
+  dual-licensed copies AEGIS selects the upstream MIT option. AEGIS-authored
+  changes remain MIT OR Apache-2.0; original notices are preserved.
+* Rustls and Quinn, governed by the versions and license expressions in the
+  selected Cargo.lock/dependency distribution. Preserve their license texts.
+  The quinn-proto path fork and rtc-dtls/rtc-ice forks retain upstream MIT OR
+  Apache-2.0 texts and recorded local changes. AEGIS relies on the upstream MIT
+  option for redistribution of those dual-licensed copies. AEGIS-authored
+  changes remain MIT OR Apache-2.0; upstream notices remain.
+* AWS-LC and BoringSSL-derived inputs, including their applicable third-party
+  copyright, license and patent notices. The complete notices must be collected
+  from the exact source/build inputs shipped in a release.
+  The aws-lc-sys path fork is recorded in third_party/aws-lc-sys/AEGIS-PATCH.md;
+  file-specific Apache/ISC obligations are not replaced by the project license.
+* ring 0.17.14 declares Apache-2.0 AND ISC. Its source LICENSE indexes
+  LICENSE-other-bits, LICENSE-BoringSSL, and the once_cell Apache/MIT notices.
+  Preserve those exact inputs when this dependency is distributed; do not
+  substitute a historical generic ring license expression.
+* scripts/tests/fixtures/dracut-057 retains upstream GPLv2 and LGPLv2.1
+  notices in COPYING and lgpl-2.1.txt and the original per-file markers.
+  These are public source test fixtures, not the authored workspace license
+  and not a claim of GPL/LGPL licensing for the AEGIS Rust runtime.
+* Windows kits built from this source contain no third-party driver: no
+  wintun.dll and no WINTUN-LICENSE.txt. The client uses its own aegis-tun
+  adapter, which kits do not include until it is Microsoft-signed. Older kits
+  and receipts that carried the separately obtained Wintun 0.14.1 DLL remain
+  governed by that upstream binary distribution's LICENSE.txt; Rust crate
+  metadata never covered its redistribution.
+* The optional VP8 Rust FFI component env-libvpx-sys 5.1.3 is MPL-2.0.
+  Its 26 published source files are used without source modifications. The
+  source package is available under MPL-2.0 at:
+  https://static.crates.io/crates/env-libvpx-sys/env-libvpx-sys-5.1.3.crate
+  SHA-256: 26ecdc636a02003406cc821aa9d703c888a966a3fd9bbdae9f7cf27d71720147
+  Browsable source: https://docs.rs/crate/env-libvpx-sys/5.1.3/source/
+  Preserve the full MPL-2.0 text included in THIRD-PARTY-NOTICES. This binding
+  component is separate from libvpx itself, whose BSD license ships as
+   LICENSE-LIBVPX in the optional macOS application. Exact libvpx v1.17.0
+   PATENTS accompanies it as PATENTS-LIBVPX and is in THIRD-PARTY-NOTICES.
+* objc2 / objc2-encode / objc2-foundation / block2 are MIT per upstream
+  LICENSE.md at their package VCS commits, recorded in THIRD-PARTY-NOTICES.
+  Authors: Mads Marquart (Cargo.toml authors of objc2, objc2-encode, block2;
+  objc2-foundation has no authors field). No current copyright is invented.
+  Historical copyright of the original objc crate: Copyright (c) Steven Sheldon
+  (LICENSE.txt @ 757cd841d0293341dbefd9b99d7548dec244ffde, removed 2025-01-22).
+  This is historical attribution, not a current copyright claim. The exact
+  upstream statements, historical file and standard MIT permission/disclaimer
+  (SPDX: MIT) are retained in packaging/licenses/objc2 and THIRD-PARTY-NOTICES.
+  objc2-core-foundation / objc2-system-configuration 0.3.2 declare
+  Zlib OR Apache-2.0 OR MIT; the upstream MIT option is selected here.
+* option-ext 0.2.0 is MPL-2.0. Its source is available under MPL-2.0 at:
+  https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate
+  SHA-256: 04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d
+  Preserve its MPL-2.0 text in THIRD-PARTY-NOTICES and make the corresponding
+  source available under the same terms; binary redistribution does not
+  relicense that component under AEGIS's MIT OR Apache-2.0 terms.
+
+This is an attribution index, not a claim that every binary distribution has
+complete dependency notices or a successful dependency-license audit. Release
+packaging notice coverage remains an explicit acceptance requirement.

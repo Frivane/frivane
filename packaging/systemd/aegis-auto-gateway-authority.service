@@ -1,0 +1,33 @@
+[Unit]
+Description=AEGIS B-14 scoped LAN gateway authority
+Requires=aegisgateway.slice
+Wants=aegis-auto-gateway-identity.timer
+Requires=aegis-auto-gateway-boot-recover.service
+After=network-online.target aegisgateway.slice aegis-auto-gateway-boot-recover.service
+Before=aegis-client.service
+ConditionPathExists=/var/lib/aegis-install/client/gateway-b14.json
+
+[Service]
+Type=simple
+User=root
+Group=aegis-gateway
+ExecStartPre=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py close
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py serve
+ExecStopPost=/usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_gateway_control.py close
+Restart=always
+RestartSec=1s
+RuntimeDirectory=aegis-auto-gateway
+RuntimeDirectoryMode=0710
+UMask=0077
+NoNewPrivileges=yes
+PrivateNetwork=no
+ProtectHome=yes
+ProtectSystem=full
+PrivateTmp=yes
+ProtectKernelTunables=no
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

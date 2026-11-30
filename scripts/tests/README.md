@@ -1,0 +1,13 @@
+# Script contract support
+
+This directory contains support for shell-driven contracts. [NetworkManager tests](networkmanager/README.md) exercise extracted ownership and validation code using synthetic filesystem/process inputs. [Fixtures](fixtures/README.md) holds public upstream dracut data used by boot-assessment checks.
+
+The entry points are the named `scripts/test-*.sh` wrappers, not recursive execution of this tree. In particular, the NetworkManager wrapper extracts selected implementation blocks into a temporary directory before placing these tests beside them; running the Python test files in place omits their required modules.
+
+Use Python 3 and the wrapper's platform prerequisites, with fresh temporary/output paths. Public fixture shell files are data and must not be sourced. These contracts can verify parsing, refusal and owned cleanup but cannot by themselves establish an installed host's boot behavior or network policy. See the [script guide](../README.md) and preserve upstream fixture provenance and licensing when changing test inputs.
+
+## Root CI form of the AUTO and installer tests
+
+CI runs `sudo -n /usr/bin/python3 -I -B -m unittest discover -s scripts/tests -p 'test_auto*.py'` (and the `test_installer_*.py` patterns) from a checkout made by the unprivileged runner user with umask 022 (`actions/checkout`), so directories are 0755. Tests such as `test_auto_first_arm_relay_facts.py` load the source-tree `scripts/lib/aegis_toml_loader.py`, which keeps the installed custody rule: `scripts/lib` and its pinned Tomli copy must not be group- or world-writable (owner = the owner of `scripts/lib`). A `git archive` stores directories as 0775 (git `tar.umask` 0002) and a root `tar -x` keeps that mode, so a lab guest that extracts an archive as root gets four failures "is group/world-writable". Extract with `tar --no-same-permissions` under umask 022, or as an unprivileged user, before the root run (CHG-2026-11-15-AT1).
+
+The whole pattern runs in one interpreter, so a fake set on a shared module is seen by every caller in it, not only by the code under test: `mock.patch.object(module.os, 'close')` replaces `os.close` for the process. Exited `multiprocessing` children left as cyclic garbage by the root-only tests keep two pipe ends each, and their finalizer closes them through `os.close` whenever a full collection runs; if that happens inside such a patch, the fake records descriptors the code under test never touched and the real descriptors stay open. A test that asserts which descriptors were closed, or how many times, takes its fake from `module_scoped_fakes.py` (`scoped`, `scoped_mock`), which rebinds the module's own `os` name and leaves the shared module alone (CHG-2026-11-16-CI-BLOCK-CLOSE).

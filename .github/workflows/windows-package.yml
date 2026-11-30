@@ -1,0 +1,80 @@
+name: Windows candidate package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: ${{ vars.AEGIS_SKIP_WINDOWS != '1' }}
+    runs-on: windows-latest
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.97.1
+          components: rustfmt, clippy
+      - name: Prepare native TLS and QUIC dependencies
+        shell: pwsh
+        run: |
+          ./tools/windows/prepare-build.ps1 -Bootstrap
+          Add-Content $env:GITHUB_PATH $env:AEGIS_NATIVE_NINJA_PATH
+          Add-Content $env:GITHUB_PATH $env:AEGIS_NATIVE_CMAKE_PATH
+          Add-Content $env:GITHUB_ENV "CMAKE=$env:CMAKE"
+          Add-Content $env:GITHUB_ENV "LIBCLANG_PATH=$env:LIBCLANG_PATH"
+          Add-Content $env:GITHUB_ENV "CMAKE_GENERATOR=$env:CMAKE_GENERATOR"
+          Add-Content $env:GITHUB_ENV "AWS_LC_SYS_PREBUILT_NASM=1"
+      - name: Verify native tools in fresh step environment
+        shell: pwsh
+        run: |
+          $resolved = (Get-Command cmake -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+          if ($resolved -ne $env:CMAKE) { throw "CMake PATH shadowing: $resolved" }
+          & $env:CMAKE --version
+          if ($LASTEXITCODE -ne 0) { throw 'Native CMake cannot execute' }
+          & ninja --version
+          if ($LASTEXITCODE -ne 0) { throw 'Native Ninja cannot execute' }
+      - name: Format and strict compiler checks
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy --locked -p aegis-client -p aegis-core -p aegis-winctl -p aegis-quic-boring --all-targets --features aegis-client/chrome-like-tls,aegis-client/chrome-like-quic -- -D warnings
+      - name: Build candidate from committed source
+        shell: pwsh
+        run: ./tools/windows/build-kit.ps1 -IncludeResearchOperators -Output (Join-Path $env:RUNNER_TEMP 'windows-candidate')
+      - name: Test native lifecycle using candidate executables
+        shell: pwsh
+        run: |
+          $env:AEGIS_TEST_CLIENT = (Resolve-Path (Join-Path $env:RUNNER_TEMP 'windows-candidate/aegis-client.exe')).Path
+          $env:AEGIS_SCM_TEST_CLIENT = $env:AEGIS_TEST_CLIENT
+          $env:AEGIS_TEST_WINCTL = (Resolve-Path (Join-Path $env:RUNNER_TEMP 'windows-candidate/aegis-winctl.exe')).Path
+          $env:AEGIS_LIFECYCLE_RESULT = Join-Path $env:RUNNER_TEMP 'windows-candidate-lifecycle.json'
+          # Cross-account checkpoint proof needs separate administrator and SYSTEM processes.
+          # Adapter capture needs a loaded aegis-tun driver and is not forced here.
+          cargo test --locked -p aegis-client -p aegis-core -p aegis-winctl -p aegis-quic-boring --all-targets --features aegis-client/chrome-like-tls,aegis-client/chrome-like-quic -- --include-ignored --skip quic_ja4_matches_live_chrome --skip checkpoint_cross_account --skip full_package_service_crash_upgrade_and_rollback --skip signed_adapter_routes_and_cleanup --skip real_windows_sockets_dns_tcp_udp_through_aegis_tun --skip native_tunnel_survives_relay_outages_and_repeated_flows --skip current_host_full_tunnel --test-threads=1
+      - name: Retain candidate lifecycle and tunnel evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: windows-candidate-native-evidence
+          path: |
+            ${{ runner.temp }}/windows-candidate-lifecycle.json
+            ${{ runner.temp }}/windows-candidate-soak.json
+            ${{ runner.temp }}/windows-soak-first-round.pcap
+          if-no-files-found: warn
+          retention-days: 14
+      # Candidate only: no signing key, public release mutation, or stable claim.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: windows-x64-candidate
+          path: |
+            ${{ runner.temp }}/windows-candidate/**
+            ${{ runner.temp }}/windows-candidate.zip
+            ${{ runner.temp }}/windows-candidate.delivery.json
+          if-no-files-found: error
+          retention-days: 14

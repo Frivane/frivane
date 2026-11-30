@@ -1,0 +1,217 @@
+{
+  "sha256": "5db49f5816da1c39baf0e2443cbc4e7a5eb9b80af4051ab99046032113b8d64f",
+  "packages": {
+    "NetworkManager": [
+      {
+        "name": "NetworkManager",
+        "arch": "x86_64",
+        "epoch": "1",
+        "ver": "1.54.3",
+        "rel": "2.el9",
+        "sha256": "5571b81e16f75b27de70598db15f7f5e4213cb58831e1906e948bd811f0d33fb",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/NetworkManager-1.54.3-2.el9.x86_64.rpm"
+      },
+      {
+        "name": "NetworkManager",
+        "arch": "x86_64",
+        "epoch": "1",
+        "ver": "1.54.3",
+        "rel": "3.el9_8",
+        "sha256": "5dd3996fa1a2325db4332c3080fd3e2a643f0a6dedf6c50c3df455b9c81fe047",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/NetworkManager-1.54.3-3.el9_8.x86_64.rpm"
+      },
+      {
+        "name": "NetworkManager",
+        "arch": "x86_64",
+        "epoch": "1",
+        "ver": "1.54.3",
+        "rel": "4.el9_8",
+        "sha256": "a50180740d48da2efe2b48da9c87403532440519b2f8d1aace6514dcda50c41f",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/NetworkManager-1.54.3-4.el9_8.x86_64.rpm"
+      },
+      {
+        "name": "NetworkManager",
+        "arch": "x86_64",
+        "epoch": "1",
+        "ver": "1.54.3",
+        "rel": "5.el9_8",
+        "sha256": "1d4eb694d0320fecada969f92459852d3001b637bec50f3d45a0a6c722bd476d",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/NetworkManager-1.54.3-5.el9_8.x86_64.rpm"
+      }
+    ],
+    "dracut": [
+      {
+        "name": "dracut",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "110.git20260130.el9",
+        "sha256": "e125c4073cd9e67c6c8c2a12d1ed2432d09d5a931b8ed2a3233f9ce7e555b8a6",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-057-110.git20260130.el9.x86_64.rpm"
+      },
+      {
+        "name": "dracut",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "115.git20260527.el9_8",
+        "sha256": "4182740620fb38de46cd9a2086b8ee98b092b2f831bc4028ad6d0273ddd7bc40",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-057-115.git20260527.el9_8.x86_64.rpm"
+      },
+      {
+        "name": "dracut",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "117.git20260625.el9_8",
+        "sha256": "de185b9ba4b21874943a03d7dde80d6fd5d0b196059b8e4e1df3898fc1622c3f",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-057-117.git20260625.el9_8.x86_64.rpm"
+      },
+      {
+        "name": "dracut",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "120.git20260728.el9_8",
+        "sha256": "67f190db9dcd4ad359f16e099eec505b1e645f22b59462b402a09a4605ad0fd4",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-057-120.git20260728.el9_8.x86_64.rpm"
+      }
+    ],
+    "dracut-network": [
+      {
+        "name": "dracut-network",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "110.git20260130.el9",
+        "sha256": "423f5e00c4ffedf134169304c58a0de8b637ff197e8e00f3d8850ee28c2a098c",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-network-057-110.git20260130.el9.x86_64.rpm"
+      },
+      {
+        "name": "dracut-network",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "115.git20260527.el9_8",
+        "sha256": "4da228d2467330848739073ca410399af849e272b49bd6c8a1cb8dfe62e824e1",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-network-057-115.git20260527.el9_8.x86_64.rpm"
+      },
+      {
+        "name": "dracut-network",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "117.git20260625.el9_8",
+        "sha256": "780e01c247b324bbf8d88f66699058aa8db446bbbc4fbd9bdb8c376dac4d8ab6",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-network-057-117.git20260625.el9_8.x86_64.rpm"
+      },
+      {
+        "name": "dracut-network",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "057",
+        "rel": "120.git20260728.el9_8",
+        "sha256": "825c0c8bd10fee9d509e1205cead6c0a0140309d69344b6901bb4b27bea097bd",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/dracut-network-057-120.git20260728.el9_8.x86_64.rpm"
+      }
+    ],
+    "firewalld": [
+      {
+        "name": "firewalld",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "1.3.4",
+        "rel": "18.el9_7",
+        "sha256": "ab5c1ba156c25f9b777266028455996724e98bde68714c0c582fe96a72b4daaf",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/firewalld-1.3.4-18.el9_7.noarch.rpm"
+      },
+      {
+        "name": "firewalld",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "1.3.4",
+        "rel": "19.el9_8",
+        "sha256": "a6748dec049b15c08c08fda92795c7505ad38df62c02cb9ad773bdf26cff8597",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/firewalld-1.3.4-19.el9_8.noarch.rpm"
+      },
+      {
+        "name": "firewalld",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "1.3.4",
+        "rel": "20.el9_8",
+        "sha256": "bf2791071c23772678217ea6b5e766b9a5cab09371a3b9c8c87ed8db361cf7a1",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/firewalld-1.3.4-20.el9_8.noarch.rpm"
+      }
+    ],
+    "selinux-policy": [
+      {
+        "name": "selinux-policy",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "38.1.75",
+        "rel": "2.el9_8.1",
+        "sha256": "42c01b6d15b1ebb7e6e2a097c3307001088134ad151eccef7a95d37e96124e60",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/selinux-policy-38.1.75-2.el9_8.1.noarch.rpm"
+      },
+      {
+        "name": "selinux-policy",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "38.1.75",
+        "rel": "2.el9_8",
+        "sha256": "5cedf3ee6dea403e964c7fe31219d1051e62d788e624df35d7ff77549264a78c",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/selinux-policy-38.1.75-2.el9_8.noarch.rpm"
+      }
+    ],
+    "selinux-policy-targeted": [
+      {
+        "name": "selinux-policy-targeted",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "38.1.75",
+        "rel": "2.el9_8.1",
+        "sha256": "6c87947332243c2ba859d4b17a3a41773c66360c3ebcd3572bb40205fd996f46",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/selinux-policy-targeted-38.1.75-2.el9_8.1.noarch.rpm"
+      },
+      {
+        "name": "selinux-policy-targeted",
+        "arch": "noarch",
+        "epoch": "0",
+        "ver": "38.1.75",
+        "rel": "2.el9_8",
+        "sha256": "c6b2a08b09445875fd65e4f3861b167ef755348acb6e988010298e26d8ab167b",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/selinux-policy-targeted-38.1.75-2.el9_8.noarch.rpm"
+      }
+    ],
+    "systemd": [
+      {
+        "name": "systemd",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "252",
+        "rel": "67.el9_8.2.alma.1",
+        "sha256": "9d804e74dd2cd5a09d238baf29bdcbc72aa828e7ab7e661a9d6d0f9c70b0ea30",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/systemd-252-67.el9_8.2.alma.1.x86_64.rpm"
+      },
+      {
+        "name": "systemd",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "252",
+        "rel": "67.el9_8.4.alma.1",
+        "sha256": "7e0c5d97c527ed87aea39a36d9ef69a8a320f9eef16a770024e18e25b56713e7",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/systemd-252-67.el9_8.4.alma.1.x86_64.rpm"
+      },
+      {
+        "name": "systemd",
+        "arch": "x86_64",
+        "epoch": "0",
+        "ver": "252",
+        "rel": "67.el9_8.6.alma.1",
+        "sha256": "842e6cdac43a187ab25481947bd4bd8b0b15a81bf8214dbcd32c14df378b28a2",
+        "url": "https://repo.almalinux.org/almalinux/9.8/BaseOS/x86_64/os/Packages/systemd-252-67.el9_8.6.alma.1.x86_64.rpm"
+      }
+    ]
+  }
+}

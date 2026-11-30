@@ -1,0 +1,45 @@
+--- a/src/proto/streams/prioritize.rs
++++ b/src/proto/streams/prioritize.rs
+@@ -56,6 +56,9 @@
+ 
+     /// The maximum amount of bytes a stream should buffer.
+     max_buffer_size: usize,
++
++    /// Aegis: payload bytes removed from `buffered_send_data`.
++    send_buffer_release: crate::proto::SendBufferRelease,
+ }
+ 
+ #[derive(Debug, Eq, PartialEq)]
+@@ -101,7 +104,12 @@
+             last_opened_id: StreamId::ZERO,
+             in_flight_data_frame: InFlightData::Nothing,
+             max_buffer_size: config.local_max_buffer_size,
++            send_buffer_release: config.send_buffer_release.clone(),
+         }
++    }
++
++    fn release_send_buffer(&self, n: usize) {
++        self.send_buffer_release.call(n);
+     }
+ 
+     pub(crate) fn max_buffer_size(&self) -> usize {
+@@ -673,8 +681,10 @@
+             tracing::trace!(?frame, "dropping");
+         }
+ 
++        let dropped = stream.buffered_send_data;
+         stream.buffered_send_data = 0;
+         stream.requested_send_capacity = 0;
++        self.release_send_buffer(dropped);
+         if let InFlightData::DataFrame(key) = self.in_flight_data_frame {
+             if stream.key() == key {
+                 // This stream could get cleaned up now - don't allow the buffered frame to get reclaimed.
+@@ -806,6 +816,8 @@
+                             // Update the flow control
+                             tracing::trace_span!("updating stream flow").in_scope(|| {
+                                 stream.send_data(len, self.max_buffer_size);
++                                // Aegis: `len` just left `buffered_send_data`.
++                                self.release_send_buffer(len as usize);
+ 
+                                 // Assign the capacity back to the connection that
+                                 // was just consumed from the stream in the previous

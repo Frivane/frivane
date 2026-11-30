@@ -1,0 +1,39 @@
+[package]
+name = "aegis-provision"
+version = "0.3.50"
+edition.workspace = true
+license.workspace = true
+description = "Install an AEGIS server on a VPS the owner already has"
+
+[lib]
+name = "aegis_provision"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "aegis-provision"
+path = "src/main.rs"
+
+[dependencies]
+aegis-own-server-policy = { path = "../aegis-own-server-policy" }
+base64 = "0.22.1"
+bytes.workspace = true
+clap.workspace = true
+hex.workspace = true
+ring = "0.17.14"
+russh = { version = "=0.65.1", default-features = false, features = ["ring", "rsa"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[features]
+default = []
+own-server-lab = ["aegis-own-server-policy/lab-keys"]

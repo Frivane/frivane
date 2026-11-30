@@ -1,0 +1,36 @@
+{
+  "schema": "aegis-reviewed-upstream-license-v1",
+  "evidence_sha256sums": "146a2e5229a11617d62d7363ff3f492393c5c67664e8a1f6aebe07140b53d7ed",
+  "inputs": [
+    {
+      "kind": "reviewed-upstream-license",
+      "path": "packaging/licenses/geneva/LICENSE",
+      "sha256": "652b273f3641e36f89a128829d689f212d96becc8b0b9f2ed57b61a31219f73b",
+      "vcs_sha1": "61a4a5104641ddbba6dd0526013e85a5be875203",
+      "source_url": "https://raw.githubusercontent.com/Kkevsterrr/geneva/61a4a5104641ddbba6dd0526013e85a5be875203/LICENSE",
+      "source_json_sha256": "86c2a28ce0e5481449ac7fdef41624505c6ff085aac735d335b191e236e201df",
+      "description": "Geneva BSD-3-Clause LICENSE; master HEAD resolved 2026-11-16; AEGIS did not pin a Geneva revision; not a historical source equivalence claim",
+      "outputs": []
+    },
+    {
+      "kind": "reviewed-upstream-license",
+      "path": "packaging/licenses/libvpx/PATENTS",
+      "sha256": "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+      "vcs_sha1": "6df3ec34557879fff673706f4a1d9fbd0f3a6f0e",
+      "source_url": "https://chromium.googlesource.com/webm/libvpx/+/6df3ec34557879fff673706f4a1d9fbd0f3a6f0e/PATENTS?format=TEXT",
+      "source_json_sha256": "0676cc667994b7c0a004cbabf5a49726ae08b7406c9f9f62a4356af58982e5a5",
+      "description": "libvpx v1.17.0 PATENTS; exact decoded Gitiles bytes; accompanying LICENSE equals existing LICENSE-LIBVPX",
+      "outputs": ["tools/macos/aegis-network-extension/legal/PATENTS-LIBVPX"]
+    },
+    {
+      "kind": "reviewed-upstream-license",
+      "path": "packaging/licenses/musl/COPYRIGHT",
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+      "vcs_sha1": "0784374d561435f7c787a555aeab8ede699ed298",
+      "source_url": "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?id=0784374d561435f7c787a555aeab8ede699ed298",
+      "source_json_sha256": "63b316f232af767bcdc15831e35a5ab401e644089f50e9d082c25082b6d7ab34",
+      "description": "musl 1.2.5 COPYRIGHT; inferred for Rust 1.97.1 self-contained rust-std libc.a from dist-x86_64-musl source, NOT binary-verified; musl.cc AWS-LC toolchain remains separate TODO",
+      "outputs": []
+    }
+  ]
+}

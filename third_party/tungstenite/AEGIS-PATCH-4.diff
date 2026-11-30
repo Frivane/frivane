@@ -1,0 +1,259 @@
+--- a/src/protocol/mod.rs
++++ b/src/protocol/mod.rs
+@@ -2,6 +2,7 @@
+ 
+ pub mod frame;
+ 
++mod deflate;
+ mod message;
+ 
+ pub use self::{frame::CloseFrame, message::Message};
+@@ -70,6 +71,10 @@
+     /// some popular libraries that are sending unmasked frames, ignoring the RFC.
+     /// By default this option is set to `false`, i.e. according to RFC 6455.
+     pub accept_unmasked_frames: bool,
++    /// Compress and inflate complete data messages with permessage-deflate
++    /// (RFC 7692) and no context takeover. Control frames stay uncompressed.
++    /// A fragmented compressed message is rejected. Default is `false`.
++    pub permessage_deflate: bool,
+ }
+ 
+ impl Default for WebSocketConfig {
+@@ -82,6 +87,7 @@
+             max_message_size: Some(64 << 20),
+             max_frame_size: Some(16 << 20),
+             accept_unmasked_frames: false,
++            permessage_deflate: false,
+         }
+     }
+ }
+@@ -121,7 +127,10 @@
+     /// # Panics
+     /// Panics if config is invalid e.g. `max_write_buffer_size <= write_buffer_size`.
+     pub fn from_raw_socket(stream: Stream, role: Role, config: Option<WebSocketConfig>) -> Self {
+-        WebSocket { socket: stream, context: WebSocketContext::new(role, config) }
++        WebSocket {
++            socket: stream,
++            context: WebSocketContext::new(role, config),
++        }
+     }
+ 
+     /// Convert a raw socket into a WebSocket without performing a handshake.
+@@ -331,7 +340,11 @@
+     /// # Panics
+     /// Panics if config is invalid e.g. `max_write_buffer_size <= write_buffer_size`.
+     pub fn from_partially_read(part: Vec<u8>, role: Role, config: Option<WebSocketConfig>) -> Self {
+-        Self::_new(role, FrameCodec::from_partially_read(part), config.unwrap_or_default())
++        Self::_new(
++            role,
++            FrameCodec::from_partially_read(part),
++            config.unwrap_or_default(),
++        )
+     }
+ 
+     fn _new(role: Role, mut frame: FrameCodec, config: WebSocketConfig) -> Self {
+@@ -356,8 +369,10 @@
+     pub fn set_config(&mut self, set_func: impl FnOnce(&mut WebSocketConfig)) {
+         set_func(&mut self.config);
+         self.config.assert_valid();
+-        self.frame.set_max_out_buffer_len(self.config.max_write_buffer_size);
+-        self.frame.set_out_buffer_write_len(self.config.write_buffer_size);
++        self.frame
++            .set_max_out_buffer_len(self.config.max_write_buffer_size);
++        self.frame
++            .set_out_buffer_write_len(self.config.write_buffer_size);
+     }
+ 
+     /// Read the configuration.
+@@ -410,7 +425,8 @@
+             // If we get here, either write blocks or we have nothing to write.
+             // Thus if read blocks, just let it return WouldBlock.
+             if let Some(message) = self.read_message_frame(stream)? {
+-                trace!("Received message {}", message);
++                // AEGIS: never format signaling or media message contents.
++                trace!("Received WebSocket message");
+                 return Ok(message);
+             }
+         }
+@@ -438,7 +454,7 @@
+             return Err(Error::Protocol(ProtocolError::SendAfterClosing));
+         }
+ 
+-        let frame = match message {
++        let mut frame = match message {
+             Message::Text(data) => Frame::message(data.into(), OpCode::Data(OpData::Text), true),
+             Message::Binary(data) => Frame::message(data, OpCode::Data(OpData::Binary), true),
+             Message::Ping(data) => Frame::ping(data),
+@@ -450,6 +466,17 @@
+             Message::Close(code) => return self.close(stream, code),
+             Message::Frame(f) => f,
+         };
++        if self.config.permessage_deflate
++            && matches!(
++                frame.header().opcode,
++                OpCode::Data(OpData::Text | OpData::Binary)
++            )
++        {
++            let compressed = deflate::deflate_message(frame.payload())
++                .map_err(|_| Error::Protocol(ProtocolError::InvalidCompressedFrame))?;
++            *frame.payload_mut() = compressed;
++            frame.header_mut().rsv1 = true;
++        }
+ 
+         let should_flush = self._write(stream, Some(frame))?;
+         if should_flush {
+@@ -552,6 +579,27 @@
+         {
+             if !self.state.can_read() {
+                 return Err(Error::Protocol(ProtocolError::ReceivedAfterClosing));
++            }
++            // RSV1 is the permessage-deflate bit once that extension is on.
++            // RSV2 and RSV3 stay illegal. A compressed message has to be one
++            // complete data frame: LiveKit's negotiated parameters take no
++            // context, and a fragment would need a window we do not keep.
++            if frame.header().rsv1 && self.config.permessage_deflate {
++                let data_message = frame.header().is_final
++                    && !frame.header().rsv2
++                    && !frame.header().rsv3
++                    && matches!(
++                        frame.header().opcode,
++                        OpCode::Data(OpData::Text | OpData::Binary)
++                    );
++                if !data_message {
++                    return Err(Error::Protocol(ProtocolError::NonZeroReservedBits));
++                }
++                let limit = self.config.max_message_size.unwrap_or(usize::MAX);
++                let plain = deflate::inflate_message(frame.payload(), limit)
++                    .map_err(|_| Error::Protocol(ProtocolError::InvalidCompressedFrame))?;
++                *frame.payload_mut() = plain;
++                frame.header_mut().rsv1 = false;
+             }
+             // MUST be 0 unless an extension is negotiated that defines meanings
+             // for non-zero values.  If a nonzero value is received and none of
+@@ -672,7 +720,8 @@
+     /// Received a close frame. Tells if we need to return a close frame to the user.
+     #[allow(clippy::option_option)]
+     fn do_close<'t>(&mut self, close: Option<CloseFrame<'t>>) -> Option<Option<CloseFrame<'t>>> {
+-        debug!("Received close frame: {:?}", close);
++        // AEGIS: close reasons are peer-controlled and may echo private text.
++        debug!("Received WebSocket close frame");
+         match self.state {
+             WebSocketState::Active => {
+                 self.state = WebSocketState::ClosedByPeer;
+@@ -689,7 +738,7 @@
+                 });
+ 
+                 let reply = Frame::close(close.clone());
+-                debug!("Replying to close with {:?}", reply);
++                debug!("Replying to WebSocket close frame");
+                 self.set_additional(reply);
+ 
+                 Some(close)
+@@ -721,8 +770,11 @@
+             }
+         }
+ 
+-        trace!("Sending frame: {:?}", frame);
+-        self.frame.buffer_frame(stream, frame).check_connection_reset(self.state)
++        // AEGIS: never format signaling or media frame contents.
++        trace!("Sending WebSocket frame");
++        self.frame
++            .buffer_frame(stream, frame)
++            .check_connection_reset(self.state)
+     }
+ 
+     /// Replace `additional_send` if it is currently a `Pong` message.
+@@ -796,8 +848,8 @@
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::{Message, Role, WebSocket, WebSocketConfig};
+-    use crate::error::{CapacityError, Error};
++    use super::{deflate, Message, Role, WebSocket, WebSocketConfig};
++    use crate::error::{CapacityError, Error, ProtocolError};
+ 
+     use std::{io, io::Cursor};
+ 
+@@ -828,8 +880,14 @@
+         let mut socket = WebSocket::from_raw_socket(WriteMoc(incoming), Role::Client, None);
+         assert_eq!(socket.read().unwrap(), Message::Ping(vec![1, 2]));
+         assert_eq!(socket.read().unwrap(), Message::Pong(vec![3]));
+-        assert_eq!(socket.read().unwrap(), Message::Text("Hello, World!".into()));
+-        assert_eq!(socket.read().unwrap(), Message::Binary(vec![0x01, 0x02, 0x03]));
++        assert_eq!(
++            socket.read().unwrap(),
++            Message::Text("Hello, World!".into())
++        );
++        assert_eq!(
++            socket.read().unwrap(),
++            Message::Binary(vec![0x01, 0x02, 0x03])
++        );
+     }
+ 
+     #[test]
+@@ -838,24 +896,60 @@
+             0x01, 0x07, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x2c, 0x20, 0x80, 0x06, 0x57, 0x6f, 0x72,
+             0x6c, 0x64, 0x21,
+         ]);
+-        let limit = WebSocketConfig { max_message_size: Some(10), ..WebSocketConfig::default() };
++        let limit = WebSocketConfig {
++            max_message_size: Some(10),
++            ..WebSocketConfig::default()
++        };
+         let mut socket = WebSocket::from_raw_socket(WriteMoc(incoming), Role::Client, Some(limit));
+ 
+         assert!(matches!(
+             socket.read(),
+-            Err(Error::Capacity(CapacityError::MessageTooLong { size: 13, max_size: 10 }))
++            Err(Error::Capacity(CapacityError::MessageTooLong {
++                size: 13,
++                max_size: 10
++            }))
+         ));
+     }
+ 
+     #[test]
+     fn size_limiting_binary() {
+         let incoming = Cursor::new(vec![0x82, 0x03, 0x01, 0x02, 0x03]);
+-        let limit = WebSocketConfig { max_message_size: Some(2), ..WebSocketConfig::default() };
++        let limit = WebSocketConfig {
++            max_message_size: Some(2),
++            ..WebSocketConfig::default()
++        };
+         let mut socket = WebSocket::from_raw_socket(WriteMoc(incoming), Role::Client, Some(limit));
+ 
+         assert!(matches!(
+             socket.read(),
+-            Err(Error::Capacity(CapacityError::MessageTooLong { size: 3, max_size: 2 }))
++            Err(Error::Capacity(CapacityError::MessageTooLong {
++                size: 3,
++                max_size: 2
++            }))
+         ));
+     }
+-}
++
++    #[test]
++    fn permessage_deflate_roundtrip_and_rsv1_is_rejected_when_off() {
++        let plain = b"hello livekit signal";
++        let compressed = deflate::deflate_message(plain).expect("deflate");
++        assert!(compressed.len() < 126);
++        let mut bytes = vec![0xC2, compressed.len() as u8];
++        bytes.extend_from_slice(&compressed);
++
++        let mut plain_socket =
++            WebSocket::from_raw_socket(WriteMoc(Cursor::new(bytes.clone())), Role::Client, None);
++        assert!(matches!(
++            plain_socket.read(),
++            Err(Error::Protocol(ProtocolError::NonZeroReservedBits))
++        ));
++
++        let config = WebSocketConfig {
++            permessage_deflate: true,
++            ..WebSocketConfig::default()
++        };
++        let mut socket =
++            WebSocket::from_raw_socket(WriteMoc(Cursor::new(bytes)), Role::Client, Some(config));
++        assert_eq!(socket.read().unwrap(), Message::Binary(plain.to_vec()));
++    }
++}

@@ -1,0 +1,17 @@
+{
+  "schema": "aegis-reviewed-license-evidence-v1",
+  "evidence_sha256sums": "146a2e5229a11617d62d7363ff3f492393c5c67664e8a1f6aebe07140b53d7ed",
+  "source_json_sha256": {
+    "objc2-upstream-LICENSE.md-b4167b582b2f/source.json": "7d28b8d5352b5613532164aabc935db0e1d6fa6f48d92b1620f3bce8b52869c8",
+    "objc2-upstream-LICENSE.md-8d214f547736/source.json": "3f6d451926919ce4ec8272f273fe0fff55ae42d565238cd9b42eeb2a1888cc21",
+    "objc2-upstream-LICENSE.md-7b1abfd750a2/source.json": "71f50abbfdb019e5e9589688dac0b40569b8aa0a284973974da02255022d6186",
+    "objc2-historical-LICENSE.txt-757cd841d029/source.json": "3182aaebf4f12b5662f0017b26b6ec83dc3ccf039e0e845babc6d18ae48bfa76"
+  },
+  "standard_text": {
+    "spdx_id": "MIT",
+    "reference": "https://spdx.org/licenses/MIT.html",
+    "file": "MIT-SPDX.txt",
+    "role": "Standard permission and disclaimer supplied under reviewed decision; no invented copyright or assertion this text was in the current upstream LICENSE.md. Historical LICENSE.txt retains its original bytes separately."
+  },
+  "package_bindings": "scripts/third-party-notice-supplements.json verifies package license and clean .cargo_vcs_info.json against the locked .crate bytes. Authors are taken only from package Cargo.toml; objc2-foundation has no authors field."
+}

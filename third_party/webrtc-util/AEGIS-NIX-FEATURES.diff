@@ -1,0 +1,11 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -113,6 +113,8 @@
+ 
+ [target."cfg(not(windows))".dependencies.nix]
+ version = "0.26.2"
++default-features = false
++features = ["net"]
+ 
+ [target."cfg(windows)".dependencies.bitflags]
+ version = "1.3"

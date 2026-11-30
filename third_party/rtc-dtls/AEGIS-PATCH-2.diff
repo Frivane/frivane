@@ -1,0 +1,85 @@
+--- a/src/cipher_suite/mod.rs
++++ b/src/cipher_suite/mod.rs
+@@ -76,6 +76,23 @@
+     /// `TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256` (`0xcca9`).
+     Tls_Ecdhe_Ecdsa_With_ChaCha20_Poly1305_Sha256 = 0xcca9,
+ 
++    /// `TLS_AES_128_GCM_SHA256` (`0x1301`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Aes_128_Gcm_Sha256 = 0x1301,
++    /// `TLS_AES_256_GCM_SHA256` (`0x1302`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Aes_256_Gcm_Sha256 = 0x1302,
++    /// `TLS_CHACHA20_POLY1305_SHA256` (`0x1303`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Chacha20_Poly1305_Sha256 = 0x1303,
++    /// `TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA` (`0xc009`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Ecdhe_Ecdsa_With_Aes_128_Cbc_Sha = 0xc009,
++    /// `TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA` (`0xc013`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Ecdhe_Rsa_With_Aes_128_Cbc_Sha = 0xc013,
++    /// `TLS_RSA_WITH_AES_128_GCM_SHA256` (`0x009c`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Rsa_With_Aes_128_Gcm_Sha256 = 0x009c,
++    /// `TLS_RSA_WITH_AES_128_CBC_SHA` (`0x002f`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Rsa_With_Aes_128_Cbc_Sha = 0x002f,
++    /// `TLS_RSA_WITH_AES_256_CBC_SHA` (`0x0035`). Offered for Chrome's DTLS ClientHello; not negotiated.
++    Tls_Rsa_With_Aes_256_Cbc_Sha = 0x0035,
++
+     /// A code point this crate does not implement.
+     Unsupported,
+ }
+@@ -111,6 +128,26 @@
+             }
+             CipherSuiteId::Tls_Ecdhe_Ecdsa_With_ChaCha20_Poly1305_Sha256 => {
+                 write!(f, "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256")
++            }
++            CipherSuiteId::Tls_Aes_128_Gcm_Sha256 => write!(f, "TLS_AES_128_GCM_SHA256"),
++            CipherSuiteId::Tls_Aes_256_Gcm_Sha256 => write!(f, "TLS_AES_256_GCM_SHA256"),
++            CipherSuiteId::Tls_Chacha20_Poly1305_Sha256 => {
++                write!(f, "TLS_CHACHA20_POLY1305_SHA256")
++            }
++            CipherSuiteId::Tls_Ecdhe_Ecdsa_With_Aes_128_Cbc_Sha => {
++                write!(f, "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA")
++            }
++            CipherSuiteId::Tls_Ecdhe_Rsa_With_Aes_128_Cbc_Sha => {
++                write!(f, "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA")
++            }
++            CipherSuiteId::Tls_Rsa_With_Aes_128_Gcm_Sha256 => {
++                write!(f, "TLS_RSA_WITH_AES_128_GCM_SHA256")
++            }
++            CipherSuiteId::Tls_Rsa_With_Aes_128_Cbc_Sha => {
++                write!(f, "TLS_RSA_WITH_AES_128_CBC_SHA")
++            }
++            CipherSuiteId::Tls_Rsa_With_Aes_256_Cbc_Sha => {
++                write!(f, "TLS_RSA_WITH_AES_256_CBC_SHA")
+             }
+ 
+             _ => write!(f, "Unsupported CipherSuiteID"),
+@@ -140,6 +177,14 @@
+             // CHACHA20_POLY1305_SHA256
+             0xcca8 => CipherSuiteId::Tls_Ecdhe_Rsa_With_ChaCha20_Poly1305_Sha256,
+             0xcca9 => CipherSuiteId::Tls_Ecdhe_Ecdsa_With_ChaCha20_Poly1305_Sha256,
++            0x1301 => CipherSuiteId::Tls_Aes_128_Gcm_Sha256,
++            0x1302 => CipherSuiteId::Tls_Aes_256_Gcm_Sha256,
++            0x1303 => CipherSuiteId::Tls_Chacha20_Poly1305_Sha256,
++            0xc009 => CipherSuiteId::Tls_Ecdhe_Ecdsa_With_Aes_128_Cbc_Sha,
++            0xc013 => CipherSuiteId::Tls_Ecdhe_Rsa_With_Aes_128_Cbc_Sha,
++            0x009c => CipherSuiteId::Tls_Rsa_With_Aes_128_Gcm_Sha256,
++            0x002f => CipherSuiteId::Tls_Rsa_With_Aes_128_Cbc_Sha,
++            0x0035 => CipherSuiteId::Tls_Rsa_With_Aes_256_Cbc_Sha,
+ 
+             _ => CipherSuiteId::Unsupported,
+         }
+@@ -201,7 +246,15 @@
+             | Self::Tls_Ecdhe_Rsa_With_ChaCha20_Poly1305_Sha256 => {
+                 CryptoAlgorithm::Aead(AeadAlgorithm::ChaCha20Poly1305)
+             }
+-            Self::Unsupported => return false,
++            Self::Tls_Aes_128_Gcm_Sha256
++            | Self::Tls_Aes_256_Gcm_Sha256
++            | Self::Tls_Chacha20_Poly1305_Sha256
++            | Self::Tls_Ecdhe_Ecdsa_With_Aes_128_Cbc_Sha
++            | Self::Tls_Ecdhe_Rsa_With_Aes_128_Cbc_Sha
++            | Self::Tls_Rsa_With_Aes_128_Gcm_Sha256
++            | Self::Tls_Rsa_With_Aes_128_Cbc_Sha
++            | Self::Tls_Rsa_With_Aes_256_Cbc_Sha
++            | Self::Unsupported => return false,
+         };
+         crypto.supports(CryptoAlgorithm::Hash(HashAlgorithm::Sha256))
+             && crypto.supports(CryptoAlgorithm::Hmac(HmacAlgorithm::Sha256))

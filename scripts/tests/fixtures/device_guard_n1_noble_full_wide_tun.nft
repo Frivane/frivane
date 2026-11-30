@@ -1,0 +1,23 @@
+add table inet aegis_device_guard
+flush table inet aegis_device_guard
+add chain inet aegis_device_guard incoming { type filter hook prerouting priority -190; policy accept; }
+add chain inet aegis_device_guard output { type filter hook output priority 2147483647; policy drop; }
+add chain inet aegis_device_guard forward { type filter hook forward priority 10; policy drop; }
+add chain inet aegis_device_guard postroute { type filter hook postrouting priority 2147483647; policy drop; }
+add rule inet aegis_device_guard output meta mark { 0xa361c001, 0xa361c002 } meta mark set 0
+add rule inet aegis_device_guard output oifname "lo" counter accept
+add rule inet aegis_device_guard incoming iifname "wan0" fib daddr type local tcp dport 22 ct direction original ct state { new, established } ct mark set 0xa3610002
+add rule inet aegis_device_guard output oifname "wan0" meta l4proto tcp ct direction reply ct mark 0xa3610002 ct original proto-dst 22 tcp sport 22 counter accept
+add rule inet aegis_device_guard output oifname "wan0" ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } counter accept
+add rule inet aegis_device_guard output oifname "wan0" ip daddr 10.54.0.0/24 counter accept
+add rule inet aegis_device_guard output oifname "wan0" ip daddr 203.0.113.228 udp dport 5353 counter accept
+add rule inet aegis_device_guard output oifname "wan0" ip6 daddr ff02::fb udp dport 5353 counter accept
+add rule inet aegis_device_guard output counter drop
+add rule inet aegis_device_guard forward counter drop
+add rule inet aegis_device_guard postroute oifname "lo" counter accept
+add rule inet aegis_device_guard postroute oifname "wan0" meta l4proto tcp ct direction reply ct mark 0xa3610002 ct original proto-dst 22 tcp sport 22 counter accept
+add rule inet aegis_device_guard postroute oifname "wan0" ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } counter accept
+add rule inet aegis_device_guard postroute oifname "wan0" ip daddr 10.54.0.0/24 counter accept
+add rule inet aegis_device_guard postroute oifname "wan0" ip daddr 203.0.113.228 udp dport 5353 counter accept
+add rule inet aegis_device_guard postroute oifname "wan0" ip6 daddr ff02::fb udp dport 5353 counter accept
+add rule inet aegis_device_guard postroute counter drop

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title data-i18n="meta.title">AEGIS — traffic that looks like an ordinary browser</title>
+<meta name="description" data-i18n-attr="content:meta.description" content="AEGIS is a Rust client and server for reaching the internet from networks where traffic is filtered. Your own server on your own VPS, and a connection dressed as an ordinary browser.">
+<!-- Language alternates are relative until the public address is decided; see README.md. -->
+<link rel="alternate" hreflang="en" href="?lang=en">
+<link rel="alternate" hreflang="es" href="?lang=es">
+<link rel="alternate" hreflang="ru" href="?lang=ru">
+<link rel="alternate" hreflang="x-default" href="./">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050a14'/%3E%3Cg fill='none' stroke='%2354d6ff' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='32' cy='32' r='22' opacity='.35'/%3E%3Ccircle cx='24' cy='25' r='5'/%3E%3Ccircle cx='40' cy='25' r='5'/%3E%3Ccircle cx='24' cy='25' r='1.6' fill='%2354d6ff'/%3E%3Ccircle cx='40' cy='25' r='1.6' fill='%2354d6ff'/%3E%3Cpath d='M16 22c-5 2-8 7-7 13M48 22c5 2 8 7 7 13'/%3E%3Cpath d='M26 34l6 12 6-12'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/sections.css">
+<link rel="stylesheet" href="css/scheme.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="index.html">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+          <circle cx="32" cy="32" r="24" opacity=".35"/>
+          <circle cx="24" cy="25" r="5"/><circle cx="40" cy="25" r="5"/>
+          <path d="M16 22c-5 2-8 7-7 13M48 22c5 2 8 7 7 13"/><path d="M26 34l6 12 6-12"/>
+        </g>
+      </svg>
+      <span class="wordmark-small">AEGIS</span>
+    </a>
+    <nav class="nav-inline" data-i18n-attr="aria-label:nav.label" aria-label="Page sections">
+      <a href="#why" data-i18n="nav.why">Why</a>
+      <a href="#idea" data-i18n="nav.idea">Idea</a>
+      <a href="#how" data-i18n="nav.how">How</a>
+      <a href="#scheme" data-i18n="nav.scheme">Diagram</a>
+      <a href="#reasons" data-i18n="nav.reasons">Rationale</a>
+      <a href="#platforms" data-i18n="nav.platforms">Platforms</a>
+      <a href="#code" data-i18n="nav.code">Code</a>
+    </nav>
+    <div class="header-tools">
+      <div class="lang" role="group" data-i18n-attr="aria-label:lang.label" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+        <button type="button" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+        <button type="button" data-lang="ru" lang="ru" aria-label="Русский" aria-pressed="false">RU</button>
+      </div>
+      <details class="nav-menu">
+        <summary data-i18n="nav.menu">Menu</summary>
+        <nav data-i18n-attr="aria-label:nav.label" aria-label="Page sections">
+          <a href="#why" data-i18n="nav.why">Why</a>
+          <a href="#idea" data-i18n="nav.idea">Idea</a>
+          <a href="#how" data-i18n="nav.how">How</a>
+          <a href="#scheme" data-i18n="nav.scheme">Diagram</a>
+          <a href="#reasons" data-i18n="nav.reasons">Rationale</a>
+          <a href="#platforms" data-i18n="nav.platforms">Platforms</a>
+          <a href="#code" data-i18n="nav.code">Code</a>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <p class="kicker" data-i18n="hero.kicker">Beta · Linux, macOS, Android</p>
+        <h1 class="wordmark">AEGIS</h1>
+        <p class="lead" data-i18n="hero.lead">A Rust client and server for reaching the internet from networks where traffic is filtered. AEGIS is built so that, to a censor, your connection looks like Chrome opening an ordinary website.</p>
+        <p class="hero-model" data-i18n="hero.model">No central service: AEGIS is a client plus your own server on your own VPS. There is no shared hub that could be blocked or broken into for everyone at once.</p>
+        <ul class="hero-points" data-i18n-attr="aria-label:hero.points.label" aria-label="Key features">
+          <li data-i18n="hero.point1">Handshakes modeled on real Chrome</li>
+          <li data-i18n="hero.point2">Your own server, not a shared service</li>
+          <li data-i18n="hero.point3">Several ways to connect; the client moves between HTTPS variants on its own</li>
+          <li data-i18n="hero.point4">Fail-closed: no tunnel, no traffic</li>
+          <li data-i18n="hero.point5">Written in Rust, licensed MIT or Apache-2.0</li>
+        </ul>
+        <div class="cta">
+          <a class="btn primary" href="#how" data-i18n="hero.cta.how">How it works</a>
+          <a class="btn" href="#scheme" data-i18n="hero.cta.scheme">3D diagram</a>
+        </div>
+      </div>
+      <div class="hero-logo">
+        <img src="../assets/branding/aegis-mark.png" width="512" height="512" decoding="async" data-i18n-attr="alt:brand.alt" alt="AEGIS mark: a hexagon with the letter A">
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="why" aria-labelledby="why-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="why.kicker">01 · Why</p>
+      <h2 id="why-title" data-i18n="why.title">What a censor can do</h2>
+      <p class="intro" data-i18n="why.intro">In networks with centralized DPI, the censor's equipment sits directly on the traffic path. The AEGIS threat model assumes that such a censor can:</p>
+      <ol class="threats">
+        <li data-i18n="why.item1">block addresses — individual servers and whole ranges;</li>
+        <li data-i18n="why.item2">filter by the site name that is visible at the start of a TLS connection;</li>
+        <li data-i18n="why.item3">recognize a protocol by its signature — by the shape of its handshake and first packets;</li>
+        <li data-i18n="why.item4">compare the TLS handshake fingerprint with the fingerprints of real browsers;</li>
+        <li data-i18n="why.item5">analyze packet sizes and the pauses between them;</li>
+        <li data-i18n="why.item6">probe actively: connect to a suspicious server itself and see how it answers.</li>
+      </ol>
+      <p class="callout" data-i18n="why.callout">Encryption hides the content, but not the handshake, the server address, sizes or timing. That is why an encrypted tunnel with a recognizable handshake can be blocked without decrypting a single byte.</p>
+    </div>
+  </section>
+
+  <section class="section" id="idea" aria-labelledby="idea-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="idea.kicker">02 · What</p>
+      <h2 id="idea-title" data-i18n="idea.title">The idea: look like an ordinary browser</h2>
+      <p class="statement" data-i18n="idea.lead">To an observer on the network, AEGIS traffic should look like Chrome visiting an ordinary website. The real data travels inside that connection, in a separate layer of encryption.</p>
+      <p class="intro" data-i18n="idea.model">AEGIS is not a service with shared servers. It is two programs: a client on your device and a server you install on your own VPS. With no shared hub that every user passes through, there is no single point that can be blocked or compromised for everyone at once.</p>
+      <div class="two-col">
+        <div class="card">
+          <h3 data-i18n="idea.sees.title">What the network sees</h3>
+          <ul class="ticks">
+            <li data-i18n="idea.sees.1">TLS, QUIC and HTTP/2 handshakes with parameters taken from real Chrome.</li>
+            <li data-i18n="idea.sees.2">A server that answers an ordinary request with an ordinary web page.</li>
+            <li data-i18n="idea.sees.3">In a separate mode you switch on explicitly: TCP packets altered by a Geneva strategy. A “video call” variant is in development.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 data-i18n="idea.inside.title">What is inside</h3>
+          <ul class="ticks">
+            <li data-i18n="idea.inside.1">A second TLS layer and a device certificate: the server admits only the devices you have enrolled.</li>
+            <li data-i18n="idea.inside.2">Applications connect through a local SOCKS5 proxy or a system tunnel.</li>
+            <li data-i18n="idea.inside.3">The AEGIS server forwards traffic to the internet under its own policy of permitted destinations.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card limits">
+        <h3 data-i18n="idea.limits.title">What AEGIS does not promise</h3>
+        <ul class="crosses">
+          <li data-i18n="idea.limits.1">Anonymity: the server sees where and when you connect.</li>
+          <li data-i18n="idea.limits.2">Getting past every block: there is no universal censorship bypass.</li>
+          <li data-i18n="idea.limits.3">Hiding the server address: the server's IP address is visible to the network.</li>
+          <li data-i18n="idea.limits.4">Being fully indistinguishable from a browser: matching individual parameters does not prove that the whole session is indistinguishable.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="how.kicker">03 · How</p>
+      <h2 id="how-title" data-i18n="how.title">How it is built</h2>
+      <p class="intro" data-i18n="how.intro">Seven parts, each answering one weakness of an ordinary encrypted tunnel.</p>
+      <div class="cards">
+        <article class="card feature">
+          <h3 data-i18n="how.mimicry.title">Chrome mimicry</h3>
+          <p data-i18n="how.mimicry.text">One profile defines what the TLS, QUIC and HTTP/2 handshakes look like. The values were taken from real Chrome, not invented. At build time the HTTP/2 connection parameters are compared with a recorded reference: if they differ, the build fails.</p>
+          <p data-i18n="how.mimicry.next">Today there is one profile — Chrome. Profiles for Firefox, Safari, Edge and Opera are planned as separate modules.</p>
+        </article>
+        <article class="card feature">
+          <h3 data-i18n="how.decoy.title">A server that answers like a website</h3>
+          <p data-i18n="how.decoy.text">The AEGIS server serves both an ordinary website and the tunnel at one address. It answers ordinary requests like an ordinary web server. Only a client with an access key reaches the tunnel, and the server then also checks the device certificate.</p>
+          <p data-i18n="how.decoy.why">The goal: a censor that knocks on the server itself sees a website, not a tunnel entrance.</p>
+        </article>
+        <article class="card feature wide">
+          <h3 data-i18n="how.carriers.title">Several ways to connect</h3>
+          <p data-i18n="how.carriers.text">No single technique solves everything, so AEGIS has several:</p>
+          <ul class="carrier-list">
+            <li class="c-https" data-i18n="how.carriers.https">HTTPS — HTTP/2 or HTTP/3 (QUIC), and a stream inside ordinary web requests and responses. If one variant is blocked, the client moves to the next one in the signed profile by itself.</li>
+            <li class="c-video" data-i18n="how.carriers.video">Video call — in development. The idea: traffic that looks like a WebRTC video call through your own video server (SFU).</li>
+            <li class="c-geneva" data-i18n="how.carriers.geneva">Geneva — strategies that alter the TCP packets themselves to confuse DPI parsing. IPv4 TCP only, and only when explicitly selected.</li>
+          </ul>
+        </article>
+        <article class="card feature">
+          <h3 data-i18n="how.failclosed.title">Fail-closed: on failure, block</h3>
+          <p data-i18n="how.failclosed.text">If the tunnel drops, traffic does not go around it. In full-tunnel mode on Linux everything goes only through the AEGIS server; there is no direct fallback exit. The client may send new data over another carrier in the profile, but it does not replay data already sent. If no carrier opens, the connection is closed: there is no way out past the tunnel.</p>
+        </article>
+        <article class="card feature">
+          <h3 data-i18n="how.dns.title">Strict DNS capture on Linux</h3>
+          <p data-i18n="how.dns.text">On Linux, in full-tunnel mode, DNS queries do not bypass the tunnel: direct DNS to the router and the provider is blocked — both plain DNS and DNS over TLS, for IPv4 and IPv6. When the tunnel drops there is no switch to the provider's DNS: the query is blocked.</p>
+        </article>
+        <article class="card feature">
+          <h3 data-i18n="how.server.title">Your own server on your own VPS</h3>
+          <p data-i18n="how.server.text">The macOS and Android apps install the AEGIS server on your VPS over SSH by themselves (Ubuntu 22.04 or 24.04, Debian 12; x86_64 or ARM64). The server package ships inside the app, and its signature is checked before it is sent. You compare the server's SSH key fingerprint — that shows it is your machine, not someone else's in the middle.</p>
+        </article>
+        <article class="card feature">
+          <h3 data-i18n="how.routing.title">Choosing a path by results</h3>
+          <p data-i18n="how.routing.text">The client judges a path by whether data actually flows, not by whether a socket opened: a connection that opened successfully does not yet count as success for the application.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section scheme-section" id="scheme" aria-labelledby="scheme-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="scheme.kicker">04 · Diagram</p>
+      <h2 id="scheme-title" data-i18n="scheme.title">How one connection travels</h2>
+      <p class="intro" data-i18n="scheme.intro">Path: device → AEGIS client → provider network with DPI → your own AEGIS server → internet. Walk through the steps or run a scenario. You can rotate the scene with a mouse, a finger or the arrow keys.</p>
+      <p class="disclaimer" data-i18n="scheme.disclaimer">The diagram is simplified: it shows what happens and why, without internal parameters.</p>
+
+      <div class="scheme" id="scheme-figure" data-step="1" data-carrier="https" data-mode="svg">
+        <div class="scheme-controls">
+          <div class="ctl-row">
+            <span class="ctl-label" id="ctl-steps-label" data-i18n="scheme.ctl.steps">Steps</span>
+            <button type="button" class="chip" data-act="prev" data-i18n="scheme.ctl.prev">Back</button>
+            <ol class="step-dots" aria-labelledby="ctl-steps-label">
+              <li><button type="button" data-goto="1" aria-current="step">1</button></li>
+              <li><button type="button" data-goto="2">2</button></li>
+              <li><button type="button" data-goto="3">3</button></li>
+              <li><button type="button" data-goto="4">4</button></li>
+              <li><button type="button" data-goto="5">5</button></li>
+              <li><button type="button" data-goto="6">6</button></li>
+            </ol>
+            <button type="button" class="chip" data-act="next" data-i18n="scheme.ctl.next">Next</button>
+          </div>
+          <div class="ctl-row">
+            <div class="ctl-group" role="group" aria-labelledby="ctl-scen-label">
+              <span class="ctl-label" id="ctl-scen-label" data-i18n="scheme.ctl.scenarios">Scenarios</span>
+              <button type="button" class="chip" data-scenario="4" aria-pressed="false" data-i18n="scheme.ctl.block">Blocking</button>
+              <button type="button" class="chip" data-scenario="3" aria-pressed="false" data-i18n="scheme.ctl.probe">Probing</button>
+              <button type="button" class="chip" data-scenario="5" aria-pressed="false" data-i18n="scheme.ctl.break">Drop</button>
+            </div>
+            <div class="ctl-group" role="group" aria-labelledby="ctl-car-label">
+              <span class="ctl-label" id="ctl-car-label" data-i18n="scheme.ctl.carrier">Transport</span>
+              <button type="button" class="chip" data-carrier="https" aria-pressed="true" data-i18n="scheme.carrier.https.name">HTTPS</button>
+              <button type="button" class="chip dev" data-carrier="video" aria-pressed="false" data-i18n="scheme.carrier.video.name">Video call · in development</button>
+              <button type="button" class="chip" data-carrier="geneva" aria-pressed="false" data-i18n="scheme.carrier.geneva.name">Geneva</button>
+            </div>
+            <button type="button" class="chip motion" data-act="motion" aria-pressed="false" data-i18n="scheme.ctl.pause">Stop motion</button>
+          </div>
+        </div>
+
+        <div class="scheme-body">
+          <div class="stage" id="scheme-stage" tabindex="0" role="group" data-i18n-attr="aria-label:scheme.stage.label" aria-label="3D diagram of the connection. Arrow keys rotate the view, the Home key resets it. The current step is described in the panel next to it.">
+            <svg class="scheme-svg" viewBox="-12 0 444 620" role="img" aria-labelledby="svg-title svg-desc">
+              <title id="svg-title" data-i18n="scheme.svg.title">AEGIS connection diagram</title>
+              <desc id="svg-desc" data-i18n="scheme.svg.desc">Top to bottom: your device, the AEGIS client, the provider network with DPI, your own AEGIS server and the internet, joined by a single line.</desc>
+              <g class="svg-links">
+                <path class="svg-link" d="M120 62V104M120 440V540"/>
+                <path class="svg-link svg-net" d="M120 150V244M120 290V394"/>
+              </g>
+              <g class="svg-lanes">
+                <path class="svg-lane lane-quic" d="M120 150C120 190 104 200 104 267C104 334 120 344 120 394"/>
+                <path class="svg-lane lane-h2" d="M120 150C120 190 136 200 136 267C136 334 120 344 120 394"/>
+                <path class="svg-x" d="M96 259l16 16M112 259l-16 16"/>
+              </g>
+              <g class="svg-packets pk-https">
+                <rect x="114" y="170" width="12" height="12" rx="2"/><rect x="114" y="212" width="12" height="12" rx="2"/>
+                <rect x="114" y="318" width="12" height="12" rx="2"/><rect x="114" y="356" width="12" height="12" rx="2"/>
+              </g>
+              <g class="svg-packets pk-geneva">
+                <path class="decoy" d="M120 168l8 13h-16z"/><path class="decoy" d="M120 208l8 13h-16z"/>
+                <rect x="115" y="314" width="10" height="10" rx="2"/><rect x="115" y="327" width="10" height="10" rx="2"/>
+                <rect x="115" y="356" width="10" height="10" rx="2"/><rect x="115" y="369" width="10" height="10" rx="2"/>
+              </g>
+              <g class="svg-sfu">
+                <rect x="126" y="322" width="190" height="42" rx="8"/>
+                <text class="svg-sfu-name" x="221" y="339" text-anchor="middle" data-i18n="scheme.node.sfu">Video server</text>
+                <text class="svg-sfu-note" x="221" y="355" text-anchor="middle" data-i18n="scheme.note.sfu">in development, no data yet</text>
+              </g>
+              <g class="svg-probe">
+                <path class="svg-dash" d="M214 274C270 300 270 384 214 410"/>
+                <rect class="svg-page" x="248" y="330" width="16" height="22" rx="2"/>
+              </g>
+              <g class="svg-break">
+                <path class="svg-x" d="M110 332l20 20M130 332l-20 20"/>
+                <path class="svg-dash bad" d="M26 132C-6 220 -6 470 26 560"/>
+                <path class="svg-x" d="M-6 336l16 16M10 336l-16 16"/>
+                <rect class="svg-block" x="66" y="156" width="108" height="8" rx="4"/>
+              </g>
+              <g class="svg-nodes">
+                <rect class="svg-node n-device" x="26" y="16" width="188" height="46" rx="12"/>
+                <rect class="svg-node n-client" x="26" y="104" width="188" height="46" rx="12"/>
+                <rect class="svg-node n-dpi" x="26" y="244" width="188" height="46" rx="12"/>
+                <rect class="svg-node n-server" x="26" y="394" width="188" height="46" rx="12"/>
+                <rect class="svg-node n-internet" x="26" y="540" width="188" height="46" rx="23"/>
+                <text class="svg-name" x="120" y="44" text-anchor="middle" data-i18n="scheme.node.device">Your device</text>
+                <text class="svg-name" x="120" y="132" text-anchor="middle" data-i18n="scheme.node.client">AEGIS client</text>
+                <text class="svg-name" x="120" y="272" text-anchor="middle" data-i18n="scheme.node.dpi">Provider network · DPI</text>
+                <text class="svg-name" x="120" y="422" text-anchor="middle" data-i18n="scheme.node.server">Your AEGIS server</text>
+                <text class="svg-name" x="120" y="568" text-anchor="middle" data-i18n="scheme.node.internet">Internet</text>
+              </g>
+              <g class="svg-notes">
+                <text class="svg-note" id="svg-note-device" x="226" y="43" data-i18n="scheme.note.device">apps → AEGIS</text>
+                <text class="svg-note" id="svg-note-client" x="226" y="131" data-i18n="scheme.note.client.https">Chrome profile · HTTPS</text>
+                <text class="svg-note" id="svg-note-dpi" x="226" y="271" data-i18n="scheme.note.dpi.https">should see: Chrome → website</text>
+                <text class="svg-note" id="svg-note-server" x="226" y="421" data-i18n="scheme.note.server.site">answers like a website</text>
+                <text class="svg-note" id="svg-note-internet" x="226" y="567" data-i18n="scheme.note.internet">websites and services</text>
+                <text class="svg-note lane-note" x="226" y="196" data-i18n="scheme.note.lane.quic">HTTP/3 · QUIC</text>
+                <text class="svg-note lane-note ok" x="226" y="216" data-i18n="scheme.note.lane.h2">HTTP/2</text>
+                <text class="svg-note bypass-note" x="226" y="348" data-i18n="scheme.note.bypass">direct route — closed</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="panel" aria-live="polite">
+            <p class="panel-step"><span id="panel-stepof" data-i18n="scheme.ctl.stepOf" data-i18n-vars='{"n":1,"total":6}'>Step 1 of 6</span> · <strong id="panel-title" data-i18n="scheme.step1.title">Connecting</strong></p>
+            <div class="panel-grid">
+              <div class="panel-cell">
+                <h3 data-i18n="scheme.panel.sees">What the censor sees</h3>
+                <p id="panel-sees" data-i18n="scheme.carrier.https.sees">By design: the Chrome browser opening a website over HTTPS — TLS and HTTP/2 or QUIC.</p>
+                <div id="panel-hidden-wrap" hidden>
+                  <h3 data-i18n="scheme.panel.hidden">What it does not see</h3>
+                  <p id="panel-hidden" data-i18n="scheme.step2.hidden">The content: it is inside the encryption, and inside that there is one more TLS layer with a device certificate.</p>
+                </div>
+              </div>
+              <div class="panel-cell">
+                <h3 data-i18n="scheme.panel.real">What happens</h3>
+                <p id="panel-real" data-i18n="scheme.step1.real">The client takes the browser profile and the carrier from the device's signed profile and builds the outer connection from them. How it looks to the network depends on the carrier — switch it above.</p>
+              </div>
+              <div class="panel-cell">
+                <h3 data-i18n="scheme.panel.why">Why it matters</h3>
+                <p id="panel-why" data-i18n="scheme.carrier.https.why">HTTPS is what everyday web traffic looks like. Blocking all of it is costly for a censor: ordinary websites would stop working too.</p>
+              </div>
+            </div>
+            <p id="panel-note" class="panel-note" data-i18n="scheme.note.fallback" hidden>The 3D diagram is not available in this browser — the same diagram is shown in 2D.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="reasons" aria-labelledby="reasons-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="reasons.kicker">05 · Rationale</p>
+      <h2 id="reasons-title" data-i18n="reasons.title">Why this design, not just an encrypted tunnel</h2>
+      <p class="intro" data-i18n="reasons.intro">Encryption protects the content, but the censor in the threat model does not block by content. So each AEGIS design decision answers a specific task, and no single technique solves them all on its own.</p>
+      <table class="grid-table">
+        <thead>
+          <tr><th scope="col" data-i18n="reasons.col.task">Task</th><th scope="col" data-i18n="reasons.col.answer">AEGIS answer</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row" data-i18n="reasons.r1.task">Do not give the protocol away by its handshake and fingerprint</th><td data-i18n="reasons.r1.answer">A handshake following a profile taken from Chrome; data in an inner encryption layer</td></tr>
+          <tr><th scope="row" data-i18n="reasons.r2.task">Do not give the server away when it is probed</th><td data-i18n="reasons.r2.answer">The server answers like an ordinary website; the tunnel opens only for a client with a key</td></tr>
+          <tr><th scope="row" data-i18n="reasons.r3.task">Do not depend on a single way to connect</th><td data-i18n="reasons.r3.answer">Several ways to connect; the client moves between HTTPS variants on its own</td></tr>
+          <tr><th scope="row" data-i18n="reasons.r4.task">Do not leak on failure</th><td data-i18n="reasons.r4.answer">Fail-closed: no tunnel, no traffic; on Linux in full-tunnel mode, strict DNS capture as well</td></tr>
+          <tr><th scope="row" data-i18n="reasons.r5.task">Do not hand traffic to someone else's server</th><td data-i18n="reasons.r5.answer">Your own server on your own VPS: you are its administrator</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <section class="section" id="platforms" aria-labelledby="platforms-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="platforms.kicker">06 · Platforms</p>
+      <h2 id="platforms-title" data-i18n="platforms.title">Linux, macOS and Android</h2>
+      <p class="intro" data-i18n="platforms.intro">Clients for three platforms, and one server behind them — yours.</p>
+      <div class="platform-cards">
+        <article class="card">
+          <h3 data-i18n="platforms.linux.title">Linux</h3>
+          <p data-i18n="platforms.linux.text">DEB packages for x86_64 and ARM64. Applications go out through a local SOCKS5 proxy or a system tunnel; in full-tunnel mode, fail-closed and strict DNS capture are on.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="platforms.macos.title">macOS</h3>
+          <p data-i18n="platforms.macos.text">A menu bar app with a system tunnel. Your own server is installed right from the menu.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="platforms.android.title">Android</h3>
+          <p data-i18n="platforms.android.text">An app with a system VPN tunnel. You join with an invitation link or a QR code, and the device key stays in the Android Keystore. Your own server can be installed on a VPS straight from the phone. There is a Quick Settings tile, access to your local network, and support for the system's always-on VPN mode.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="code" aria-labelledby="code-title">
+    <div class="wrap">
+      <p class="kicker" data-i18n="code.kicker">07 · Code</p>
+      <h2 id="code-title" data-i18n="code.title">Code and license</h2>
+      <div class="two-col">
+        <div class="card">
+          <p data-i18n="code.license">AEGIS is written in Rust, a language that guards against a whole class of memory errors. The license is MIT OR Apache-2.0, at your choice; third-party code keeps its own licenses, listed in NOTICE.</p>
+          <ul class="links">
+            <li><a href="../LICENSE-MIT" data-i18n="code.link.mit">MIT text</a></li>
+            <li><a href="../LICENSE-APACHE" data-i18n="code.link.apache">Apache-2.0 text</a></li>
+            <li><a href="../NOTICE" data-i18n="code.link.notice">Notices (NOTICE)</a></li>
+            <li><a href="../README.md" data-i18n="code.link.readme">Project README</a></li>
+            <li><a href="../SECURITY.md" data-i18n="code.link.security">Security</a></li>
+            <li><a href="../PRIVACY.md" data-i18n="code.link.privacy">Privacy</a></li>
+          </ul>
+        </div>
+        <div class="card">
+          <p data-i18n="code.page">This page makes no external requests. The Orbitron and Rajdhani fonts (SIL OFL 1.1) and the three.js library (MIT) are served next to it.</p>
+          <ul class="links">
+            <li><a href="fonts/README.md" data-i18n="code.link.fonts">Fonts and licenses</a></li>
+            <li><a href="vendor/three/README.md" data-i18n="code.link.three">three.js and license</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="footer-beta" data-i18n="footer.beta">AEGIS · beta</p>
+    <p class="footer-tm" data-i18n="footer.tm">Product names and trademarks belong to their respective owners. Mentioning them does not imply affiliation with or endorsement by those companies.</p>
+    <p class="footer-tm" data-i18n="footer.imagery">Earth and star imagery in the diagram: NASA (Blue Marble Next Generation, Earth at Night, Deep Star Maps). Its use does not imply NASA endorsement.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Release outputs are generated, not project source.
+dist/** linguist-generated=true
+# Keep the vendored upstream changelog and replayable patch context byte-exact.
+# Unified-diff blank context lines necessarily contain their leading space.
+third_party/tungstenite/AEGIS-PATCH-*.diff -text -whitespace
+third_party/rtc-dtls/AEGIS-PATCH-*.diff -text -whitespace
+third_party/rtc-ice/AEGIS-PATCH-*.diff -text -whitespace
+third_party/quinn-proto/AEGIS-*.diff -text -whitespace
+# The vendored AWS-LC tree is the crates.io archive byte for byte, whitespace
+# included; its patches are replayed against those bytes.
+third_party/aws-lc-sys/** -text -whitespace
+third_party/tungstenite/CHANGELOG.md -text whitespace=-blank-at-eol
+# Retained evidence fixtures that CI contracts read; keep their bytes exact.
+scripts/tests/fixtures/evidence/** -text -whitespace
+# Self-hosted OFL landing fonts and their license texts are upstream bytes.
+landing/fonts/*/* -text -whitespace
+# Vendored three.js build for the landing diagram: unmodified npm bytes.
+landing/vendor/three/three.*.min.js -text -whitespace
+landing/vendor/three/LICENSE -text -whitespace
+# Landing diagram images: WebP built from NASA originals (tools/landing-3d), never text.
+landing/assets/earth/*.webp binary

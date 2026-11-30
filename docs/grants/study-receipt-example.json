@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "attempt_id": "study-00000000000000000000000000000000",
+  "release_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "profile_class": "candidate",
+  "environment_class": "controlled-lab",
+  "network_cohort": "withheld",
+  "confirmed_ready_at": null,
+  "started_at": null,
+  "ended_at": null,
+  "capture_confirmed_ready_at": null,
+  "capture_started_at": null,
+  "capture_ended_at": null,
+  "independent_witness": "absent",
+  "attempts": 0,
+  "authenticated_sessions": 0,
+  "delivered_bytes": 0,
+  "traffic_bytes_total": 0,
+  "elapsed_ms": 0,
+  "termination": "not-run",
+  "rollback": "not-run",
+  "publication_approval": false
+}

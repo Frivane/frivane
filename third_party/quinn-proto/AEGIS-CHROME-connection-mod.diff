@@ -1,0 +1,135 @@
+--- a/src/connection/mod.rs
++++ b/src/connection/mod.rs
+@@ -38,6 +38,7 @@
+ };
+ 
+ mod ack_frequency;
++pub(crate) mod chrome_initial;
+ use ack_frequency::AckFrequencyState;
+ 
+ mod assembler;
+@@ -131,6 +132,8 @@
+ /// call to [`handle_event`](Self::handle_event) at that same instant; however
+ /// events or timeouts with different instants must not be interleaved.
+ pub struct Connection {
++    /// Explicit client-only crypto-provider opt-in; never inferred from ALPN.
++    chrome_initial: Option<chrome_initial::Flight>,
+     endpoint_config: Arc<EndpointConfig>,
+     config: Arc<TransportConfig>,
+     rng: StdRng,
+@@ -268,6 +271,8 @@
+         let path_validated = side_args.path_validated();
+         let connection_side = ConnectionSide::from(side_args);
+         let side = connection_side.side();
++        let chrome = side.is_client() && crypto.chrome_initial_flight();
++        let config = chrome_initial::transport(config, chrome);
+         let initial_space = PacketSpace {
+             crypto: Some(crypto.initial_keys(&init_cid, side)),
+             ..PacketSpace::new(now)
+@@ -279,6 +284,7 @@
+         });
+         let mut rng = StdRng::from_seed(rng_seed);
+         let mut this = Self {
++            chrome_initial: chrome.then(chrome_initial::Flight::default),
+             endpoint_config,
+             crypto,
+             handshake_cid: loc_cid,
+@@ -368,6 +374,9 @@
+             this.on_path_validated();
+         }
+         if side.is_client() {
++            if !this.arm_chrome_initial(now, init_cid, loc_cid, version) {
++                return this;
++            }
+             // Kick off the connection
+             this.write_crypto();
+             this.init_0rtt();
+@@ -885,6 +894,10 @@
+ 
+             let sent =
+                 self.populate_packet(now, space_id, buf, builder.max_size, builder.exact_number);
++            if self.state.is_drained() {
++                buf.clear();
++                return None;
++            }
+ 
+             // ACK-only packets should only be sent when explicitly allowed. If we write them due to
+             // any other reason, there is a bug which leads to one component announcing write
+@@ -1195,6 +1208,7 @@
+             self.timers.stop(timer);
+             trace!(timer = ?timer, "timeout");
+             match timer {
++                Timer::ChromeInitialDeadline => self.expire_chrome_initial(now),
+                 Timer::Close => {
+                     self.state = State::Drained;
+                     self.endpoint_events.push_back(EndpointEventInner::Drained);
+@@ -1674,15 +1688,25 @@
+             "PTO fired"
+         );
+ 
+-        let count = match self.path.in_flight.ack_eliciting {
+-            // A PTO when we're not expecting any ACKs must be due to handshake anti-amplification
+-            // deadlock preventions
+-            0 => {
+-                debug_assert!(!self.peer_completed_address_validation());
+-                1
++        let chrome_probe = self.chrome_initial.is_some()
++            && space == SpaceId::Initial
++            && self.total_authed_packets == 0;
++        if chrome_probe {
++            self.spaces[space].get_tx_number();
++        }
++        let count = if chrome_probe {
++            1
++        } else {
++            match self.path.in_flight.ack_eliciting {
++                // A PTO when we're not expecting any ACKs must be due to handshake anti-amplification
++                // deadlock preventions
++                0 => {
++                    debug_assert!(!self.peer_completed_address_validation());
++                    1
++                }
++                // Conventional loss probe
++                _ => 2,
+             }
+-            // Conventional loss probe
+-            _ => 2,
+         };
+         self.spaces[space].loss_probes = self.spaces[space].loss_probes.saturating_add(count);
+         self.pto_count = self.pto_count.saturating_add(1);
+@@ -1935,6 +1959,7 @@
+         is_1rtt: bool,
+     ) {
+         self.total_authed_packets += 1;
++        self.timers.stop(Timer::ChromeInitialDeadline);
+         self.reset_keep_alive(now);
+         self.reset_idle_timeout(now, space_id);
+         self.permit_idle_reset = true;
+@@ -3260,8 +3285,25 @@
+             }
+         }
+ 
+-        // CRYPTO
+-        while buf.len() + frame::Crypto::SIZE_BOUND < max_size && !is_0rtt {
++        // The opt-in writer owns only Initial CRYPTO and preserves retransmit accounting.
++        let chrome_crypto = match chrome_initial::write_frames(
++            self.chrome_initial.as_mut(),
++            space_id,
++            &mut space.pending.crypto,
++            buf,
++            max_size,
++            &mut self.rng,
++            &mut self.stats.frame_tx,
++            &mut sent,
++        ) {
++            Ok(handled) => handled,
++            Err(()) => {
++                self.kill(TransportError::INTERNAL_ERROR("Chrome Initial framing refused").into());
++                return sent;
++            }
++        };
++        // CRYPTO, unchanged for every other provider/space.
++        while !chrome_crypto && buf.len() + frame::Crypto::SIZE_BOUND < max_size && !is_0rtt {
+             let mut frame = match space.pending.crypto.pop_front() {
+                 Some(x) => x,
+                 None => break,

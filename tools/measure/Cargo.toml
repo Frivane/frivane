@@ -1,0 +1,83 @@
+[package]
+name = "aegis-measure"
+default-run = "aegis-measure"
+version = "0.3.12"
+edition.workspace = true
+license.workspace = true
+description = "AEGIS-NDR measurement artifact helpers"
+build = "build.rs"
+
+[features]
+default = []
+research-export = ["aegis-core/research-export"]
+# Explicit QA fixture only. Ordinary `cargo build --bins` and release bundles
+# cannot acquire a keylog-reading executable through default features.
+qa-h3-offline = []
+# Explicit rootless laboratory worker only; never part of a shipped client.
+qa-client-wire = []
+
+[[bin]]
+name = "aegis-measure"
+path = "src/main.rs"
+
+[[bin]]
+name = "aegis-research-measure"
+path = "src/research_main.rs"
+
+[[bin]]
+name = "aegis-privacy-channel-bench"
+path = "src/privacy_channel_bench.rs"
+
+[[bin]]
+name = "aegis-shaping-measure"
+path = "src/shaping_measure.rs"
+
+[[bin]]
+name = "aegis-h3-offline-decode"
+path = "src/h3_offline_decode.rs"
+required-features = ["qa-h3-offline"]
+
+[[bin]]
+name = "aegis-client-wire"
+path = "src/client_wire/main.rs"
+required-features = ["qa-client-wire"]
+
+[dependencies]
+aegis-core = { version = "0.3.50", path = "../../aegis-core" }
+# Initial-key decryption only. The `boring` feature pulls AWS-LC and is not
+# enabled here: this crate reads a captured Initial, it does not emit one,
+# and it must build where cmake is absent.
+aegis-quic-boring = { version = "0.3.50", path = "../../aegis-quic-boring", default-features = false }
+aegis-transport-lab = { version = "0.1.0", path = "../transport-lab" }
+clap.workspace = true
+hex.workspace = true
+md5.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zeroize.workspace = true
+ring = "=0.17.14"
+pem = "=3.0.6"
+socket2 = "0.6"
+tokio.workspace = true
+toml.workspace = true
+flate2 = "1.1.10"
+tar = { version = "0.4.46", default-features = false }
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# Native producer fixtures are test-only, not an installed evidence producer.
+aegis-client = { version = "0.3.50", path = "../../aegis-client", features = ["research-export"] }
+quinn-proto = { version = "0.11", default-features = false, features = ["rustls-ring"] }
+rand.workspace = true
+tokio = { workspace = true, features = ["process", "test-util"] }
+rcgen.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_ProcessStatus", "Win32_System_Threading"] }

@@ -1,0 +1,20 @@
+--- a/src/handshake/handshake_message_hello_verify_request.rs
++++ b/src/handshake/handshake_message_hello_verify_request.rs
+@@ -71,11 +71,13 @@
+         let major = reader.read_u8()?;
+         let minor = reader.read_u8()?;
+         let cookie_length = reader.read_u8()?;
+-        let mut cookie = vec![];
+-        reader.read_to_end(&mut cookie)?;
++        let mut cookie = vec![0; cookie_length as usize];
++        reader.read_exact(&mut cookie)?;
+ 
+-        if cookie.len() < cookie_length as usize {
+-            return Err(Error::ErrBufferTooSmall);
++        // The reader is bounded to this handshake body: no trailing bytes may
++        // become part of the cookie echoed in the next ClientHello.
++        if reader.read(&mut [0])? != 0 {
++            return Err(Error::ErrInvalidPacketLength);
+         }
+ 
+         Ok(HandshakeMessageHelloVerifyRequest {

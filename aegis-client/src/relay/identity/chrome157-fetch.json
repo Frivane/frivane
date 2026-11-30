@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "captured_platform": "macOS",
+  "measured_chrome": "157.0.8103.38",
+  "method": "POST",
+  "stream": 3,
+  "source": "browser-survey-20261116/raw/chrome-157.0.8103.38/tcp-name-run-1",
+  "source_parsed_sha256": "41f2fd620e9951d73c37d25feecf59c06629244bc572b9feb0b1d503f7ddd9cc",
+  "source_h2_sha256": "c22fe7861127420d25010057925248c99822eb76e17c0730d4d6350bbc5c9199",
+  "source_sha256sums": "b127fcf57c10a34774abd280685c4c6a67e2d0de532e17d0c9d2775040c5e78f",
+  "headers": {
+    "sec-ch-ua": "\"Chromium\";v=\"157\", \"Not-A.Brand\";v=\"99\"",
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": "\"macOS\"",
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-dest": "empty"
+  },
+  "limits": "Headless Chrome for Testing; same-origin text/plain fetch POST, not native gRPC. Only static header subset retained. Android/iOS/Windows/Linux were not captured in this survey. Existing catalog UA is used at runtime, not captured HeadlessChrome UA. Origin is projected from actual request authority; no capture hostname/port is copied."
+}

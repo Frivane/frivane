@@ -1,0 +1,106 @@
+name: Liu fixed-model portability
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  liu-platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # AEGIS_SKIP_WINDOWS=1 (repository variable) drops the hosted Windows
+        # leg; the cross-platform evidence gate is then skipped, not passed.
+        exclude: ${{ fromJSON(vars.AEGIS_SKIP_WINDOWS == '1' && '[{"os":"windows-latest"}]' || '[]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - name: Verify selected runner identity
+        shell: bash
+        env:
+          EXPECTED_IMAGE: ${{ matrix.os }}
+        run: |
+          case "$RUNNER_ENVIRONMENT:$EXPECTED_IMAGE:$RUNNER_OS:$RUNNER_ARCH" in
+            github-hosted:*) ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.97.1
+      - name: Reuse the native Windows TLS build prerequisites
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./tools/windows/prepare-build.ps1 -Bootstrap
+          Add-Content $env:GITHUB_PATH $env:AEGIS_NATIVE_NINJA_PATH
+          Add-Content $env:GITHUB_PATH $env:AEGIS_NATIVE_CMAKE_PATH
+          Add-Content $env:GITHUB_ENV "CMAKE=$env:CMAKE"
+          Add-Content $env:GITHUB_ENV "LIBCLANG_PATH=$env:LIBCLANG_PATH"
+          Add-Content $env:GITHUB_ENV "CMAKE_GENERATOR=$env:CMAKE_GENERATOR"
+          Add-Content $env:GITHUB_ENV "AWS_LC_SYS_PREBUILT_NASM=1"
+      - name: Native frozen kernel and certificate fixture
+        env:
+          AEGIS_LIU_EVIDENCE_DIR: ${{ github.workspace }}/liu-evidence
+        run: cargo test -p aegis-core --locked --lib fixed_public_kernel_ieee_digest_interoperability_fixture -- --test-threads=1
+      - name: Cold production caller lifecycle (not installed acceptance)
+        run: cargo test -p aegis-client --locked --bin aegis-client cold_liu_open_and_policy_ack_preserve_original_cutoff -- --test-threads=1
+      - name: Terminal mismatch before contributions and framed payload
+        run: cargo test -p aegis-core --locked --lib actual_mismatched_prepared_numerical_kernel_refuses_before_contributions -- --test-threads=1
+      - name: Client also refuses a mismatched kernel ACK
+        run: cargo test -p aegis-core --locked --lib client_mismatched_kernel_ack_refuses_before_contributions_or_payload -- --test-threads=1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: liu-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: liu-evidence/*.json
+          if-no-files-found: error
+
+  liu-evidence-gate:
+    needs: [liu-platform]
+    # Without the Windows leg (AEGIS_SKIP_WINDOWS=1) the all-platform gate is
+    # skipped: cross-platform Liu evidence is then not claimed.
+    if: always() && vars.AEGIS_SKIP_WINDOWS != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify Linux X64 runner identity
+        shell: bash
+        run: |
+          case "$RUNNER_ENVIRONMENT" in
+            github-hosted) ;;
+            *) exit 1 ;;
+          esac
+      - name: Require every native platform (failure, cancellation and skip refuse)
+        env:
+          ALL_PLATFORMS_PASSED: ${{ needs.liu-platform.result == 'success' }}
+        run: test "$ALL_PLATFORMS_PASSED" = true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.97.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: liu-*-${{ github.run_id }}-${{ github.run_attempt }}
+          merge-multiple: true
+          path: liu-evidence
+      - name: Rust gate negative controls and descriptor reconstruction
+        run: cargo test -p aegis-core --locked --example liu_platform_evidence -- --test-threads=1
+      - name: Compare exact kernels, certificates, profile and source/run identity
+        run: cargo run -p aegis-core --locked --example liu_platform_evidence -- gate liu-evidence "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}"

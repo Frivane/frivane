@@ -1,0 +1,96 @@
+# Chrome stable mimicry profile. Code reads this file; do not duplicate these
+# lists in Rust. Refresh with scripts/refresh-chrome-profile.py.
+schema = 1
+measured_chrome = "157.0.8103.38"
+measured_on = "2026-11-06"
+
+[user_agent]
+major = 157
+windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+macos = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+linux = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+
+[tls]
+grease = true
+permute_extensions = true
+ech_grease = true
+ocsp_stapling = true
+signed_cert_timestamps = true
+alps_new_codepoint = true
+tls13_ciphers = ["TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"]
+tls12_ciphers = ["ECDHE-ECDSA-AES128-GCM-SHA256", "ECDHE-RSA-AES128-GCM-SHA256", "ECDHE-ECDSA-AES256-GCM-SHA384", "ECDHE-RSA-AES256-GCM-SHA384", "ECDHE-ECDSA-CHACHA20-POLY1305", "ECDHE-RSA-CHACHA20-POLY1305", "ECDHE-RSA-AES128-SHA", "ECDHE-RSA-AES256-SHA", "AES128-GCM-SHA256", "AES256-GCM-SHA384", "AES128-SHA", "AES256-SHA"]
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384"]
+signature_algorithms = ["0x0904", "0x0905", "0x0906", "0x0403", "0x0804", "0x0401", "0x0503", "0x0805", "0x0501", "0x0806", "0x0601"]
+cert_compression = ["brotli"]
+alpn_http11 = ["http/1.1"]
+alpn_h2 = ["h2"]
+alpn_h2_http11 = ["h2", "http/1.1"]
+
+# Chrome 157 TCP extensions that stock AWS-LC 0.44 has no native builder for,
+# with their exact bodies. Every hello of the 2026-11-08 live capture
+# (fixtures/chrome-157-tcp-clienthellos.hex) carried both, at a permuted
+# position. 0x12e0 is an unassigned code point with an empty u16 list.
+# 0xca34 is the draft TrustAnchorIDs list: a certificate-selection hint, never
+# an extra source of trust. The enrolled carriers emit them through AWS-LC's
+# custom-extension hook. The vendored patch places that hook inside the same
+# outer-ClientHello permutation as the built-in extensions.
+[[tls.opaque_extensions]]
+id = "0x12e0"
+body = "0000"
+
+[[tls.opaque_extensions]]
+id = "0xca34"
+body = "00b80582df1302010582df1302060582df13020d0582df13020e0582df13020f0582df1302120582df1302130582df13021408839a648c9b2d010708839a648c9b2d010808839a648c9b2d010908839a648c9b2d010a08839a648c9b2d010b08839a648c9b2d010c08839a648c9b2d010d08839a648c9b2d011208839a648c9b2d011304d679090104d679090404d679090504d679090604d679090704d679090804d679090a04d679090b04d679090c04d679090d04d679090f"
+
+[quic]
+grease = false
+permute_extensions = true
+ech_grease = true
+ocsp_stapling = false
+signed_cert_timestamps = false
+alps_new_codepoint = true
+tls13_ciphers = ["TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"]
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384"]
+signature_algorithms = ["0x0403", "0x0804", "0x0401", "0x0503", "0x0805", "0x0501", "0x0806", "0x0601", "0x0201"]
+cert_compression = ["brotli"]
+alpn = ["h3"]
+
+[quic.transport]
+# Chrome 157 QUIC Initial, 2026-11-06. The three stream data limits were all
+# 6291456. max_ack_delay was absent. Grease parameters are not stored.
+apply = true
+initial_max_data = 15728640
+initial_max_stream_data = 6291456
+initial_max_streams_bidi = 100
+initial_max_streams_uni = 103
+max_idle_timeout_ms = 30000
+
+[http2]
+connection_window_increment = 15663105
+pseudo_header_order = [":method", ":authority", ":scheme", ":path"]
+# Ordinary headers of a Chrome 157 fetch POST, 2026-11-06. QUIC was disabled
+# so the frame is HTTP/2. Netlog HEADERS for POST /aegis-header-probe.
+header_order = ["content-length", "sec-ch-ua-platform", "user-agent", "sec-ch-ua", "content-type", "sec-ch-ua-mobile", "accept", "origin", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "accept-encoding", "accept-language", "priority"]
+
+[http2.headers_priority]
+# Wire weight octet of a Chrome 157 fetch POST, 2026-11-06. The netlog prints
+# this value plus one (220). A navigation prints 256, which is wire octet 255.
+exclusive = true
+dependency = 0
+weight = 219
+
+[[http2.settings]]
+id = 1
+value = 65536
+
+[[http2.settings]]
+id = 2
+value = 0
+
+[[http2.settings]]
+id = 4
+value = 6291456
+
+[[http2.settings]]
+id = 6
+value = 262144

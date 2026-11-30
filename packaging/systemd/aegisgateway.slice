@@ -1,0 +1,7 @@
+[Unit]
+Description=AEGIS explicitly enrolled LAN gateway client slice
+
+[Slice]
+# Flat unit name: PID1 must report ControlGroup=/aegisgateway.slice.
+# The controller refuses nested or otherwise changed cgroup generations.
+

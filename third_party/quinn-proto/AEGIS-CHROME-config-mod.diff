@@ -1,0 +1,22 @@
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -570,12 +570,17 @@
+ impl ClientConfig {
+     /// Create a default config with a particular cryptographic config
+     pub fn new(crypto: Arc<dyn crypto::ClientConfig>) -> Self {
++        let dcid_len = if crypto.chrome_initial_flight() {
++            crate::connection::chrome_initial::DCID_LEN
++        } else {
++            MAX_CID_SIZE
++        };
+         Self {
+             transport: Default::default(),
+             crypto,
+             token_store: Arc::new(TokenMemoryCache::default()),
+-            initial_dst_cid_provider: Arc::new(|| {
+-                RandomConnectionIdGenerator::new(MAX_CID_SIZE).generate_cid()
++            initial_dst_cid_provider: Arc::new(move || {
++                RandomConnectionIdGenerator::new(dcid_len).generate_cid()
+             }),
+             version: 1,
+         }

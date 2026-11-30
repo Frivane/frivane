@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Owner-reviewed public-tree exceptions v2",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "reviews"],
+  "properties": {
+    "schema": {"const": "aegis-public-tree-exceptions/2"},
+    "description": {"type": "string"},
+    "approved_ipv4": {"type": "array", "uniqueItems": true, "maxItems": 2000, "items": {"type": "string", "format": "ipv4"}},
+    "binary_files": {"$ref": "#/$defs/digests"},
+    "vendored_roots": {"$ref": "#/$defs/digests"},
+    "fixture_files": {
+      "type": "object", "maxProperties": 2000,
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["sha256", "classes"],
+        "properties": {
+          "sha256": {"$ref": "#/$defs/digest"},
+          "classes": {"type": "array", "minItems": 1, "uniqueItems": true,
+            "items": {"enum": ["private-key-form", "credential-url-form", "malformed-url-form"]}}
+        }
+      }
+    },
+    "reviews": {
+      "type": "object", "additionalProperties": false,
+      "required": ["approved_ipv4", "binary_files", "fixture_files", "vendored_roots", "approved_domains"],
+      "properties": {
+        "approved_ipv4": {"$ref": "#/$defs/reviewMap"},
+        "binary_files": {"$ref": "#/$defs/reviewMap"},
+        "fixture_files": {"$ref": "#/$defs/reviewMap"},
+        "vendored_roots": {"$ref": "#/$defs/reviewMap"},
+        "approved_domains": {"$ref": "#/$defs/reviewMap"}
+      },
+      "description": "Checker requires exactly the same selectors as the corresponding exception sections and external approved-domains array; no missing or extra reviews."
+    }
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "digests": {"type": "object", "maxProperties": 2000, "additionalProperties": {"$ref": "#/$defs/digest"}},
+    "reviewMap": {"type": "object", "maxProperties": 2000, "additionalProperties": {"$ref": "#/$defs/review"}},
+    "review": {
+      "type": "object", "additionalProperties": false,
+      "required": ["owner", "expiry", "reason"],
+      "properties": {
+        "owner": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^\\S(?:[^\\x00-\\x1f\\x7f]*\\S)?$"},
+        "expiry": {"type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", "description": "CLI requires future UTC and at most 365 days from validation/publication time; a run never renews expiry."},
+        "reason": {"type": "string", "minLength": 32, "maxLength": 4096, "pattern": "^\\S(?:[^\\x00-\\x1f\\x7f]*\\S)?$", "description": "CLI also requires at least 32 normalized characters, rejects placeholder rationale and duplicate normalized reasons across all selectors/sections."}
+      }
+    }
+  }
+}

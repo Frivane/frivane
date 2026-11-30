@@ -1,0 +1,177 @@
+{
+ "1.0.6": {
+  "metainfo": {
+   "json_schema_version": 1,
+   "release_name": "Lester Gooch #5",
+   "version": "1.0.6"
+  },
+  "rules": {
+   "ip nat AEGIS_WIDE_OUTPUT": [
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "daddr",
+        "protocol": "ip"
+       }
+      },
+      "op": "==",
+      "right": "203.0.113.228"
+     }
+    },
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "dport",
+        "protocol": "udp"
+       }
+      },
+      "op": "==",
+      "right": 5353
+     }
+    },
+    {
+     "counter": {
+      "bytes": 0,
+      "packets": 0
+     }
+    },
+    {
+     "return": null
+    }
+   ],
+   "ip6 filter AEGIS_WIDE_V6": [
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "daddr",
+        "protocol": "ip6"
+       }
+      },
+      "op": "==",
+      "right": "ff02::fb"
+     }
+    },
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "dport",
+        "protocol": "udp"
+       }
+      },
+      "op": "==",
+      "right": 5353
+     }
+    },
+    {
+     "counter": {
+      "bytes": 0,
+      "packets": 0
+     }
+    },
+    {
+     "return": null
+    }
+   ]
+  },
+  "save": {
+   "ip": [
+    "-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN"
+   ],
+   "ip6": [
+    "-A AEGIS_WIDE_V6 -d ff02::fb/128 -p udp -m udp --dport 5353 -j RETURN"
+   ]
+  }
+ },
+ "1.0.9": {
+  "metainfo": {
+   "json_schema_version": 1,
+   "release_name": "Old Doc Yak #3",
+   "version": "1.0.9"
+  },
+  "rules": {
+   "ip nat AEGIS_WIDE_OUTPUT": [
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "daddr",
+        "protocol": "ip"
+       }
+      },
+      "op": "==",
+      "right": "203.0.113.228"
+     }
+    },
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "dport",
+        "protocol": "udp"
+       }
+      },
+      "op": "==",
+      "right": 5353
+     }
+    },
+    {
+     "counter": {
+      "bytes": 0,
+      "packets": 0
+     }
+    },
+    {
+     "return": null
+    }
+   ],
+   "ip6 filter AEGIS_WIDE_V6": [
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "daddr",
+        "protocol": "ip6"
+       }
+      },
+      "op": "==",
+      "right": "ff02::fb"
+     }
+    },
+    {
+     "match": {
+      "left": {
+       "payload": {
+        "field": "dport",
+        "protocol": "udp"
+       }
+      },
+      "op": "==",
+      "right": 5353
+     }
+    },
+    {
+     "counter": {
+      "bytes": 0,
+      "packets": 0
+     }
+    },
+    {
+     "return": null
+    }
+   ]
+  },
+  "save": {
+   "ip": [
+    "-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN"
+   ],
+   "ip6": [
+    "-A AEGIS_WIDE_V6 -d ff02::fb/128 -p udp -m udp --dport 5353 -j RETURN"
+   ]
+  }
+ },
+ "source": "Recorded rule fragments, not a whole capture. Disposable containers with only CAP_NET_ADMIN on an aarch64 Linux 6.8 VM, rules applied in the container network namespace by replaying the capture helper argv for the device full-wide unit (the xt cgroup rules need the service cgroup and were not replayed). ubuntu:24.04 sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8 (iptables 1.8.10-3ubuntu2, nftables 1.0.9-1ubuntu0.1); debian:12 sha256:268fb24c39bca92d326dd83ea3abebe4a3f7751c804ffef23bb6d857dd343ff8 (iptables 1.8.9-2, nftables 1.0.6-2+deb12u2). Counters as observed."
+}

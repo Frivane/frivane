@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""The additive classic verifier must be bound by every native source consumer.
+
+These source-roster controls do not renew a pin, change a frozen recipe, admit
+an earlier VM or claim a native test result.
+"""
+import ast
+from pathlib import Path
+import unittest
+
+ROOT=Path(__file__).resolve().parents[3]
+
+
+def assignments(name):
+    tree=ast.parse((ROOT/name).read_text())
+    return {target.id:ast.literal_eval(node.value)
+        for node in ast.walk(tree) if isinstance(node,ast.Assign)
+        for target in node.targets if isinstance(target,ast.Name) and
+        target.id in ('EXTRAS','extras','MODULES')}
+
+
+class ClassicSourceClosure(unittest.TestCase):
+    def test_controller_renewer_and_validator_bind_the_exact_same_product_extras(self):
+        controller=assignments('scripts/security/run-installer-auto-native-ci-r10.py')
+        expected=set(controller['EXTRAS'])
+        self.assertEqual(len(expected),len(controller['EXTRAS']))
+        self.assertEqual(len(controller['MODULES'])+len(expected),234)
+        terminal={
+            'scripts/lib/aegis_auto_boot_transition.py',
+            'scripts/lib/aegis_auto_terminal_boot_store.py',
+            'scripts/lib/aegis_auto_terminal_register.py',
+            'scripts/lib/aegis_auto_terminal_witness.py',
+            'packaging/systemd/aegis-auto-terminal-a@.service',
+            'packaging/systemd/aegis-auto-terminal-b@.service',
+            'packaging/systemd/aegis-auto-terminal-observer.service',
+            'packaging/systemd/aegis-auto-terminal-transition.service',
+            'packaging/systemd/system-shutdown/aegis-auto-terminal-hook',
+        }
+        self.assertEqual(len(terminal),9)
+        self.assertTrue(terminal<=expected)
+        self.assertEqual(len(controller['MODULES'])+len(expected-terminal-{name for name in expected if name.startswith('aegis-boot-policy/')}),99)
+        self.assertTrue({'scripts/lib/aegis_initrd_policy.py','scripts/lib/aegis_initrd_classic.py',
+            'scripts/lib/aegis_auto_foreign_policy.py','scripts/lib/aegis_auto_ufw_pins.json'}<=expected)
+        for name in ('scripts/qa/auto-native/renew-pins-r10.py','scripts/qa/auto-native/validate-cohort-r10.py'):
+            values=assignments(name)
+            with self.subTest(consumer=name):self.assertEqual(set(values.get('extras',values.get('EXTRAS'))),expected)
+        self.assertTrue(all((ROOT/name).is_file()for name in expected))
+
+
+if __name__=='__main__':unittest.main()

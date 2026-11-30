@@ -1,0 +1,48 @@
+--- a/src/server.rs
++++ b/src/server.rs
+@@ -253,6 +253,10 @@
+     /// Maximum amount of bytes to "buffer" for writing per stream.
+     max_send_buffer_size: usize,
+ 
++    /// Aegis: bytes leaving a stream send buffer. See
++    /// [`crate::proto::SendBufferRelease`].
++    send_buffer_release: crate::proto::SendBufferRelease,
++
+     /// Maximum number of locally reset streams due to protocol error across
+     /// the lifetime of the connection.
+     ///
+@@ -655,6 +659,7 @@
+             settings: Settings::default(),
+             initial_target_connection_window_size: None,
+             max_send_buffer_size: proto::DEFAULT_MAX_SEND_BUFFER_SIZE,
++            send_buffer_release: crate::proto::SendBufferRelease::none(),
+ 
+             local_max_error_reset_streams: Some(proto::DEFAULT_LOCAL_RESET_COUNT_MAX),
+         }
+@@ -982,6 +987,18 @@
+     pub fn max_send_buffer_size(&mut self, max: usize) -> &mut Self {
+         assert!(max <= u32::MAX as usize);
+         self.max_send_buffer_size = max;
++        self
++    }
++
++    /// Calls `hook` with the number of DATA payload bytes removed from a
++    /// stream's send buffer, because they were written or the queue was
++    /// cleared. It does not change frames on the wire. The hook must not
++    /// call back into this connection.
++    pub fn on_send_buffer_release(
++        &mut self,
++        hook: std::sync::Arc<dyn Fn(usize) + Send + Sync>,
++    ) -> &mut Self {
++        self.send_buffer_release = crate::proto::SendBufferRelease::new(hook);
+         self
+     }
+ 
+@@ -1498,6 +1515,7 @@
+                             // Server does not need to locally initiate any streams
+                             initial_max_send_streams: 0,
+                             max_send_buffer_size: self.builder.max_send_buffer_size,
++                            send_buffer_release: self.builder.send_buffer_release.clone(),
+                             reset_stream_duration: self.builder.reset_stream_duration,
+                             reset_stream_max: self.builder.reset_stream_max,
+                             remote_reset_stream_max: self.builder.pending_accept_reset_stream_max,

@@ -1,0 +1,23 @@
+--- a/src/rand/mod.rs
++++ b/src/rand/mod.rs
+@@ -5,12 +5,17 @@
+ #[cfg(test)]
+ mod rand_test;
+ 
+-const RUNES_ALPHA: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
++/// RFC 5245 ice-char, which is the alphabet Chrome uses for ufrag and password.
++const RUNES_ALPHA: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/";
+ const RUNES_CANDIDATE_ID_FOUNDATION: &[u8] =
+     b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+";
+ 
+-const LEN_UFRAG: usize = 16;
+-const LEN_PWD: usize = 32;
++/// Chrome 157's local ice-ufrag is 4 characters. The remote half of the
++/// captured USERNAME was 4 bytes on every Chrome-origin Binding request.
++const LEN_UFRAG: usize = 4;
++/// libwebrtc `ICE_PWD_LENGTH`. The STUN attribute hides the password; 24 is
++/// the length Chrome generates (RFC 5245 requires at least 22).
++const LEN_PWD: usize = 24;
+ 
+ /// <https://tools.ietf.org/html/rfc5245#section-15.1>
+ /// candidate-id = "candidate" ":" foundation

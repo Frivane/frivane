@@ -1,0 +1,662 @@
+[
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "almalinux-release",
+      "release": "1.el9",
+      "version": "9.8"
+    },
+    "sha256": "5e83664e7fe225f7c47ce733d6a2edbc3b429fc3be4fe49d9994e570bec05ff3"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "audit-libs",
+      "release": "8.el9",
+      "version": "3.1.5"
+    },
+    "sha256": "3b442036335d8b3d38bc9f52603c138e8b2bc5d0bfd0d0da65b070c97f669f72"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "bash",
+      "release": "9.el9",
+      "version": "5.1.8"
+    },
+    "sha256": "05dc1b806bd5456d40e3d7f882ead037aaf480c596e83fbfb6ab86be74a2d8d1"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "coreutils",
+      "release": "41.el9_8.1",
+      "version": "8.32"
+    },
+    "sha256": "350e9cb8c4b5aee282c26c06d5b717e0362a845a1fb8a38fedb0fec7b420de09"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "dosfstools",
+      "release": "3.el9",
+      "version": "4.2"
+    },
+    "sha256": "0c9368f77e36362ed458401bb728668b7e38f31a10a86aee194c9a95c75cc872"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "dracut",
+      "release": "120.git20260728.el9_8",
+      "version": "057"
+    },
+    "sha256": "67f190db9dcd4ad359f16e099eec505b1e645f22b59462b402a09a4605ad0fd4"
+  },
+  {
+    "identity": {
+      "arch": "noarch",
+      "epoch": 0,
+      "name": "elfutils-default-yama-scope",
+      "release": "1.el9.alma.1",
+      "version": "0.194"
+    },
+    "sha256": "0d7d202563b5876e303f99e12d236f2b36475cbd9ed7803ac00367633d7893b3"
+  },
+  {
+    "identity": {
+      "arch": "noarch",
+      "epoch": 0,
+      "name": "firewalld",
+      "release": "20.el9_8",
+      "version": "1.3.4"
+    },
+    "sha256": "bf2791071c23772678217ea6b5e766b9a5cab09371a3b9c8c87ed8db361cf7a1"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "fwupd",
+      "release": "2.el9_8.alma.1",
+      "version": "2.0.19"
+    },
+    "sha256": "4e952f7255059ebc6dac82c7afcadee9d9dd6f5eea170484d990cb01e75f451e"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "gawk",
+      "release": "6.el9_8.1",
+      "version": "5.1.0"
+    },
+    "sha256": "b653a21cf634a7570ada45863206dd1e4d3c13ae0e58f62f8d5cc5a7cf9d0ebe"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "glibc",
+      "release": "284.el9_8.4",
+      "version": "2.34"
+    },
+    "sha256": "31310efafbce3f94f647185b5c3b20f101cbb899be818de700354ae1b786a615"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "grep",
+      "release": "5.el9",
+      "version": "3.6"
+    },
+    "sha256": "5179fb7856da29755c865b80c71a755dcd1830f7cdac6ba0958ed60ad613f62f"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 1,
+      "name": "grub2-tools",
+      "release": "127.el9_8.alma.1",
+      "version": "2.06"
+    },
+    "sha256": "b6597b5979d3f45d9a55400a1d5fff297d8c9c0f32584e008321d79a808a68b2"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 1,
+      "name": "grub2-tools-minimal",
+      "release": "127.el9_8.alma.1",
+      "version": "2.06"
+    },
+    "sha256": "338d4971d8b58be505149f55a9ec56cf785cc944338b6d5e8ea90a908e6ef449"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "grubby",
+      "release": "69.el9",
+      "version": "8.40"
+    },
+    "sha256": "83d78edd31748d4d75f1b3ff718ac05447c13b914e3bb311decef6f7d0dcf12b"
+  },
+  {
+    "identity": {
+      "arch": "noarch",
+      "epoch": 0,
+      "name": "hwdata",
+      "release": "9.22.el9",
+      "version": "0.348"
+    },
+    "sha256": "fe0061a2c0c2ca7ae50dfc292ae8967a888fef43dec1420f8ec7ff1f0299e0c1"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "kernel-core",
+      "release": "687.66.2.el9_8",
+      "version": "5.14.0"
+    },
+    "sha256": "e0386dc670324ef12aad01aa87465cd4b737a0f0b9f65544b54e71e292a967d7"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "kernel-modules",
+      "release": "687.66.2.el9_8",
+      "version": "5.14.0"
+    },
+    "sha256": "9d0b1439669e374b865ad883352a5313f0d022dd10b583960640d8d21ea60d82"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "kernel-modules-core",
+      "release": "687.66.2.el9_8",
+      "version": "5.14.0"
+    },
+    "sha256": "fb8644b87dbe3bed938f04bf9e4dd20fa2a534b012d893330842e3bc43547e3f"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "kexec-tools",
+      "release": "17.el9",
+      "version": "2.0.29"
+    },
+    "sha256": "f90f0cb6525deff1572054d74b67cb96c20d2404a228f9f2f9d841e0bd56e184"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "kmod",
+      "release": "11.el9",
+      "version": "28"
+    },
+    "sha256": "ae46903bb4bedc7f39b368d946b172bf86a95c2631939bdb2db5cc8335058e81"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "kmod-libs",
+      "release": "11.el9",
+      "version": "28"
+    },
+    "sha256": "bebac00017feed97eb66a27f59a2a5328ef8117d6344203c709c17dfece49b0d"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "less",
+      "release": "6.el9",
+      "version": "590"
+    },
+    "sha256": "83942d05ae206ca56e07a7a158ba12fb374a41707700d8a11e8f0c48a11039ca"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libacl",
+      "release": "1.el9_8",
+      "version": "2.4.0"
+    },
+    "sha256": "9a010dfc957f608db1f479b96de850fbff887ec10f7ee916bbbba4691bd76034"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libattr",
+      "release": "1.el9_8",
+      "version": "2.6.0"
+    },
+    "sha256": "69f48ef4f21c954e606c01b676753b69a66a6bd11ca37ee29c9e36ff1e3d74a8"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libblkid",
+      "release": "25.el9",
+      "version": "2.37.4"
+    },
+    "sha256": "bbe73d4d33c18ac14bccb9775889bd470ff9696b0335b488dab843c3469081ab"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libcap",
+      "release": "10.el9_8.1",
+      "version": "2.48"
+    },
+    "sha256": "181aa6162425218650d98a850e594acc99d258ef6e4f92d58ea853816414b931"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libcap-ng",
+      "release": "7.el9",
+      "version": "0.8.2"
+    },
+    "sha256": "2186dd2969f77d2779b02a98204177439488bf6c87454c5c57296fbda7910e60"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libeconf",
+      "release": "7.el9_8",
+      "version": "0.4.1"
+    },
+    "sha256": "455b15937611a1b1cb732c8078d7ee446915585ef098c0f3879ac753bfe4c5cc"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libedit",
+      "release": "39.20210216cvs.el9",
+      "version": "3.1"
+    },
+    "sha256": "463956d2407f8df234c536f0899766be876e29ceee24c07050c97a70f6f35655"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libffi",
+      "release": "8.el9",
+      "version": "3.4.2"
+    },
+    "sha256": "1cf2d122e5c423681394c1bc599ee2281d2eafff5a3749842bc93c37db4bed5e"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libgcc",
+      "release": "14.el9.alma.1",
+      "version": "11.5.0"
+    },
+    "sha256": "946d1b5d32e729f6d5d8160ccc9f721b6f427f99b5d13b1621e2860b30bc6a7f"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libgcrypt",
+      "release": "13.el9_8",
+      "version": "1.10.0"
+    },
+    "sha256": "400e5e650ed8ce295cf1db5ef051cc748042df93f221548b874bc1341975856f"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libgpg-error",
+      "release": "5.el9",
+      "version": "1.42"
+    },
+    "sha256": "f28fabeb02add41b8156c394427da9dbf99882d8c42055367f872130ee424c97"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libkcapi",
+      "release": "3.el9_8",
+      "version": "1.4.0"
+    },
+    "sha256": "21ed793a8f95342643f09ebdde7e36e4e7270469cb1489412a5173cf816ea5d3"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libmount",
+      "release": "25.el9",
+      "version": "2.37.4"
+    },
+    "sha256": "064515c3238b52a90bbe4203e00f6f3ec59b63347749d6e15504db18a840a3d9"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libseccomp",
+      "release": "2.el9",
+      "version": "2.5.2"
+    },
+    "sha256": "6abff5821cf4692a3cd4b849ab92362d17e36cd555f7a6832d7000ab21b4114c"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libselinux",
+      "release": "3.el9",
+      "version": "3.6"
+    },
+    "sha256": "636371a0ead5a8c5e5dfcad34c35d95d1ad2c328a654fa2c2cbd12b7bd6948c3"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libsigsegv",
+      "release": "4.el9",
+      "version": "2.13"
+    },
+    "sha256": "fc15b147b44bd9d39b93679a45711438024b43550860829316a5106cc8f2aa02"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libsmartcols",
+      "release": "25.el9",
+      "version": "2.37.4"
+    },
+    "sha256": "13b44051c91b8e357aaede1991048587e3c957d72d3804519923433c5b75767a"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libuuid",
+      "release": "25.el9",
+      "version": "2.37.4"
+    },
+    "sha256": "1d3cc7af1228cdc7a1d935f2fa6a131b993ca867f4f333fd696a54d795205e24"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libxcrypt",
+      "release": "3.el9",
+      "version": "4.4.18"
+    },
+    "sha256": "a0d439a44585ba94577302fdea641c94d31467fe1e0c43c97a094ad0b3a881ac"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "libzstd",
+      "release": "1.el9",
+      "version": "1.5.5"
+    },
+    "sha256": "33006cb9736d17f74c7a30cf9375438a9228023639239bf69c84b2530ad97462"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "lz4-libs",
+      "release": "5.el9",
+      "version": "1.9.3"
+    },
+    "sha256": "439e701491af6a957ac4d7dc69cccee1a945333f19d8bfcbd896b5119af01aab"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "ncurses-libs",
+      "release": "12.20210508.el9",
+      "version": "6.2"
+    },
+    "sha256": "438287dae19b0519960b9346be49ecbd3a7b34592452887deecef3f3f2261f7b"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 1,
+      "name": "nfs-utils",
+      "release": "42.el9_8",
+      "version": "2.5.4"
+    },
+    "sha256": "0e078ba4edd48ccf732b67c25311605ed8087dac21cc644a0291f0b1ea8ec6a0"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 1,
+      "name": "openssl-libs",
+      "release": "2.el9_8",
+      "version": "3.5.8"
+    },
+    "sha256": "0dc8692e5eb52946e5dca0f3f885f4c05a19451d19cf728506f305eae4d97dbf"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "p11-kit",
+      "release": "1.el9_8",
+      "version": "0.26.4"
+    },
+    "sha256": "cfe434c3548de6d93181399d2bf24e4af6ad92c4948ba0d178262b026e4e84d0"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "pam",
+      "release": "28.el9_8.1",
+      "version": "1.5.1"
+    },
+    "sha256": "56e08667b6e557debbb7fc5e6491c1f0b034437f42bab8a57d06dfd23b0695fe"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "pcre",
+      "release": "4.el9",
+      "version": "8.44"
+    },
+    "sha256": "6cf80404b6bce41768313d9cc99a2bbc15dff0d682680f52481588030b8e2d64"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "pcre2",
+      "release": "7.el9_8",
+      "version": "10.40"
+    },
+    "sha256": "9b3a2901ccfc4d9191ae3987d1560edc8e4e1b94f2c7362b8a38d313cbd890b7"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "procps-ng",
+      "release": "14.el9",
+      "version": "3.3.17"
+    },
+    "sha256": "33e5281f3008a15c034a26dc6065dab8b509c182cff4864d5692a3dccb51692b"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "sed",
+      "release": "10.el9",
+      "version": "4.8"
+    },
+    "sha256": "6cda28770c01fdb2ceaddc4dba7664d4062a181c819cd9c9ed90101b6a13a526"
+  },
+  {
+    "identity": {
+      "arch": "noarch",
+      "epoch": 0,
+      "name": "setup",
+      "release": "10.el9",
+      "version": "2.13.7"
+    },
+    "sha256": "b327e592753bf3943119b115eddb51f992cce2cfe33de69be13a1e824c9abc7c"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "sssd-client",
+      "release": "4.el9_8.1",
+      "version": "2.9.8"
+    },
+    "sha256": "96fd88d0a2223b2cd35463c843dcb2d2fa3bb520b2b891da7cb53b36c006b9df"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "systemd",
+      "release": "67.el9_8.6.alma.1",
+      "version": "252"
+    },
+    "sha256": "842e6cdac43a187ab25481947bd4bd8b0b15a81bf8214dbcd32c14df378b28a2"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "systemd-libs",
+      "release": "67.el9_8.6.alma.1",
+      "version": "252"
+    },
+    "sha256": "26a43dea5c28b30633de77567891ac6009ccf50cd14be5795e11a800c69ce896"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "systemd-udev",
+      "release": "67.el9_8.6.alma.1",
+      "version": "252"
+    },
+    "sha256": "3140323ffe087ab607134b750d968b652c1e35d0b918a04d7d0c32fc014b0c29"
+  },
+  {
+    "identity": {
+      "arch": "noarch",
+      "epoch": 0,
+      "name": "tuned",
+      "release": "2.el9_8",
+      "version": "2.27.0"
+    },
+    "sha256": "546c7aff02ea08cab7f53679601172c7c4ab4d95d8b3e366d760fea134e1252b"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "userspace-rcu",
+      "release": "6.el9",
+      "version": "0.12.1"
+    },
+    "sha256": "e40cdc547f586de61738bd2c796ffa7292f10b9a1054f98db227ca472effb4f8"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "util-linux",
+      "release": "25.el9",
+      "version": "2.37.4"
+    },
+    "sha256": "c6dc0eb56144e842d779b5f00d16d18c88bdd5220be8e221dbafb17228e6c436"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "util-linux-core",
+      "release": "25.el9",
+      "version": "2.37.4"
+    },
+    "sha256": "9733e52d3e388c318ce140d32563eaf8234e02538989745bcfce2121886c3c1a"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 2,
+      "name": "vim-minimal",
+      "release": "26.el9_8.23",
+      "version": "8.2.2637"
+    },
+    "sha256": "e8a8dff156c6a193d161fce65c7ba7bb97f5b739db703030031886614e3ae068"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "xfsprogs",
+      "release": "7.el9",
+      "version": "6.4.0"
+    },
+    "sha256": "e04bcfe2746c4ab2961d077ddd7152126b660d7749b0407058c3c371344ec110"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "xz-libs",
+      "release": "8.el9_8.1",
+      "version": "5.2.5"
+    },
+    "sha256": "5e82e31942b3f00ef8e95ecd2e0811b268eecc7829b215db2b5c4eccb9c98cfb"
+  },
+  {
+    "identity": {
+      "arch": "x86_64",
+      "epoch": 0,
+      "name": "zlib",
+      "release": "40.el9",
+      "version": "1.2.11"
+    },
+    "sha256": "90d7d5d145c6d397645ffefdff40e3d2783e3bf3bfa7b6c1f089c2cad81a3191"
+  }
+]

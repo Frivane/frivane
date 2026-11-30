@@ -1,0 +1,76 @@
+/* Motion and highlight states. Only opacity, transform and stroke-dashoffset
+   are animated; glow filters stay static. Reduced motion or the pause button
+   stops everything; the page stays complete. */
+
+/* Links in the architecture panel and the work-cycle loop */
+.link path { fill: none; stroke: #8fecff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 22 3; }
+.link-glow path { fill: none; stroke: #39c8ff; stroke-width: 9; stroke-linecap: round; opacity: 0.28; }
+.link-dots path { fill: none; stroke: #5fb8e8; stroke-width: 1.6; stroke-dasharray: 2 4.25; opacity: 0.8; }
+.loop { fill: none; stroke: #8f9bff; stroke-width: 2.8; stroke-linecap: round; stroke-dasharray: 9 3.5; }
+.loop-glow { fill: none; stroke: #7b7bff; stroke-width: 8; opacity: 0.25; stroke-linecap: round; }
+
+/* Hover and focus: the block lifts and its edge brightens */
+.mod:hover, .pipe:hover, .cyc:hover, .ts:hover, .fl-apps:hover, .fl-aegis:hover,
+.mod:focus-visible, .pipe:focus-visible, .cyc:focus-visible, .ts:focus-visible {
+  border-color: #b9f4ff; box-shadow: inset 0 0 18px rgba(60, 200, 255, 0.25), 0 0 16px rgba(70, 210, 255, 0.6);
+}
+.feat:hover, .tile:hover, .chk:hover, .res:hover { background: rgba(56, 225, 255, 0.10); }
+.fl-dpi:hover { box-shadow: 0 0 22px rgba(255, 40, 80, 0.75), inset 0 0 18px rgba(255, 40, 80, 0.3); }
+.brain:hover .brain-oval, .brain:focus-visible .brain-oval { box-shadow: 0 0 22px rgba(140, 215, 255, 0.85), inset 0 0 22px rgba(80, 160, 255, 0.35); }
+.p-title .hit:hover { color: #bff4ff; }
+
+/* Linked elements: a cycle step, a module and a flow step that belong together */
+.is-linked { border-color: #c9f7ff !important; box-shadow: inset 0 0 18px rgba(80, 220, 255, 0.28), 0 0 18px rgba(80, 220, 255, 0.75) !important; }
+.tile.is-linked, .feat.is-linked, .chk.is-linked, .res.is-linked, .os.is-linked { box-shadow: none !important; text-shadow: 0 0 10px rgba(120, 230, 255, 0.95); }
+.tile.is-linked .ico, .feat.is-linked .ico { filter: drop-shadow(0 0 8px rgba(120, 240, 255, 1)); }
+.brain.is-linked .brain-oval { box-shadow: 0 0 24px rgba(140, 215, 255, 0.9), inset 0 0 24px rgba(80, 160, 255, 0.4); }
+.fl-dpi.is-linked { box-shadow: 0 0 24px rgba(255, 40, 80, 0.85) !important; border-color: #ff8ea0 !important; }
+.fl-relay.is-linked, .fl-inet.is-linked { box-shadow: none !important; filter: brightness(1.25); }
+.cyc.is-active { border-color: #d6f8ff; background: linear-gradient(90deg, rgba(40, 140, 220, 0.45), rgba(20, 50, 100, 0.55)); box-shadow: 0 0 16px rgba(80, 220, 255, 0.6); }
+.cyc.is-active .cyc-n { background: var(--cyan); color: #032032; box-shadow: 0 0 12px rgba(56, 225, 255, 0.9); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .link path { animation: dash-flow 1.1s linear infinite; }
+  .loop { animation: dash-flow 1.4s linear infinite; }
+  .link-dots path { animation: dash-flow 0.9s linear infinite; }
+  .panel::before { animation: breathe 6s ease-in-out infinite; }
+  .p-arch::before { animation-delay: -1.5s; }
+  .p-cycle::before { animation-delay: -3s; }
+  .p-flow::before { animation-delay: -4.5s; }
+  .br-pulse.p1 { animation: pulse-run 7s linear infinite; }
+  .br-pulse.p2 { animation: pulse-run 4.5s linear infinite; }
+  .br-halo { animation: halo 3.2s ease-in-out infinite; transform-origin: 104px 70px; }
+  .brain-oval { animation: oval 3.2s ease-in-out infinite; }
+  .zig { animation: flicker 1.6s steps(2, jump-none) infinite; }
+  .fl-arrow svg { animation: nudge 1.6s ease-in-out infinite; }
+  .tower { animation: tower 2.4s ease-in-out infinite; }
+  .emblem { animation: emblem 5s ease-in-out infinite; }
+  .cyc, .cyc-n { transition: background 0.45s, box-shadow 0.45s, border-color 0.45s, color 0.45s; }
+
+  .js .hdr, .js .panel, .js .ctl { opacity: 0; transform: translateY(10px); }
+  .js .stage.ready .hdr, .js .stage.ready .panel, .js .stage.ready .ctl { animation: enter 0.7s cubic-bezier(.2, .8, .2, 1) forwards; }
+  .js .stage.ready .p-client { animation-delay: 0.08s; }
+  .js .stage.ready .p-arch { animation-delay: 0.16s; }
+  .js .stage.ready .p-cycle { animation-delay: 0.24s; }
+  .js .stage.ready .p-flow { animation-delay: 0.32s; }
+  .js .stage.ready .p-tr { animation-delay: 0.4s; }
+  .js .stage.ready .p-mim { animation-delay: 0.46s; }
+  .js .stage.ready .p-res { animation-delay: 0.52s; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1100px) {
+  .js .stage.ready .ctl { animation-delay: 0.6s; }
+}
+
+.motion-off *, .motion-off *::before, .motion-off *::after { animation-play-state: paused !important; }
+.motion-off .hdr, .motion-off .panel, .motion-off .ctl { opacity: 1 !important; transform: none !important; animation: none !important; }
+
+@keyframes dash-flow { to { stroke-dashoffset: -25; } }
+@keyframes pulse-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -630; } }
+@keyframes breathe { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+@keyframes halo { 0%, 100% { opacity: 0.75; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes oval { 0%, 100% { box-shadow: 0 0 12px rgba(120, 200, 255, 0.45), inset 0 0 16px rgba(80, 160, 255, 0.22); } 50% { box-shadow: 0 0 20px rgba(140, 215, 255, 0.75), inset 0 0 22px rgba(80, 160, 255, 0.35); } }
+@keyframes flicker { 0% { opacity: 1; } 50% { opacity: 0.72; } }
+@keyframes nudge { 0%, 100% { transform: translateX(-2px); opacity: 0.85; } 50% { transform: translateX(3px); opacity: 1; } }
+@keyframes tower { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
+@keyframes emblem { 0%, 100% { opacity: 0.92; } 50% { opacity: 1; } }
+@keyframes enter { to { opacity: 1; transform: none; } }

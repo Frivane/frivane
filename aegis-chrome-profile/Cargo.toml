@@ -1,0 +1,23 @@
+[package]
+name = "aegis-chrome-profile"
+version = "0.3.50"
+edition.workspace = true
+license.workspace = true
+description = "Versioned Chrome stable mimicry profile shared by TCP TLS, QUIC and HTTP/2"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true
+ring = "0.17.14"
+
+[build-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true
+ring = "0.17.14"
+
+[dev-dependencies]
+proptest = "=1.12.0"
