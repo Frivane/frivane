@@ -810,7 +810,10 @@ fn verify_index() -> anyhow::Result<c_int> {
 /// AWS-LC's certificate callback: TLS 1.3 only, then the explicit-root
 /// WebPKI verifier against the dialed name, or against the ECH public name
 /// when the relay rejected ECH (that handshake can only yield retry configs).
-unsafe extern "C" fn verify_peer(session: *mut ssl::SSL, out_alert: *mut u8) -> c_uint {
+unsafe extern "C" fn verify_peer(
+    session: *mut ssl::SSL,
+    out_alert: *mut u8,
+) -> ssl::ssl_verify_result_t {
     let invalid = ssl::ssl_verify_result_t_ssl_verify_invalid;
     let Ok(index) = verify_index() else {
         *out_alert = ALERT_INTERNAL_ERROR;
