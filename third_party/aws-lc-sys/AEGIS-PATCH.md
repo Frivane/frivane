@@ -67,4 +67,4 @@ tests and the real-ECH edge tests) and regenerate `UPSTREAM.json`.
 
 ## Public source export privacy patch
 
-The source transformation in `AEGIS-PUBLIC-EXPORT.py` rewrites literal example home roots to `/srv/`. Apply it to the recorded upstream bytes on standard input and retain standard output as the patched file. The export audit reproduced the exact resulting digest. This changes example paths only; no owner assets or operational identities are added.
+`AEGIS-PUBLIC-EXPORT.json` describes one exact example-path prefix replacement in the upstream build-log comment. The audit interprets this bounded declaration without executing vendor code, reverses it, and checks the complete reconstructed file against its original upstream SHA-256. The patched file and declaration have independent digest pins. No executable code changes.

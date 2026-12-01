@@ -80,7 +80,7 @@ class TrialBuildLanDns(unittest.TestCase):
         for mode in MODES:
             for l4, daddr, port in (("tcp", "192.168.5.20", 445), ("udp", "10.1.2.3", 5000),
                                     ("tcp", "fd12:3456:789a::20", 8443),
-                                    ("udp", "fe80::20", 5000), ("udp", "203.0.113.228", 5353),
+                                    ("udp", "fe80::20", 5000), ("udp", "224.0.0.251", 5353),
                                     ("udp", "ff02::fb", 5353)):
                 with self.subTest(mode=mode, daddr=daddr, port=port):
                     self.assertEqual(trial_path(mode, l4, daddr, port),

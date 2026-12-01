@@ -1962,7 +1962,7 @@ def _device_capture_expected():
             [match(proto, 'tcp'), counter, xt('target', 'REDIRECT')],
             [match(proto, 'udp'), local, dport('udp', udp), counter, ret],
             # mDNS keeps its link-local path; the device guard admits or drops it.
-            [match({'payload': {'protocol': 'ip', 'field': 'daddr'}}, '203.0.113.228'),
+            [match({'payload': {'protocol': 'ip', 'field': 'daddr'}}, '224.0.0.251'),
              dport('udp', 5353), counter, ret],
             [match(proto, 'udp'), counter, xt('target', 'REDIRECT')]],
         ('ip', 'nat', 'AEGIS_WIDE_PREROUTING'): [
@@ -1998,7 +1998,7 @@ def _device_capture_expected():
             '-A AEGIS_WIDE_OUTPUT -p tcp -m addrtype --dst-type LOCAL -m tcp --dport %d -j RETURN' % tcp,
             '-A AEGIS_WIDE_OUTPUT -p tcp -j REDIRECT --to-ports %d' % tcp,
             '-A AEGIS_WIDE_OUTPUT -p udp -m addrtype --dst-type LOCAL -m udp --dport %d -j RETURN' % udp,
-            '-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN',
+            '-A AEGIS_WIDE_OUTPUT -d 224.0.0.251/32 -p udp -m udp --dport 5353 -j RETURN',
             '-A AEGIS_WIDE_OUTPUT -p udp -j REDIRECT --to-ports %d' % udp,
             '-A AEGIS_WIDE_PREROUTING -p tcp -m addrtype --dst-type LOCAL -m tcp --dport %d -j RETURN' % tcp,
             '-A AEGIS_WIDE_PREROUTING -p udp -m addrtype --dst-type LOCAL -m udp --dport %d -j RETURN' % tcp,

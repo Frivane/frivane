@@ -29,8 +29,16 @@ class LegalResources(unittest.TestCase):
             for name in names:
                 shutil.copyfile(project / name, root / name)
             (script.parent / "resources").mkdir()
-            shutil.copyfile(source.parent / "resources/AppIcon.icns",
-                            script.parent / "resources/AppIcon.icns")
+            # Artwork is distributed separately. Bind a synthetic test icon in
+            # the temporary assembler; production pins remain untouched.
+            icon_bytes = b"icns" + (24).to_bytes(4, "big") + b"synthetic-icon!! "
+            (script.parent / "resources/AppIcon.icns").write_bytes(icon_bytes)
+            import re
+            text = script.read_text()
+            text, count = re.subn(r"APP_ICON_SHA256 = '[0-9a-f]{64}'",
+                                 "APP_ICON_SHA256 = '" + hashlib.sha256(icon_bytes).hexdigest() + "'", text)
+            self.assertEqual(count, 1)
+            script.write_text(text)
             (script.parent / "legal").mkdir()
             for name in native_names:
                 shutil.copyfile(source.parent / "legal" / name,

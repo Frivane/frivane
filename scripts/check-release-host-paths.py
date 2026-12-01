@@ -7,7 +7,7 @@ host. Two sources are checked:
   * this host: its home, CARGO_HOME, RUSTUP_HOME, account name and host name
     (plus --home/--user of another host that took part in the build);
   * any host: a cargo registry, cargo git or rustup toolchain path below a home,
-    and any /srv/NAME/ or /srv/NAME/ path that is not a documentation
+    and any Unix or macOS home path that is not a documentation
     placeholder.
 
 Every file is read through its containers: tar, gzip, xz, bzip2, zstd, zip,
@@ -50,7 +50,7 @@ MAX_FINDINGS = 40
 SHOWN_PER_RULE = 3
 # Account names that say nothing about a person and are ordinary words of the
 # product, of its documents or of every Linux system. They are still refused
-# as a home directory (/srv/NAME/...), never as a bare word.
+# as a home directory, never as a bare word.
 GENERIC_NAMES = frozenset((
     "admin", "administrator", "aegis", "builder", "build", "debian", "daemon", "docker",
     "fedora", "github", "guest", "home", "host", "linux", "localhost", "macos", "nobody",
@@ -130,7 +130,7 @@ class Scanner:
                 text = match.group().decode(encoding)
                 self.scan_bytes(f"{where} ({encoding})", text.encode("ascii"))
             # A name outside ASCII: whatever follows the directory of homes.
-            for parent in ("/srv/", "/srv/"):
+            for parent in ("/home/", "/Users/"):
                 for match in re.finditer(re.escape(parent.encode(encoding)), data):
                     text = data[match.start():match.start() + 4 * 80].decode(encoding, "ignore")
                     self.scan_bytes(f"{where} ({encoding})", text.encode("utf-8", "ignore"))

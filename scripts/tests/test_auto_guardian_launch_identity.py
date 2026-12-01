@@ -353,6 +353,7 @@ class LaunchRuntimeIdentityTests(unittest.TestCase):
                  patch.object(guardian.os,'pidfd_open',side_effect=lambda *_:os.dup(descriptor)), \
                  patch.object(guardian,'_pid_alive',return_value=True), \
                  patch.object(guardian.Path,'stat',return_value=executor), \
+                 patch.object(guardian.Path,'lstat',return_value=executor), \
                  patch.object(guardian.Path,'read_text',return_value='0::'+group+'\n'), \
                  patch.object(guardian,'_peer_executable') as executable, \
                  patch.object(guardian,'_stop_peer') as stop:

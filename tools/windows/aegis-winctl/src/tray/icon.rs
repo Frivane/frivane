@@ -20,7 +20,7 @@ const fn neutral_icon() -> [u8; ICON_BYTES] {
     let mut i = 0;
     while i < sizes.len() {
         let size = sizes[i];
-        let length = 40 + size * size * 4 + ((size + 31) / 32) * 4 * size;
+        let length = 40 + size * size * 4 + size.div_ceil(32) * 4 * size;
         let at = 6 + 16 * i;
         out[at] = size as u8;
         out[at + 1] = size as u8;

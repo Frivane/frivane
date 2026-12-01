@@ -41,7 +41,7 @@ class RenderTests(unittest.TestCase):
                        {"host_ip": "255.255.255.255"},
                        {"host_ip": "169.254.1.2"},
                        {"host_ip": "0.0.0.1"},
-                       {"host_ip": "203.0.113.231"}):
+                       {"host_ip": "224.0.0.1"}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 render(**(BASE | change))
 

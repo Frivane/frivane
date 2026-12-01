@@ -234,7 +234,7 @@ class MultiPinReview(unittest.TestCase):
 
     def test_pin_set_rejects_duplicate_malformed_and_unbounded(self):
         for extras in (("198.51.100.1:443",), ("198.51.100.2:0",),
-                       ("203.0.113.231:443",), ("2001:db8::1:443",),
+                       ("224.0.0.1:443",), ("2001:db8::1:443",),
                        tuple(f"198.51.100.{i}:443" for i in range(2, 18))):
             with self.assertRaises(ValueError):
                 reviewer.parse_relay_pins("198.51.100.1", 443, extras)

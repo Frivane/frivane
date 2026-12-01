@@ -6,7 +6,7 @@ license.workspace = true
 description = "AEGIS-NDR shared library: relay protocol, TLS helpers, brain, strategies"
 
 [dependencies]
-aegis-own-server-policy = { path = "../aegis-own-server-policy" }
+aegis-own-server-policy = { version = "0.1.0", path = "../aegis-own-server-policy" }
 x509-parser = { version = "0.16", optional = true, features = ["verify"] }
 anyhow = { version = "1.0", optional = true }
 aegis-chrome-profile = { version = "0.3.50", path = "../aegis-chrome-profile", optional = true }

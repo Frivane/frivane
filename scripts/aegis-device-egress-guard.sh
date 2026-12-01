@@ -2644,7 +2644,7 @@ PY_LOCAL_DNAT
         fi
       done
     fi
-    printf 'add rule inet %s output oifname "%s" ip daddr 203.0.113.228 udp dport 5353 counter accept\n' "$TABLE" "$uplink"
+    printf 'add rule inet %s output oifname "%s" ip daddr 224.0.0.251 udp dport 5353 counter accept\n' "$TABLE" "$uplink"
     printf 'add rule inet %s output oifname "%s" ip6 daddr ff02::fb udp dport 5353 counter accept\n' "$TABLE" "$uplink"
   fi
   printf 'add rule inet %s output counter drop\n' "$TABLE"

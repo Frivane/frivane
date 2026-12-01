@@ -23,7 +23,7 @@ fn sfu_wss_endpoint_is_separate_from_strict_ice_allowlist() {
         allowed_sfu_ips: candidate.allowed_sfu_ips.clone(),
     };
     assert!(path.validate().is_ok());
-    for bad in ["0.0.0.0:17881", "203.0.113.231:17881", "127.0.0.1:0"] {
+    for bad in ["0.0.0.0:17881", "224.0.0.1:17881", "127.0.0.1:0"] {
         let invalid = SfuClientSettings {
             addr: bad.parse().unwrap(),
             tls_name: candidate.tls_name.clone(),

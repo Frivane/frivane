@@ -131,14 +131,17 @@ class PublicSourceTreeTests(unittest.TestCase):
         fixture = '/' + 'Users/fixture-owner'
         self.controls([relative])
         self.write(relative, fixture + '/example')
-        code, _, _ = self.run_gate()
-        self.assertEqual(code, 0)
-        self.write(relative, fixture + '-different/example')
-        self.assert_failure('personal-home-path')
-        self.write(relative, fixture + '/example')
-        self.controls([relative], [fixture])
-        _, output = self.assert_failure('denylist-content-match')
-        self.assertNotIn(fixture, output)
+        trusted = self.base / 'trusted-homes.json'
+        trusted.write_text(json.dumps({relative: {'forms': [fixture]}}))
+        with patch.object(GATE, 'HOME_FIXTURES', trusted):
+            code, _, _ = self.run_gate()
+            self.assertEqual(code, 0)
+            self.write(relative, fixture + '-different/example')
+            self.assert_failure('personal-home-path')
+            self.write(relative, fixture + '/example')
+            self.controls([relative], [fixture])
+            _, output = self.assert_failure('denylist-content-match')
+            self.assertNotIn(fixture, output)
 
     def test_unknown_file_rejected_without_reading_it(self):
         self.write()

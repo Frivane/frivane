@@ -281,7 +281,7 @@ fn gateway_guard_not_admitted_keeps_only_the_local_lan() {
             "192.168.2.1",
             "192.168.2.255",
             "255.255.255.255",
-            "203.0.113.228",
+            "224.0.0.251",
         ] {
             let local = ether(CLIENT_MAC, 0x0800, &v4("192.168.2.7", dst, 17, 5353, 5353));
             assert_eq!(

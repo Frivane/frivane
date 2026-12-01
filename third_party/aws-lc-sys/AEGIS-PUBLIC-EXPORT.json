@@ -1,0 +1,14 @@
+{
+  "schema": "aegis-upstream-prefix-redaction/1",
+  "from_parts": [
+    "",
+    "home",
+    "runner"
+  ],
+  "to_parts": [
+    "",
+    "srv",
+    "runner"
+  ],
+  "count": 1
+}

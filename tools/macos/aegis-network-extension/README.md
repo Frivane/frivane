@@ -1546,7 +1546,7 @@ the Connected interval less a 1 s guard at each end, every other packet is a
 leak, including echo TCP/UDP 7, whoami 8080 and ICMP to the relay host
 (flagged `relay_host`), except link-local control, counted separately: ARP,
 DHCP (UDP 67/68, DHCPv6 546/547), ICMPv6 ND/RA/redirect and MLD, mDNS (UDP
-to port 5353 of 203.0.113.228 or ff02::fb) and IPv4 broadcast
+to port 5353 of 224.0.0.251 or ff02::fb) and IPv4 broadcast
 (255.255.255.255 or the physical interface's own broadcast address). Non-IP
 frames, records that do not parse and untimed records are leaks too (fail
 closed). Each leak carries a diagnostic class that never changes `pass`:

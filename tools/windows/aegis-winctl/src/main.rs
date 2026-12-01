@@ -1843,7 +1843,7 @@ mod tests {
         for raw in ["host:0", "host:65536", "::1:443", "a b:443", ":443"] {
             assert!(parse_allowlist_entry(raw).is_err());
         }
-        for ip in ["0.0.0.0", "127.0.0.2", "203.0.113.231", "169.254.1.1"] {
+        for ip in ["0.0.0.0", "127.0.0.2", "224.0.0.1", "169.254.1.1"] {
             assert!(validate_target_ipv4(ip.parse().unwrap()).is_err());
         }
     }

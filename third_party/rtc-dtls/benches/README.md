@@ -101,4 +101,4 @@ git worktree add /tmp/rtc-dtls-base fd81f68
 ```
 
 The methodology, including why cross-machine numbers must not be compared, is in
-private notes (not included).
+`docs/benchmarking-crypto-migration.md`.

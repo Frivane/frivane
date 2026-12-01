@@ -53,7 +53,7 @@ class BrokerAdmission(unittest.TestCase):
                     self.listener.replace(b'"tcp"', b'"raw"'),
                     self.reply.replace(b'"udp"', b'"tcp"'),
                     self.reply.replace(b'198.51.100.10', b'localhost'),
-                    self.reply.replace(b'198.51.100.10', b'203.0.113.231')):
+                    self.reply.replace(b'198.51.100.10', b'224.0.0.1')):
             with self.subTest(raw=raw[:80]), self.assertRaises(broker.Refused):
                 broker.request_shape(raw)
 

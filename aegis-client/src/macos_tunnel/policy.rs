@@ -263,7 +263,7 @@ fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
         .find_map(|line| line.trim().strip_prefix(key).map(str::trim))
 }
 fn full_routes() -> [&'static str; 4] {
-    ["0.0.0.0/1", "203.0.113.168/1", "::/1", "8000::/1"]
+    ["0.0.0.0/1", "128.0.0.0/1", "::/1", "8000::/1"]
 }
 fn protected_root(config: &str) -> io::Result<String> {
     if config.lines().filter(|l| l.trim() == ROOT_ANCHOR).count() != 1 {

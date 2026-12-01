@@ -68,7 +68,8 @@ class HostBindSourceProofTests(unittest.TestCase):
                 st_nlink=value.st_nlink,st_dev=value.st_dev,st_ino=value.st_ino,
                 st_size=value.st_size,st_mtime_ns=value.st_mtime_ns,
                 st_ctime_ns=value.st_ctime_ns)
-        self.statpatch = mock.patch.object(Path,'stat',root_stat)
+        # lstat no longer delegates to Path.stat on newer Python.
+        self.statpatch = mock.patch.object(Path,'lstat',root_stat)
         self.fstatpatch = mock.patch.object(self.globals['os'],'fstat',root_fstat)
         self.statpatch.start();self.fstatpatch.start()
     def tearDown(self):

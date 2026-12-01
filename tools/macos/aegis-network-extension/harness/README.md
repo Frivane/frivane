@@ -147,7 +147,7 @@ the detached rollback asks for the same when it fires. `harness/leak_review.py
 inside the Connected interval (less 1 s at each end) that is not TCP/UDP to
 or from the relay port of the relay IP is a leak (echo, whoami or ICMP to the
 relay host included) unless it is ARP, DHCP, IPv6 ND/RA/MLD, mDNS to
-203.0.113.228 or ff02::fb, or LAN broadcast. Leaks carry a diagnostic class
+224.0.0.251 or ff02::fb, or LAN broadcast. Leaks carry a diagnostic class
 (`link_control`, `igmp`, `foreign`, `host`, `unparsed`) that never changes
 `pass`. Exit 0 pass, 1 fail, 2 unreadable input or bad arguments. The
 `leak_proof` row also needs a capture still alive at disconnect, stopped

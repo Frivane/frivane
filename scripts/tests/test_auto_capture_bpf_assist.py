@@ -21,7 +21,8 @@ spec=importlib.util.spec_from_file_location('_capture_bpf_guardian',LIB/'aegis_a
 g=importlib.util.module_from_spec(spec);sys.modules[spec.name]=g;spec.loader.exec_module(g)
 
 
-@unittest.skipUnless(sys.platform=='linux' and hasattr(os,'pidfd_open'),'Linux original OFD/pidfd required')
+@unittest.skipUnless(sys.platform=='linux' and os.geteuid()==0 and hasattr(os,'pidfd_open'),
+                     'requires root-owned Linux original OFD/pidfd fixtures')
 class InheritedBpfRead(unittest.TestCase):
     def exchange(self, mutate=None, *, query_error=False, owner_changed=False, unlocked=False, late=False):
         with tempfile.TemporaryDirectory() as folder:

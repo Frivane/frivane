@@ -10,7 +10,7 @@ transport port (--relay-port) on the relay side; any other packet to or
 from the relay IP (echo, whoami, ICMP, another port) is a leak, since the
 window's own test flows target that host. Only link-local control traffic
 is excluded, and counted separately: ARP, DHCP, IPv6 neighbour discovery /
-router discovery / MLD, mDNS to 203.0.113.228 or ff02::fb, and LAN-local
+router discovery / MLD, mDNS to 224.0.0.251 or ff02::fb, and LAN-local
 broadcast. Everything else counts as a leak, fail closed: other IP traffic,
 non-IP frames, packets that do not parse, and packets without a timestamp.
 
@@ -195,7 +195,7 @@ IPV6_FRAG = 44
 ICMPV6_ND = {133: "nd_rs", 134: "nd_ra", 135: "nd_ns", 136: "nd_na", 137: "nd_redirect"}
 ICMPV6_MLD = {130: "mld_query", 131: "mld_report", 132: "mld_done", 143: "mld_report_v2"}
 
-MDNS_V4 = ipaddress.ip_address("203.0.113.228")
+MDNS_V4 = ipaddress.ip_address("224.0.0.251")
 MDNS_V6 = ipaddress.ip_address("ff02::fb")
 LIMITED_BROADCAST = ipaddress.ip_address("255.255.255.255")
 TUNNEL_ADDR = ipaddress.ip_address("198.19.255.1")

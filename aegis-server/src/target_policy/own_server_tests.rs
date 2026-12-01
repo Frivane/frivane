@@ -14,7 +14,7 @@ fn legacy_full_profile_does_not_implicitly_allow_local_networks() {
         "100.64.0.1",
         "169.254.169.254",
         "0.0.0.0",
-        "203.0.113.231",
+        "224.0.0.1",
         "::",
         "::1",
         "fc00::1",

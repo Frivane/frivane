@@ -32,7 +32,7 @@ FIXTURES = Path(__file__).parent / 'fixtures'
 RECORDED = {v: json.loads((FIXTURES / f'device-legacy-capture-nft-{v}.json').read_text())
             for v in ('1.0.9', '1.0.6')}
 SHAPES = json.loads((FIXTURES / 'device-capture-mdns-rules-nft.json').read_text())
-V4 = '-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN'
+V4 = '-A AEGIS_WIDE_OUTPUT -d 224.0.0.251/32 -p udp -m udp --dport 5353 -j RETURN'
 V6 = '-A AEGIS_WIDE_V6 -d ff02::fb/128 -p udp -m udp --dport 5353 -j RETURN'
 V4_NEXT = '-A AEGIS_WIDE_OUTPUT -p udp -j REDIRECT --to-ports 15081'
 V6_NEXT = '-A AEGIS_WIDE_V6 -j REJECT --reject-with icmp6-port-unreachable'
@@ -219,8 +219,8 @@ class Strictness(Monitor):
             variants = {
                 'other port': dict(v4=V4.replace('5353', '5354'),
                                    expr=swap(version, 'ip', '5353', '5354')),
-                'other ipv4 group': dict(v4=V4.replace('203.0.113.228', '224.0.0.252'),
-                                         expr=swap(version, 'ip', '203.0.113.228', '224.0.0.252')),
+                'other ipv4 group': dict(v4=V4.replace('224.0.0.251', '224.0.0.252'),
+                                         expr=swap(version, 'ip', '224.0.0.251', '224.0.0.252')),
                 'other ipv6 group': dict(v6=V6.replace('ff02::fb', 'ff02::fc'),
                                          expr=swap(version, 'ip6', 'ff02::fb', 'ff02::fc')),
                 'link-local prefix': dict(v6=V6.replace('ff02::fb/128', 'fe80::/10'),

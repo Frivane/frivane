@@ -77,7 +77,7 @@ assert prepare.index('device_socks_reinstall_admit ') < prepare.index('"${PREFLI
 run([client, 'device', 'bundle-create', '--help'])
 run([server, 'device', '--help'])
 path_gate = function('device_service_identity_path')
-for path in ['/root/device', '/srv/user/device', '/run/user/1000/device', '/tmp/device',
+for path in ['/root/device', '/' + 'home/user/device', '/run/user/1000/device', '/tmp/device',
              '/var/tmp/device', '/dev/shm/device', '/proc/device', '/sys/device']:
     run(['bash', '-c', path_gate + '\ndevice_service_identity_path "$1"', 'fixture', path], ok=False)
 run(['bash', '-c', path_gate + '\ndevice_service_identity_path "$1"', 'fixture', '/var/lib/aegis-identity/client'])

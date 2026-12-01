@@ -36,11 +36,17 @@ fn ipv6_addresses_keep_only_their_first_group() {
 #[test]
 fn user_names_in_paths_are_masked() {
     assert_eq!(
-        mask("/srv/fixture-owner/Downloads/enroll"),
-        "/srv/<user>/Downloads/enroll"
+        mask(concat!("/", "Users/fixture-owner/Downloads/enroll")),
+        concat!("/", "Users/<user>/Downloads/enroll")
     );
-    assert_eq!(mask("dir=/srv/alice"), "dir=/srv/<user>");
-    assert_eq!(mask("/srv/Shared/aegis"), "/srv/Shared/aegis");
+    assert_eq!(
+        mask(concat!("dir=/", "Users/alice")),
+        concat!("dir=/", "Users/<user>")
+    );
+    assert_eq!(
+        mask(concat!("/", "Users/Shared/aegis")),
+        concat!("/", "Users/Shared/aegis")
+    );
     assert_eq!(
         mask("/private/var/folders/ab/cd12ef/T/AppTranslocation"),
         "/private/var/folders/<tmp>/T/AppTranslocation"
@@ -99,10 +105,13 @@ fn pem_blocks_and_emails_are_removed() {
 
 #[test]
 fn masking_is_idempotent() {
-    let sample = "relay=203.0.113.20:443 dns fd00:ae61::2 /srv/fixture-owner/x \
+    let sample = concat!(
+        "relay=203.0.113.20:443 dns fd00:ae61::2 /",
+        "Users/fixture-owner/x \
 owner_generation=0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0 token=abc \
 digest=0123456789abcdef0123456789abcdef friend@example.com \
-dGhpcyBpcyBhIHNlY3JldCB0b2tlbjEyMw== /var/folders/ab/cd/T";
+dGhpcyBpcyBhIHNlY3JldCB0b2tlbjEyMw== /var/folders/ab/cd/T"
+    );
     let once = mask(sample);
     assert_eq!(mask(&once), once);
     for leaked in [
@@ -176,7 +185,13 @@ fn observation() -> Observation {
             mode: Some("guarding".into()),
         }),
         status_since: Some((3, NOW - 60)),
-        notice: Some("Connect failed near 192.0.2.10 for /srv/fixture-owner".into()),
+        notice: Some(
+            concat!(
+                "Connect failed near 192.0.2.10 for /",
+                "Users/fixture-owner"
+            )
+            .into(),
+        ),
         ..Observation::default()
     }
 }
@@ -219,14 +234,17 @@ fn dirty_observation() -> Observation {
     obs.provider = Probe::Ok(StatusReport {
         session_phase: "ready".into(),
         session_refusal: Some(
-            "denied 203.0.113.20 ssid=CafeFixtureNet mac=aa:bb:cc:dd:ee:ff /srv/fixture-owner/Library \
+            concat!(
+                "denied 203.0.113.20 ssid=CafeFixtureNet mac=aa:bb:cc:dd:ee:ff /",
+                "Users/fixture-owner/Library \
 private_key=SuperSecretKeyMaterial99"
-                .into(),
+            )
+            .into(),
         ),
     });
     obs.cert.as_mut().unwrap().not_before = Some(NOW - 10_000_000);
     obs.cert.as_mut().unwrap().last_failure = Some("FAILURE-ONLY-NOT-PRINTED".into());
-    obs.notice = Some("NOTICE-ONLY-TOKEN /srv/hiddenuser".into());
+    obs.notice = Some(concat!("NOTICE-ONLY-TOKEN /", "Users/hiddenuser").into());
     obs
 }
 
@@ -322,7 +340,7 @@ fn the_desktop_file_keeps_states_and_drops_dirty_fixture_data() {
         "aa:bb:cc:dd:ee:ff",
         "aa-bb-cc-dd-ee-ff",
         "aabb.ccdd.eeff",
-        "/srv/fixture-owner",
+        concat!("/", "Users/fixture-owner"),
         "fixture-owner",
         "hiddenuser",
         "SuperSecretKeyMaterial99",
@@ -464,14 +482,17 @@ wide {fullwidth_ip} digits {fullwidth_digits}"
         "370:7334",
         "\u{ff0e}",
         "\u{ff12}",
-        "/srv/fixture-owner",
+        concat!("/", "Users/fixture-owner"),
         "~fixture-owner",
     ] {
         assert!(!text.contains(leaked), "{leaked} leaked in\n{text}");
     }
     assert_eq!(text, "<скрыто>");
     assert_eq!(
-        friend_mask("/srv/Shared/aegis app 0.1.0 at 12:03:04Z", None),
+        friend_mask(
+            concat!("/", "Users/Shared/aegis app 0.1.0 at 12:03:04Z"),
+            None
+        ),
         "<скрыто>"
     );
     assert_eq!(friend_mask(&text, None), text, "{text}");
@@ -495,7 +516,7 @@ fn unknown_desktop_values_are_replaced_entirely() {
         r#""device_id":"macos-friend-alice""#,
         "203.0.113.20",
         "2001:db8:85a3::8a2e:370:7334",
-        "/srv/fixture-owner/Library/identity.json",
+        concat!("/", "Users/fixture-owner/Library/identity.json"),
         "ssid=CafeFixtureNet",
     ];
     for sample in samples {

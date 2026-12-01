@@ -162,7 +162,7 @@ fn a_pool_that_is_not_exact_numeric_and_primary_first_is_refused() {
         "edge.fronted.test:443",
         "198.51.100.20:0",
         "0.0.0.0:443",
-        "203.0.113.231:443",
+        "224.0.0.1:443",
         "255.255.255.255:443",
         "[::]:443",
     ] {

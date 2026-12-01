@@ -97,7 +97,7 @@ class LanPrefixSelection(unittest.TestCase):
             ("allow", "192.168.1.1/24"),
             ("allow", "192.168.1.0/24,10.0.0.0/8"),
             ("allow", "0.0.0.0/0"),
-            ("allow", "203.0.113.230/4"),
+            ("allow", "224.0.0.0/4"),
             ("allow", "ff00::/8"),
             ("allow", "2000::/3"),
             ("allow", "::/0"),
@@ -122,10 +122,10 @@ class LanPrefixSelection(unittest.TestCase):
         rendered = repr(allowed_rules)
         self.assertIn("192.168.5.0", rendered)
         self.assertIn("fe80::", rendered)
-        self.assertIn("203.0.113.228", rendered)
+        self.assertIn("224.0.0.251", rendered)
         self.assertIn("ff02::fb", rendered)
         # mDNS precedes the final drop; the DNS/853 drops precede the LAN accepts.
-        self.assertLess(rendered.index("203.0.113.228"), rendered.rindex("{'drop': None}"))
+        self.assertLess(rendered.index("224.0.0.251"), rendered.rindex("{'drop': None}"))
         self.assertLess(rendered.index("[53, 853]"), rendered.index("192.168.5.0"))
         with self.assertRaises(PolicyRefused):
             policy.parse_state((STATE + "lan_access=allow\nlan_prefixes=192.0.2.0/24\n").encode())
@@ -144,7 +144,7 @@ class LanPrefixSelection(unittest.TestCase):
                  "cgroup_inode": 9}
         plain_text = policy._local_script(plain, bound).decode()
         opened_text = policy._local_script(opened, bound).decode()
-        self.assertNotIn("203.0.113.228", plain_text)
+        self.assertNotIn("224.0.0.251", plain_text)
         self.assertNotIn("tcp dport 53 ", plain_text)
         self.assertNotIn("dport 853", plain_text)
         lan_at = opened_text.index("ip daddr 192.168.5.0/24")
@@ -154,7 +154,7 @@ class LanPrefixSelection(unittest.TestCase):
                         "udp dport 853 counter redirect to :981",
                         'oifname "lo" counter return'):
             self.assertLess(opened_text.index(capture), lan_at, capture)
-        self.assertLess(opened_text.index("203.0.113.228"),
+        self.assertLess(opened_text.index("224.0.0.251"),
                         opened_text.index("meta l4proto udp counter redirect"))
         self.assertNotIn("fe80::/64", opened_text)
         rows = policy._local_expected(opened, bound)
@@ -170,7 +170,7 @@ class LanPrefixSelection(unittest.TestCase):
                       guard_dir=str(SCRIPTS))
         closed = harness.render(**common)
         self.assertEqual(closed[0], 0, closed[2])
-        self.assertNotIn("203.0.113.228", closed[1])
+        self.assertNotIn("224.0.0.251", closed[1])
         opened = harness.render(
             **common, lan_access="allow",
             lan_prefixes="192.168.5.0/24,fe80::/64")
@@ -183,7 +183,7 @@ class LanPrefixSelection(unittest.TestCase):
         for line in drops + (
             'add rule inet aegis_device_guard output oifname "eth0" ip daddr 192.168.5.0/24 counter accept',
             'add rule inet aegis_device_guard output oifname "eth0" ip6 daddr fe80::/64 counter accept',
-            'add rule inet aegis_device_guard output oifname "eth0" ip daddr 203.0.113.228 udp dport 5353 counter accept',
+            'add rule inet aegis_device_guard output oifname "eth0" ip daddr 224.0.0.251 udp dport 5353 counter accept',
             'add rule inet aegis_device_guard output oifname "eth0" ip6 daddr ff02::fb udp dport 5353 counter accept',
         ):
             self.assertIn(line, text)
@@ -198,7 +198,7 @@ class LanPrefixSelection(unittest.TestCase):
         blocked = harness.render(**common, lan_access="block")
         self.assertEqual(blocked[0], 0, blocked[2])
         self.assertEqual(blocked, closed)
-        self.assertNotIn("203.0.113.228", blocked[1])
+        self.assertNotIn("224.0.0.251", blocked[1])
         # Strip the closed batch from the allow batch: the only added lines
         # are the DNS/853 drops, the two private destinations and exact UDP
         # mDNS (both hooks).
@@ -210,7 +210,7 @@ class LanPrefixSelection(unittest.TestCase):
                 'tcp dport { 53, 853 } counter drop',
                 'ip daddr 192.168.5.0/24 counter accept',
                 'ip6 daddr fe80::/64 counter accept',
-                'ip daddr 203.0.113.228 udp dport 5353 counter accept',
+                'ip daddr 224.0.0.251 udp dport 5353 counter accept',
                 'ip6 daddr ff02::fb udp dport 5353 counter accept',
             )) for line in added))
         refused = harness.render(
@@ -555,7 +555,7 @@ class LanDnsStaysCaptured(unittest.TestCase):
                         nft_verdict(rows, packet(l4, "192.168.5.20", dport)),
                         ("return",))
                 self.assertEqual(
-                    nft_verdict(rows, packet("udp", "203.0.113.228", 5353)), ("return",))
+                    nft_verdict(rows, packet("udp", "224.0.0.251", 5353)), ("return",))
                 self.assertEqual(
                     nft_verdict(rows, packet("tcp", "127.0.0.53", 53, oif="lo")),
                     ("return",))

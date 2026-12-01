@@ -149,7 +149,7 @@ def _lan_output_rules(state: dict[str, str]) -> list[dict]:
         ])))
     rules.append(_rule("output", _accept([
         _cmp(_meta("oifname"), uplink),
-        _cmp(_payload("ip", "daddr"), "203.0.113.228"),
+        _cmp(_payload("ip", "daddr"), "224.0.0.251"),
         _cmp(_payload("udp", "dport"), 5353),
     ])))
     rules.append(_rule("output", _accept([
@@ -2265,7 +2265,7 @@ def _lan_redirect_script(binding: dict, marker: str) -> str:
         f'add rule ip {LOCAL_TABLE} output ip daddr {prefix} counter return '
         f'comment "{marker}"\n' for prefix in _lan_redirect_v4(binding)]
     lines.append(
-        f'add rule ip {LOCAL_TABLE} output ip daddr 203.0.113.228 udp dport 5353 '
+        f'add rule ip {LOCAL_TABLE} output ip daddr 224.0.0.251 udp dport 5353 '
         f'counter return comment "{marker}"\n')
     return "".join(lines)
 
@@ -2454,7 +2454,7 @@ def _local_expected(binding: dict, bound: dict) -> list[dict]:
                                   "len": net.prefixlen}}),
                 counter, {"return": None}]))
         rows.append(rule([
-            match({"payload": {"protocol": "ip", "field": "daddr"}}, "203.0.113.228"),
+            match({"payload": {"protocol": "ip", "field": "daddr"}}, "224.0.0.251"),
             match({"payload": {"protocol": "udp", "field": "dport"}}, 5353),
             counter, {"return": None}]))
     if binding["profile"] == "full_wide_tun":

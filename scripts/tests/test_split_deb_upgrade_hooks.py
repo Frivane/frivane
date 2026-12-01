@@ -676,6 +676,8 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
         self.assertIn("retained_state=release-floor path=/var/lib/aegis-install/releases "
                       "status=present", out)
 
+    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
+                         "requires root for service-owned Linux purge fixtures")
     def test_service_owned_aegis_trees_require_the_exact_admitted_identity(self):
         identity = self.identity_snapshot()
         hook = generated_postrm(self.root)
@@ -692,6 +694,8 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
         self.assertEqual(run_verify(self.root)[0], 0)
         self.assert_kept()
 
+    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
+                         "requires root for service-owned Linux purge fixtures")
     def test_service_owned_aegis_svc_trees_are_fully_purged(self):
         hook = generated_postrm(self.root)
         self.set_service_tree_custody(hook, 38, 38)

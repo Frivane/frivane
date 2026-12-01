@@ -190,6 +190,7 @@ class FinalizedInspection(unittest.TestCase):
              mock.patch.object(guardian, "verified_module",
                                return_value=guard_policy), \
              mock.patch.object(guardian.Path, "stat", return_value=guard_file), \
+             mock.patch.object(guardian.Path, "lstat", return_value=guard_file), \
              mock.patch.object(guardian.Path, "is_symlink", return_value=False), \
              mock.patch.object(guardian.Path, "exists",
                                new=lambda path: str(path).endswith(".manager-binding")), \

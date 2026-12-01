@@ -150,7 +150,7 @@ impl WindowsTunnelSettings {
         let values = if self.include_routes.is_empty() {
             vec![
                 "0.0.0.0/1".into(),
-                "203.0.113.168/1".into(),
+                "128.0.0.0/1".into(),
                 "::/1".into(),
                 "8000::/1".into(),
             ]

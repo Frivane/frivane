@@ -412,6 +412,23 @@ def pinned_rewrites(texts, original_digests):
     return {path: sorted(users) for path, users in result.items()}
 
 
+def rust_include_failures(outputs, redact):
+    """Literal compile-time file inputs must survive the export, even in tests."""
+    names = {path for _, path, _ in outputs}
+    failures = []
+    pattern = re.compile(r'\binclude_(?:str|bytes)!\s*\(\s*"([^"\n]+)"')
+    for _, path, raw in outputs:
+        if not path.endswith(".rs"):
+            continue
+        text = raw.decode("utf-8")
+        for match in pattern.finditer(text):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), match[1]))
+            if not safe_tree_path(target) or target not in names:
+                failures.append({"class": "rust-include-dependency-missing",
+                                 "path": redact(path), "dependency": redact(target)})
+    return failures
+
+
 def python_import_failures(outputs, redact):
     spec = importlib.util.spec_from_file_location(
         'public_python_static', Path(__file__).with_name('public_python_static.py'))
@@ -588,6 +605,7 @@ def run_export(args):
         warnings.append({"class": "rewritten-file-digest-pinned", "path": path})
 
     failures.extend(python_import_failures(outputs, redact))
+    failures.extend(rust_include_failures(outputs, redact))
 
     status = "PASS" if not failures else "FAIL"
     report = {

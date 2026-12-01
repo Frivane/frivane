@@ -125,7 +125,7 @@ class LanDnsGuardDenied(unittest.TestCase):
                           guard_packet("udp", "10.1.2.3", 5000),
                           guard_packet("tcp", "fd12:3456:789a::20", 8443),
                           guard_packet("udp", "fe80::20", 5000),
-                          guard_packet("udp", "203.0.113.228", 5353),
+                          guard_packet("udp", "224.0.0.251", 5353),
                           guard_packet("udp", "ff02::fb", 5353)):
                 with self.subTest(chain=chain, probe=probe):
                     self.assertEqual(guard_verdict(rules, probe), "accept")

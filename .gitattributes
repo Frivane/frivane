@@ -1,3 +1,6 @@
+* text=auto eol=lf
+# Vendor provenance binds exact upstream bytes on every platform.
+third_party/** -text -whitespace
 # Release outputs are generated, not project source.
 dist/** linguist-generated=true
 # Keep the vendored upstream changelog and replayable patch context byte-exact.
@@ -19,3 +22,5 @@ landing/vendor/three/three.*.min.js -text -whitespace
 landing/vendor/three/LICENSE -text -whitespace
 # Landing diagram images: WebP built from NASA originals (tools/landing-3d), never text.
 landing/assets/earth/*.webp binary
+# Preserve embedded upstream license bytes, including upstream CRLF blocks.
+THIRD-PARTY-NOTICES -text -whitespace

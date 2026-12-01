@@ -7,7 +7,7 @@ use super::*;
 /// reordered it, receipt `*-g0-pfctl-golden.txt`).
 const CLOSED: &str = "\
 table <gw_clients> const { 192.168.64.0/24 }
-table <gw_local> const { 192.168.64.1 192.168.64.255 255.255.255.255 203.0.113.230/4 }
+table <gw_local> const { 192.168.64.1 192.168.64.255 255.255.255.255 224.0.0.0/4 }
 table <gw_self> const { 192.168.64.1 192.168.64.0 192.168.64.255 }
 block drop in quick on bridge100 inet6 all
 block drop out quick on bridge100 inet6 all
@@ -22,7 +22,7 @@ block drop in quick on bridge100 all
 /// The ADMITTED anchor for the same bridge and `utun6` with MTU 1280.
 const ADMITTED: &str = "\
 table <gw_clients> const { 192.168.64.0/24 }
-table <gw_local> const { 192.168.64.1 192.168.64.255 255.255.255.255 203.0.113.230/4 }
+table <gw_local> const { 192.168.64.1 192.168.64.255 255.255.255.255 224.0.0.0/4 }
 table <gw_self> const { 192.168.64.1 192.168.64.0 192.168.64.255 }
 scrub in on bridge100 inet proto tcp from <gw_clients> to any max-mss 1240 fragment reassemble
 rdr on bridge100 inet proto udp from <gw_clients> to any port = 53 -> 198.19.255.2 port 53

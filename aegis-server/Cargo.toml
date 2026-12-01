@@ -19,7 +19,7 @@ name = "aegis-bundle-token-status"
 path = "src/bin/aegis-bundle-token-status.rs"
 
 [dependencies]
-aegis-own-server-policy = { path = "../aegis-own-server-policy" }
+aegis-own-server-policy = { version = "0.1.0", path = "../aegis-own-server-policy" }
 aegis-core = { version = "0.3.50", path = "../aegis-core", features = ["device-enrollment", "quic-segment-gate"] }
 aegis-chrome-profile = { version = "0.3.50", path = "../aegis-chrome-profile" }
 aegis-web-carrier = { version = "0.1.0", path = "../aegis-web-carrier" }

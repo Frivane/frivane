@@ -6,7 +6,7 @@ full-wide environment (strict scope, aegis-tun0, UDP carry 15081, IPv6 block).
 The submitted iptables/ip6tables argv is evaluated rule by rule for ordinary
 application packets. No host firewall, kernel or guard is touched.
 
-The capture helper must only RETURN the two mDNS pairs (203.0.113.228 and
+The capture helper must only RETURN the two mDNS pairs (224.0.0.251 and
 ff02::fb, UDP 5353) before its catch-all rules, and only where an independent
 armed guard is verified. The guard alone admits them (lan_access=allow) or
 drops them (block); that guard policy is covered by scripts/tests/test_lan_*.
@@ -137,7 +137,7 @@ class MdnsLanPath(unittest.TestCase):
 
     def test_device_full_wide_returns_ipv4_mdns_before_generic_udp_capture(self):
         log = self.apply()
-        self.assertEqual(decision(log, 'AEGIS_WIDE_OUTPUT', 'udp', '203.0.113.228', 5353), 'RETURN')
+        self.assertEqual(decision(log, 'AEGIS_WIDE_OUTPUT', 'udp', '224.0.0.251', 5353), 'RETURN')
 
     def test_device_full_wide_returns_ipv6_mdns_before_generic_reject(self):
         log = self.apply()
@@ -146,11 +146,11 @@ class MdnsLanPath(unittest.TestCase):
     def test_device_full_wide_returns_nothing_else(self):
         log = self.apply()
         out = 'AEGIS_WIDE_OUTPUT'
-        for daddr, port in (('203.0.113.228', 5354), ('203.0.113.228', 53), ('203.0.113.228', 853),
+        for daddr, port in (('224.0.0.251', 5354), ('224.0.0.251', 53), ('224.0.0.251', 853),
                             ('224.0.0.252', 5353), ('192.168.1.1', 5353), ('192.168.1.1', 53),
                             ('192.168.1.1', 853), ('198.51.100.10', 5353)):
             self.assertEqual(decision(log, out, 'udp', daddr, port), 'REDIRECT', (daddr, port))
-        self.assertEqual(decision(log, out, 'tcp', '203.0.113.228', 5353), 'REDIRECT')
+        self.assertEqual(decision(log, out, 'tcp', '224.0.0.251', 5353), 'REDIRECT')
         for proto, daddr, port in (('udp', 'ff02::fb', 5354), ('udp', 'ff02::fb', 53),
                                    ('udp', 'ff02::fb', 853), ('tcp', 'ff02::fb', 5353),
                                    ('udp', 'ff02::1', 5353), ('udp', 'ff02::fc', 5353),
@@ -160,7 +160,7 @@ class MdnsLanPath(unittest.TestCase):
                                    ('udp', '2001:db8::10', 5353)):
             self.assertEqual(decision(log, 'AEGIS_WIDE_V6', proto, daddr, port), 'REJECT',
                              (proto, daddr, port))
-        for forbidden in ('fe80::/10', 'ff02::/16', 'ff00::/8', '203.0.113.230/', '--dport 53 -j RETURN',
+        for forbidden in ('fe80::/10', 'ff02::/16', 'ff00::/8', '224.0.0.0/', '--dport 53 -j RETURN',
                           '--dport 853 -j RETURN', '-j ACCEPT'):
             self.assertNotIn(forbidden, log)
         # Terminal catch-alls stay in place after the two returns.
@@ -187,7 +187,7 @@ class MdnsLanPath(unittest.TestCase):
                 self.assertNotIn('5353 -j RETURN', log)
                 self.assertEqual(decision(log, 'AEGIS_WIDE_V6', 'udp', 'ff02::fb', 5353), 'REJECT')
                 if label != 'strict-no-tun-udp-block':
-                    self.assertEqual(decision(log, 'AEGIS_WIDE_OUTPUT', 'udp', '203.0.113.228', 5353),
+                    self.assertEqual(decision(log, 'AEGIS_WIDE_OUTPUT', 'udp', '224.0.0.251', 5353),
                                      'REDIRECT')
 
 

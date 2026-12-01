@@ -677,7 +677,7 @@ fn leak_that_crosses_a_phrase_is_not_cleared() {
         "uncovered",
     );
     // A public address that merely contains the admitted suffix is a different hit.
-    let report = program_report(b"203.0.113.72", "unexpected_public_ipv4_literal", "8.8.8.8", 1);
+    let report = program_report(b"8.8.8.8", "unexpected_public_ipv4_literal", ".8.8.8", 1);
     refuses(&report, "uncovered");
 }
 

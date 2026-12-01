@@ -74,6 +74,17 @@ class BootGuardBinding(unittest.TestCase):
             'private_unit': 'aegis-auto@' + 'e' * 64 + '.service',
             'prior_invocation_id': 'f' * 32,
         }
+        # This fixture declares the old stage absent. Do not inspect a real
+        # installed system, whose protected parent may exist on a build host.
+        absent = self.report['stage']['path']
+        for method in ('exists', 'is_symlink'):
+            original = getattr(guardian.Path, method)
+            def inspect(path, *args, _original=original, **kwargs):
+                return False if str(path) == absent else _original(path, *args, **kwargs)
+            patcher = mock.patch.object(guardian.Path, method, inspect)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
 
     def bind(self, *, snapshot=None, active=None, request=None):
         snapshot = self.snapshot if snapshot is None else snapshot

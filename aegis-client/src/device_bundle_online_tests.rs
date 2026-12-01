@@ -225,7 +225,7 @@ fn full_wide_authority_is_independently_pinned_ipv4_outside_fake_ip_pool() {
         "198.18.1.2:443",
         "198.19.1.2:443",
         "0.0.0.0:443",
-        "203.0.113.243:443",
+        "224.1.1.1:443",
         "255.255.255.255:443",
     ] {
         let mut p = good.clone();
@@ -375,7 +375,7 @@ fn v4_rejects_ambiguous_pools_dns_fallback_and_legacy_schema_injection() {
         "198.19.0.1:443",
         "[2001:db8::1]:443",
         "0.0.0.0:443",
-        "203.0.113.231:443",
+        "224.0.0.1:443",
         "198.51.100.20:0",
     ] {
         let mut bad = good.clone();

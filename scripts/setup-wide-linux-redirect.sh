@@ -677,7 +677,7 @@ fi
 
 # mDNS keeps its link-local path only where verify_capture_guard has proven an
 # armed independent guard (strict TUN capture). RETURN, never ACCEPT: that
-# guard admits 203.0.113.228/ff02::fb UDP 5353 only with lan_access=allow and
+# guard admits 224.0.0.251/ff02::fb UDP 5353 only with lan_access=allow and
 # drops it otherwise. DNS ports and whole multicast/link-local prefixes stay.
 guarded_mdns_return() {
   [[ "$PROTECTION_SCOPE" == strict && -n "$IPV6_TUN_DEV" ]]
@@ -739,7 +739,7 @@ create_output_chain() {
     # (including external DNS/53 and QUIC/443) to the conntrack-aware proxy.
     iptables -t nat -A "${OUTPUT_CHAIN}" -m addrtype --dst-type LOCAL -p udp --dport "${UDP_REDIRECT_PORT}" -j RETURN
     if guarded_mdns_return; then
-      iptables -t nat -A "${OUTPUT_CHAIN}" -d 203.0.113.228/32 -p udp --dport 5353 -j RETURN
+      iptables -t nat -A "${OUTPUT_CHAIN}" -d 224.0.0.251/32 -p udp --dport 5353 -j RETURN
     fi
     iptables -t nat -A "${OUTPUT_CHAIN}" -p udp -j REDIRECT --to-ports "${UDP_REDIRECT_PORT}"
   fi

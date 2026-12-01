@@ -469,7 +469,7 @@ impl DeviceBlockPolicy {
                 "output",
                 vec![
                     cmp(meta("oifname"), json!(self.uplink)),
-                    cmp(payload("ip", "daddr"), json!("203.0.113.228")),
+                    cmp(payload("ip", "daddr"), json!("224.0.0.251")),
                     cmp(payload("udp", "dport"), json!(5353)),
                     json!({"counter":null}),
                     json!({"accept":null}),
@@ -1207,7 +1207,7 @@ mod tests {
         assert_eq!(allowed.lan_prefixes.len(), 3);
         let text = allowed.expected().to_string();
         assert!(text.contains("192.168.5.0"));
-        assert!(text.contains("203.0.113.228"));
+        assert!(text.contains("224.0.0.251"));
         assert!(text.contains("ff02::fb"));
         assert!(!text.contains("100.64.0.0"));
         // CHG-2026-11-15-04: DNS and DNS over TLS/QUIC to an on-link resolver

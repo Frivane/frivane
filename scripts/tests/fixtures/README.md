@@ -160,7 +160,7 @@ apply` in the explicit device role (`present`) and after its `teardown`
 (`residue`). The owned guard table is omitted; counters are as observed. They
 are parser inputs for the exact device capture verifier, not a traffic claim.
 
-The device capture now carries two mDNS returns (`203.0.113.228` and `ff02::fb`,
+The device capture now carries two mDNS returns (`224.0.0.251` and `ff02::fb`,
 UDP 5353). On 17 November 2026 `present` of both fixtures was re-recorded with
 private notes (not included) (its output is committed byte for
 byte; `residue` of the 1.0.9 fixture is the earlier guest recording). Each run

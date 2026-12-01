@@ -140,7 +140,7 @@ pub fn render(
         host(lan.address),
         host(lan.subnet.broadcast()),
         "255.255.255.255".to_owned(),
-        "203.0.113.230/4".to_owned(),
+        "224.0.0.0/4".to_owned(),
     ];
     let own = vec![
         host(lan.address),

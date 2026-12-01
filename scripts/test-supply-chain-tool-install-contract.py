@@ -23,6 +23,8 @@ def install_step(workflow: pathlib.Path, name: str) -> str:
     for line in lines[run + 1 :]:
         if line.startswith("      - "):
             break
+        if not line.strip():
+            continue
         assert line.startswith("          "), line
         body.append(line[10:])
     return "\n".join(body) + "\n"

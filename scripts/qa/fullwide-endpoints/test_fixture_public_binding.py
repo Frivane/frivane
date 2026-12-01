@@ -192,7 +192,7 @@ class PublicBindingControls(unittest.TestCase):
                    lambda raw: READBACK['public_binding'](raw))
         for parser in parsers:
             parser(json.dumps(baseline).encode())
-        for value in ('203.0.113.231', 'ff02::1', 'ff0e::1',
+        for value in ('224.0.0.1', 'ff02::1', 'ff0e::1',
                       'fe80::1%eth0', '127.0.0.1'):
             family = '6' if ':' in value else '4'
             altered = copy.deepcopy(baseline)
@@ -203,7 +203,7 @@ class PublicBindingControls(unittest.TestCase):
             for parser in parsers:
                 with self.assertRaises((AssertionError, RuntimeError, ValueError)):
                     parser(json.dumps(altered).encode())
-        for v4, v6 in (('203.0.113.231', V6), (V4, 'ff0e::1'),
+        for v4, v6 in (('224.0.0.1', V6), (V4, 'ff0e::1'),
                        (V4, 'fe80::1%eth0')):
             for parser in (OPERATOR['public_binding'],
                            LIVENESS['public_binding_from_raw']):

@@ -2052,12 +2052,12 @@
     },
     "aws-lc/crypto/pem/pem_lib.c": {
       "patched_sha256": "e250763644e74a8c0b49afd90c9429eff81de10e4a57eb674715f87e814b4619",
-      "patch_file": "AEGIS-PUBLIC-EXPORT.py",
-      "patch_sha256": "14921cb2be5a82d009ede9c80ec0af6772c49371d9918283d6bb0dd6bf8b3636",
+      "patch_file": "AEGIS-PUBLIC-EXPORT.json",
+      "patch_sha256": "f4ffb212efd7dff309147432a6ed20337e22a86ce77f3a02f7fdfac0388f0661",
       "documentation": "AEGIS-PATCH.md"
     }
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "db9377315f682b74cc4b215ecc77586153f8566917ae54ebc51867a35b8952fb"
+    "AEGIS-PATCH.md": "ded514639095ec93ae16e35b36bbe69eba9425314060c4dbd1cf206dac969f4e"
   }
 }

@@ -16,7 +16,7 @@
        }
       },
       "op": "==",
-      "right": "203.0.113.228"
+      "right": "224.0.0.251"
      }
     },
     {
@@ -79,7 +79,7 @@
   },
   "save": {
    "ip": [
-    "-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN"
+    "-A AEGIS_WIDE_OUTPUT -d 224.0.0.251/32 -p udp -m udp --dport 5353 -j RETURN"
    ],
    "ip6": [
     "-A AEGIS_WIDE_V6 -d ff02::fb/128 -p udp -m udp --dport 5353 -j RETURN"
@@ -103,7 +103,7 @@
        }
       },
       "op": "==",
-      "right": "203.0.113.228"
+      "right": "224.0.0.251"
      }
     },
     {
@@ -166,7 +166,7 @@
   },
   "save": {
    "ip": [
-    "-A AEGIS_WIDE_OUTPUT -d 203.0.113.228/32 -p udp -m udp --dport 5353 -j RETURN"
+    "-A AEGIS_WIDE_OUTPUT -d 224.0.0.251/32 -p udp -m udp --dport 5353 -j RETURN"
    ],
    "ip6": [
     "-A AEGIS_WIDE_V6 -d ff02::fb/128 -p udp -m udp --dport 5353 -j RETURN"

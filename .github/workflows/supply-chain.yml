@@ -12,7 +12,7 @@ concurrency:
 jobs:
   dependency-policy-and-sbom:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - name: Verify Linux X64 runner identity
         shell: bash

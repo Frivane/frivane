@@ -1,33 +1,6 @@
 name: Focused installer AUTO native QA
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/installer-auto-native-qa.yml
-      - scripts/qa/auto-native/**
-      - scripts/security/run-installer-auto-native-ci.py
-      - scripts/security/installer-auto-native-selection.json
-      - scripts/security/run-installer-auto-native-ci-r10.py
-      - scripts/security/installer-auto-native-selection-r10.json
-      - scripts/lib/aegis_auto_*.py
-      - scripts/lib/root-state.sh
-      - scripts/aegis-device-egress-guard.sh
-      - packaging/systemd/aegis-auto-*.service
-      - packaging/systemd/aegis-auto-*.timer
-      - packaging/systemd/aegis-client.service
-      - packaging/env/aegis-client.env.example
-      - install.sh
-      - aegis-client/src/profile_auto*.rs
-      - aegis-client/src/main.rs
-      - aegis-client/src/profile.rs
-      - aegis-client/src/config.rs
-      - aegis-client/Cargo.toml
-      - aegis-boot-policy/**
-      - aegis-core/**
-      - aegis-server/**
-      - aegis-web-carrier/**
-      - Cargo.toml
-      - Cargo.lock
   workflow_dispatch:
 
 permissions:

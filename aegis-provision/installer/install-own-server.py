@@ -5486,8 +5486,8 @@ def review_regression_self_test() -> None:
             "-A ufw-not-local -m addrtype --dst-type BROADCAST -j RETURN\n"
             "-A ufw-not-local -m limit --limit 3/min --limit-burst 10 -j ufw-logging-deny\n"
             "-A ufw-not-local -j DROP\n\n"
-            "-A ufw-before-input -p udp -d 203.0.113.228 --dport 5353 -j ACCEPT\n"
-            "-A ufw-before-input -p udp -d 203.0.113.150 --dport 1900 -j ACCEPT\n\n"
+            "-A ufw-before-input -p udp -d 224.0.0.251 --dport 5353 -j ACCEPT\n"
+            "-A ufw-before-input -p udp -d 239.255.255.250 --dport 1900 -j ACCEPT\n\n"
             "# don't delete the 'COMMIT' line or these rules won't be processed\nCOMMIT\n"
         )
         STOCK_BEFORE6 = (

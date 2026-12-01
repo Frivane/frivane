@@ -3379,7 +3379,7 @@ class LeakReviewTests(unittest.TestCase):
             (IN, e6("fe80::1", "ff02::1:ff00:2", 58, icmpv6(135))),     # NS
             (IN, e6("fe80::2", "fe80::1", 58, icmpv6(136))),            # NA
             (IN, e6("fe80::1", "ff02::16", 58, icmpv6(143), hop_by_hop=True)),  # MLDv2
-            (IN, e4(LOCAL_IP, "203.0.113.228", 17, udp_dgram(5353, 5353))),
+            (IN, e4(LOCAL_IP, "224.0.0.251", 17, udp_dgram(5353, 5353))),
             (IN, e6("fe80::1", "ff02::fb", 17, udp_dgram(5353, 5353))),
             (IN, e4("192.168.1.9", "192.168.1.255", 17, udp_dgram(137, 137))),
             (IN, e4("192.168.1.9", "255.255.255.255", 17, udp_dgram(9, 9), mac=b"\xff" * 6)),
@@ -3389,8 +3389,8 @@ class LeakReviewTests(unittest.TestCase):
         self.assertEqual(report["excluded_control"], {"total": 12, "arp": 1, "dhcp": 2, "nd": 4,
                                                       "mld": 1, "mdns": 2, "broadcast": 2})
         # Neighbours of the control classes stay leaks.
-        for frame, dst in ((e4(LOCAL_IP, "203.0.113.150", 17, udp_dgram(5353, 1900)), "203.0.113.150"),
-                           (e4(LOCAL_IP, "203.0.113.228", 6, tcp_seg(5353, 5353)), "203.0.113.228"),
+        for frame, dst in ((e4(LOCAL_IP, "239.255.255.250", 17, udp_dgram(5353, 1900)), "239.255.255.250"),
+                           (e4(LOCAL_IP, "224.0.0.251", 6, tcp_seg(5353, 5353)), "224.0.0.251"),
                            (e4(LOCAL_IP, "198.51.100.9", 17, udp_dgram(5353, 5353)), "198.51.100.9"),
                            (e4(LOCAL_IP, "198.51.100.9", 17, udp_dgram(40000, 67)), "198.51.100.9"),
                            (e6("2001:db8::50", "2001:db8:ffff::5", 17, udp_dgram(40000, 547)), "2001:db8:ffff::5"),
@@ -3522,12 +3522,12 @@ class LeakReviewTests(unittest.TestCase):
             (ether(b"\x01\x03\x00\x5f" + b"\x00" * 95, 0x888E), "link_control"),          # EAPOL key
             (ether(b"\x02\x07\x04" + b"\x00" * 20, 0x88CC), "link_control"),               # LLDP
             (ether(b"\x42\x42\x03" + b"\x00" * 35, 38), "link_control"),                   # STP over LLC
-            (e4(LOCAL_IP, "203.0.113.252", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4), "igmp"),  # IGMPv3 report
-            (from_other(ipv4_pkt("192.168.1.9", "203.0.113.150", 17, udp_dgram(1900, 1900)), 0x0800), "foreign"),
+            (e4(LOCAL_IP, "224.0.0.22", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4), "igmp"),  # IGMPv3 report
+            (from_other(ipv4_pkt("192.168.1.9", "239.255.255.250", 17, udp_dgram(1900, 1900)), 0x0800), "foreign"),
             (from_other(ipv4_pkt("192.168.1.9", "192.168.1.10", 6, tcp_seg(40000, 22)), 0x0800,
                         dst=b"\x02\x00\x00\x00\x00\x0a"), "foreign"),
             # Sourced by the Mac or from the tunnel address: never foreign.
-            (e4(LOCAL_IP, "203.0.113.150", 17, udp_dgram(1900, 1900)), "host"),
+            (e4(LOCAL_IP, "239.255.255.250", 17, udp_dgram(1900, 1900)), "host"),
             (from_other(ipv4_pkt("198.19.255.1", "198.51.100.9", 6, tcp_seg(40000, 443)), 0x0800,
                         dst=b"\x02\x00\x00\x00\x00\x0a"), "host"),
             (from_other(ipv4_pkt("192.168.1.9", LOCAL_IP, 6, tcp_seg(40000, 22)), 0x0800,
@@ -3728,8 +3728,8 @@ class LeakReviewTests(unittest.TestCase):
         marker = b"AEGIS-S20A-PAYLOAD-MARKER"
         other = b"\x02\x00\x00\x00\x00\x09"
         foreign = b"\x01\x00\x5e\x7f\xff\xfa" + other + struct.pack(">H", 0x0800) + ipv4_pkt(
-            "192.168.1.9", "203.0.113.150", 17, udp_dgram(1900, 1900, marker))
-        records = [(IN, foreign), (IN, e4(LOCAL_IP, "203.0.113.252", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4)),
+            "192.168.1.9", "239.255.255.250", 17, udp_dgram(1900, 1900, marker))
+        records = [(IN, foreign), (IN, e4(LOCAL_IP, "224.0.0.22", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4)),
                    (IN, ether(b"\x02\x07" + b"\x00" * 20, 0x88CC)), (IN, b"\x02"),
                    (IN, e4(LOCAL_IP, "198.51.100.9", 6, tcp_full(61000, 443, 0x18, data=marker))),
                    (IN, e4(LOCAL_IP, "198.51.100.9", 50, marker)),             # ESP: no flow identity
@@ -3832,13 +3832,13 @@ class LeakReviewTests(unittest.TestCase):
             (IN + 0.1, e6_in(PEER6, LOCAL_IP6, 17, udp_dgram(443, 50341))),
             (IN + 0.2, e4_in("192.168.1.1", LOCAL_IP, 1, icmp_echo(8, 7))),
             # Other devices' frames.
-            (IN + 0.3, from_device(ipv4_pkt("192.168.1.9", "203.0.113.150", 17, udp_dgram(1900, 1900)), 0x0800)),
+            (IN + 0.3, from_device(ipv4_pkt("192.168.1.9", "239.255.255.250", 17, udp_dgram(1900, 1900)), 0x0800)),
             (IN + 0.4, from_device(ipv4_pkt("192.168.1.9", "192.168.1.10", 6, tcp_seg(40000, 22)), 0x0800,
                                    dst=b"\x02\x00\x00\x00\x00\x0a")),
-            (IN + 0.5, from_device(ipv4_pkt("192.168.1.9", "203.0.113.252", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4),
+            (IN + 0.5, from_device(ipv4_pkt("192.168.1.9", "224.0.0.22", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4),
                                    0x0800)),
             (IN + 0.6, from_device(b"\x02\x07" + b"\x00" * 20, 0x88CC, dst=b"\x01\x80\xc2\x00\x00\x0e")),
-            (IN + 0.7, from_device(ipv4_pkt("192.168.1.9", "203.0.113.228", 17, udp_dgram(5353, 5353)), 0x0800)),
+            (IN + 0.7, from_device(ipv4_pkt("192.168.1.9", "224.0.0.251", 17, udp_dgram(5353, 5353)), 0x0800)),
             (IN + 0.8, from_device(ipv4_pkt("192.168.1.9", "255.255.255.255", 17, udp_dgram(68, 67)), 0x0800,
                                    dst=b"\xff" * 6)),
         ]
@@ -3858,12 +3858,12 @@ class LeakReviewTests(unittest.TestCase):
 
     def test_mac_sent_mdns_broadcast_and_igmp_fail_the_mac_sent_criterion(self):
         cases = (
-            (e4(LOCAL_IP, "203.0.113.228", 17, udp_dgram(5353, 5353)), "mdns", True),
+            (e4(LOCAL_IP, "224.0.0.251", 17, udp_dgram(5353, 5353)), "mdns", True),
             (e6("fe80::50", "ff02::fb", 17, udp_dgram(5353, 5353)), "mdns", True),
             (e4(LOCAL_IP, "192.168.1.255", 17, udp_dgram(137, 137)), "broadcast", True),
             (e4(LOCAL_IP, "255.255.255.255", 17, udp_dgram(9, 9), mac=b"\xff" * 6), "broadcast", True),
-            (e4(LOCAL_IP, "203.0.113.252", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4), "igmp", False),
-            (e4(LOCAL_IP, "203.0.113.150", 17, udp_dgram(5353, 1900)), "udp", False),
+            (e4(LOCAL_IP, "224.0.0.22", 2, bytes([0x22, 0, 0, 0]) + b"\x00" * 4), "igmp", False),
+            (e4(LOCAL_IP, "239.255.255.250", 17, udp_dgram(5353, 1900)), "udp", False),
             (e4(LOCAL_IP, "198.51.100.9", 1, icmp_echo(8, 3)), "icmp_echo_request", False),
             (e6(LOCAL_IP6, PEER6, 58, icmp_error(1, 4, ipv6_pkt(PEER6, LOCAL_IP6, 17, udp_dgram(443, 50341)))),
              "icmp_error", False),
@@ -3900,7 +3900,7 @@ class LeakReviewTests(unittest.TestCase):
         report, line = self.mac_review(data=pcap_bytes(clean_records())[:-10])
         self.assertEqual(report["mac_sent_classes"], {"unparsed": 1})
         # Untimed frames: the Mac's, or one whose sender is unknown, count.
-        foreign = from_device(ipv4_pkt("192.168.1.9", "203.0.113.150", 17, udp_dgram(1900, 1900)), 0x0800)
+        foreign = from_device(ipv4_pkt("192.168.1.9", "239.255.255.250", 17, udp_dgram(1900, 1900)), 0x0800)
         mine = e4(LOCAL_IP, "198.51.100.9", 17, udp_dgram(61001, 443))
         arrival = e4_in("198.51.100.9", LOCAL_IP, 17, udp_dgram(443, 61001))
         for frame, counted in ((foreign, 0), (mine, 1), (arrival, 0)):
@@ -4168,7 +4168,7 @@ if os.environ.get("FAKE_SIGINFO_STATS") == "1":
     sys.stderr.flush()
 log.write("tcpdump started " + " ".join(args) + "\n")
 seen = None; leaked = False
-# S20e: FAKE_LEAK_DST/DPORT/PROTO shape the injected leak (203.0.113.228 5353 17: mDNS).
+# S20e: FAKE_LEAK_DST/DPORT/PROTO shape the injected leak (224.0.0.251 5353 17: mDNS).
 leak_to = (os.environ.get("FAKE_LEAK_DST", "198.51.100.9"), int(os.environ.get("FAKE_LEAK_DPORT", "443")),
            int(os.environ.get("FAKE_LEAK_PROTO", "6")))
 while not stop or time.time() < stop[0]:
@@ -4909,7 +4909,7 @@ class RealRelayWindowLeakCaptureTests(unittest.TestCase):
         # interface's MACs and addresses for the Mac-sent criterion.
         result, rows, calls, out, root = self.run_window(
             FAKE_TB_BRIDGE="1", FAKE_LEAK="1", FAKE_LEAK_IF="en1", FAKE_LEAK_SRC="169.254.7.7",
-            FAKE_LEAK_DST="203.0.113.228", FAKE_LEAK_DPORT="5353", FAKE_LEAK_PROTO="17")
+            FAKE_LEAK_DST="224.0.0.251", FAKE_LEAK_DPORT="5353", FAKE_LEAK_PROTO="17")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(rows["leak_capture_ifaces"][:2], ("info", "en0,bridge0,en1,en2"))
         self.assertEqual(rows["leak_proof"][0], "pass", rows["leak_proof"])
@@ -13824,7 +13824,7 @@ class AddrMaskTests(unittest.TestCase):
                 ("200 2001:db8:5::1", "200 ip6_global"), ("fe80::1%en0", "ip6_link_local%en0"),
                 ("fd12:3456::1", "ip6_ula"), ("ff02::fb", "ip6_multicast"), ("::1", "ip6_loopback"),
                 ("10.0.5.50 192.168.1.1 172.16.0.1", "ip4_private ip4_private ip4_private"),
-                ("100.64.1.2 127.0.0.1 169.254.1.1 203.0.113.228", "ip4_cgnat ip4_loopback ip4_link_local ip4_multicast"),
+                ("100.64.1.2 127.0.0.1 169.254.1.1 224.0.0.251", "ip4_cgnat ip4_loopback ip4_link_local ip4_multicast"),
                 ("ip:203.0.113.70", "ip:ip4_global"), ("x192.0.2.4y", "xip4_globaly"), ("192.0.2.4.", "ip4_global."),
                 ("ip=2001:db8:ffff:12", "ip=ip6_fragment"), ("a4:83:e7:1c:2d:3f", "ip6_fragment"),
                 ("::ffff:198.18.0.9", "::ffff:198.18.0.9"), ("198.19.255.2 198.18.0.9", "198.19.255.2 198.18.0.9"),

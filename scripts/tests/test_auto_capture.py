@@ -1395,7 +1395,7 @@ class CaptureRefusalTests(unittest.TestCase):
             self.assertEqual(admitted, endpoint._scoped_redirect_values(recipe, b"# fmt\n" + base))
             for changed in (base.replace(b"192.0.2.1", b"127.0.0.1"),
                             base.replace(b"192.0.2.1", b"0.0.0.0"),
-                            base.replace(b"192.0.2.1", b"203.0.113.231"),
+                            base.replace(b"192.0.2.1", b"224.0.0.1"),
                             base.replace(b"15080", b"15081"),
                             base.replace(b"interface='eth0'", b"interface='eth1'")):
                 with self.subTest(changed=changed), self.assertRaises(capture.CaptureRefused):

@@ -198,15 +198,15 @@ fn mask_emails(line: &str) -> String {
     )
 }
 
-/// The user name after `/srv/` and the per-user part of
+/// The user name after the macOS home root and the per-user part of
 /// `/var/folders/` are replaced.
 fn mask_paths(line: &str) -> String {
-    let line = mask_path_segments(line, "/srv/", 1, "<user>");
+    let line = mask_path_segments(line, "/Users/", 1, "<user>");
     mask_path_segments(&line, "/var/folders/", 2, "<tmp>")
 }
 
 /// Replace the `count` path segments after each `marker` with `label`.
-/// `/srv/Shared` names nobody and is kept.
+/// The shared directory names nobody and is kept.
 fn mask_path_segments(line: &str, marker: &str, count: usize, label: &str) -> String {
     let stop = |c: char| c == '/' || c.is_whitespace() || c == '"' || c == '\'';
     let mut out = String::with_capacity(line.len());

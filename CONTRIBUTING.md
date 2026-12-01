@@ -106,3 +106,5 @@ Dependency changes must update `Cargo.lock`, retain upstream licenses and check
 the vendored h2 patch. New modules need a local README and an entry in the
 [directory index](docs/PROJECT-MAP.md). See
 [documentation maintenance](docs/development/documentation-maintenance.md).
+
+Installed-system/root, signed-package, native-generation seal and release acceptance remain in private CI; optional native portability and packaging workflows here run only by manual dispatch.

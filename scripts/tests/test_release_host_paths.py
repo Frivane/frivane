@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / "scripts/check-release-host-paths.py"
 REMAP = ROOT / "scripts/lib/release-path-remap.sh"
 PACKAGING = ROOT / "tools/macos/aegis-network-extension/packaging"
-HOME = "/srv/zrelbuilder"
+HOME = ('/' + 'home/zrelbuilder')
 LEAK = b"\x7fELF\x02" + HOME.encode() + b"/work/src/lib.rs\x00"
 CLEAN = (b"\x7fELF\x02/aegis/src/lib.rs\x00/cargo/registry/src/x/lib.rs\x00"
          b"/rustc/0123456789abcdef/library/core/src/str.rs\x00/root/.ssh/authorized_keys\x00")
@@ -112,14 +112,14 @@ class Refusal(unittest.TestCase):
                            ("a.cpio", cpio_bytes([("./bin/aegis", LEAK)])),
                            ("nested.tar", tar_bytes([("pkg/aegis.deb", deb_bytes(LEAK))])),
                            ("lib.a", ar_bytes([(b"member.o/", LEAK)])),
-                           ("mac", b"\xcf\xfa\xed\xfe/srv/zrelbuilder/aegis/x.dylib\x00")):
+                           ("mac", (b'\xcf\xfa\xed\xfe/' + b'Users/zrelbuilder/aegis/x.dylib\x00'))):
             result = self.check(self.file(name, data))
             self.assertEqual(result.returncode, 1, name)
             self.assertIn("zrelbuilder", result.stderr)
 
     def test_any_host_tool_state_is_refused(self):
         for text in (b"/root/.cargo/registry/src/x/lib.rs", b"/root/.rustup/toolchains/1/lib.rs",
-                     b"/srv/zrelbuilder/.cargo/git/checkouts/a.rs"):
+                     (b'/' + b'Users/zrelbuilder/.cargo/git/checkouts/a.rs')):
             self.assertEqual(self.check(self.file("script", text)).returncode, 1, text)
 
     def test_member_names_links_and_owners_are_part_of_the_file(self):
@@ -151,12 +151,12 @@ class Refusal(unittest.TestCase):
         self.assertEqual(self.check(word, extra=("--user", "zrelperson")).returncode, 1)
 
     def test_ordinary_words_and_neighbours_are_not_a_name(self):
-        text = self.file("text", b"the server runs as root; ops; xzrelpersonx; /homework/zrel/a; "
-                                 b"/srv/user/config /srv/you/Desktop/x")
+        text = self.file("text", b"the server runs as root; ops; xzrelpersonx; /homework/zrel/a; " +
+                                 (b'/' + (b'home/user/config /' + b'Users/you/Desktop/x')))
         for user in ("server", "ops", "root", "zrelperson"):
             result = self.check(text, extra=("--user", user))
             self.assertEqual(result.returncode, 0, user + result.stderr)
-        self.assertEqual(self.check(self.file("sys", b"/srv/ops/x"),
+        self.assertEqual(self.check(self.file("sys", (b'/' + b'home/ops/x')),
                                     extra=("--user", "ops")).returncode, 1)
 
     def test_what_cannot_be_read_is_not_a_pass(self):
@@ -255,15 +255,15 @@ class Refusal(unittest.TestCase):
 
     def test_wide_text_and_unusual_names_are_refused(self):
         for encoding in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
-            for text in (HOME + "/work", "/srv/zrelbuilder/x"):
+            for text in (HOME + "/work", ('/' + 'Users/zrelbuilder/x')):
                 data = b"\x01\x02\x03\x04" + text.encode(encoding) + b"\x00\x00\x00\x00"
                 self.assertEqual(self.check(self.file("wide", data)).returncode, 1, (encoding, text))
         for encoding in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
-            data = "/srv/строитель/x".encode(encoding)
+            data = ('/' + 'home/строитель/x').encode(encoding)
             self.assertEqual(self.check(self.file("wide", data)).returncode, 1, encoding)
-        for text in (HOME + "\n", HOME + '"', "/srv/строитель/x", "x.rs" + HOME):
+        for text in (HOME + "\n", HOME + '"', ('/' + 'home/строитель/x'), "x.rs" + HOME):
             self.assertEqual(self.check(self.file("name", text.encode())).returncode, 1, text)
-        for text in ("/srv/user", "/srv/<name>/x", "/srv/$USER/x", "/srv/ dir", "~/x"):
+        for text in (('/' + 'home/user'), ('/' + 'home/<name>/x'), ('/' + 'home/$USER/x'), ('/' + 'home/ dir'), "~/x"):
             self.assertEqual(self.check(self.file("doc", text.encode())).returncode, 0, text)
 
     def test_concatenated_and_padded_members_are_read_to_the_end(self):
@@ -304,16 +304,16 @@ class Refusal(unittest.TestCase):
             self.assertEqual(self.check(self.file("a.zst", data)).returncode, 2)
 
     def test_repeated_slashes_name_the_same_directory(self):
-        for text in ("/srv//zotherhost/work", "/srv///zotherhost/work", "//srv//zotherhost/w",
-                     "/srv//zrelbuilder", "/srv/zotherhost//.cargo//registry/x"):
+        for text in (('/' + 'home//zotherhost/work'), ('/' + 'Users///zotherhost/work'), ('//' + 'home//zotherhost/w'),
+                     ('/' + 'home//zrelbuilder'), ('/' + 'home/zotherhost//.cargo//registry/x')):
             for encoding in ("utf-8", "utf-16-le", "utf-32-be"):
                 data = b"\x01\x02\x03\x04" + text.encode(encoding) + b"\x00" * 4
                 self.assertEqual(self.check(self.file("twice", data)).returncode, 1, (text, encoding))
-        for text in ("/srv//user/work", "/srv//Shared/x", "/srv//", "//home", "/root//.ssh/x"):
+        for text in (('/' + 'home//user/work'), ('/' + 'Users//Shared/x'), ('/' + 'home//'), "//home", "/root//.ssh/x"):
             self.assertEqual(self.check(self.file("twice", text.encode())).returncode, 0, text)
         found = self.check(self.file("twice", b"/root//.cargo//registry/x"))
         self.assertEqual(found.returncode, 1)
-        for text in ("/srv//zbuild/srv/x", "/srv/zbuild//home"):
+        for text in (('/srv//zbuild/' + 'home/x'), "/srv/zbuild//home"):
             for encoding in ("utf-8", "utf-16-be"):
                 found = self.check(self.file("twice", text.encode(encoding)), "--home", "/srv/zbuild/home")
                 self.assertEqual(found.returncode, 1, (text, encoding))
