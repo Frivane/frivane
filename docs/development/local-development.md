@@ -93,7 +93,7 @@ Some existing host contracts build with Cargo and execute hardcoded
 correct checkout; do not let it execute binaries retained from another source.
 The contract aggregator can build binaries and invoke host tools; inspect its
 exclusions and prerequisites first. Native Darwin, Windows and ARM64 results are
-separate required jobs. Follow [.github's guide](../../.github/README.md) for lane
+separate required jobs. Follow [.github's guide](../../.github/REPOSITORY-FILES.md) for lane
 ownership. Do not label local or short checks as independent review, installed
 lifecycle, physical capture, external DPI or a day-long run.
 

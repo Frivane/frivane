@@ -22,7 +22,7 @@ and actual callers rather than duplicating implementation instructions globally.
 | [tools/macos-utun-lab](../../tools/macos-utun-lab/README.md) | Explicit macOS lab controller | Signed NetworkExtension acceptance |
 | [tools/windows/aegis-winctl](../../tools/windows/aegis-winctl/README.md) | Package verification, client/service/native lifecycle orchestration | A publisher certificate, signing provider or universal host acceptance |
 | [scripts](../../scripts/README.md) / [packaging](../../packaging/README.md) | Host/build wrappers and package/service templates | Production algorithm decisions outside their Rust owner |
-| [.github](../../.github/README.md) | Target-specific source/build/contract workflows | Manual release approval or installed field acceptance |
+| [.github](../../.github/REPOSITORY-FILES.md) | Target-specific source/build/contract workflows | Manual release approval or installed field acceptance |
 
 ## Shared boundaries
 

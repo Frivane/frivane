@@ -16,7 +16,60 @@ It is meant for people who can administer a small server for themselves, their f
 
 **First public release: 0.3.50.** Linux, macOS and Android. There is no central Frivane service or account: everything runs on a server you control.
 
-[Download](#download) · [How it works](#how-it-works) · [Technology](#technology) · [Threat model](#threat-model) · [Run your own server](#run-your-own-server) · [Build from source](#build-from-source)
+[Quick start](#quick-start) · [Download](#download) · [How it works](#how-it-works) · [Technology](#technology) · [Threat model](#threat-model) · [Run your own server](#run-your-own-server) · [Build from source](#build-from-source)
+
+## Quick start
+
+Three steps: install the relay on your server, invite a device, connect it. You need a Linux VPS you control (see [Run your own server](#run-your-own-server)) and the files from the [latest release](https://github.com/Frivane/frivane/releases/latest).
+
+**1. Install the relay on your VPS** (from your own computer, over SSH):
+
+```sh
+aegis-provision install --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" \
+  --package /trusted/own-server-x86_64.aegis --pubkey /trusted/own-server.pub \
+  --device-id laptop-a --product-mode socks-only --carriers tcp-only \
+  --out-dir "$PRIVATE/first-device"
+```
+
+It checks the host key you confirmed, installs the signed server package and writes the first device's bundle (four public files) and its one-time invitation to `first-device/`. On a Mac you can do the same in the app: **Own Server…**.
+
+**2. Connect a device.** Copy that device's bundle and invitation to it through a channel you trust, then:
+
+| Device | What to do |
+| --- | --- |
+| Linux, one application (SOCKS5) | `aegis-provision enroll-local --client-bin /trusted/aegis-client --bundle-dir "$PRIVATE/first-device/bundle" --identity-dir "$PRIVATE/client-identity" --config-dir "$PRIVATE/client-config" --invitation "$PRIVATE/first-device/invitation" --device-id laptop-a`, then `aegis-client --config "$PRIVATE/client-config/client.toml"` and point the application at the local SOCKS5 port |
+| Linux, whole system | Install the client package from the release and run the system installer: [Linux install guide](docs/users/linux/install.md) |
+| macOS | Unzip `AEGIS-macOS-67.zip`, move the app to Applications, then either set up your server with **Own Server…** or import a prepared invitation folder with **Choose Folder…**, and press **Connect**. [macOS guide](docs/platforms/macos/user-guide.md) |
+| Android | Install `AEGIS-Android-0.3.50-r7.apk` from the release. The Android app lives on a separate branch; its step-by-step guide will be published with it. [Android notes](docs/platforms/android/README.md) |
+
+The device creates its own private key; the invitation works once.
+
+**3. Add more devices** — one invitation each:
+
+```sh
+aegis-provision invite --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" \
+  --package /trusted/own-server-x86_64.aegis --pubkey /trusted/own-server.pub \
+  --device-id phone-b --product-mode socks-only --out-dir "$PRIVATE/phone-b"
+```
+
+### Everyday commands (Linux system client)
+
+| Task | Command |
+| --- | --- |
+| Status | `sudo systemctl --no-pager status aegis-client.service` |
+| Version | `sudo aegis-client --version` |
+| Active profile | `sudo aegis-client profile show` |
+| Stop / start | `sudo systemctl stop aegis-client.service` · `sudo systemctl start aegis-client.service` |
+| Install log | `sudo tail -f /var/log/aegis-install.log` |
+| Check a config before use | `aegis-client --config client.toml --validate-config` |
+
+Problems and recovery: [Linux recovery](docs/users/linux/recovery.md) · [Linux modes](docs/users/linux/modes.md) · [All user guides](docs/users/README.md)
 
 ## Download
 
