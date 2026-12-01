@@ -62,6 +62,7 @@ jobs:
         run: |
           cargo fetch --locked
           cargo fetch --locked --manifest-path tools/macos/aegis-network-extension/Cargo.toml
+          bash scripts/security/unpack-locked-crates.sh
       - name: Enforce dependency license, origin and vulnerability policy
         run: bash scripts/security/check-supply-chain.sh
       - name: Repeat Cargo-metadata SBOM generation
