@@ -37,6 +37,7 @@ pub(crate) fn refuse(code: &'static str) -> Error {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn need(value: bool, code: &'static str) -> Result<()> {
     if value {
         Ok(())
