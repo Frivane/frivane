@@ -1,8 +1,10 @@
 use super::*;
 
 fn settings() -> Settings {
-    let mut cfg = Settings::default();
-    cfg.mode = Mode::Relay;
+    let mut cfg = Settings {
+        mode: Mode::Relay,
+        ..Default::default()
+    };
     cfg.ingress.primary = IngressPrimary::Socks5;
     cfg.ingress.allow_fallback = false;
     cfg.relay.server = "127.0.0.1:443".into();
