@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-"""Explicit local-root initrd policy, strict archive profile and reversible owner.
-
-No image or embedded key is exported. Backups remain root-private outside /boot.
-An applied policy cannot authorize this boot: the nonce and boot transition must
-both be proved by the ordinary boot assessment after a normal reboot.
-"""
+"""Local-root policy: reversible owner, private backups outside /boot, no image/key export.
+Admission requires the owned nonce and a proved normal reboot transition."""
 from __future__ import annotations
 import argparse
 import array
@@ -53,6 +49,7 @@ POLICY_HELPER = POLICY_LIB / 'aegis_initrd_policy.py'
 POLICY_HELPER_PATH = '/usr/lib/aegis/initrd-policy/aegis_initrd_policy.py'
 BUNDLE_HELPER_NAMES = (
     'aegis_initrd_policy.py', 'aegis_initrd_classic.py',
+    'aegis_initrd_classic_editions.json',
     'aegis_auto_foreign_policy.py', 'aegis_auto_ufw_pins.json')
 HELPER_UNVERIFIED = 'initrd_policy_helper_unverified'
 POLICY_DIR_MODE = 0o755
@@ -149,12 +146,8 @@ def helper_compiles(raw):
         return False
     return True
 
-def release_helper_bytes(directory=None):
-    """Read-only. Refuse before any policy file is written.
-
-    The bytes are the helpers next to this command. Apply copies them to
-    POLICY_LIB and the drop-in and kernel hooks call that copy.
-    """
+def release_helper_bytes(directory=None, *, carry_native=False):
+    """Validate adjacent helpers before writing their persistent POLICY_LIB copy."""
     directory = bundle_directory() if directory is None else directory
     missing = []
     found = {}
@@ -181,7 +174,8 @@ def release_helper_bytes(directory=None):
             need(helper_compiles(raw),
                  HELPER_UNVERIFIED + ': ' + name + ' beside the apply command '
                  'does not compile. Run initrd-policy apply from the trusted release bundle.')
-    return {POLICY_LIB / name: found[name] for name in BUNDLE_HELPER_NAMES}
+    native = next((path for path in (Path(directory) / 'aegis-debian13', Path(directory).parents[1] / 'bin/aegis-debian13') if path.is_file()), None) if carry_native else None
+    return {**{POLICY_LIB / name: found[name] for name in BUNDLE_HELPER_NAMES}, **({POLICY_LIB / 'aegis-debian13': trusted_read(native, 32 << 20)} if native is not None else {})}
 
 @contextlib.contextmanager
 def removal_release_image(release_root, expected=None):
@@ -347,10 +341,7 @@ def wait_removal_writer(guard_fd):
     return result == b'acquired\n'
 
 def native_removal(action, profile):
-    """Only package removal, or an inverse it left unfinished, runs under a guard.
-
-    A direct command on an intact policy keeps the quiet check and is refused.
-    """
+    """Only package removal/unfinished inverse can run under a guard."""
     if (action not in ('uninstall', 'rollback') or profile not in (PROFILE, DEBIAN_PROFILE, *CLASSIC_PROFILES) or
             not os.path.lexists(GUARD_RECORD) or not MANIFEST.exists()):
         return False
@@ -460,11 +451,7 @@ def public_dracut_tail(raw):
     return cleaned
 
 def publication_sequence(files):
-    """Helpers, then files that do not call them, then drop-ins and hooks.
-
-    Every prefix of this order, and every prefix of deleting it in reverse,
-    has no caller whose helper file is missing.
-    """
+    """Helpers before callers; every forward/reverse prefix retains their helpers."""
     helpers, callers, rest = [], [], []
     for path in files:
         path = Path(path)
@@ -483,13 +470,8 @@ def publication_sequence(files):
     return ordered
 
 def commit_owned_files(files, mode_of, *, read, write, remove):
-    """Write publication_sequence. On failure, restore prior bytes in reverse.
-
-    The path is recorded before write: a write that raises may already have
-    replaced the file. When the restore finishes, the error is marked
-    publication_reverted so the caller can put the manifest back. When the
-    restore itself raises, that error propagates unmarked. The remaining files
-    are a prefix of this order, so no caller is left without its helper.
+    """Record before write and restore in reverse, retaining helper-safe prefixes.
+    Only successful restoration marks publication_reverted; restore errors propagate.
     """
     order = publication_sequence(files)
     prior = {path: read(path) for path in order}
@@ -523,10 +505,8 @@ def _rollback_created_directories(created):
             pass
 
 def set_directory_mode(path, mode):
-    """Force one real directory to exactly mode and read that mode back.
-
-    mkdir is masked by umask. fchmod is not. O_DIRECTORY|O_NOFOLLOW refuses a
-    symlink instead of changing the directory it points at.
+    """Verify exact fchmod mode with O_DIRECTORY|O_NOFOLLOW; never follow aliases.
+    fchmod, unlike mkdir, is independent of umask.
     """
     inverse_recheck()
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
@@ -582,11 +562,7 @@ def ensure_exact_directory(path, mode):
         raise
 
 def ensure_missing_directories(path, mode):
-    """Create missing components of path at exactly mode.
-
-    An existing directory, including path itself, keeps its mode. That is how
-    a publication avoids chmod of /usr, /etc or /var/lib.
-    """
+    """Create missing components at exact mode; keep all existing directory modes."""
     path = Path(path)
     created = []
     try:
@@ -630,7 +606,7 @@ def ensure_policy_directory():
 def _snapshot_file(path):
     path = Path(path)
     if path.is_symlink() or path.exists():
-        return trusted_read(path)
+        return trusted_read(path, 32 << 20 if path.name == 'aegis-debian13' else HELPER_SOURCE_LIMIT)
     return None
 
 def _restore_snapshot(path, previous, mode):
@@ -938,8 +914,7 @@ CLOUD_INDICATORS = (
     '/usr/lib/systemd/system-generators/cloud-init-generator',
     '/lib/systemd/system-generators/cloud-init-generator',
 )
-# Every systemd unit and generator search path. /usr/lib precedes /lib so a
-# merged-/usr alias is reported once under its canonical name.
+# All search paths; /usr/lib before /lib deduplicates merged-/usr aliases.
 CLOUD_UNIT_DIRS = (
     '/etc/systemd/system.control', '/run/systemd/system.control',
     '/run/systemd/transient', '/run/systemd/generator.early', '/etc/systemd/system',
@@ -959,57 +934,33 @@ CLOUD_LOCAL_ROOT_FS = ('ext2', 'ext3', 'ext4', 'xfs', 'btrfs', 'f2fs')
 CLOUD_BOOTSTRAP_EDGE = '/etc/systemd/system/cloud-final.service.wants/snapd.seeded.service'
 CLOUD_BOOTSTRAP_TARGET = '/usr/lib/systemd/system/snapd.seeded.service'
 CLOUD_BOOTSTRAP_JOURNAL = '/var/lib/aegis-install/cloud-bootstrap-detachment.json'
-# Frozen Noble source control flow, not an admission of a new boot backend.
-# Image production, vendor provenance and installed classic validation are
-# required separately before this factory can authorize a profile.
+# Noble source factory requires separate vendor/image/installed qualification.
 CLASSIC_REVIEWED_CORE = '0.142ubuntu25.8'
 CLASSIC_PROFILE = 'initramfs-tools-0.142ubuntu25.8-arm64-local-v1'
 # Ubuntu noble-updates libssl3t64 3.0.13-0ubuntu3.16 arm64, downloaded
 # through signature-verified APT. Factory DEB SHA256
 # 8b2dff5ee02f3e1eaaf8106ff372c5ba61b88ee57b7658e163a2de0b90b4956e.
 # Separate from the dracut profile: neither path set nor digest is inherited.
-CLASSIC_LARGE_PUBLIC_FILES = {
-    '/usr/lib/aarch64-linux-gnu/libcrypto.so.3': ('libssl3t64',
-        'b27a2396652ee28629c94d59d667c417dbffdf2dee84e5bf140bd17d3eedb7d9',
-        4663464, 0o644),
-    # libstdc++6 14.2.0-4ubuntu2~24.04.1 arm64, signed APT DEB
-    # f84a05ac45a6884109b6527e911081a38263b89e042fc94a338cf975f61a330c.
-    '/usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.33': ('libstdc++6',
-        '6e3112d35cfc86db7ee85b27e1746f67408e2837ff8628b46386c3eabd5682a4',
-        2633224, 0o644),
-    '/usr/sbin/lvm': ('lvm2',
-        '987de8fca36168ca8c95361b4517112e9e3cd265bd732d299ec848fcdcfb2d9f', 3196312, 0o755),
-}
-CLASSIC_BOOT_SOURCE_PINS = {
-    'init': '26f5f5a706dd766158c01c7a9f4c75814a77519e9a4f7489a3cf8cf6312e8aef',
-    'scripts/functions': '6358cb0bc4784bb8dc13d5c9beaf65d5e88f51c9a459daeed0f1311bfc07aa96',
-}
+CLASSIC_EDITIONS_SHA256 = 'b3512b8368bda42d7f7b2cee5b826a9b9cbbce99c1d561a0a234e826cfd4c6f7'
+
+def classic_catalog():
+    raw = _read_bundle_file(str(Path(__file__).parent), 'aegis_initrd_classic_editions.json', limit=128 << 10)
+    need(type(raw) is bytes and hashlib.sha256(raw).hexdigest() == CLASSIC_EDITIONS_SHA256, 'classic public edition catalog changed')
+    return raw
+
+CLASSIC_BASELINE = decode(classic_catalog())['baseline']
+CLASSIC_LARGE_PUBLIC_FILES = {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_LARGE_PUBLIC_FILES'].items()}
+CLASSIC_BOOT_SOURCE_PINS = dict(CLASSIC_BASELINE['CLASSIC_BOOT_SOURCE_PINS'])
 CLASSIC_GATE_HELPER = '/usr/lib/aegis/initrd-cloud-classic.sh'
 CLASSIC_CMDLINE_HELPER = '/usr/lib/aegis/initrd-cmdline-classic.sh'
 CLASSIC_CMDLINE_SOURCE = '/proc/cmdline'
 # Noble-updates coreutils 9.4-3ubuntu6.3 arm64, signature-verified APT
 # payload SHA256 1a0b163febf032934ecc3c7a71769c90a9b68cdbdd8c3afa7f3ef985b4c962da.
-CLASSIC_GNU_TOOLS = {
-    '/usr/bin/stat': ('/usr/bin/gnustat',
-        'cb620f40df0a87f49ffa0b2e3f587f26a0f7040c42d2e4955a32952196389ae1'),
-    '/usr/bin/readlink': ('/usr/bin/gnureadlink',
-        'ca85270bfc923c930577f93d5123ce9d09193df7d8ed040c80b5ab8ff99d2fc5'),
-    '/usr/bin/sha256sum': ('/usr/bin/gnusha256sum',
-        'a077f232a92c082920430659ec57b49a388b3564c4f4f512698d9cbd6e7512a9'),
-}
-# Snapshot 20260705 noble-updates: signed InRelease -> Packages -> coreutils
-# 9.4-3ubuntu6.2 arm64 DEB 68f2a7cc1e164d669df3f8b5c1903947e1a74844d24843cf770bc63691753f16.
-# These three helpers are a single factory, never independently mixed hashes.
+CLASSIC_GNU_TOOLS = {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_GNU_TOOLS'].items()}
 CLASSIC_GNU_TOOL_PROFILES = {
     'coreutils:arm64=9.4-3ubuntu6.3': CLASSIC_GNU_TOOLS,
-    'coreutils:arm64=9.4-3ubuntu6.2': {
-        '/usr/bin/stat': ('/usr/bin/gnustat',
-            '86b89355842f54a49698069b345eabb94c2f26d2f33b5734ec91c68de8fe6f7a'),
-        '/usr/bin/readlink': ('/usr/bin/gnureadlink',
-            '068bf5e7b3cfa43ae02ccf7b854f13863adb05d75d011a2de9e89adafd1a524b'),
-        '/usr/bin/sha256sum': ('/usr/bin/gnusha256sum',
-            'f3d040161f5c29e4c7cd4e3d6bb513ce9a43b9d1bd06f456a6aab3d34d0f1e33'),
-    },
+    'coreutils:arm64=9.4-3ubuntu6': {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_GNU_TOOLS_RELEASE_ARM64'].items()},
+    'coreutils:arm64=9.4-3ubuntu6.2': {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_GNU_TOOLS_PREVIOUS'].items()},
 }
 
 # Separately reviewed Ubuntu 24.04 amd64 classic profile. It never borrows an
@@ -1027,29 +978,34 @@ CLASSIC_MACHINE_PROFILES = {'aarch64': CLASSIC_PROFILE, 'x86_64': CLASSIC_PROFIL
 # lvm2 2.03.16-3ubuntu3.2 amd64 DEB 6333e7396390aae125153e42148a57818461db8b6b8784db11b707df831ab61c;
 # libc6 2.39-0ubuntu8.9 amd64 DEB ff5557d99b51f761c4b7c92368b9cc45565eda17df9bf9eb4b134d09825008be
 # (its 2.1 MB amd64 libc.so.6 exceeds the in-memory bound, unlike arm64).
-CLASSIC_LARGE_PUBLIC_FILES_AMD64 = {
-    '/usr/lib/x86_64-linux-gnu/libcrypto.so.3': ('libssl3t64',
-        '6866ed711dab8927e1bf82bf1cd30e828bdfc34f3cc1e83b1c9eb01ce6c37d9a', 5309400, 0o644),
-    '/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33': ('libstdc++6',
-        '1fd75fe70354a416d75aef22bcae68c47bd25d20e2d0568c30b1a9838cf62f11', 2592224, 0o644),
-    '/usr/sbin/lvm': ('lvm2',
-        '7e2299bed497407342a72d00099598e3118e9c9adcece207f0516200cdeadef3', 3156712, 0o755),
-    '/usr/lib/x86_64-linux-gnu/libc.so.6': ('libc6',
-        '3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf', 2129424, 0o755),
-}
-# Noble-updates coreutils 9.4-3ubuntu6.3 amd64, signature-verified APT DEB
-# e1e9a17892be0cc83b7cea747edf331ffeb6d6c010b4db296e60d888e8e9274c.
-CLASSIC_GNU_TOOLS_AMD64 = {
-    '/usr/bin/stat': ('/usr/bin/gnustat',
-        '166809d4415b69e598e9ad20539e85223394cb7db38903b0b0a9104a13434739'),
-    '/usr/bin/readlink': ('/usr/bin/gnureadlink',
-        '4c6117ae99adf14e90ee49c860ca6f827db657423d0d0b3e4f6eb29d39daebe0'),
-    '/usr/bin/sha256sum': ('/usr/bin/gnusha256sum',
-        '4d2db56c867e5324e0084c9e897f6360d37517de77ac96f2bd31494223d69a60'),
-}
+CLASSIC_LARGE_PUBLIC_FILES_AMD64 = {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_LARGE_PUBLIC_FILES_AMD64'].items()}
+CLASSIC_GNU_TOOLS_AMD64 = {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_GNU_TOOLS_AMD64'].items()}
 CLASSIC_GNU_TOOL_PROFILES_AMD64 = {
     'coreutils:amd64=9.4-3ubuntu6.3': CLASSIC_GNU_TOOLS_AMD64,
+    'coreutils:amd64=9.4-3ubuntu6': {path: tuple(pin) for path, pin in CLASSIC_BASELINE['CLASSIC_GNU_TOOLS_RELEASE_AMD64'].items()},
 }
+
+def _classic_editions(action, profile, **arguments):
+    path = next((path for path in (Path(bundle_directory()) / 'aegis-debian13', Path(bundle_directory()).parents[1] / 'bin/aegis-debian13') if path.is_file()), None) or _cloud_native_path()
+    need(path is not None, 'classic edition Rust helper required')
+    raw = trusted_read(path, 32 << 20)
+    result = subprocess.run([str(path), 'classic-editions'],
+        input=json.dumps(dict(action=action, profile=profile, catalog=classic_catalog().decode('ascii'), **arguments)).encode(),
+        env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'}, timeout=30,
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    need(result.returncode == 0 and len(result.stdout) <= 128 << 10 and trusted_read(path, 32 << 20) == raw, 'classic package prerequisites required' if action == 'prerequisites' else 'classic edition Rust helper refused')
+    value = decode(result.stdout)
+    need(type(value) is dict and set(value) == {'schema', 'result'} and value['schema'] == 'aegis_classic_editions_response_v1', 'classic edition response schema')
+    need(type(value['result']) is {'catalog': dict, 'control': dict, 'file': list, 'build': dict, 'prerequisites': bool}[action], 'classic edition result type')
+    need(action != 'prerequisites' or value['result'] is True, 'classic package prerequisites refused')
+    return value['result']
+
+def classic_public_editions(profile):
+    return _classic_editions('catalog', profile)
+
+def classic_file_editions(path, original, profile, package=None):
+    return frozenset(tuple(pin) for pin in _classic_editions('file', profile, path=path, original=original, package=package))
+
 
 def classic_host_profile():
     """The reviewed classic profile of this kernel architecture, or refusal."""
@@ -1107,9 +1063,7 @@ CLASSIC_REMOVE_FILES_AMD64 = tuple(name.replace('/aarch64-linux-gnu/', '/x86_64-
                                    for name in CLASSIC_REMOVE_FILES)
 CLASSIC_REMOVE_TREES_AMD64 = tuple(name.replace('/aarch64-linux-gnu/', '/x86_64-linux-gnu/')
                                    for name in CLASSIC_REMOVE_TREES)
-# One typed refusal for the detector and the installed gate (exit 78). The
-# detail carries a fixed reason, a datasource class token or a file name;
-# never a seed URL, address or path from cloud-init's own state files.
+# Typed rc78: only bounded reason/class/file tokens, never seed contents.
 CLOUD_INIT_ACTIVE = 'cloud_init_early_network_unverified'
 CLOUD_INIT_UNPROVED = 'cloud_init_disabled_profile_unproved'
 CLOUD_INIT_SWITCH_ROOT = 'cloud_init_switch_root_unverified'
@@ -1133,7 +1087,7 @@ CLOUD_INIT_REFUSALS = {
         'not edit units or the marker to make this check pass.'),
     CLOUD_INIT_SWITCH_ROOT: (
         'apply_networkless_initrd_and_reboot',
-        'The disabled cloud-init profile needs a source-owned networkless '
+        'The inert or disabled cloud-init state needs a source-owned networkless '
         'initrd that rechecks it before every switch-root. Follow the explicit '
         'initrd-policy apply and normal reboot steps in '
         'docs/users/linux/install.md, then retry. An install-time marker check '
@@ -1144,27 +1098,23 @@ CLOUD_INIT_REFUSALS = {
 class CloudInitRefusal(ValueError):
     """A typed cloud-init boot refusal; str() is its bounded detail."""
 
-    def __init__(self, code, detail):
+    def __init__(self, code, detail, evidence=None):
         if code not in CLOUD_INIT_REFUSALS:
             raise ValueError('unknown cloud-init refusal code')
         super().__init__(detail)
         self.code = code
         self.detail = detail
-
+        self.evidence = evidence
 
 def cloud_init_refusal_json(error):
     action, message = CLOUD_INIT_REFUSALS[error.code]
     return json.dumps({'schema': 'aegis_install_refusal_v1', 'code': error.code,
-                       'action': action, 'detail': error.detail, 'message': message},
+                       'action': action, 'detail': error.detail, 'message': message,
+                       **({'cloud_inert': error.evidence} if error.evidence is not None else {})},
                       sort_keys=True, separators=(',', ':'))
 
 def journal_cloud_init_refusal(error, *, socket_path=Path('/run/systemd/journal/socket')):
-    """Best-effort closed rc78 coordinate, independent of a discarded stderr.
-
-    The default is the local native journald socket. No seed, file name,
-    exception detail or message is sent. Diagnostics never alter admission.
-    The nonblocking single datagram neither waits nor retries.
-    """
+    """Best-effort rc78 coordinate: one nonblocking datagram, no private detail."""
     import socket
     try:
         if type(error) is not CloudInitRefusal or error.code not in CLOUD_INIT_REFUSALS:
@@ -1182,7 +1132,6 @@ def journal_cloud_init_refusal(error, *, socket_path=Path('/run/systemd/journal/
             return peer.send(payload) == len(payload)
     except (OSError, TypeError, ValueError):
         return False
-
 
 def cloud_lstat(path):
     return os.lstat(path)
@@ -1724,7 +1673,6 @@ class StreamedBody:
     sha256: str
     identity: tuple | None = None
 
-
 def command(*args, timeout=3, maximum=4 << 20):
     inverse_recheck()
     import tempfile
@@ -1742,7 +1690,6 @@ def command(*args, timeout=3, maximum=4 << 20):
         out.seek(0)
         return out.read(maximum + 1)
 
-
 def sha_file(path):
     h = hashlib.sha256()
     path = Path(path)
@@ -1758,10 +1705,8 @@ def sha_file(path):
              (after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns), 'image raced')
     return h.hexdigest()
 
-
 def read_config(path):
     return trusted_read(path, 2 << 20).decode('utf-8')
-
 
 def inspect_cmdline(text):
     # A kernel '#' token does not start a comment. shlex removes the whole-key
@@ -1784,7 +1729,6 @@ def inspect_cmdline(text):
             need(value in ('ext2', 'ext3', 'ext4', 'xfs', 'btrfs', 'f2fs'),
                  'network_required: filesystem')
 
-
 def config_paths():
     paths = [Path('/etc/default/grub'), Path('/etc/grub.d/40_custom'),
              Path('/boot/grub/grub.cfg'), Path('/boot/grub/grubenv'), Path('/etc/dracut.conf')]
@@ -1796,10 +1740,8 @@ def config_paths():
         paths.extend(sorted(Path(root).glob(pattern)))
     return [p for p in paths if p.exists() or p.is_symlink()]
 
-
 def _cloud_token(text, pattern, limit):
     return text if type(text) is str and re.fullmatch(pattern, text) and len(text) <= limit else 'unknown'
-
 
 def _cloud_datasource_token(host, read):
     """The class token only; the refusal never depends on this parse."""
@@ -1810,7 +1752,6 @@ def _cloud_datasource_token(host, read):
     except Exception:  # noqa: BLE001 - every failure is the same refusal
         token = ''
     return _cloud_token(token, r'[A-Za-z]{1,64}', 64)
-
 
 def _cloud_items(host, dirs):
     seen, items = set(), set()
@@ -1826,17 +1767,14 @@ def _cloud_items(host, dirs):
         entries = os.listdir(host(name))
         need(len(entries) <= 65536, 'unknown: cloud-init unit path bound')
         for entry in entries:
-            # Dependency directories are validated separately: systemd may
-            # queue their jobs even when this unit's condition skips its start.
+            # Dependency directories are separate: skipped units can queue jobs.
             if entry.startswith(CLOUD_UNIT_PREFIXES) and not entry.endswith(
                     ('.wants', '.requires', '.upholds')):
                 items.add(name + '/' + entry)
     return items
 
-
 def _cloud_graph_directory(host, logical):
-    # Match the initrd's physical merged-/usr alias rule; no other symlink
-    # ancestry can inject units or dependency links after this assessment.
+    # Use the initrd's physical merged-/usr alias rule; reject other aliases.
     if logical.startswith('/lib/') and os.path.islink(host('/lib')):
         meta = cloud_lstat(host('/lib'))
         need(meta.st_uid == 0 and os.readlink(host('/lib')) in ('usr/lib', '/usr/lib'),
@@ -1850,7 +1788,6 @@ def _cloud_graph_directory(host, logical):
         need(stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022,
              'unknown: cloud-init search ancestry untrusted')
     return logical, current, meta
-
 
 def _cloud_graph_inventory(host):
     dependencies, overrides, signature, seen = [], [], [], set()
@@ -1891,7 +1828,6 @@ def _cloud_graph_inventory(host):
             overrides.extend(logical + '/' + prefix + '/' + child for child in sorted(children) if child.endswith('.conf'))
     return dependencies, overrides, signature
 
-
 def _cloud_validate_graph(host, snapshots, pins):
     graph = _cloud_graph_inventory(host)
     need(not graph[1], 'unknown: generic cloud-init condition override unproved')
@@ -1906,7 +1842,6 @@ def _cloud_validate_graph(host, snapshots, pins):
     snapshots['cloud_dependency_graph'] = digest(graph)
     return graph
 
-
 def _cloud_pid1_units(run):
     rows = run('systemctl', 'list-units', '--all', '--no-legend', '--no-pager',
                '--plain', *CLOUD_UNIT_PATTERNS).decode('utf-8', 'strict').splitlines()
@@ -1916,13 +1851,11 @@ def _cloud_pid1_units(run):
         tokens = row.split()
         if tokens and tokens[0] in ('\u25cf', '*'):
             tokens = tokens[1:]
-        # A unit only referenced by another unit's dependency is listed as
-        # not-found; it has no fragment and cannot run.
+        # Dependency-only not-found units have no executable fragment.
         if not tokens or len(tokens) > 1 and tokens[1] == 'not-found':
             continue
         names.add(tokens[0])
     return names
-
 
 def _cloud_marker(host, snapshots):
     """Early boot reads the marker from the root mount before local-fs.target."""
@@ -1959,18 +1892,14 @@ def _cloud_marker(host, snapshots):
     finally:
         os.close(fd)
     snapshots[str(marker)] = hashlib.sha256(raw).hexdigest()
-    # The marker inode must predate this boot: zero unit timestamps alone do
-    # not prove cloud-init never ran, because an unreferenced stopped unit is
-    # garbage-collected and reloaded with zero timestamps.
+    # Require a pre-boot marker: GC can erase a stopped unit's timestamps.
     with open(host('/proc/stat'), 'rb') as stream:
         btime = re.search(rb'^btime ([0-9]{1,12})$', stream.read(1 << 20), re.M)
     need(btime is not None and meta.st_ctime_ns < int(btime.group(1)) * 10**9,
          'unknown: cloud-init marker was created after this boot started')
 
-
 def _cloud_profile_names(pins):
     return {path.rsplit('/', 1)[1] for path in pins if '/system/' in path}
-
 
 def _cloud_disabled_profile(host, snapshots, read, run, items, generators, pid1):
     profiles = (CLOUD_DISABLED_NOBLE_PINS, CLOUD_DISABLED_JAMMY_PINS, CLOUD_DISABLED_PINS)
@@ -1980,8 +1909,7 @@ def _cloud_disabled_profile(host, snapshots, read, run, items, generators, pid1)
          'unknown: cloud-init unit outside the reviewed package paths')
     named = [pins for pins in profiles if units == _cloud_profile_names(pins)]
     need(named, 'unknown: unreviewed cloud-init unit layout')
-    # Ubuntu 22.04 and 24.04 cloud-init 26.1 share unit names. Admit the one
-    # edition whose every pinned file matches, and refuse a mix of the two.
+    # Shared 22.04/24.04 unit names require one complete pinned edition.
     observed = {}
     for pins in named:
         for path in pins:
@@ -2023,31 +1951,85 @@ def _cloud_disabled_profile(host, snapshots, read, run, items, generators, pid1)
         need(props == expected and state in ('enabled', 'static', 'disabled', 'indirect'),
              'unknown: disabled cloud-init unit override or activity in this boot')
     need(_cloud_graph_inventory(host) == graph, 'unknown: cloud-init dependency graph changed')
-
-
-def verify_cloud_init_boot(snapshots, root=None, read=None, run=None):
-    """Return 'absent' or 'disabled_proved'; refuse every active cloud-init.
-
-    Files under /run describe only the current boot and an active cloud-init
-    runs seed-supplied root code before the AEGIS guard, so no datasource is
-    admitted. The optional root/read/run are for isolated synthetic tests.
-    """
+def _cloud_native_path():
+    return next((path for path in (POLICY_LIB / 'aegis-debian13', Path('/usr/local/bin/aegis-debian13'),
+        Path(bundle_directory()).parents[1] / 'bin/aegis-debian13') if path.is_file()), None)
+def _cloud_native_action(path, action, *arguments, data=None):
+    raw = trusted_read(path, 32 << 20); result = subprocess.run([str(path), 'cloud-inert', action, *arguments], input=data, timeout=65,
+        env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'},
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    need(result.returncode == 0 and len(result.stdout) <= 8 << 20 and
+         trusted_read(path, 32 << 20) == raw, 'unknown: cloud-inert invocation unproved')
+    return decode(result.stdout)
+def _cloud_native_receipt(path, binding=None):
+    value = _cloud_native_action(path, 'bind-classic-boot', data=json.dumps(binding).encode()) if binding is not None else _cloud_native_action(path, 'inspect')
+    if binding is not None:
+        need(type(value) is dict and set(value) == {'schema', 'binding', 'comparison', 'whole_image_caller_required'} and value['schema'] == 'aegis_cloud_inert_owned_boot_v1' and
+             value['binding'] == binding and value['whole_image_caller_required'] is True, 'unknown: native whole-image binding schema')
+        value = value['comparison']
+        need(type(value) is dict and set(value) == {'schema', 'boot_id', 'image_nonce', 'closure_sha256', 'receipt', 'whole_image_verified', 'host_admission'} and
+             (value['schema'], value['boot_id'], value['image_nonce'], value['closure_sha256']) == ('aegis_cloud_inert_host_boot_v1', current_boot(), binding['build_nonce'], binding['cloud_closure_sha256']) and
+             value['whole_image_verified'] is False and value['host_admission'] is False, 'unknown: native boot binding schema'); value = value['receipt']
+    need(type(value) is dict and set(value) == {'proven_inert', 'evidence'} and
+         type(value['proven_inert']) is bool, 'unknown: cloud-inert response schema')
+    evidence = value['evidence']; scalars = {'schema', 'stage', 'graph_sha256', 'generation_sha256', 'source_sha256', 'reason'}
+    maps, lists = {'package_states', 'fragments', 'configuration', 'closed_units'}, {'absent_paths', 'blocked_dependency_roots'}
+    need(type(evidence) is dict and set(evidence) == scalars | maps | lists |
+         {'rechecked', 'recurring_barrier'}, 'unknown: cloud-inert evidence schema')
+    need(all(type(evidence[key]) is str and len(evidence[key]) <= 128 for key in scalars) and
+         evidence['schema'] == 'aegis_cloud_inert_v1' and evidence['stage'] == 'host' and
+         all(type(evidence[key]) is bool for key in ('rechecked', 'recurring_barrier')) and
+         all(type(evidence[key]) is list and len(evidence[key]) <= 4096 and
+             all(type(item) is str and len(item) <= 4096 for item in evidence[key]) for key in lists) and
+         all(type(evidence[key]) is dict and len(evidence[key]) <= 128 for key in maps) and
+         set(evidence['package_states']) <= {'cloud-init', 'cloud-init-base'} and
+         re.fullmatch('[0-9a-f]{64}', evidence['source_sha256']) and
+         all(re.fullmatch('[0-9a-f]{64}|', evidence[key]) for key in ('graph_sha256', 'generation_sha256')) and
+         re.fullmatch('[a-z][a-z0-9_]{0,127}', evidence['reason']),
+         'unknown: cloud-inert evidence types')
+    fields = {'Id', 'LoadState', 'ActiveState', 'SubState', 'UnitFileState', 'FragmentPath',
+        'NeedDaemonReload', 'MainPID', 'ControlPID', 'InactiveExitTimestampMonotonic',
+        'ActiveEnterTimestampMonotonic', 'ExecMainStartTimestampMonotonic', 'ExecMainExitTimestampMonotonic'}
+    for key in maps:
+        for name, item in evidence[key].items():
+            need(type(name) is str and len(name) <= 4096, 'unknown: cloud-inert map key')
+            need((type(item) is str and len(item) <= 128) if key != 'closed_units' else
+                 type(item) is dict and set(item) == fields and
+                 all(type(text) is str and len(text) <= 4096 for text in item.values()),
+                 'unknown: cloud-inert map schema')
+    need(evidence['recurring_barrier'] is (binding is not None), 'unknown: native recurring barrier unsupported')
+    if value['proven_inert']: need(evidence['rechecked'] and evidence['reason'] in ('structurally_absent', 'structurally_inert') and
+             set(evidence['package_states']) == {'cloud-init', 'cloud-init-base'} and
+             all(re.fullmatch(r'absent_record|(?:unknown|install|deinstall|purge) ok not-installed', item)
+                 for item in evidence['package_states'].values()) and
+             all(re.fullmatch('[0-9a-f]{64}', evidence[key]) for key in ('graph_sha256', 'generation_sha256')) and
+             all(re.fullmatch('[0-9a-f]{64}', item) for key in ('fragments', 'configuration') for item in evidence[key].values()) and
+             (evidence['reason'] != 'structurally_absent' or not (evidence['fragments'] or evidence['configuration']) and
+              not evidence['blocked_dependency_roots']), 'unknown: incomplete positive cloud-inert proof')
+    need(binding is None or value['proven_inert'], 'unknown: native boot observation refused'); return value
+def verify_cloud_init_boot(snapshots, root=None, read=None, run=None, *, defer_recurring=False):
+    """A deferred stage observation requires the separate whole-image boot verifier."""
     root = Path('/') if root is None else root
-    read = trusted_read if read is None else read
-    run = command if run is None else run
-    def host(path):
-        return root / path.lstrip('/')
+    read, run = trusted_read if read is None else read, command if run is None else run
+    def host(path): return root / path.lstrip('/')
     marker = os.path.lexists(host(CLOUD_MARKER))
     try:
-        items = _cloud_items(host, CLOUD_UNIT_DIRS)
-        generators = _cloud_items(host, CLOUD_GENERATOR_DIRS)
-        pid1 = _cloud_pid1_units(run)
-        graph = _cloud_graph_inventory(host)
-        present = bool(items or generators or pid1 or graph[0] or any(
+        items, generators = _cloud_items(host, CLOUD_UNIT_DIRS), _cloud_items(host, CLOUD_GENERATOR_DIRS)
+        pid1, graph = _cloud_pid1_units(run), _cloud_graph_inventory(host)
+        present = bool(marker or items or generators or pid1 or graph[0] or any(
             os.path.lexists(host(name)) for name in CLOUD_INDICATORS))
-        if present and not marker:
-            raise CloudInitRefusal(CLOUD_INIT_ACTIVE, 'network_required: cloud-init present without disable marker: '
-                                   'datasource ' + _cloud_datasource_token(host, read))
+        native = next((host(str(path)) for path in (POLICY_LIB / 'aegis-debian13',
+            Path('/usr/local/bin/aegis-debian13'), Path(bundle_directory()).parents[1] / 'bin/aegis-debian13')
+            if host(str(path)).is_file()), None)
+        evidence = _cloud_native_receipt(native) if native is not None else None
+        if evidence is not None and evidence['proven_inert']:
+            snapshots['cloud_inert'] = evidence
+            if evidence['evidence']['reason'] == 'structurally_absent' and not marker: return 'absent'
+            if defer_recurring: return 'inert_pending'
+            raise CloudInitRefusal(CLOUD_INIT_SWITCH_ROOT, 'inert_residue_requires_recurring_native_barrier', evidence)
+        if not marker:
+            raise CloudInitRefusal(CLOUD_INIT_ACTIVE, ('network_required: cloud-init present without disable marker: '
+                'datasource ' + _cloud_datasource_token(host, read)) if present else 'unknown: native cloud-init absence unproved', evidence)
         if present:
             _cloud_marker(host, snapshots)
             _cloud_disabled_profile(host, snapshots, read, run, items, generators, pid1)
@@ -2055,7 +2037,7 @@ def verify_cloud_init_boot(snapshots, root=None, read=None, run=None):
         raise
     except TimeoutError:
         raise
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, TypeError, RecursionError, subprocess.SubprocessError) as error:
         detail = str(error) if str(error).startswith('unknown: ') and len(str(error)) <= 160 \
             else 'unknown: cloud-init boot state unproved'
         raise CloudInitRefusal(CLOUD_INIT_UNPROVED if marker else CLOUD_INIT_ACTIVE,
@@ -2073,7 +2055,6 @@ def verify_cloud_init_boot(snapshots, root=None, read=None, run=None):
                     'network_required: cloud-init ephemeral DHCP in ' +
                     _cloud_token(path.name, r'[A-Za-z0-9_.-]{1,128}', 128))
     return 'disabled_proved' if present else 'absent'
-
 
 @contextlib.contextmanager
 def _cloud_parent(root, logical, *, create=False):
@@ -2096,7 +2077,6 @@ def _cloud_parent(root, logical, *, create=False):
     finally:
         os.close(fd)
 
-
 def _cloud_bootstrap_targets():
     """The stock snapd edge, plus Ubuntu 22.04's merged-/usr spelling of it."""
     allowed = {CLOUD_BOOTSTRAP_TARGET}
@@ -2114,7 +2094,6 @@ def _cloud_bootstrap_targets():
             (canonical.st_dev, canonical.st_ino) == (aliased.st_dev, aliased.st_ino)):
         allowed.add(alias)
     return allowed
-
 
 def _cloud_fragment_matches(host, pinned, reported):
     """systemd on Ubuntu 22.04 reports the /lib spelling of a merged-/usr unit."""
@@ -2135,7 +2114,6 @@ def _cloud_fragment_matches(host, pinned, reported):
     return (stat.S_ISREG(right.st_mode) and right.st_uid == 0 and
             (left.st_dev, left.st_ino) == (right.st_dev, right.st_ino))
 
-
 def _cloud_edge(fd, leaf):
     try: meta = os.stat(leaf, dir_fd=fd, follow_symlinks=False)
     except FileNotFoundError: return None
@@ -2143,7 +2121,6 @@ def _cloud_edge(fd, leaf):
          meta.st_nlink == 1 and os.readlink(leaf, dir_fd=fd) in _cloud_bootstrap_targets(),
          'foreign cloud bootstrap dependency')
     return (meta.st_dev, meta.st_ino, meta.st_ctime_ns)
-
 
 def _cloud_preparation_quiet(root, run):
     for name in ('/var/lib/aegis-install/client/auto-guardian-install.json',
@@ -2284,7 +2261,7 @@ def restore_cloud_dependencies(*, opt_in=False, root=None, read=None, run=None):
         return {'phase': 'restored', 'changed': True}
 
 
-def detect_local_root():
+def detect_local_root(*, defer_recurring=False):
     """No mutation. Returns only local_provable; errors retain a precise class."""
     need(os.geteuid() == 0, 'unknown: root required')
     native = _debian13('detect')
@@ -2385,7 +2362,7 @@ def detect_local_root():
             need(not p.exists() or not list(p.glob('StubInfo-*')), 'unknown: UKI boot')
         else:
             need(not p.exists(), 'unknown: network unlock or UKI')
-    verify_cloud_init_boot(snapshots)
+    verify_cloud_init_boot(snapshots, defer_recurring=defer_recurring)
     for kernel_path in sorted(Path('/boot').glob('vmlinuz-*')):
         kernel = kernel_path.name.removeprefix('vmlinuz-')
         need(KERNEL.fullmatch(kernel), 'unknown: kernel name')
@@ -2514,10 +2491,11 @@ def classic_switch_root_init(init_raw, functions_raw):
     This source factory therefore holds PID1 itself and exposes no debug shell.
     It never changes an image or selects the classic profile on its own.
     """
-    for name, raw in (('init', init_raw), ('scripts/functions', functions_raw)):
-        need(type(raw) is bytes and len(raw) <= 1 << 20 and
-             hashlib.sha256(raw).hexdigest() == CLASSIC_BOOT_SOURCE_PINS[name],
-             'unreviewed classic init control flow')
+    pins = {name: hashlib.sha256(raw).hexdigest() for name, raw in
+            (('init', init_raw), ('scripts/functions', functions_raw))
+            if type(raw) is bytes and len(raw) <= 1 << 20}
+    need(pins == CLASSIC_BOOT_SOURCE_PINS or
+         _classic_editions('control', CLASSIC_PROFILE, pins=pins), 'unreviewed classic init control flow')
     boundary = b'\nrun_scripts /scripts/init-bottom\n'
     early_boundary = b'\nmount -t proc -o nodev,noexec,nosuid proc /proc\n'
     nfs_source = b'\n. /scripts/nfs\n'
@@ -3047,6 +3025,7 @@ def classic_build_hook(nonce, init_raw, functions_raw, *, gnu_tools=None, profil
     tools = arch['default_gnu'] if gnu_tools is None else gnu_tools
     need(any(tools == factory for factory in arch['gnu'].values()),
          'unreviewed classic GNU tool mapping')
+    hook_sha = CLASSIC_HOOK_FUNCTIONS_SHA if hashlib.sha256(functions_raw).hexdigest() == CLASSIC_BOOT_SOURCE_PINS['scripts/functions'] else _classic_editions('control', profile, pins={'init': hashlib.sha256(init_raw).hexdigest(), 'scripts/functions': hashlib.sha256(functions_raw).hexdigest()})['hook_sha256']
     lines = ['#!/bin/sh', 'set -eu', 'umask 022',
         'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
         'case "${1:-}" in prereqs) exit 0;; esac',
@@ -3057,9 +3036,9 @@ def classic_build_hook(nonce, init_raw, functions_raw, *, gnu_tools=None, profil
         '    [ -f "$1" ] && [ ! -L "$1" ] || return 1',
         '    [ "$(sha256sum -- "$1" | cut -d " " -f 1)" = "$2" ]',
         '}',
-        'check_file /usr/share/initramfs-tools/hook-functions ' + CLASSIC_HOOK_FUNCTIONS_SHA,
-        'check_file "$DESTDIR/init" ' + CLASSIC_BOOT_SOURCE_PINS['init'],
-        'check_file "$DESTDIR/scripts/functions" ' + CLASSIC_BOOT_SOURCE_PINS['scripts/functions'],
+        'check_file /usr/share/initramfs-tools/hook-functions ' + hook_sha,
+        'check_file "$DESTDIR/init" ' + hashlib.sha256(init_raw).hexdigest(),
+        'check_file "$DESTDIR/scripts/functions" ' + hashlib.sha256(functions_raw).hexdigest(),
         '. /usr/share/initramfs-tools/hook-functions']
     # Check every source before copy_exec can copy any of it. The private
     # aliases remain byte-for-byte equal to the signed GNU factory payloads.
@@ -3079,7 +3058,7 @@ def classic_build_hook(nonce, init_raw, functions_raw, *, gnu_tools=None, profil
         text = raw.decode('utf-8')
         need(text.endswith('\n') and delimiter not in text, 'unsafe classic payload delimiter')
         if name == 'init':
-            lines.append('check_file "$DESTDIR/init" ' + CLASSIC_BOOT_SOURCE_PINS['init'])
+            lines.append('check_file "$DESTDIR/init" ' + hashlib.sha256(init_raw).hexdigest())
         else:
             if name in ('etc/passwd', 'etc/group', 'etc/nsswitch.conf'):
                 lines += ['[ ! -L "$DESTDIR/' + name + '" ]',
@@ -3826,7 +3805,7 @@ def bounded_assessment(function):
 
 
 @bounded_assessment
-def archive_entries(image, *, metadata_payloads=None, profile=PROFILE):
+def archive_entries(image, *, metadata_payloads=None, profile=PROFILE, native_roles=None):
     """Bounded newc reader; retain <=2MiB, stream pinned bodies up to64MiB.
 
     metadata_payloads is for ORIGINAL module-loss comparison and ordinary
@@ -3836,6 +3815,10 @@ def archive_entries(image, *, metadata_payloads=None, profile=PROFILE):
     need(profile == PROFILE or profile in CLASSIC_PROFILES, 'unknown initrd archive profile')
     need(profile == PROFILE or metadata_payloads is None, 'classic metadata-only mode unavailable')
     large_public = LARGE_PUBLIC_FILES if profile == PROFILE else classic_arch(profile)['large']
+    if native_roles is not None:
+        need(profile in CLASSIC_PROFILES and metadata_payloads is None, 'native archive roles require classic candidate')
+        large_public = dict(large_public, **{'/' + name: ('native', leaf['sha256'], leaf['size'], leaf['mode'] & 0o7777)
+            for name, leaf in native_roles.items()})
     if metadata_payloads is not None:
         need(metadata_payloads==frozenset(('usr/lib/dracut/modules.txt',
              'etc/aegis-initrd-id')), 'invalid metadata-only selection')
@@ -3866,8 +3849,10 @@ def archive_entries(image, *, metadata_payloads=None, profile=PROFILE):
                 need(stat.S_ISREG(mode) and '/' + name in large_public,
                      'unreviewed large initrd entry ' + name)
                 if profile in CLASSIC_PROFILES:
-                    _, pin_sha, pin_size, pin_mode = large_public['/' + name]
-                    need(size == pin_size and mode == stat.S_IFREG | pin_mode and fields[4] == 1,
+                    package, *original = large_public['/' + name]
+                    editions = classic_file_editions('/' + name, original, profile, package)
+                    need(any((size, mode) == (length, stat.S_IFREG | permissions)
+                        for _, length, permissions in editions) and fields[4] == 1,
                          'classic large initrd metadata mismatch ' + name)
                 h = hashlib.sha256()
                 remaining = size
@@ -3877,7 +3862,8 @@ def archive_entries(image, *, metadata_payloads=None, profile=PROFILE):
                     remaining -= chunk
                 data = StreamedBody(size, h.hexdigest())
                 if profile in CLASSIC_PROFILES:
-                    need(data.sha256 == pin_sha, 'classic large initrd factory mismatch ' + name)
+                    need((data.sha256, size, mode & 0o7777) in editions,
+                         'classic large initrd factory mismatch ' + name)
             elif metadata_payloads is None or name in metadata_payloads:
                 data = exact(f, size)
             else:
@@ -3944,7 +3930,6 @@ def archive_entries(image, *, metadata_payloads=None, profile=PROFILE):
         if stat.S_ISREG(e['mode']) and e['nlink'] > 1 and not e['data']:
             e['data'] = links.get(e['inode'], b'')
     return entries
-
 # Package membership is a secondary provenance check, not a path wildcard.
 # Activation paths (units, udev, generators, hooks) have separate finite lists.
 PACKAGES = frozenset(('dracut-core', 'dracut', 'dracut-install', 'systemd',
@@ -4188,11 +4173,13 @@ def large_public_source(path, mode, baseline, cache, *, profile=PROFILE):
     need(path in files and path in baseline, 'unpackaged large boot source ' + path)
     if profile == PROFILE:
         _, pin, max_links = files[path]
-        pins = {pin} | LARGE_PUBLIC_REVISIONS.get(path, frozenset())
+        pins = {pin} | LARGE_PUBLIC_REVISIONS.get(path, frozenset()) | set(_classic_editions('catalog', PROFILE).get(path, ()))
     else:
-        _, pin, pin_size, pin_mode = files[path]
-        need(stat.S_IMODE(mode) == pin_mode, 'classic large source mode mismatch')
-        max_links, pins = 1, {pin}
+        package, *original = files[path]
+        editions = classic_file_editions(path, original, profile, package)
+        need(any(stat.S_IMODE(mode) == permissions for _, _, permissions in editions),
+             'classic large source mode mismatch')
+        max_links, pins = 1, {value[0] for value in editions}
     resolved = Path(path).resolve(strict=True)
     for item in (resolved, *resolved.parents):
         s = item.lstat()
@@ -4206,7 +4193,8 @@ def large_public_source(path, mode, baseline, cache, *, profile=PROFILE):
              MAX_MEMORY_ENTRY < before.st_size <= MAX_ENTRY and
              stat.S_IMODE(before.st_mode) == stat.S_IMODE(mode), 'untrusted large boot source')
         if profile in CLASSIC_PROFILES:
-            need(before.st_size == pin_size, 'classic large source size mismatch')
+            need(any((before.st_size, stat.S_IMODE(mode)) == (length, permissions)
+                for _, length, permissions in editions), 'classic large source size mismatch')
         def facts(s):
             return (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns,
                     s.st_mode, s.st_uid, s.st_gid, s.st_nlink)
@@ -4227,6 +4215,9 @@ def large_public_source(path, mode, baseline, cache, *, profile=PROFILE):
             cache[key] = (md5.hexdigest(), StreamedBody(count, sha.hexdigest(), identity))
         md5, body = cache[key]
         need(md5 == baseline[path] and body.sha256 in pins, 'large boot source provenance mismatch')
+        if profile in CLASSIC_PROFILES:
+            need((body.sha256, body.size, stat.S_IMODE(mode)) in editions,
+                 'classic large source edition mismatch')
         after = os.fstat(source.fileno())
         need(facts(before) == facts(after) == facts(resolved.lstat()), 'large boot source raced')
     return body
@@ -4251,6 +4242,10 @@ def verify_profile(kernel, image, *, boot=False, nonce=None, profile=PROFILE):
         if boot:
             verify_boot_identity(kernel, result['initrd_sha256'], result['build_nonce'], profile=profile)
             result['boot_identity_verified'] = True
+            if 'cloud_closure_sha256' not in result and _cloud_native_path() is not None:
+                need(_cloud_native_receipt(_cloud_native_path())['evidence']['reason'] != 'structurally_inert', 'native cloud recurring barrier missing from whole image')
+            if 'cloud_closure_sha256' in result:
+                result['cloud_inert'] = _cloud_native_receipt(_cloud_native_path(), {key: result[key] for key in ('image_profile_verified', 'boot_identity_verified', 'boot_profile', 'kernel', 'initrd_sha256', 'build_nonce', 'cloud_closure_sha256', 'archive_projection_sha256', 'public_source_sha256', 'checked_policy_files')})
         return result
     version = command('dpkg-query', '-W', '-f=${Version}', 'dracut-core').decode().strip()
     need(version == REVIEWED_DRACUT, 'unreviewed dracut version: deny-only')
@@ -4970,7 +4965,7 @@ def verify_ownership(manifest, *, partial=False, allow_previous=False):
     for path, sources in owned_policy_sources(manifest, allow_previous=allow_previous).items():
         if partial and not path.exists() and not path.is_symlink():
             continue
-        need(trusted_read(path) in sources, 'initrd policy ownership mismatch')
+        need(trusted_read(path, 32 << 20 if path.name == 'aegis-debian13' else HELPER_SOURCE_LIMIT) in sources, 'initrd policy ownership mismatch')
 
 
 def start_policy_upgrade(manifest, detector, *, before=None):
@@ -5020,7 +5015,7 @@ def remove_owned_policy(manifest):
     for path in order:
         discard_partial_candidate(staging_path(path))
         if path.exists() or path.is_symlink():
-            need(trusted_read(path) in sources[path], 'initrd removal ownership mismatch')
+            need(trusted_read(path, 32 << 20 if path.name == 'aegis-debian13' else HELPER_SOURCE_LIMIT) in sources[path], 'initrd removal ownership mismatch')
             inverse_recheck()
             path.unlink()
             fsync_dir(path.parent)

@@ -23,6 +23,7 @@ OWNED = b'/usr/lib/aegis/initrd-policy/aegis_initrd_policy.py'
 HELPER_NAMES = (
     'aegis_initrd_policy.py',
     'aegis_initrd_classic.py',
+    'aegis_initrd_classic_editions.json',
     'aegis_auto_foreign_policy.py',
     'aegis_auto_ufw_pins.json',
 )

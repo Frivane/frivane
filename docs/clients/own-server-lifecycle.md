@@ -1,10 +1,14 @@
 # Свой сервер: отзыв устройства и срок сертификатов
 
+> Прежняя точка входа; сохранён технический справочник. Текущий путь:
+> [сервер](../users/server-guide.ru.md) → [клиент](../users/client-guide.ru.md).
+
 Это команды нового подписанного пакета AEGISOWN1 и `aegis-provision`.
-На этой source-ветке выпускной key ceremony ещё не выполнен: compiled key roster
-пуст, поэтому install/release gates закрыты. Эти команды не означают, что уже
-выпущен/принят рабочий production artifact. Подробности —
-ключ и build floor.
+В compiled roster уже есть один выпускной ключ с SHA-256
+`1b16de3ea75bb78aa15ab39ea0727194bf99d59cf1c721c45c9c57b41171e0fa`.
+Проверяйте конкретный пакет штатным `release-gate`; успех не заменяет приёмку
+установленной сборки. Подробности —
+[ключ и build floor](../operations/own-server-package-security.md).
 Старый сервер без `own-server` subcommand сначала обновите обычным подписанным
 пакетом. Никакой загрузки unsigned helper или нового Python-шага для этих
 действий нет. G-06/G-07/G-08 этим изменением не затрагиваются.
@@ -101,13 +105,15 @@ aegis-provision status --host server.example --user admin \
 
 Статус read-only. Показывает роли CA/relay/enrollment, UTC epochs, seconds_left
 и warning state; не показывает private keys, PEM bodies или SSH credentials.
-При expiring (≤90 дней), critical (≤30 дней), expired или not_yet_valid требуется
-действие владельца. Обычный update бинарника CA/server certificate не заменяет.
+Политика v2: для CA expiring ≤180 дней, critical ≤120; для leaf — меньший
+из 20% срока и 30 дней, critical — меньший из 10% и 14 дней. Срок продления —
+две трети срока сертификата. Обычный update бинарника CA не заменяет.
 При неверном формате/чтении status отказывает, а не сообщает healthy.
 
 Если сертификат уже истёк, не отключайте TLS checks и не переводите clock назад.
 Вход для восстановления — проверенный SSH host key или VPS console. Безопасный
 порядок перекрытия старого/нового CA, recovery и оценка отдельной реализации:
-[дизайн ротации](../design/own-server-cert-rotation.md). Автоматическая ротация
-в этот source-шаг не включена. GUI bindings подготовлены исходниками;
+[дизайн ротации](../design/own-server-cert-rotation.md). Автоматическая ротация CA
+не включена; продление общего серверного leaf уже выполняет Rust timer
+`aegis-own-leaf-renewal.timer` (подробности в новой инструкции). GUI bindings подготовлены исходниками;
 native installed/UI acceptance — отдельная проверка. Нового сетевого admin API нет.

@@ -26,7 +26,7 @@ MODES = {
     "full_wide_tun": (full_binding, "full-wide-tun"),
     "output_only_safe": (safe_binding, "wide-redirect-safe"),
 }
-RESOLVERS = ("192.168.5.1", "10.20.30.40", "fd12:3456:789a::1", "fe80::1")
+RESOLVERS = ("10.0.2.3", "192.168.5.1", "10.20.30.40", "fd12:3456:789a::1", "fe80::1")
 DNS = (("udp", 53), ("tcp", 53), ("tcp", 853), ("udp", 853))
 
 
@@ -66,7 +66,7 @@ class TrialBuildLanDns(unittest.TestCase):
 
     def test_ipv4_dns_is_captured_where_a_capture_exists(self):
         for mode in MODES:
-            for resolver in RESOLVERS[:2]:
+            for resolver in RESOLVERS[:3]:
                 for l4, port in DNS:
                     if (mode, l4, port) == ("output_only_safe", "udp", 853):
                         # output_only_safe has no UDP carry: the guard drops it.

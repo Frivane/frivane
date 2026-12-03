@@ -142,7 +142,8 @@ fn regular_source(host: &mut Host, entry: &Entry) -> Result<()> {
     )?;
     let candidates = roles::candidates(&entry.name);
     for source in candidates {
-        if let Some(pin) = publisher::catalog().files.get(&source) {
+        if publisher::catalog().files.contains_key(&source) {
+            let pin = host.source_pin(&source)?;
             if pin.kind == "file"
                 && pin.sha256 == digest(&entry.data)
                 && pin.size == entry.data.len() as u64

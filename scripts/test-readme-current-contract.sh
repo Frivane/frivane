@@ -72,7 +72,7 @@ require 'Production Authenticode signing is not yet provisioned.' "${LIMITS}"
 require '| Owned HTTPS bridge | Opt-in source implementation:' "${LIMITS}"
 require 'preserving inner device mTLS and separate enrollment; no Cloudflare dependency, installed and target-network acceptance open' "${LIMITS}"
 require 'server packages signed by a trusted release key' "${README}"
-require 'No release key has been published yet, so a regular build refuses every package.' "${README}"
+require 'The compiled roster contains one release public key.' "${README}"
 # Server operating systems live in one place among the entry documents.
 SELFHOSTED="${ROOT}/docs/users/self-hosted.md"
 require '### What to prepare' "${SELFHOSTED}"

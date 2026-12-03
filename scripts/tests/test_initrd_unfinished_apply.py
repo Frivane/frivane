@@ -673,7 +673,7 @@ def _main_guard_source():
     import aegis_initrd_policy as policy
     text = Path(policy.__file__).read_text(encoding='utf-8')
     marker = "if __name__ == '__main__':\n"
-    return policy, text[text.index(marker):]
+    return policy, text[text.rindex(marker):]
 
 
 def _command_child(kind):

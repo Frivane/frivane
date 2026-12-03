@@ -46,7 +46,7 @@ class InstallerPreflight(unittest.TestCase):
     def setUp(self):
         self.source = INSTALL.read_text()
 
-    def shell(self, phase='preflight', boot_status=0, normal=False):
+    def shell(self, phase='preflight', boot_status=0, normal=False, vm_status=0):
         with tempfile.TemporaryDirectory(prefix='installer-preflight-') as temporary:
             root = Path(temporary)
             stubs = '''
@@ -71,6 +71,7 @@ systemd_activation_requested() { :; }
 ensure_dir() { printf 'mutation' > "$FIXTURE_MUTATION"; }
 detect_os_kind() { printf linux; }
 fixture_client() {
+  if [[ "$*" == vm-assess ]]; then return "$VM_STATUS"; fi
   [[ "$*" == 'device bundle-inspect --bundle-dir /fixture/public --json' ]] || exit 92
   printf '{}'
 }
@@ -99,7 +100,7 @@ device_assess_guard_host() { cat >/dev/null; printf 'fixture assessment'; }
             else:
                 program = stubs + core + '\n' + dispatch(self.source)
             return OBSERVER.run_observed(self, root, 'set -euo pipefail\n' + program,
-                env={'BOOT_STATUS': str(boot_status), 'FIXTURE_MUTATION': str(root / 'changed-state')})
+                env={'BOOT_STATUS': str(boot_status), 'VM_STATUS': str(vm_status), 'FIXTURE_MUTATION': str(root / 'changed-state')})
 
     def test_readonly_refusal_preserves_typed_code_exit_and_needs_no_invitation(self):
         for status in (75, 78):
@@ -117,6 +118,14 @@ device_assess_guard_host() { cat >/dev/null; printf 'fixture assessment'; }
         self.assertIn('cloud_init_early_network_unverified', result.stderr)
         prefix = function(self.source, 'prepare_device_bundle').split('  local identity_phase=', 1)[0]
         self.assertNotIn('ASSESS_DEVICE_ONLY', prefix)
+
+    def test_vm_refusal_stops_all_assessment_phases(self):
+        for normal in (False, True, 'final'):
+            with self.subTest(normal=normal):
+                result = self.shell(normal=normal, vm_status=78)
+                self.assertEqual(result.returncode, 1 if normal else 78)
+                self.assertNotIn('would_begin', result.stdout)
+                self.assertNotIn('cloud_init_early_network_unverified', result.stderr)
 
     def test_final_assessment_is_mandatory_before_state_publication(self):
         self.assertEqual(self.shell().returncode, 0)
@@ -145,7 +154,7 @@ device_assess_guard_host() { cat >/dev/null; printf 'fixture assessment'; }
         parsed = ast.parse(program.split("need(not pathlib.Path('/sys/firmware/ibft')", 1)[0])
         if switch_root:
             branch = next(n for n in full.body if isinstance(n, ast.If)
-                          and ast.unparse(n.test) == "cloud_state == 'disabled_proved'")
+                          and ast.unparse(n.test) == "cloud_state in ('disabled_proved', 'inert_pending')")
             parsed.body.append(branch)
         trusted = next(n for n in parsed.body if isinstance(n, ast.FunctionDef) and n.name == 'trusted')
         trusted.body = ast.parse('return pathlib.Path(path)').body
@@ -158,8 +167,8 @@ device_assess_guard_host() { cat >/dev/null; printf 'fixture assessment'; }
                 super().__init__(detail)
         module.CloudInitRefusal = Refused
         module.CLOUD_INIT_SWITCH_ROOT = 'cloud_init_switch_root_unverified'
-        module.verify_cloud_init_boot = (lambda *_: 'disabled_proved') if switch_root else (
-            lambda *_: (_ for _ in ()).throw(Refused('cloud_init_early_network_unverified')))
+        module.verify_cloud_init_boot = (lambda *_, **kwargs: 'disabled_proved') if switch_root else (
+            lambda *_, **kwargs: (_ for _ in ()).throw(Refused('cloud_init_early_network_unverified')))
         module.cloud_init_refusal_json = lambda error: json.dumps({'code': error.code})
         module.journal_cloud_init_refusal = lambda *_: events.append('journal')
         for mode, expected in [('1', []), ('0', ['journal'])]:

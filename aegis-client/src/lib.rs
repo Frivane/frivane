@@ -30,6 +30,7 @@ pub mod policy_ack_binding;
 pub mod policy_ack_exchange;
 pub mod prepared_enrolled_quic;
 pub mod prepared_outer_tls;
+pub mod vm_runtime;
 
 pub mod protected_identity_file;
 #[cfg(unix)]

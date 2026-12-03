@@ -1170,9 +1170,9 @@ class CoordinatorFaults(unittest.TestCase):
                                           root_match[1], re.MULTILINE)))
         # Release line 34 helpers and 16 units; B-14 adds 14 gateway/TOML
         # helpers, the Raspberry Pi wrapper and nine inert gateway units; the
-        # Ubuntu purge and guard settle modules add two more helpers.
+        # Ubuntu purge, guard settle and classic catalog add three helpers.
         self.assertEqual((len(MODULE.FRESH_CLIENT_HELPERS),
-                          len(MODULE.FRESH_CLIENT_UNITS)), (51, 26))
+                          len(MODULE.FRESH_CLIENT_UNITS)), (52, 26))
         root = "/var/lib/aegis-auto/releases/next-release-identity"
         package = Path(root) / "packages/aegis-client_1.2.3-2_arm64.deb"
         def fields(argv, **_kwargs):

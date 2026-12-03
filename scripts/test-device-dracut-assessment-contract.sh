@@ -32,13 +32,10 @@ with tempfile.TemporaryDirectory(prefix='aegis-dracut-contract-',dir='/tmp') as 
         adapted=adapted.replace("'"+old,"'"+new)
     adapted=adapted.replace('s.st_uid==0',f's.st_uid in (0,{os.getuid()})')
     adapted=adapted.replace('not s.st_mode&0o022',"(not s.st_mode&0o022 or item==pathlib.Path('/private/tmp') or item==pathlib.Path('/tmp'))")
-    # Keep the synthetic RPM archive independent of the CI runner's cloud-init
-    # and of the runner's PID1 unit list.
-    cloud_root=work/'cloud-root';cloud_root.mkdir()
-    assert adapted.count('verify_cloud_init_boot({})')==1
-    adapted=adapted.replace('verify_cloud_init_boot({})',
-        "verify_cloud_init_boot({},root=pathlib.Path("+repr(str(cloud_root))+
-        "),read=lambda path,limit=2097152: path.read_bytes(),run=lambda *args: b'')",1)
+    # Supply the independently tested cloud-proof precondition to this RPM
+    # archive-only fixture. It neither reads nor proves the runner's cloud state.
+    assert adapted.count('verify_cloud_init_boot(cloud_snapshots,defer_recurring=True)')==1
+    adapted=adapted.replace('verify_cloud_init_boot(cloud_snapshots,defer_recurring=True)', "'absent'",1)
     files={
       'usr/lib/systemd/systemd':b'SYNTHETIC SYSTEMD EXECUTABLE, NEVER EXECUTED\n',
       'usr/lib/systemd/system/initrd.target':b'[Unit]\nDescription=Synthetic local initrd\n',

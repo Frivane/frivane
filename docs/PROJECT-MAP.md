@@ -13,8 +13,11 @@ The [workspace manifest](../Cargo.toml) lists the Rust packages built together. 
 
 | Crate | Responsibility |
 | --- | --- |
+| [aegis-desktop](../aegis-desktop/README.md) | Linux invitation UI, fixed polkit helper, four distribution plans and companion DEB/RPM builder |
 | [aegis-client](../aegis-client/README.md) | SOCKS ingress, OS tunnel integration, client configuration and outbound relay sessions |
+| [aegis-boot-policy/cloud_inert](../aegis-boot-policy/src/cloud_inert/README.md) | Cloud-init structural proof and classic amd64 whole-image/owner/boot join; installed qualification pending |
 | [aegis-server](../aegis-server/README.md) | Relay listeners, session admission, enrollment authority and forwarding |
+| [aegis-vm-detect](../aegis-vm-detect/README.md) | Linux guest facts for client, desktop and privsep; [client path limits](../aegis-client/src/vm_runtime/README.md) |
 | [aegis-core](../aegis-core/README.md) | Shared protocol types, TLS, routing decisions and research algorithms |
 | [aegis-provision](../aegis-provision/README.md) | SSH setup, server lifecycle and device enrollment interfaces used by clients |
 | [aegis-own-server-policy](../aegis-own-server-policy/README.md) | Package trust roots, signed manifest and version policy shared by installer and server |

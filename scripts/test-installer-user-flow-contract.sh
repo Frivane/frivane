@@ -102,6 +102,7 @@ for module in \
   aegis_auto_ufw_pins.json \
   aegis_initrd_policy.py \
   aegis_initrd_classic.py \
+  aegis_initrd_classic_editions.json \
   aegis_auto_guardian.py \
   aegis_auto_guardian_watchdog.py \
   aegis_auto_terminal_witness.py \

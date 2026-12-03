@@ -148,6 +148,7 @@ CLIENT_PROTECTED_HELPER_PATHS=(
   "usr/local/lib/aegis/helpers/lib/aegis_auto_ufw_pins.json"
   "usr/local/lib/aegis/helpers/lib/aegis_initrd_policy.py"
   "usr/local/lib/aegis/helpers/lib/aegis_initrd_classic.py"
+  "usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json"
   "usr/local/lib/aegis/helpers/lib/aegis_auto_guardian.py"
   "usr/local/lib/aegis/helpers/lib/aegis_auto_guardian_watchdog.py"
   "usr/local/lib/aegis/helpers/lib/aegis_auto_terminal_witness.py"
@@ -1722,6 +1723,7 @@ BOOT_INSTALL = 'var/lib/aegis-install'
 BOOT_BACKUP = BOOT_INSTALL + '/boot-backup'
 BOOT_HELPER = 'purge-helper'
 BOOT_HELPER_FILES = ('aegis_initrd_policy.py', 'aegis_initrd_classic.py',
+                     'aegis_initrd_classic_editions.json',
                      'aegis_auto_foreign_policy.py', 'aegis_auto_ufw_pins.json')
 BOOT_ARCHIVE = re.compile(r'boot-backup-(?:classic-(removed|rolled_back)|removed)-[0-9a-f]{24}')
 BOOT_LOCK = 'initrd-policy.lock'

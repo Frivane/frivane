@@ -809,7 +809,7 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
         self.assertFalse(os.path.lexists(self.root / "usr/local/lib/aegis"))
 
     def test_ubuntu_group_writable_var_log_is_an_accepted_ancestor(self):
-        # Ubuntu 24.04 ships /var/log as 0775 root:syslog (Cursor 3, r1201 stand C).
+        # Ubuntu 24.04 ships /var/log as 0775 root:syslog (observed on a clean install).
         (self.root / "var/log").chmod(0o775)
         generated_postrm(self.root)["postrm_cleanup"]("purge")
         rc, out = run_verify(self.root)
@@ -1947,6 +1947,7 @@ def dpkg_in_root(case, root, stub=None):
 
 
 BOOT_HELPER_FILES = ("aegis_initrd_policy.py", "aegis_initrd_classic.py",
+                     "aegis_initrd_classic_editions.json",
                      "aegis_auto_foreign_policy.py", "aegis_auto_ufw_pins.json")
 BOOT_POLICY_FILES = ("etc/dracut.conf.d/99-aegis-no-initrd-network.conf",
                      "usr/lib/dracut/modules.d/99aegis-initrd-gate/module-setup.sh",

@@ -66,6 +66,16 @@ ARCHES = {'amd64': ('x86_64-unknown-linux-gnu', 62), 'arm64': ('aarch64-unknown-
 # Payload binary -> how scripts/build-package-root.sh builds it. The lines in
 # `build_lines` must appear verbatim in that script or the run refuses.
 PROFILES = {
+    'usr/bin/aegis-desktop': {
+        'package': 'aegis-desktop', 'no_default_features': False, 'features': '',
+        'stamp_features': 'none', 'scope': 'desktop',
+        'build_lines': ('AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release '
+                        '-p aegis-desktop --bins --target "${TARGET_TRIPLE}"',)},
+    'usr/libexec/aegis-desktop-helper': {
+        'package': 'aegis-desktop', 'no_default_features': False, 'features': '',
+        'stamp_features': 'none', 'scope': 'desktop',
+        'build_lines': ('AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release '
+                        '-p aegis-desktop --bins --target "${TARGET_TRIPLE}"',)},
     'usr/local/bin/aegis-client': {
         'package': 'aegis-client', 'no_default_features': False, 'features': CLIENT_FEATURES,
         'stamp_features': CLIENT_FEATURES, 'scope': 'client',
@@ -94,6 +104,7 @@ SONAME_PACKAGES = {
 # non-regular or non-ELF required path, any other ELF or an unknown package
 # refuses before the rest of the payload is inventoried.
 PACKAGES = {
+    'aegis-desktop': ('usr/bin/aegis-desktop', 'usr/libexec/aegis-desktop-helper'),
     'aegis-client': ('usr/local/bin/aegis-client', 'usr/local/bin/aegis-debian13'),
     'aegis-server': ('usr/local/bin/aegis-server',),
     'aegis': ('usr/local/bin/aegis-client', 'usr/local/bin/aegis-debian13',
@@ -108,6 +119,8 @@ INVENTORY_EDGES = 'normal,build'
 MAX_DEB = 512 << 20
 MAX_MEMBER = 256 << 20
 LIMITATIONS = (
+    'The desktop administrative release.tar.gz is inventoried by its archive bytes; '
+    'its embedded release artifacts require their separate release inventories and SBOMs.',
     'Static native objects linked into the binaries (AWS-LC C/assembly, ring assembly, any '
     'cc-built code) are represented by their Rust crates only; no link map or archive member '
     'list was read.',

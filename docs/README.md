@@ -4,9 +4,10 @@
 
 | Task | Guide |
 | --- | --- |
-| Set up a relay on your VPS from a client application | [Own Server](clients/own-server-user-guide.en.md) · [Russian guide](clients/own-server-user-guide.md) |
-| Install as an operator and issue access for a device | [Installation](../INSTALL.md) · [Self-hosting and enrollment](users/self-hosted.md) |
-| Check which servers are accepted and what to prepare | [What to prepare](users/self-hosted.md#what-to-prepare) |
+| Install and manage your VPS server | **[Server guide — English](users/server-guide.en.md) · [Русский](users/server-guide.ru.md)** |
+| Install, enroll and use a client | **[Client guide — English](users/client-guide.en.md) · [Русский](users/client-guide.ru.md)** |
+| Check which servers are accepted and what to prepare | [VPS requirements](users/server-guide.en.md#1-prepare-a-vps) |
+| Detailed operator reference | [Installation](../INSTALL.md) |
 | Choose a Linux client mode or recover an installation | [Modes](users/linux/modes.md) · [Installation](users/linux/install.md) · [Recovery](users/linux/recovery.md) |
 | Use the Mac client | [Install and enable](platforms/macos/install-and-enable.md) · [User guide](platforms/macos/user-guide.md) |
 

@@ -29,7 +29,7 @@ EXPECTED_HELPER_SCRIPTS = (
     'scripts/lib/aegis_gateway_client_sandbox.py',
     'scripts/lib/aegis_gateway_enroll.py',
     'scripts/lib/aegis_gateway_socket_broker.py',
-    'scripts/lib/aegis_auto_ufw_pins.json', 'scripts/lib/aegis_initrd_policy.py', 'scripts/lib/aegis_initrd_classic.py',
+    'scripts/lib/aegis_auto_ufw_pins.json', 'scripts/lib/aegis_initrd_policy.py', 'scripts/lib/aegis_initrd_classic.py', 'scripts/lib/aegis_initrd_classic_editions.json',
     'scripts/lib/aegis_auto_guardian.py',
     'scripts/lib/aegis_auto_guardian_watchdog.py',
     'scripts/lib/aegis_auto_terminal_witness.py',

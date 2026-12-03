@@ -72,6 +72,7 @@ const HELPER_SCRIPTS: &[&str] = &[
     "scripts/lib/aegis_auto_ufw_pins.json",
     "scripts/lib/aegis_initrd_policy.py",
     "scripts/lib/aegis_initrd_classic.py",
+    "scripts/lib/aegis_initrd_classic_editions.json",
     "scripts/lib/aegis_auto_guardian.py",
     "scripts/lib/aegis_auto_guardian_watchdog.py",
     "scripts/lib/aegis_auto_terminal_witness.py",
@@ -1283,6 +1284,7 @@ fn client_payload_modes(path: &str) -> Result<(u64, u64), Box<dyn std::error::Er
             "lib/aegis_installer_auto_v2.py"
                 | "lib/aegis_initrd_policy.py"
                 | "lib/aegis_initrd_classic.py"
+                | "lib/aegis_initrd_classic_editions.json"
                 | "lib/aegis-auto-terminal-hook"
                 | "lib/aegis_toml_loader.py"
                 | "lib/aegis-client-gateway-slice.conf"
@@ -1825,6 +1827,10 @@ mod helper_inventory_tests {
             include_bytes!("../../../scripts/lib/aegis_initrd_classic.py"),
         ),
         (
+            "scripts/lib/aegis_initrd_classic_editions.json",
+            include_bytes!("../../../scripts/lib/aegis_initrd_classic_editions.json"),
+        ),
+        (
             "scripts/lib/aegis_auto_guardian.py",
             include_bytes!("../../../scripts/lib/aegis_auto_guardian.py"),
         ),
@@ -2028,14 +2034,18 @@ mod helper_inventory_tests {
                                 "lib/aegis_gateway_tomli/LICENSE"
                                     | "lib/aegis_gateway_tomli/py.typed"
                             )
-                            || leaf == "lib/aegis_auto_ufw_pins.json")
+                            || matches!(
+                                leaf,
+                                "lib/aegis_auto_ufw_pins.json"
+                                    | "lib/aegis_initrd_classic_editions.json"
+                            ))
                 );
                 assert!(leaf.split('/').all(|part| !part.is_empty() && part != ".."));
                 format!("scripts/{leaf}")
             })
             .collect();
-        assert_eq!(expected.len(), 70);
-        assert_eq!(expected.iter().collect::<BTreeSet<_>>().len(), 70);
+        assert_eq!(expected.len(), 71);
+        assert_eq!(expected.iter().collect::<BTreeSet<_>>().len(), 71);
         assert!(expected
             .iter()
             .any(|leaf| leaf == "scripts/lib/aegis_installer_auto_v2.py"));
@@ -2301,8 +2311,11 @@ mod client_removal_handoff_tests {
         let (root, roster) = fixture();
         // 51 release-line files plus B-14 (14 gateway/TOML helpers, the
         // Raspberry Pi wrapper and 10 gateway units), the Debian 13 helper
-        // and the manual purge and guard ruleset settle modules.
-        assert_eq!(roster["files"].as_object().unwrap().len(), 79);
+        // and the manual purge, guard ruleset settle and classic editions files.
+        assert_eq!(roster["files"].as_object().unwrap().len(), 80);
+        let editions = "usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json";
+        assert_eq!(roster["files"][editions]["mode"], json!(0o500));
+        assert_eq!(roster["files"][editions]["retained_mode"], json!(0o444));
         assert!(roster["files"]
             .get("usr/local/lib/aegis/helpers/lib/aegis-device-guard-ruleset-settle.sh")
             .is_some());
@@ -2310,16 +2323,21 @@ mod client_removal_handoff_tests {
             .get("usr/local/lib/aegis/helpers/lib/aegis-ubuntu-manual-purge.sh")
             .is_some());
         for operation in ["prerm", "postrm"] {
-            assert_eq!(
+            let check = |value: &Value| {
                 check_client_removal_handoff(
-                    &hook(&roster, operation),
+                    &hook(value, operation),
                     operation,
                     root.path(),
-                    VERSION
+                    VERSION,
                 )
-                .unwrap(),
-                roster
-            );
+            };
+            assert_eq!(check(&roster).unwrap(), roster);
+            let mut missing = roster.clone();
+            missing["files"].as_object_mut().unwrap().remove(editions);
+            assert!(check(&missing).is_err());
+            let mut changed = roster.clone();
+            changed["files"][editions]["sha256"] = json!("0".repeat(64));
+            assert!(check(&changed).is_err());
         }
     }
 
@@ -2451,6 +2469,13 @@ mod client_removal_handoff_tests {
 
     #[test]
     fn retained_modes_match_source_execution_bits_and_policy_data_normalization() {
+        assert_eq!(
+            client_payload_modes(
+                "usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json"
+            )
+            .unwrap(),
+            (0o500, 0o444)
+        );
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for relative in client_removal_paths().unwrap() {
             if relative == "usr/local/bin/aegis-client"

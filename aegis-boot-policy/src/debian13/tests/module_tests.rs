@@ -157,3 +157,32 @@ fn signed_local_dependencies_close_hyphen_names_and_exact_soft_aliases() {
 fn fc_dependent_hyperv_storage_is_not_a_local_role() {
     assert!(!local("kernel/drivers/scsi/hv_storvsc.ko.xz"));
 }
+
+#[test]
+fn hyperv_published_storage_cannot_silently_acquire_fc_in_local_closure() {
+    let catalog = publisher::catalog();
+    for kernel in [
+        "6.12.94+deb13-cloud-amd64",
+        "6.12.107+deb13-cloud-amd64",
+        "6.12.117+deb13-cloud-amd64",
+    ] {
+        let prefix = prefix(kernel).unwrap();
+        let storage = catalog
+            .modules
+            .values()
+            .find(|module| module.path.starts_with(&prefix) && module.name == "hv_storvsc")
+            .unwrap();
+        assert!(storage
+            .depends
+            .iter()
+            .any(|name| name == "scsi_transport_fc"));
+        // The published driver also binds the virtual Fibre Channel GUID.
+        assert!(storage
+            .aliases
+            .iter()
+            .any(|alias| { alias == "vmbus:d96361baa104294db60572e2ffb1dc7f" }));
+        assert!(!local(&storage.path));
+        assert!(selected(kernel, [storage.path.trim_start_matches('/')].into_iter()).is_err());
+        assert!(closure(kernel, BTreeMap::from([(storage.name.clone(), storage)])).is_err());
+    }
+}

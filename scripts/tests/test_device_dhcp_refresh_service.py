@@ -13,7 +13,7 @@ FUNCTIONS = SOURCE[SOURCE.index("lease_refresh_needed() {"):
 
 
 class RefreshService(unittest.TestCase):
-    def run_case(self, *, observed="10.77.0.1", stop_ok=True,
+    def run_case(self, *, observed="10.77.0.1", current="10.77.0.1", stop_ok=True,
                  stop_status="stopped"):
         with tempfile.TemporaryDirectory() as directory:
             script = f"""
@@ -25,7 +25,7 @@ manager=systemd-networkd.service
 schema=aegis_device_guard_v2
 state_text=state-v1
 manager_ifindex=3
-manager_dhcp4_server=10.77.0.1
+manager_dhcp4_server={current}
 manager_dhcp6_server=''
 client_path=''
 manager_path=system.slice/systemd-networkd.service
@@ -50,6 +50,13 @@ cat "$event" 2>/dev/null || :
 """
             return subprocess.run(["bash", "-c", script], capture_output=True,
                                   text=True, timeout=4)
+
+    def test_virtualbox_lease_renews_and_changed_nat_pin_stops_first(self):
+        result = self.run_case(current="10.0.2.2", observed="10.0.2.2")
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        result = self.run_case(current="10.0.2.2", observed="192.168.5.2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["stop", "lock", "collect", "refresh"])
 
     def test_same_server_renews_without_lock_or_stop(self):
         result = self.run_case()

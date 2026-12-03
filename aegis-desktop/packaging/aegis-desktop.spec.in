@@ -1,0 +1,42 @@
+Name: aegis-desktop
+Version: 0.3.50
+Release: @RELEASE@.el9
+Summary: AEGIS invitation desktop client for AlmaLinux 9.8
+License: MIT AND Apache-2.0
+ExclusiveArch: x86_64 aarch64
+Requires: aegis-client%{?_isa} = %{version}-%{release}
+BuildRequires: coreutils
+BuildRequires: desktop-file-utils
+BuildRequires: libxml2
+Requires: zenity
+Requires: polkit
+Requires: /usr/bin/pkexec
+%global debug_package %{nil}
+%global __strip /bin/true
+
+%description
+Invitation setup, protected boot continuation and connection controls.
+Privileged actions use a fixed polkit helper. No activation scriptlets.
+
+%prep
+%build
+%install
+mkdir -p %{buildroot}/usr
+cp -a @PAYLOAD@/usr/. %{buildroot}/usr/
+
+%check
+desktop-file-validate @PAYLOAD@/usr/share/applications/dev.aegis.desktop.desktop
+xmllint --nonet --noout @PAYLOAD@/usr/share/polkit-1/actions/dev.aegis.desktop.policy
+
+%files
+%dir /usr/share/doc/aegis-desktop
+%license /usr/share/doc/aegis-desktop/LICENSE-MIT
+%license /usr/share/doc/aegis-desktop/LICENSE-APACHE
+%doc /usr/share/doc/aegis-desktop/NOTICE
+%doc /usr/share/doc/aegis-desktop/THIRD-PARTY-NOTICES
+/usr/bin/aegis-desktop
+/usr/libexec/aegis-desktop-helper
+/usr/share/applications/dev.aegis.desktop.desktop
+/usr/share/polkit-1/actions/dev.aegis.desktop.policy
+/usr/share/icons/hicolor/scalable/apps/dev.aegis.desktop.svg
+/usr/share/aegis-desktop

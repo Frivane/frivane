@@ -53,7 +53,11 @@ impl Drop for Fixture {
 #[test]
 fn manifest_is_closed_and_unique() {
     let rows = payload::entries(payload::MANIFEST).unwrap();
-    assert_eq!(rows.len(), 112);
+    assert_eq!(rows.len(), 113);
+    let catalog = "usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json";
+    assert!(rows.iter().any(|row| row.source == "rootfs"
+        && row.relative == catalog
+        && row.destination == catalog));
     assert!(rows.iter().all(|r| !r.destination.contains("aegis-server")));
     assert_eq!(
         rows.iter()

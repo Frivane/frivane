@@ -33,7 +33,14 @@ pub(crate) fn files(value: &Value) -> io::Result<&'static [&'static str]> {
                         Abi::LinuxGnuX86_64 => "initramfs-tools-0.142ubuntu25.8-amd64-local-v1",
                     },
             )?;
-            Ok(state::CLASSIC_FILES)
+            if value["owned"]
+                .get(crate::debian13::policy::PROGRAM)
+                .is_some()
+            {
+                Ok(state::CLASSIC_NATIVE_FILES)
+            } else {
+                Ok(state::CLASSIC_FILES)
+            }
         }
         _ => Err(refused()),
     }
@@ -60,7 +67,7 @@ pub(crate) fn completed_files(profile: Option<&str>) -> io::Result<&'static [&'s
         Some(
             "initramfs-tools-0.142ubuntu25.8-arm64-local-v1"
             | "initramfs-tools-0.142ubuntu25.8-amd64-local-v1",
-        ) => Ok(state::CLASSIC_FILES),
+        ) => Ok(state::CLASSIC_NATIVE_FILES),
         _ => Err(refused()),
     }
 }

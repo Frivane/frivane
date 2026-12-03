@@ -69,6 +69,8 @@ pub struct TunEngineConfig {
     pub anchor: Ipv6Address,
     /// Relay settings used for TCP and policy-ordered UDP relay transports.
     pub relay_settings: RelaySettings,
+    /// Remote upstream for captured hypervisor-local plain DNS.
+    pub dns_upstream: std::net::SocketAddr,
     /// Relay/control endpoints kept OFF the TUN (loop avoidance). IPv4 entries are
     /// unaffected by the IPv6 capture; an IPv6 entry that cannot be excluded
     /// refuses the start.
@@ -96,6 +98,7 @@ impl TunEngineConfig {
             ifname: "aegis-tun0".to_string(),
             anchor: Ipv6Address::new(0xfd00, 0xae61, 0, 0, 0, 0, 0, 1),
             relay_settings,
+            dns_upstream: aegis_core::WideIngressSettings::default().dns_relay_upstream,
             relay_excludes: Vec::new(),
             idle_timeout: Duration::from_secs(30),
             max_flows: DEFAULT_MAX_FLOWS,
@@ -577,8 +580,16 @@ impl Drop for EngineRouteGuard {
 /// to the TUN fd.
 struct PeekTunPhy {
     fd: i32,
+    mtu: usize,
     inject: VecDeque<Vec<u8>>,
 }
+
+#[path = "tun_vm_mtu.rs"]
+mod vm_mtu;
+
+#[cfg(test)]
+#[path = "tun_vm_mtu_tests.rs"]
+mod vm_mtu_tests;
 
 struct TunRx {
     buf: Vec<u8>,
@@ -609,7 +620,7 @@ impl Device for PeekTunPhy {
     fn capabilities(&self) -> DeviceCapabilities {
         let mut caps = DeviceCapabilities::default();
         caps.medium = Medium::Ip;
-        caps.max_transmission_unit = TUN_MTU;
+        caps.max_transmission_unit = self.mtu;
         caps
     }
 }
@@ -815,6 +826,9 @@ pub fn run_tun_engine(
         owns_capture: privsep.is_none(),
         ledger: cfg.exclude_ledger.clone(),
     };
+    // Keep the kernel and userspace stack in agreement. The privileged owner
+    // sets its own MTU before granting a descriptor; workers only read it.
+    let mtu = vm_mtu::configure(&cfg.ifname, privsep.is_some())?;
     runtime_jsonl::emit(
         "info",
         RuntimeEventCode::WideTunSmoltcpDeviceCreated,
@@ -942,6 +956,7 @@ pub fn run_tun_engine(
     // --- smoltcp interface: any-ip transparent accept over the whole ::/0 ---
     let mut phy = PeekTunPhy {
         fd,
+        mtu,
         inject: VecDeque::new(),
     };
     let mut config = Config::new(HardwareAddress::Ip);
@@ -1035,6 +1050,7 @@ pub fn run_tun_engine(
                     &mut tcp_flows,
                     &rt,
                     &settings,
+                    cfg.dns_upstream,
                     cfg.max_flows,
                     &mut stats,
                     cfg.forward_gate.as_ref(),
@@ -1057,6 +1073,7 @@ pub fn run_tun_engine(
                     &mut udp_flows,
                     &rt,
                     &settings,
+                    cfg.dns_upstream,
                     &udp_tx,
                     cfg.max_flows,
                     &mut stats,
@@ -1419,6 +1436,7 @@ fn promote_tcp_flows(
     tcp_flows: &mut HashMap<SocketHandle, TcpFlow>,
     rt: &tokio::runtime::Runtime,
     settings: &Arc<RelaySettings>,
+    dns_upstream: std::net::SocketAddr,
     max_flows: usize,
     stats: &mut TunEngineStats,
     gate: Option<&super::forward_gate::ForwardGate>,
@@ -1430,7 +1448,7 @@ fn promote_tcp_flows(
         max_flows,
         stats,
         gate,
-        &mut |orig_dst| open_relay_bridge(rt, settings, orig_dst, gate),
+        &mut |orig_dst| open_relay_bridge(rt, settings, orig_dst, gate, dns_upstream),
     );
 }
 
@@ -1580,11 +1598,15 @@ fn open_relay_bridge(
     settings: &Arc<RelaySettings>,
     orig_dst: IpEndpoint,
     gate: Option<&super::forward_gate::ForwardGate>,
+    dns_upstream: std::net::SocketAddr,
 ) -> Result<std::net::TcpStream, String> {
     let (bridge, listener) = open_localhost_bridge(rt)?;
     let settings = settings.clone();
-    let host = orig_dst.addr.to_string();
-    let port = orig_dst.port;
+    let (host, port) = aegis_client::vm_runtime::dns::relay_target(
+        orig_dst.addr.to_string(),
+        orig_dst.port,
+        dns_upstream,
+    );
     let gate = gate.cloned();
     rt.spawn(async move {
         let _ = super::forward_gate::run_optional(gate.as_ref(), async move {
@@ -1653,6 +1675,7 @@ fn service_udp(
     udp_flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>,
     rt: &tokio::runtime::Runtime,
     settings: &Arc<RelaySettings>,
+    dns_upstream: std::net::SocketAddr,
     udp_tx: &std::sync::mpsc::SyncSender<UdpReply>,
     max_flows: usize,
     stats: &mut TunEngineStats,
@@ -1729,13 +1752,19 @@ fn service_udp(
                 .await;
             });
             let settings = settings.clone();
-            let host = orig_dst_ip.to_string();
+            let (host, relay_port) = aegis_client::vm_runtime::dns::relay_target(
+                orig_dst_ip.to_string(),
+                port,
+                dns_upstream,
+            );
             let relay_gate = gate.cloned();
             rt.spawn(async move {
                 let _ = super::forward_gate::run_optional(relay_gate.as_ref(), async move {
                     // Fail-closed: a failed/ended session just stops; no native egress.
-                    let _ = crate::relay::run_relay_udp_flow(&settings, &host, port, out_rx, in_tx)
-                        .await;
+                    let _ = crate::relay::run_relay_udp_flow(
+                        &settings, &host, relay_port, out_rx, in_tx,
+                    )
+                    .await;
                 })
                 .await;
             });
@@ -4194,7 +4223,7 @@ route 2001:db8:41::10/128 via 2001:db8:1::2 dev wan6
         for later in [
             "resolve_worker(",
             "admit_runtime_dir(",
-            "route_plan::plan(",
+            "route_plan::plan_with_mtu(",
             "create_tun(",
             "route_plan::start(",
         ] {

@@ -1,0 +1,87 @@
+{
+  "libc6:amd64=2.43-2ubuntu2": {
+    "deb_sha256": "c13775dc0c984403f3fcad229d14507a9f387763bd07ace1e5f93897ee6b8434",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/libc.so.6": [
+        "d763925433ff9b757390549e1b20c085f5e6de27ae700fe89194178d96a8a2b0",
+        2186512,
+        493
+      ]
+    }
+  },
+  "libssl3t64:amd64=3.5.5-1ubuntu3": {
+    "deb_sha256": "fe78b8124fb6c8c0d7efc8f2bd8d5e0d3f217351f520a3b4652ee0afe24143c2",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/libcrypto.so.3": [
+        "8946a686a9dbdc005a2d3af600493f5289d7a8989893ce6d4b98a9547d392402",
+        6382432,
+        420
+      ]
+    }
+  },
+  "libsystemd-shared:amd64=259.5-0ubuntu3": {
+    "deb_sha256": "a97ce6eef1b3335758024c62ab6175ffcc69b5d3c7e2016ade239c39865a5130",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/systemd/libsystemd-core-259.so": [
+        "adc50e796ad76ef2c2643c797a25d48d4132387ef64a0e629e53d2111c4b0f1d",
+        2488904,
+        420
+      ],
+      "/usr/lib/x86_64-linux-gnu/systemd/libsystemd-shared-259.so": [
+        "78685f66bfa9b6bc4e28d1364d024fc3c3aa7252d9e7ee46e78a7ff1863ccf8e",
+        5001176,
+        420
+      ]
+    }
+  },
+  "libc6:amd64=2.43-2ubuntu2.7": {
+    "deb_sha256": "be83aefc14597fba683031a520f303950a7338b95d74decbe625faa51c49933e",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/libc.so.6": [
+        "9941dc28e68bc5fd788d9cd024c69e68c791d63799e7538a97b6040dd9f50fb6",
+        2190608,
+        493
+      ]
+    }
+  },
+  "libssl3t64:amd64=3.5.5-1ubuntu3.7": {
+    "deb_sha256": "3ff73e121f6cd4f19e80ab4329dfd914108b3936c9db3708200203a9b245b34d",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/libcrypto.so.3": [
+        "5385f0436ac2e284ba8c5fb1488874057c29c04be72dea32add832694f381e28",
+        6386528,
+        420
+      ]
+    }
+  },
+  "libsystemd-shared:amd64=259.9-0ubuntu0.1": {
+    "deb_sha256": "c9b8ee0c0dff4f25a3d27b3d8ac344e7cc31d2f02fd65c75d818562a86aea8ab",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/systemd/libsystemd-core-259.so": [
+        "79d808713511e465433af9478011ea1e6b58bcb37426307e75cc9c0a52c5b7e6",
+        2501192,
+        420
+      ],
+      "/usr/lib/x86_64-linux-gnu/systemd/libsystemd-shared-259.so": [
+        "248673c0b485af9a232f6dd53cf810604db9908a5ccba3667b86b5631bdc21a3",
+        5017560,
+        420
+      ]
+    }
+  },
+  "libsystemd-shared:amd64=259.5-0ubuntu3.4": {
+    "deb_sha256": "9b30b1e96cc8b48f94a2df5c1cbee7690e16f727d71b40c458a64aabe15db35f",
+    "files": {
+      "/usr/lib/x86_64-linux-gnu/systemd/libsystemd-core-259.so": [
+        "8fcb08373177707996567006be35737e408d9ede3b0a2ca08fdd130182012754",
+        2488904,
+        420
+      ],
+      "/usr/lib/x86_64-linux-gnu/systemd/libsystemd-shared-259.so": [
+        "c733810400659bf34b5d46f77b801507a384ebc36392c5fe48fedc72388bae3e",
+        5001176,
+        420
+      ]
+    }
+  }
+}

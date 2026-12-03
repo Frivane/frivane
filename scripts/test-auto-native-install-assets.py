@@ -15,7 +15,7 @@ MODULES = (
     "aegis_auto_capture.py",
     "aegis_auto_capture_topology.py",
     "aegis_auto_endpoint.py",
-    "aegis_auto_guard_policy.py", "aegis_auto_foreign_policy.py", "aegis_auto_foreign_monitor.py", "aegis_auto_ufw_pins.json", "aegis_initrd_policy.py", "aegis_initrd_classic.py",
+    "aegis_auto_guard_policy.py", "aegis_auto_foreign_policy.py", "aegis_auto_foreign_monitor.py", "aegis_auto_ufw_pins.json", "aegis_initrd_policy.py", "aegis_initrd_classic.py", "aegis_initrd_classic_editions.json",
     "aegis_auto_guardian.py",
     "aegis_auto_guardian_watchdog.py",
     "aegis_auto_terminal_witness.py",

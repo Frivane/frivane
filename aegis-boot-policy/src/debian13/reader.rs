@@ -89,6 +89,18 @@ impl Reader {
         Self::with_capacity(2048)
     }
 
+    /// Keep the original namespace anchor as well as the mounted root fd.
+    /// Only the two fixed initramfs mount points are accepted, never --root.
+    pub(crate) fn mounted(path: &str) -> Result<(Self, Self)> {
+        need(matches!(path, "/root" | "/sysroot"), "reader_path")?;
+        let mut anchor = Self::boot()?;
+        anchor.remember_directory(path)?;
+        let (file, _) = io(anchor.root.parent(&format!("{path}/.reader")))?;
+        let mut inside = Self::boot()?;
+        inside.root = Root::rooted(file);
+        Ok((inside, anchor))
+    }
+
     fn with_capacity(descriptors: usize) -> Result<Self> {
         descriptor_limit(descriptors)?;
         Ok(Self {
@@ -107,7 +119,7 @@ impl Reader {
     }
 
     #[cfg(test)]
-    pub(super) fn fixture(path: &std::path::Path) -> Self {
+    pub(crate) fn fixture(path: &std::path::Path) -> Self {
         Self {
             root: Root::fixture(path),
             descriptors: DESCRIPTORS,
@@ -388,6 +400,25 @@ impl Reader {
             need(Some(names) == saved.names, "reader_directory_changed")?;
         }
         self.revalidate_leaves(0)
+    }
+
+    /// Opaque generation identity, without exporting any configuration bytes.
+    pub(crate) fn proof_digest(&self) -> String {
+        let mut raw = String::new();
+        for (path, saved) in &self.directories {
+            raw.push_str(&format!(
+                "dir:{path:?}:{:?}:{:?}\n",
+                saved.before, saved.names
+            ));
+        }
+        for saved in &self.leaves {
+            raw.push_str(&format!(
+                "leaf:{:?}:{:?}:{:?}:{:?}\n",
+                saved.logical, saved.before, saved.target, saved.digest
+            ));
+        }
+        raw.push_str(&format!("absent:{:?}\n", self.absent));
+        super::sources::digest(raw.as_bytes())
     }
 
     // Each read rebinds its own leaves immediately. Full boundaries above still

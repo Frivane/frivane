@@ -65,7 +65,8 @@ class PassivePackageRemoval(unittest.TestCase):
                 "mode": 0o555 if name == "lib/aegis_gateway_client_sandbox.py" else
                         0o500 if gateway or name.startswith("lib/aegis_auto_") or name in (
                     "lib/aegis_installer_auto_v2.py", "lib/aegis_initrd_policy.py",
-                    "lib/aegis_initrd_classic.py", "lib/aegis-auto-terminal-hook") else 0o755,
+                    "lib/aegis_initrd_classic.py", "lib/aegis_initrd_classic_editions.json",
+                    "lib/aegis-auto-terminal-hook") else 0o755,
                 "retained_mode": 0o444}
         for name in coordinator.FRESH_CLIENT_UNITS:
             files["etc/systemd/system/" + name] = {

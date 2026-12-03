@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Loader control tests with inert managers/transport; never installs or signs.
+
+Positive orchestration uses a labelled verifier stub. Separate negatives invoke
+real OpenSSL and the production pin. No private keys or signatures are made.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'get-frivane.sh').read_text()
+
+
+class Loader(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='desktop-loader-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        self.mirror = self.root / 'mirror'
+        self.mirror.mkdir()
+        self.calls = self.root / 'calls'
+        self.os = self.root / 'os-release'
+        # Only execution boundaries are changed for this unprivileged fixture.
+        self.script = SOURCE.replace('[[ ${EUID} == 0 ]] || fail \'Run with sudo bash.\'', ': # root boundary is inert in this fixture')
+        self.script = self.script.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin', f'PATH={self.bin}:/usr/bin:/bin')
+        self.script = self.script.replace('done < /etc/os-release', f'done < {self.os}')
+        self.stub('uname', 'printf "%s\\n" "${FIXTURE_ARCH}"')
+        self.stub('curl', '''while [[ $# -gt 0 ]]; do
+  if [[ $1 == -o ]]; then destination=$2; shift 2; else url=$1; shift; fi
+done
+cp -- "${url#file://}" "$destination"''')
+        self.stub('apt-get', 'printf "apt %s\\n" "$*" >> "$FIXTURE_CALLS"')
+        self.stub('dnf', 'printf "dnf %s\\n" "$*" >> "$FIXTURE_CALLS"')
+        real_ssl = shutil.which('openssl')
+        if not real_ssl or not shutil.which('jq'):
+            self.fail('OpenSSL and jq required for this contract')
+        self.stub('openssl', f'''if [[ $1 == pkeyutl ]]; then
+  [[ $FIXTURE_SIGNATURE == accepted ]] || exit 1
+  exit 0
+fi
+exec {real_ssl} "$@"''')
+
+    def stub(self, name, body):
+        p = self.bin / name
+        p.write_text('#!/bin/bash\nset -euo pipefail\n' + body + '\n')
+        p.chmod(0o755)
+
+    def prepare(self, distro, arch):
+        ids = {'ubuntu2404': ('ubuntu', '24.04'), 'ubuntu2604': ('ubuntu', '26.04'),
+               'debian13': ('debian', '13'), 'almalinux98': ('almalinux', '9.8')}
+        osid, version = ids[distro]
+        self.os.write_text(f'ID="{osid}"\nVERSION_ID="{version}"\n')
+        deb_arch = 'amd64' if arch == 'x86_64' else 'arm64'
+        if distro == 'almalinux98':
+            names = [f'aegis-client-0.3.50-16410.el9.{arch}.rpm', f'aegis-desktop-0.3.50-16410.el9.{arch}.rpm']
+        else:
+            names = [f'aegis-client_0.3.50-16410_{deb_arch}.deb', f'aegis-desktop_0.3.50-16410_{deb_arch}.{distro}.deb']
+        artifacts = []
+        for name in names:
+            data = b'inert package fixture\n'
+            (self.mirror / name).write_bytes(data)
+            artifacts.append({'file': name, 'sha256': hashlib.sha256(data).hexdigest()})
+        now = int(time.time())
+        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.50', 'tag': 'v0.3.50',
+                         'sequence': 1, 'issued_at_unix': now - 60, 'expires_at_unix': now + 3600,
+                         'packages': [{'distro': distro, 'arch': arch, 'client': artifacts[0], 'desktop': artifacts[1]}]}
+        self.names = names
+        self.arch = arch
+        self.write_manifest()
+        (self.mirror / 'desktop-release.manifest.json.sig').write_bytes(b'not a real signature'.ljust(64, b'.'))
+
+    def write_manifest(self):
+        (self.mirror / 'desktop-release.manifest.json').write_text(json.dumps(self.manifest))
+
+    def run_loader(self, signature='accepted'):
+        env = dict(os.environ, FIXTURE_ARCH=self.arch, FIXTURE_CALLS=str(self.calls), FIXTURE_SIGNATURE=signature)
+        for name in ['DISPLAY', 'WAYLAND_DISPLAY', 'SUDO_UID', 'SUDO_USER']:
+            env.pop(name, None)
+        return subprocess.run(['bash', '-c', self.script, 'get-frivane.sh', '--source', self.mirror.as_uri()],
+                              capture_output=True, text=True, env=env, timeout=20)
+
+    def test_all_platform_pairs_use_native_local_manager_without_secret_arguments(self):
+        for distro in ['ubuntu2404', 'ubuntu2604', 'debian13', 'almalinux98']:
+            for arch in ['x86_64', 'aarch64']:
+                with self.subTest(distro=distro, arch=arch):
+                    self.calls.unlink(missing_ok=True)
+                    self.prepare(distro, arch)
+                    result = self.run_loader()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn('Next command: aegis-desktop --no-gui join', result.stdout)
+                    calls = self.calls.read_text().splitlines()
+                    self.assertEqual(len(calls), 1)
+                    self.assertTrue(calls[0].startswith('dnf ' if distro == 'almalinux98' else 'apt '))
+                    for name in self.names:
+                        self.assertIn(name, calls[0])
+                    self.assertNotIn('invitation', calls[0])
+
+    def test_bad_signature_hash_expiry_and_duplicate_platform_refuse_before_manager(self):
+        self.prepare('ubuntu2604', 'x86_64')
+        self.assertNotEqual(self.run_loader('refused').returncode, 0)
+        self.assertFalse(self.calls.exists())
+        (self.mirror / self.names[0]).write_bytes(b'tampered')
+        self.assertNotEqual(self.run_loader().returncode, 0)
+        self.assertFalse(self.calls.exists())
+        self.prepare('ubuntu2604', 'x86_64')
+        self.manifest['expires_at_unix'] = 1
+        self.write_manifest()
+        self.assertNotEqual(self.run_loader().returncode, 0)
+        self.assertFalse(self.calls.exists())
+        self.prepare('ubuntu2604', 'x86_64')
+        self.manifest['packages'] *= 2
+        self.write_manifest()
+        self.assertNotEqual(self.run_loader().returncode, 0)
+        self.assertFalse(self.calls.exists())
+
+    def test_unsupported_distribution_and_architecture_refuse_before_fetch(self):
+        self.prepare('debian13', 'x86_64')
+        self.os.write_text('ID=debian\nVERSION_ID=12\n')
+        self.assertNotEqual(self.run_loader().returncode, 0)
+        self.prepare('debian13', 'i686')
+        self.assertNotEqual(self.run_loader().returncode, 0)
+        self.assertFalse(self.calls.exists())
+
+    def test_real_openssl_refuses_invalid_signature_with_the_embedded_pin(self):
+        gate = re.search(r'^verify_manifest_signature\(\) \{\n.*?^\}$', SOURCE, re.M | re.S)[0]
+        anchor = re.search(r'AEGIS_MANIFEST_PINNED_PUBKEY="(.*?)"', SOURCE, re.S)[1]
+        manifest, sig = self.root / 'manifest', self.root / 'sig'
+        manifest.write_bytes(b'{"version":"tampered"}')
+        sig.write_bytes(b'\0' * 64)
+        script = 'set -u\nAEGIS_MANIFEST_PINNED_PUBKEY="$1"\n' + gate + '\nverify_manifest_signature "$2" "$3"\n'
+        result = subprocess.run(['bash', '-c', script, 'verify', anchor, str(manifest), str(sig)],
+                                capture_output=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+
+
+if __name__ == '__main__':
+    unittest.main()

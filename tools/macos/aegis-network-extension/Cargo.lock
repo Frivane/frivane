@@ -32,6 +32,7 @@ dependencies = [
 name = "aegis-capture-privsep"
 version = "0.3.50"
 dependencies = [
+ "aegis-vm-detect",
  "libc",
 ]
 
@@ -55,6 +56,7 @@ dependencies = [
  "aegis-chrome-profile",
  "aegis-core",
  "aegis-quic-boring",
+ "aegis-vm-detect",
  "aegis-web-carrier",
  "anyhow",
  "async-trait",
@@ -204,6 +206,15 @@ dependencies = [
  "rustls-pki-types",
  "tracing",
  "zeroize",
+]
+
+[[package]]
+name = "aegis-vm-detect"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

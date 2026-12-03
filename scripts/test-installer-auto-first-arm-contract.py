@@ -90,12 +90,15 @@ class FirstArmContract(unittest.TestCase):
         # The AlmaLinux 9.8 line adds the 95nfs directories, hooks and packaged
         # sources, the OpenSSL 3.5.8 serializer and merged-/usr lookups to the
         # dracut branch (a3019535; reviewed as 318, 292 and 293).
+        # r8 defers residue only to the closed owner/image/native boot join.
+        # r4 requires native package/seed proof for unitless hosts and carries
+        # the successful receipt into boot JSON. Missing inspectors now refuse.
         self.assertEqual(hashlib.sha256(boot.encode()).hexdigest(),
-                          "b600fd42294d7278fd7c50b46179b2247744a2c752c893907a39606d7012de54")
-        self.assertLess(boot.index("verify_cloud_init_boot({})"),
+                          "54f0c6d7d86d574ce5117a11160f0eca2178a8154293fab4ec049d920d3adc28")
+        self.assertLess(boot.index("verify_cloud_init_boot(cloud_snapshots,defer_recurring=True)"),
                         boot.index("firmware iSCSI boot table requires separate review"))
         self.assertIn("    except CloudInitRefusal as error:\n        if len(sys.argv) < 5 or sys.argv[4] != '1':\n            journal_cloud_init_refusal(error)\n        print(cloud_init_refusal_json(error),file=sys.stderr)\n        raise SystemExit(78)", boot)
-        self.assertIn("if cloud_state=='disabled_proved':", boot)
+        self.assertIn("if cloud_state in ('disabled_proved','inert_pending'):", boot)
         self.assertIn("CLOUD_INIT_SWITCH_ROOT", boot)
         self.assertEqual(boot.count("if len(sys.argv) < 5 or sys.argv[4] != '1':"), 2)
         # Only preview is narrowed: never let a nominal query write the rpmdb.
@@ -136,6 +139,9 @@ class FirstArmContract(unittest.TestCase):
         old_boot = old_boot.replace(
             'python3 -I -B - "${1:-}" "${2:-}" "${ROOT}/scripts/lib" "${ASSESS_DEVICE_ONLY:-0}"',
             'python3 -I - "${1:-}" "${2:-}" "${ROOT}/scripts/lib"', 1)
+        # Receipt preservation changes only the successful JSON wrapper.
+        # Its actual serialization is covered by PublicCloudAbsence tests.
+        old_boot = old_boot.replace('print(encode_boot_proof(', 'print(json.dumps(')
         self.assertEqual(hashlib.sha256(old_boot.encode()).hexdigest(),
                          "0e634c513b1932596e40f812f2f51320203821d90943bccd59698232d50cc5ed")
 

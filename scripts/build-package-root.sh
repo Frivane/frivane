@@ -101,6 +101,7 @@ HELPER_SCRIPTS=(
   "lib/aegis_auto_ufw_pins.json"
   "lib/aegis_initrd_policy.py"
   "lib/aegis_initrd_classic.py"
+  "lib/aegis_initrd_classic_editions.json"
   "lib/aegis_auto_guardian.py"
   "lib/aegis_auto_guardian_watchdog.py"
   "lib/aegis_auto_terminal_witness.py"
@@ -174,6 +175,7 @@ WIDE_HELPER_SCRIPTS=(
   "lib/aegis_auto_ufw_pins.json"
   "lib/aegis_initrd_policy.py"
   "lib/aegis_initrd_classic.py"
+  "lib/aegis_initrd_classic_editions.json"
   "lib/aegis_auto_guardian.py"
   "lib/aegis_auto_guardian_watchdog.py"
   "lib/aegis_auto_terminal_witness.py"
@@ -276,6 +278,7 @@ AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic" \
     --target "${TARGET_TRIPLE}"
 
 AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-boot-policy --bin aegis-debian13 --target "${TARGET_TRIPLE}"
+AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-desktop --bins --target "${TARGET_TRIPLE}"
 verify_package_lockfile
 
 # Native packages are generic Linux release artifacts too. Enforce the same
@@ -443,7 +446,7 @@ for helper_script in "${WIDE_HELPER_SCRIPTS[@]}"; do
     # The non-root gateway data process (User=aegis-gateway) executes the
     # client sandbox; install.sh installs it 0555 too.
     lib/aegis_gateway_client_sandbox.py) chmod 0555 "${ROOTFS_DIR}/usr/local/lib/aegis/helpers/${helper_script}" ;;
-    lib/aegis_auto_*|lib/aegis_gateway_*.py|lib/aegis_gateway_tomli/*|lib/aegis_toml_loader.py|lib/aegis_installer_auto_v2.py|lib/aegis_initrd_policy.py|lib/aegis_initrd_classic.py) chmod 0500 "${ROOTFS_DIR}/usr/local/lib/aegis/helpers/${helper_script}" ;;
+    lib/aegis_auto_*|lib/aegis_gateway_*.py|lib/aegis_gateway_tomli/*|lib/aegis_toml_loader.py|lib/aegis_installer_auto_v2.py|lib/aegis_initrd_policy.py|lib/aegis_initrd_classic.py|lib/aegis_initrd_classic_editions.json) chmod 0500 "${ROOTFS_DIR}/usr/local/lib/aegis/helpers/${helper_script}" ;;
     *) chmod 0755 "${ROOTFS_DIR}/usr/local/lib/aegis/helpers/${helper_script}" ;;
   esac
 done

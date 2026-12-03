@@ -129,6 +129,30 @@ fn route(verb: &str, destination: &str, gateway: &str, device: &str) -> Vec<Stri
     ])
 }
 
+/// Production plan: set the locally assessed MTU before bringing the TUN up.
+/// The existing rollback removes the owned TUN if even this first step fails.
+pub fn plan_with_mtu(
+    ifname: &IfName,
+    anchor: Ipv6Addr,
+    gateway: Option<(&str, &str)>,
+    excludes: &[Ipv6Addr],
+    mtu: usize,
+) -> Result<RoutePlan, PlanError> {
+    if !(aegis_vm_detect::VM_MTU..=aegis_vm_detect::DEFAULT_MTU).contains(&mtu) {
+        return Err(PlanError::Token);
+    }
+    let mut plan = plan(ifname, anchor, gateway, excludes)?;
+    plan.steps.insert(
+        0,
+        Step {
+            kind: StepKind::Required,
+            argv: words(&["link", "set", ifname.as_str(), "mtu", &mtu.to_string()]),
+            undo: None,
+        },
+    );
+    Ok(plan)
+}
+
 /// Build the capture plan. `gateway` is `(via, dev)` from the IPv6 default.
 pub fn plan(
     ifname: &IfName,

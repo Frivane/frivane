@@ -1,8 +1,20 @@
 # Your VPS → invite your devices → connect the client
 
-**No central service.** You administer the server on your VPS and invite your own devices. The installer creates a separate server identity and device registry for you.
+> Superseded entry point, retained for existing links. Start with the
+> [server guide](server-guide.en.md) ([RU](server-guide.ru.md)) and
+> [client guide](client-guide.en.md) ([RU](client-guide.ru.md)).
 
-This guide covers the command-line setup. For the app, see the [Own Server guide](../clients/own-server-user-guide.en.md). Run one command at a time and stop if it reports an error.
+**No central AEGIS service.** The product is a client and a server on **your
+VPS**, administered by you. Project relays are a temporary beta test stand;
+they are neither a hosted offering nor a required bootstrap/enrollment hop.
+There is no promise of their availability. Do not reuse test-stand credentials
+or copy its private CA/registry as your server's identity.
+
+This guide follows the commands that exist in the source. It is not a finished
+one-click release. Exact signed-build acceptance is still required; see
+[profile limits](../architecture/profile-limits.md). Run one command at a time
+and stop on any refusal. The original writing of this page was source-only;
+that historical scope does not describe subsequent lab runs or current acceptance.
 
 ## 0. Obtain software and your own management access
 
@@ -10,7 +22,10 @@ You need a compatible trusted `aegis-provision` and `aegis-client`, a signed
 own-server package for your VPS architecture, and its independently trusted
 Ed25519 public key. Binary/software distribution is not a central runtime
 service. A checksum/signature generated *after* receiving an untrusted binary
-does not authenticate that binary. Use the package authorized by the installer's [release-key policy](../../aegis-own-server-policy/README.md); a valid signature from an arbitrary key is not enough. The [developer package example](#check-a-developer-built-server-package) below is for local development.
+does not authenticate that binary. The compiled release-key list contains one
+key, SHA-256 `1b16de3ea75bb78aa15ab39ea0727194bf99d59cf1c721c45c9c57b41171e0fa`.
+Use the ordinary binary's `release-gate` and an approved matching package. See
+[Check a developer-built server package](#check-a-developer-built-server-package).
 
 ### What to prepare
 
@@ -65,7 +80,10 @@ aegis-provision pack --build-number 1 --server /trusted/linux-x86_64/aegis-serve
 aegis-provision verify --package "$PRIVATE/own-server-x86_64.aegis" --pub "$PRIVATE/own-server.pub"
 ```
 
-The commands above exercise package signing and verification locally. A new key does not authorize installation by the standard client. The [package policy](../../aegis-own-server-policy/README.md) requires an approved release key; its compiled list contains the approved Own Server release key.
+The commands above exercise developer package signing and verification locally.
+A new key does not authorize installation by the standard client. The
+[package policy](../../aegis-own-server-policy/README.md) requires compiled
+release authority; raw `verify` alone does not establish that authority.
 
 ## 1. Install on your VPS and issue the first device invitation
 
@@ -100,6 +118,7 @@ first-device/bundle/outer-ca.pem
 first-device/bundle/inner-ca.pem
 first-device/bundle/device-ca.pem
 first-device/invitation          private token file, mode 0600 on fresh Unix output
+first-device/device.aegis-invite  private app envelope, mode 0600 in the current source
 first-device/result.json         metadata, no invitation token
 ```
 

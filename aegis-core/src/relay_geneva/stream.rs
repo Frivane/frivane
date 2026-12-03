@@ -11,6 +11,15 @@ use tokio::{
     net::TcpStream,
 };
 
+/// Additional caller-owned path limits. Implementations may only configure the
+/// unopened socket and refuse complete generated batches; they cannot rewrite
+/// a signed program or bypass tuple, route, admission or lifetime checks.
+#[cfg(target_os = "linux")]
+pub trait RelayPathPolicy: Send + Sync + 'static {
+    fn prepare_socket(&self, socket: &tokio::net::TcpSocket) -> io::Result<()>;
+    fn validate_batch(&self, frames: &[Vec<u8>], outbound: bool) -> io::Result<()>;
+}
+
 pub trait RelaySocketGuard: Send + Sync + 'static {
     fn failed(&self) -> bool;
     /// Idempotent: shutdown only this registered socket and retire its flow.

@@ -393,8 +393,16 @@ impl PreparedQuicClient {
         let deadline = tokio::time::Instant::now() + timeout;
         tokio::time::timeout_at(deadline, async move {
             let connecting = endpoint.connect_with(config, peer, tls_name)?;
-            let conn = tokio::time::timeout_at(deadline, connecting)
-                .await
+            let handshake = tokio::time::timeout_at(deadline, connecting).await;
+            crate::vm_runtime::connectivity::record_handshake(
+                peer,
+                match &handshake {
+                    Ok(Ok(_)) => "authenticated_quic_handshake",
+                    Err(_) => "handshake_timeout",
+                    Ok(Err(_)) => "handshake_failed_udp_unknown",
+                },
+            );
+            let conn = handshake
                 .map_err(|_| OuterHandshakeFailure::Deadline)?
                 .map_err(|error| self.connection_failure(error))?;
             let quic = h3_quinn::Connection::new(conn.clone());

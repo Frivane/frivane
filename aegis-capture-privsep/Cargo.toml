@@ -7,4 +7,5 @@ description = "AEGIS F20 Linux full-wide TUN capture owner and unprivileged work
 publish = false
 
 [dependencies]
+aegis-vm-detect = { path = "../aegis-vm-detect" }
 libc = "0.2"

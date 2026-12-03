@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AEGIS
+Comment=Join with an invitation and manage your protected connection
+Comment[ru]=Подключение по приглашению и управление защищённой сетью
+Exec=/usr/bin/aegis-desktop
+Icon=dev.aegis.desktop
+Terminal=false
+Categories=Network;Security;
+StartupNotify=true

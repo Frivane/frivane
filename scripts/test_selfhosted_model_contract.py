@@ -31,7 +31,7 @@ class SelfHostedModel(unittest.TestCase):
                          'They are not an end-to-end test on real systems.',
                          'DNS leak protection has not been established',
                          '| Release | No stable release exists. |',
-                         'The list of trusted release keys is empty in'):
+                         'The compiled release-key list contains one'):
             self.assertIn(boundary, text)
         # Internal work identifiers do not belong in a public user guide.
         self.assertNotRegex(text, r'\bB-\d\d\b')

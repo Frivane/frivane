@@ -10,6 +10,7 @@ name = "aegis-client"
 path = "src/main.rs"
 
 [dependencies]
+aegis-vm-detect = { path = "../aegis-vm-detect" }
 aegis-boot-policy = { version = "0.1.0", path = "../aegis-boot-policy" }
 aegis-core = { version = "0.3.50", path = "../aegis-core", features = ["device-enrollment", "quic-segment-gate"] }
 # F20: capture owner/worker handoff (Linux runtime) and unit rendering (CLI).

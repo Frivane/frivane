@@ -524,6 +524,7 @@ fn masque_client_endpoint(
     settings: &RelaySettings,
 ) -> anyhow::Result<quinn::Endpoint> {
     let config = masque_endpoint_config_for_settings(settings)?.unwrap_or_default();
+    aegis_client::vm_runtime::connectivity::prepare(server_addr)?;
     let runtime =
         quinn::default_runtime().ok_or_else(|| std::io::Error::other("no async runtime found"))?;
     let socket = quinn::Runtime::wrap_udp_socket(
@@ -625,10 +626,13 @@ pub async fn run_masque_tunnel(
         // second endpoint was never tried. The TCP transports short-circuit
         // in ~5s, so MASQUE alone defeated pool failover.
         crate::flow_timing::mark("relay_quic_connect_started", "", 0);
-        let conn = endpoint
-            .connect(server_addr, &authority.authority_host)?
-            .await
-            .context("quic connect")?;
+        let conn = aegis_client::vm_runtime::connectivity::handshake(
+            server_addr,
+            deadline,
+            endpoint.connect(server_addr, &authority.authority_host)?,
+        )
+        .await
+        .context("quic connect")?;
         mark_quic_handshake_stats(&conn);
         let quic = h3_quinn::Connection::new(conn);
         let mut builder = h3::client::builder();
@@ -1237,7 +1241,13 @@ pub async fn run_masque_udp_datagram_once(
             let connecting = endpoint
                 .connect(server_addr, &authority.authority_host)
                 .context("start h3/masque connect")?;
-            let conn = connecting.await.context("connect h3/masque server")?;
+            let conn = aegis_client::vm_runtime::connectivity::handshake(
+                server_addr,
+                deadline,
+                connecting,
+            )
+            .await
+            .context("connect h3/masque server")?;
             emit_udp_datagram_stage("connect_ready", &settings, &target, payload.len());
             let quic = h3_quinn::Connection::new(conn);
             let mut builder = h3::client::builder();
@@ -1471,10 +1481,13 @@ pub(super) async fn run_single_connect_udp_tunnel(
 
             // Same bound as the other dials: an unreachable origin must fail fast so the
             // caller can move on, not hang until quinn's idle timeout.
-            let conn = endpoint
-                .connect(server_addr, &authority.authority_host)?
-                .await
-                .context("connect h3/masque server")?;
+            let conn = aegis_client::vm_runtime::connectivity::handshake(
+                server_addr,
+                deadline,
+                endpoint.connect(server_addr, &authority.authority_host)?,
+            )
+            .await
+            .context("connect h3/masque server")?;
             let quic = h3_quinn::Connection::new(conn);
             let mut builder = h3::client::builder();
             builder.enable_extended_connect(true).enable_datagram(true);

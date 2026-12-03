@@ -100,7 +100,7 @@ class Transactions(unittest.TestCase):
         stack.enter_context(mock.patch.object(classic, 'INVERSE_TOKEN', None))
         for name,value in self.paths.items():stack.enter_context(mock.patch.object(p,name,value))
         for name,value in {'Path':mapped,'atomic':atomic,'trusted_read':lambda path,*_:mapped(path).read_bytes(),
-            'detect_local_root':lambda:{'class':'local_provable'},'command':command,'current_boot':lambda:'boot-a',
+            'detect_local_root':lambda **_:{'class':'local_provable'},'command':command,'current_boot':lambda:'boot-a',
             'boot_snapshot':lambda:{'administrator-policy':'d'*64},'build_candidate':build,
             'verify_profile':proof,'read_config':lambda path:' '.join('initrd.img-'+k for k in self.kernels)}.items():
             stack.enter_context(mock.patch.object(p,name,value))

@@ -1,6 +1,13 @@
 # Own server
 
-**You run the server on your own VPS and invite your devices.** There is no central service or project account.
+> Superseded as an onboarding path. Use the [server guide](../users/server-guide.en.md)
+> and [client guide](../users/client-guide.en.md). This retained reference includes
+> earlier app windows. Android works in real use on phones; exact-build acceptance is separate.
+
+**The product is your client plus your server on your VPS, not a central AEGIS
+service.** Project relays are a temporary beta test stand without an availability
+commitment. Your VPS authority issues invitations for your own devices. This
+guide describes source/test behavior, not readiness on every platform.
 See [VPS → invitation/bundle → client](../users/self-hosted.md) for the complete
 CLI route without the project stand.
 
@@ -11,7 +18,9 @@ and send no synthetic DNS name; updates keep the existing certificates and profi
 identity so enrolled devices keep working. A site with a private certificate
 authority does not look the same as a publicly trusted website.
 
-The installer checks the server requirements below before making changes.
+This reference describes source behavior and earlier app windows. Android works
+in real use on phones; exact signed-build acceptance remains separate. Laboratory
+results with a Mac and a VPS do not establish another build on your server.
 
 The source package format carries an embedded signed server package and checks it
 before transfer. The installer limits secret output and wipes the buffers it owns.
@@ -45,7 +54,7 @@ You need an SSH login. Root works. A normal user works when that user may sudo. 
 
 The server already needs openssl, python3, and systemd. A normal Ubuntu or Debian image has them. The app does not install openssl or python3. The app does not check RAM.
 
-The root disk `/` needs at least 1 GiB free. The threshold is the larger of 1 GiB and “three times the package size plus 256 MiB”. The package in the app is under 16 MiB, so the check requires 1 GiB.
+The root disk `/` needs at least 1 GiB free. The threshold is the larger of 1 GiB and “three times the package size plus 256 MiB”. Use the actual package size, which is not fixed by this reference.
 
 Ports. The form only asks for the SSH port, 22 by default. The app chooses the other two:
 
@@ -56,7 +65,7 @@ Those three ports must be different. Leave SSH on 22. If SSH is 443 or 9445, the
 
 If the hosting panel has its own firewall, allow incoming TCP to the SSH port and to 443, and UDP to 443 if you use QUIC. Allow TCP 9445 only for a server with the earlier layout. The app does not change that panel. It only changes the rules on the VPS itself.
 
-The address is a name or an IPv4 address, for example `203.0.113.10`. Do not put the port in that field; the port has its own field. IPv6 does not fit in the address. A name must point at an ordinary IPv4 address. `0.0.0.0`, broadcast addresses, multicast addresses, and the network `198.18.0.0`–`198.19.255.255` are refused.
+The address is a name or an IPv4 address, for example `vps.example.org`. Do not put the port in that field; the port has its own field. IPv6 does not fit in the address. A name must point at an ordinary IPv4 address. `0.0.0.0`, broadcast addresses, multicast addresses, and the network `198.18.0.0`–`198.19.255.255` are refused.
 
 The login is 1 to 32 characters: letters, digits, a dot, an underscore, or a hyphen.
 
@@ -156,7 +165,8 @@ When UFW is off or absent, the rules allow new TCP only to the SSH port of this 
 
 The `nftables` package, when the app installed it, belongs to the system. Removing AEGIS does not remove that package. Packages that were already part of the distribution stay as well.
 
-Certificates are created on the server. An update does not replace them.
+Certificates are created on the server. An ordinary update preserves the CA;
+the current common public leaf is renewed by `aegis-own-leaf-renewal.timer`.
 
 ## What stays on the device
 
@@ -174,7 +184,12 @@ The screen says The server is installed and shows the device id. The server on t
 
 Connecting this device is the step that issues an invitation for a device. The invitation lasts 24 hours, works once, and the server wipes its copy immediately. The text comes back to the app.
 
-The Mac window does not show that text and does not write it into `own-server.json`. Until the screen hands you the invitation, this device is not joined to the protection yet, even though the server is up. A wiped invitation cannot be recovered. A new one is issued by Invite a device, once the app shows it.
+After build 58, the Mac source packages the result as a private `.aegis-invite`
+under `~/Library/Application Support/AEGIS/own-server/` (directory 0700,
+file 0600), then invokes the same enrollment as **Join with Invitation…**.
+Successful enrollment removes that file; failure keeps it for authenticated
+resume. `own-server.json` never stores the token. Build 58's lost-invitation
+behavior is historical, not the current source path.
 
 ## Update the server
 
@@ -193,7 +208,10 @@ using a compatible package. There is no fallback to plaintext SSH issuance.
 
 The other device accepts an invitation the same way as any other: Paste link, Scan QR, or Open file. Hand over the text or the file in person. The same text does not work a second time. When the 24 hours are over, issue a new one from the same item.
 
-The Mac window then shows the device id and does not keep the invitation text. Until the screen shows it, there is nothing to hand over: the server no longer has a copy. Pressing the button again issues a new invitation. It does not bring the old one back.
+After build 58, the Mac source saves `AEGIS-DEVICE_ID.aegis-invite` in Downloads
+(mode 0600, no overwrite) and shows its path. Transfer that file privately to
+the other device. Pressing Invite again issues another invitation; it does not
+recover a previous token.
 
 There is no separate right to invite without SSH. Every invitation is a freshly entered login. The password therefore does not stay in the app, and another app on the phone cannot issue invitations by itself.
 
@@ -203,7 +221,10 @@ The first press of Remove server only asks you to confirm. The button changes to
 
 The second press connects by SSH and removes AEGIS. The password and the key have already been wiped, so enter them again before that second press. Without them the app stops and asks for a password or a key, and the server stays.
 
-The Mac window hides the login fields on the Server screen. A second press with empty fields does not reach the server with a password. The server stays where it is. The phone screen should keep the SSH form visible between the two presses.
+The current Mac source requests SSH credentials for confirmed removal.
+The earlier build-58 hidden-login failure is historical; if your installed
+build still exhibits it, obtain an approved update or use the pinned CLI path
+in the server guide.
 
 When removal finishes, the VPS loses:
 

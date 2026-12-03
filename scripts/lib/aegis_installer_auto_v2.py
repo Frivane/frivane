@@ -382,7 +382,7 @@ FRESH_CLIENT_HELPERS = (
     "lib/aegis_gateway_socket_broker.py",
     "lib/aegis-client-gateway-slice.conf",
     "lib/aegis_auto_ufw_pins.json", "lib/aegis_initrd_policy.py",
-    "lib/aegis_initrd_classic.py",
+    "lib/aegis_initrd_classic.py", "lib/aegis_initrd_classic_editions.json",
     "lib/aegis_auto_guardian.py", "lib/aegis_auto_guardian_watchdog.py",
     "lib/aegis_auto_terminal_witness.py", "lib/aegis_auto_terminal_boot_store.py",
     "lib/aegis_auto_terminal_register.py", "lib/aegis_auto_boot_transition.py",
@@ -434,7 +434,7 @@ def client_helper_mode(leaf):
     if (leaf.startswith(('lib/aegis_auto_', 'lib/aegis_gateway_tomli/')) or
             re.fullmatch(r'lib/aegis_gateway_[a-z_]+\.py', leaf) or leaf in
             ('lib/aegis_installer_auto_v2.py', 'lib/aegis_initrd_policy.py',
-             'lib/aegis_initrd_classic.py', 'lib/aegis_toml_loader.py',
+             'lib/aegis_initrd_classic.py', 'lib/aegis_initrd_classic_editions.json', 'lib/aegis_toml_loader.py',
              'lib/aegis-auto-terminal-hook', 'lib/aegis-client-gateway-slice.conf')):
         return 0o500
     return 0o755

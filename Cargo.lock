@@ -51,6 +51,7 @@ dependencies = [
 name = "aegis-capture-privsep"
 version = "0.3.50"
 dependencies = [
+ "aegis-vm-detect",
  "libc",
 ]
 
@@ -76,6 +77,7 @@ dependencies = [
  "aegis-core",
  "aegis-quic-boring",
  "aegis-server",
+ "aegis-vm-detect",
  "aegis-web-carrier",
  "aegis-webrtc",
  "anyhow",
@@ -160,6 +162,18 @@ dependencies = [
  "tracing",
  "windows-sys 0.61.2",
  "x509-parser 0.16.0",
+ "zeroize",
+]
+
+[[package]]
+name = "aegis-desktop"
+version = "0.3.50"
+dependencies = [
+ "aegis-vm-detect",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "zeroize",
 ]
 
@@ -357,6 +371,16 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "tokio-rustls",
+]
+
+[[package]]
+name = "aegis-vm-detect"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -16,8 +16,7 @@ from public_initrd_fixtures import p
 
 ROOT = Path(__file__).resolve().parents[2]
 LIB = ROOT / 'scripts/lib'
-HELPER_NAMES = ('aegis_initrd_policy.py', 'aegis_initrd_classic.py',
-                'aegis_auto_foreign_policy.py', 'aegis_auto_ufw_pins.json')
+HELPER_NAMES = p.BUNDLE_HELPER_NAMES
 
 
 def bundle(directory):

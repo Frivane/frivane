@@ -49,6 +49,18 @@ pub(crate) const CLASSIC_FILES: &[&str] = &[
     "/etc/kernel/postinst.d/00-aegis-initrd-space",
 ];
 
+pub(crate) const CLASSIC_NATIVE_FILES: &[&str] = &[
+    "/usr/lib/aegis/initrd-policy/aegis-debian13",
+    "/usr/lib/aegis/initrd-policy/aegis_initrd_policy.py",
+    "/usr/lib/aegis/initrd-policy/aegis_initrd_classic.py",
+    "/usr/lib/aegis/initrd-policy/aegis_auto_foreign_policy.py",
+    "/usr/lib/aegis/initrd-policy/aegis_auto_ufw_pins.json",
+    "/etc/initramfs-tools/hooks/zz-aegis-classic-network-policy",
+    "/var/lib/aegis-install/initrd-classic-source.json",
+    "/etc/kernel/postinst.d/zy-aegis-initrd-assess",
+    "/etc/kernel/postinst.d/00-aegis-initrd-space",
+];
+
 #[derive(Deserialize)]
 struct Manifest {
     schema: String,

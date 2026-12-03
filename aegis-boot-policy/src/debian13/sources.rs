@@ -75,7 +75,10 @@ pub fn verify_packages(observed: &[PackagePin]) -> Result<()> {
         return Err(Refusal::PackageSet);
     }
     for pin in &expected {
-        if !observed.contains(pin) {
+        if !observed
+            .iter()
+            .any(|actual| super::libc_editions::package_allowed(pin, actual))
+        {
             return Err(Refusal::PackageIdentity);
         }
     }

@@ -410,13 +410,14 @@ fn serve(args: &ServeArgs, hooks: Hooks) -> Result<(), String> {
     install_signal_handlers()?;
     let ip = ip_binary()?;
     let gateway = default_gateway(ip);
-    let plan = route_plan::plan(
+    let plan = route_plan::plan_with_mtu(
         &args.ifname,
         ANCHOR,
         gateway
             .as_ref()
             .map(|(via, dev)| (via.as_str(), dev.as_str())),
         &args.excludes,
+        aegis_vm_detect::detect().tunnel_mtu,
     )
     .map_err(|error| error.to_string())?;
     let tun = linux::create_tun(&args.ifname)

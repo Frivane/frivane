@@ -1,5 +1,8 @@
 # AEGIS user quickstart (hostile / RKN network)
 
+> Superseded onboarding example. Start with the [server guide](../users/server-guide.en.md)
+> and [client guide](../users/client-guide.en.md). The historical procedure below is retained.
+
 This retained legacy example is not a subscription to project relays. They are
 a temporary beta test stand; the product has no central AEGIS service. Use the
 [own-VPS setup](../users/self-hosted.md) for the current self-hosted model.

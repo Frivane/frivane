@@ -140,14 +140,29 @@ jobs:
       - name: Installer Python import isolation contract
         if: ${{ !cancelled() }}
         run: bash ./scripts/test-installer-python-isolation-contract.sh
-
+      - name: Install Rust 1.97.1
+        if: ${{ !cancelled() }}
+        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
+        with:
+          toolchain: 1.97.1
       - name: Read-only boot archive assessment contracts
         if: ${{ !cancelled() }}
         run: |
+          set -euo pipefail
+          cargo build --locked --release -p aegis-boot-policy --bin aegis-debian13
+          boot_tests=$(sudo -n mktemp -d /root/aegis-boot-ci.XXXXXX)
+          trap 'sudo -n rm -rf -- "$boot_tests"' EXIT
+          tar --exclude=.git --exclude=target -cf - . | sudo -n tar -xf - -C "$boot_tests"
+          sudo -n chown -R root:root "$boot_tests"
+          sudo -n install -m 0555 target/release/aegis-debian13 "$boot_tests/scripts/lib/aegis-debian13"
+          sudo -n bash -s -- "$boot_tests" <<'BOOT_TESTS'
+          set -euo pipefail
+          cd "$1"
           bash ./scripts/test-device-boot-assessment-contract.sh
           bash ./scripts/test-device-dracut-assessment-contract.sh
           bash ./scripts/test-device-dracut-metadata-contract.sh
           bash ./scripts/test-device-inactive-ufw-contract.sh
+          BOOT_TESTS
 
       - name: Vendored source integrity contract
         if: ${{ !cancelled() }}
@@ -220,12 +235,6 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 1
         run: python3 -I -B scripts/test-ci-libvpx-prerequisite-contract.py
-
-      - name: Install Rust 1.97.1
-        if: ${{ !cancelled() }}
-        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
-        with:
-          toolchain: 1.97.1
 
       - name: Dependency audit policy contract
         if: ${{ !cancelled() }}
@@ -379,6 +388,13 @@ jobs:
 
       - name: Format check
         run: cargo fmt --all -- --check
+
+      - name: Desktop distro plans and verified one-line loader
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -I -B scripts/render-get-frivane.py --check
+          python3 -I -B scripts/test_get_frivane.py
+          cargo test --locked -p aegis-desktop --all-targets --all-features
 
       - name: PostgreSQL session fence integration
         timeout-minutes: 10

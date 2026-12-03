@@ -58,10 +58,10 @@ class PayloadArchive(unittest.TestCase):
                 self.assertIsNotNone(match, function)
                 functions.append(match[0])
             script = work / 'run.sh'
-            script.write_text('set -euo pipefail\numask 022\n' + '\n'.join(functions) + '''
+            script.write_text('set -euo pipefail\numask 022\n. "$ROOT/scripts/lib/release-path-remap.sh"\n' + '\n'.join(functions) + '''
 file_entries=$'/usr/local/bin/aegis-client\\n/etc/default/aegis-client'
 build_package aegis-client 'Инертный пакет для проверки состава' /etc/default/aegis-client \\
-  '' "$file_entries" ':' ':' ':' "$@"
+  '' "$file_entries" ':' ':' ':' '' "$@"
 ''')
             env = os.environ | {'AEGIS_RPM_POLICY_BINARY': binary,
                 'PATH': str(bins) + ':' + os.environ['PATH'], 'ROOT': str(ROOT),

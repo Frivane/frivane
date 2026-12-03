@@ -2,6 +2,7 @@
 //! Each complete validated batch replaces a DROPped original; no ACCEPT fallback.
 //! Rules stay fail closed until all owned socket inodes disappear. Pre-existing
 //! host routes/interfaces/filtering stay unchanged; one owned local alias only.
+use super::stream::RelayPathPolicy;
 use super::{
     installed_guard::{self, InstalledGuardProof},
     installed_profile::InstalledGuardAuthorization,
@@ -2274,6 +2275,7 @@ fn frame_pin(frame: &[u8], outbound: bool) -> io::Result<RelayFlowPin> {
 }
 struct Flow {
     pin: RelayFlowPin,
+    path_policy: Option<Arc<dyn RelayPathPolicy>>,
     program: RelayGenevaProgram,
     duplicate: Option<Arc<OwnedFd>>,
     inode: u64,
@@ -3147,14 +3149,22 @@ impl LinuxRuntime {
         self: &Arc<Self>,
         addr: SocketAddrV4,
     ) -> io::Result<(TcpStream, LinuxFlowGuard)> {
+        self.connect_with_path_policy(addr, None).await
+    }
+    pub async fn connect_with_path_policy(
+        self: &Arc<Self>,
+        addr: SocketAddrV4,
+        path_policy: Option<Arc<dyn RelayPathPolicy>>,
+    ) -> io::Result<(TcpStream, LinuxFlowGuard)> {
         ensure(
             !self.is_failed() && self.endpoints.contains(&addr),
             "unregistered endpoint or failed relay worker",
         )?;
         let runtime = Arc::clone(self);
-        let (socket, mut guard) = tokio::task::spawn_blocking(move || runtime.register(addr))
-            .await
-            .map_err(|_| refuse("owned socket registration failed"))??;
+        let (socket, mut guard) =
+            tokio::task::spawn_blocking(move || runtime.register(addr, path_policy))
+                .await
+                .map_err(|_| refuse("owned socket registration failed"))??;
         match tokio::time::timeout(
             Duration::from_secs(15),
             socket.connect(std::net::SocketAddr::V4(addr)),
@@ -3177,7 +3187,11 @@ impl LinuxRuntime {
             }
         }
     }
-    fn register(self: &Arc<Self>, addr: SocketAddrV4) -> io::Result<(TcpSocket, LinuxFlowGuard)> {
+    fn register(
+        self: &Arc<Self>,
+        addr: SocketAddrV4,
+        path_policy: Option<Arc<dyn RelayPathPolicy>>,
+    ) -> io::Result<(TcpSocket, LinuxFlowGuard)> {
         let _journal = JournalScope::enter(&self.journal);
         let _budget =
             OperationBudget::until(self.deadline.min(Instant::now() + Duration::from_secs(5)));
@@ -3186,6 +3200,9 @@ impl LinuxRuntime {
             "flow registration after deadline/refusal",
         )?;
         let socket = TcpSocket::new_v4()?;
+        if let Some(policy) = &path_policy {
+            policy.prepare_socket(&socket)?;
+        }
         option(socket.as_raw_fd(), libc::SO_MARK, &self.request.socket_mark)?;
         socket.bind(std::net::SocketAddr::V4(SocketAddrV4::new(
             self.request.local_address,
@@ -3238,6 +3255,7 @@ impl LinuxRuntime {
                 token,
                 Flow {
                     pin,
+                    path_policy,
                     program,
                     duplicate: Some(duplicate),
                     inode: metadata.st_ino,
@@ -3656,6 +3674,9 @@ impl LinuxRuntime {
                         }
                         Err(_) => return Err(refuse("relay program refused whole batch")),
                     };
+                    if let Some(policy) = &flow.path_policy {
+                        policy.validate_batch(batch.frames(), outbound)?;
+                    }
                     ensure(
                         batch.frames().iter().all(|f| f.len() - 14 <= mtu),
                         "generated frame exceeds pinned MTU",
@@ -4457,6 +4478,7 @@ mod tests {
             1,
             Flow {
                 pin: p,
+                path_policy: None,
                 program,
                 duplicate: Some(fd),
                 inode: meta.st_ino,

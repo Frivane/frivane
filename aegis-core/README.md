@@ -22,6 +22,15 @@ This is a library, not a service. Changes to frame formats, configuration valida
 | [src/](src/README.md) | Public library implementation and the re-exports consumed by native runtimes and tools. |
 | [tests/](tests/README.md) | Public API integration tests for configuration, codecs, parsing, state, Brain, Lua and calibration. |
 
+## Relay path limits
+
+The Linux Geneva driver accepts an optional caller-owned `RelayPathPolicy`
+through `connect_with_path_policy`. Its socket preparation runs before SYN;
+its complete-batch check runs after signed-program and tuple validation,
+before any emission. Errors retain the existing terminal worker behavior.
+Guest detection and VM-specific limits live in the
+[client runtime](../aegis-client/src/vm_runtime/README.md).
+
 ## Dependencies
 
 Depends on aegis-geneva for strategy values; Tokio/rustls for asynchronous channels; ChaCha20-Poly1305/HKDF for state/control formats; optional mlua and enrollment certificate tooling. OS keyring and Windows native dependencies are target-gated.
