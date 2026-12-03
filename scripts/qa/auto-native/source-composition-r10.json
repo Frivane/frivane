@@ -1,5 +1,5 @@
 {
-  "candidate_source_pin_set_sha256": "a62b86da61c65e488838e4041cdbb289ea7b99f9605ecaa4c6a7914c00bbb091",
+  "candidate_source_pin_set_sha256": "fc5c011ea9510e0d0bf32c1577376d9aa6d47dfd1e2f90890455c4d2f0171a69",
   "historical_source_base_head": "79b5d1b8613ccb6b3140b9cd28f323811a3a562a",
   "integration_count": 5,
   "limits": [
@@ -169,7 +169,7 @@
     "aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/scripts/local": "e4af112fd0d528fcb9b6094a9a2dd529b8936310d6939f7272299951b9a27448",
     "aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/scripts/local-premount/resume": "e8b4ec9ba6e78965e9c054cd296291b3ed1441b3eef25c9c94b8a37afee53b3a",
     "aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/scripts/nfs": "6d8787c085c49528afe7c3766a26ffa9196a5fcf90079984a52e5b1e8fc4917d",
-    "aegis-client/Cargo.toml": "3cb5e88353140ff7e7eccc5de35643e67d4ca8d072e53e8f60d54d44404b9733",
+    "aegis-client/Cargo.toml": "630d411cf50b8a87b0aab71b64f86afce459c4c2c4ed5d768842df2a66c37f91",
     "aegis-client/src/config.rs": "8706093e281df4793f0f945214609a213f5fee49131f511a04eb903ed3dabbe5",
     "aegis-client/src/ingress/wide/linux.rs": "d226dccae8adadb68b4db5e06d051ddbc1ef6383eeaac79d2ba51b9ffbb1586c",
     "aegis-client/src/main.rs": "39eb36514d49b9b1a483962281bcbe5744e140f93ed92137d4684a88bad377dd",

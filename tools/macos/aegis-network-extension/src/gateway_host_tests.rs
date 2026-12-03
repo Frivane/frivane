@@ -48,7 +48,7 @@ fn gateway_host_parses_only_the_exact_verbs() {
             "lan_interface_not_sharing_bridge",
         ),
         (
-            &["--gateway-enable", "bridge100", "203.0.113.60/24"][..],
+            &["--gateway-enable", "bridge100", "198.51.100.0/24"][..],
             "client_scope_not_private_ipv4",
         ),
         (

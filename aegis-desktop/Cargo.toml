@@ -6,7 +6,7 @@ license.workspace = true
 autobins = false
 
 [dependencies]
-aegis-vm-detect = { path = "../aegis-vm-detect" }
+aegis-vm-detect = { version = "0.1.0", path = "../aegis-vm-detect" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
