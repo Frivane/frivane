@@ -1,6 +1,6 @@
 AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory
-Cargo.lock SHA-256: f8f194aedf0c95a550dadd42a7c46ced2b7b00407b339a70d13df4b6865b0878
-macOS extension Cargo.lock SHA-256: db694c300976351f66aced79a8a33287736d3d79c56916375d700e8da1281c08
+Cargo.lock SHA-256: 4a31aad845e232a3caba3b2b61154fdd75a172518278299941a9fda56bb8fd33
+macOS extension Cargo.lock SHA-256: 749f0248c9ff468e6221981928113e501b8470b122b328d537c97db76313b7f1
 Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;
 macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl; Android arm64 JNI chrome.
 Android chrome scope is the audited f6ac8df1 mobile branch, not the current RC JNI stub.
@@ -10,7 +10,7 @@ this is an intentional superset of code linked into each binary.
 Optional VP8 scopes retain resolved metadata feature-unification edges too.
 The Aegis project MIT/Apache license texts ship separately beside this file.
 Vendor paths are listed below. Native/system binaries require separate review.
-Third-party crates: 487. Distinct upstream license, notice and attribution texts: 281.
+Third-party crates: 488. Distinct upstream license, notice and attribution texts: 281.
 Packages without an in-package license file: 35 (workspace-root crate texts: 14; attribution excerpts only: 0; no license or attribution text: 0; standard license text: 2; reviewed upstream VCS texts: 19).
 
 name | version | source | SPDX license expression | scopes | upstream license files
@@ -269,7 +269,8 @@ pem-rfc7468 | 1.0.0 | registry+https://github.com/rust-lang/crates.io-index | Ap
 percent-encoding | 2.3.2 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-server,linux-x64-client,linux-x64-server,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,windows-arm64-client,windows-x64-client | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@b38f11f6096706e6
 phf | 0.13.1 | registry+https://github.com/rust-lang/crates.io-index | MIT | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-server,linux-x64-client,linux-x64-server,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,windows-arm64-client,windows-x64-client | LICENSE@0ab4d106b6faac07
 phf_shared | 0.13.1 | registry+https://github.com/rust-lang/crates.io-index | MIT | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-server,linux-x64-client,linux-x64-server,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,windows-arm64-client,windows-x64-client | LICENSE@0ab4d106b6faac07
-pin-project-lite | 0.2.17 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-measure,linux-arm64-provision,linux-arm64-server,linux-arm64-transport-lab,linux-x64-client,linux-x64-measure,linux-x64-provision,linux-x64-server,linux-x64-transport-lab,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-arm64-provision,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,macos-x64-provision,windows-arm64-client,windows-arm64-winctl,windows-x64-client,windows-x64-winctl | LICENSE-APACHE@0d542e0c8804e39a,LICENSE-MIT@23f18e03dc49df91
+pin-project-lite | 0.2.17 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome | LICENSE-APACHE@0d542e0c8804e39a,LICENSE-MIT@23f18e03dc49df91
+pin-project-lite | 0.2.19 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | linux-arm64-client,linux-arm64-measure,linux-arm64-provision,linux-arm64-server,linux-arm64-transport-lab,linux-x64-client,linux-x64-measure,linux-x64-provision,linux-x64-server,linux-x64-transport-lab,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-arm64-provision,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,macos-x64-provision,windows-arm64-client,windows-arm64-winctl,windows-x64-client,windows-x64-winctl | LICENSE-APACHE@0d542e0c8804e39a,LICENSE-MIT@23f18e03dc49df91
 pkcs1 | 0.8.0-rc.4 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@4148e7b027fba018
 pkcs5 | 0.8.1 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@57a4d75c1d095bb9
 pkcs8 | 0.11.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@73b9dc2e79c73089

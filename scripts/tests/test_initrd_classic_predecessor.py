@@ -4,6 +4,8 @@ import copy
 import hashlib
 import json
 import os
+import stat
+import tempfile
 from pathlib import Path
 import subprocess
 import sys
@@ -50,6 +52,10 @@ def install_previous_generation(case, pair, hook=None):
     owner['applied_boot_id'] = 'previous-boot'
     p.save_manifest(owner)
     return owner
+
+
+REG = fixtures.REG
+cpio = fixtures.cpio
 
 
 PREVIOUS = (
@@ -402,6 +408,76 @@ exec /usr/bin/python3 -I -B /usr/local/lib/aegis/helpers/lib/aegis_initrd_policy
         with mock.patch.object(c, 'build_normal', side_effect=self.normal):
             c.uninstall()
         self.assertEqual(self.tx.manifest()['phase'], 'removed')
+
+
+class NativeClassicExtension(unittest.TestCase):
+    def setUp(self):
+        import aegis_initrd_classic as classic
+        self.classic = classic
+        self.value = dict(schema='aegis_cloud_inert_classic_factory_v1', late_script='gate', hook='hook',
+            closure_sha256='a' * 64, whole_image_verified=False, host_admission=False,
+            files={name: dict(mode=REG, uid=0, gid=0, nlink=1, size=1, sha256='b' * 64)
+                for name in ('program', 'loader', 'manifest')}, sources={'/program': '/source', '/loader': '/loader-source'})
+
+    def call(self, value, entries=None):
+        with mock.patch.object(p, '_cloud_native_path', return_value=Path('/native')), \
+             mock.patch.object(p, '_cloud_native_action', return_value=value) as invoked:
+            result = self.classic.native_cloud_extension('a' * 64, b'original', entries)
+        return result, invoked.call_args
+
+    def test_strict_factory_response_is_projection_only_and_streamed_size_reaches_native(self):
+        result, args = self.call(self.value)
+        self.assertEqual(result, self.value)
+        self.assertEqual(args.args[1], 'factory-classic')
+        entries = {'large': dict(mode=REG, nlink=1, data=p.StreamedBody(2 << 20, 'c' * 64))}
+        _, args = self.call(self.value, entries)
+        self.assertEqual(args.args[1], 'verify-classic-extension')
+        projected = json.loads(args.kwargs['data'])['entries']['large']
+        self.assertEqual(projected, dict(mode=REG, uid=0, gid=0, nlink=1, size=2 << 20, sha256='c' * 64))
+
+    def test_malformed_factory_cannot_supply_a_large_archive_role(self):
+        changes = [dict(extra=0), dict(whole_image_verified=True), dict(host_admission=True),
+            dict(closure_sha256='bad'), dict(files={}), dict(sources={}), dict(late_script=None)]
+        for fields in changes:
+            with self.subTest(fields=fields), self.assertRaises((ValueError, TypeError)):
+                self.call({**self.value, **fields})
+        for key, wrong in [('extra', 0), ('size', True), ('size', -1), ('size', p.MAX_ENTRY + 1),
+                ('mode', stat.S_IFLNK | 0o777), ('uid', 1), ('gid', 1), ('nlink', 2), ('sha256', 'bad')]:
+            value = copy.deepcopy(self.value)
+            value['files']['program'][key] = wrong
+            with self.subTest(field=key, wrong=wrong), self.assertRaises(ValueError):
+                self.call(value)
+        for error in (TimeoutError('timeout'), OSError('unreadable')):
+            with mock.patch.object(p, '_cloud_native_path', return_value=Path('/native')), \
+                 mock.patch.object(p, '_cloud_native_action', side_effect=error), self.assertRaises(type(error)):
+                self.classic.native_cloud_extension('a' * 64, b'original')
+
+
+
+class NativeClassicArchiveStreaming(unittest.TestCase):
+    def test_native_large_role_is_exact_and_cannot_widen_dracut_or_metadata_reads(self):
+        raw = b'x' * (p.MAX_MEMORY_ENTRY + 1)
+        name = 'usr/lib/aegis/cloud-inert/aegis-debian13'
+        leaf = dict(mode=REG | 0o111, uid=0, gid=0, nlink=1,
+                    size=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+        with tempfile.TemporaryDirectory() as tmp:
+            image = Path(tmp) / 'image'
+            image.write_bytes(cpio([(name, raw, leaf['mode'])]))
+            with self.assertRaisesRegex(ValueError, 'unreviewed large'):
+                p.archive_entries(image, profile=p.CLASSIC_PROFILE_AMD64)
+            result = p.archive_entries(image, profile=p.CLASSIC_PROFILE_AMD64, native_roles={name: leaf})
+            self.assertEqual(result[name]['data'], p.StreamedBody(len(raw), leaf['sha256']))
+            for field, value in (('size', len(raw) + 1), ('sha256', '0' * 64), ('mode', REG)):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    p.archive_entries(image, profile=p.CLASSIC_PROFILE_AMD64, native_roles={name: {**leaf, field: value}})
+            with self.assertRaises(ValueError):
+                p.archive_entries(image, native_roles={name: leaf})
+            with self.assertRaises(ValueError):
+                p.archive_entries(image, profile=p.CLASSIC_PROFILE_AMD64, native_roles={name: leaf},
+                    metadata_payloads=frozenset(('usr/lib/dracut/modules.txt', 'etc/aegis-initrd-id')))
+            image.write_bytes(cpio([(name + '-other', raw, leaf['mode'])]))
+            with self.assertRaisesRegex(ValueError, 'unreviewed large'):
+                p.archive_entries(image, profile=p.CLASSIC_PROFILE_AMD64, native_roles={name: leaf})
 
 
 if __name__ == '__main__':

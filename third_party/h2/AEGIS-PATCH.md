@@ -222,3 +222,9 @@ in those files is unchanged. The new single-file diffs are:
 | `src/proto/streams/mod.rs` | `AEGIS-SEND-QUEUE-STREAMS.diff` |
 | `src/proto/streams/prioritize.rs` | `AEGIS-SEND-QUEUE-PRIORITIZE.diff` |
 | `src/proto/streams/counts.rs` | `AEGIS-SEND-QUEUE-COUNTS.diff` |
+
+## Обновление lock-файла, 03.12.2026
+
+Версия pin-project-lite 0.2.17 отозвана в crates.io. Lock-файл выбирает
+0.2.19; исходный хеш upstream сохранён, а отдельная разница записана
+в AEGIS-LOCK-PATCH.diff. Исходный код библиотеки не меняется.

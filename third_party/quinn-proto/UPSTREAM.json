@@ -10,7 +10,8 @@
     "src/connection/mod.rs",
     "src/connection/packet_builder.rs",
     "src/connection/timer.rs",
-    "src/crypto.rs"
+    "src/crypto.rs",
+    "Cargo.lock"
   ],
   "upstream_files_sha256": {
     ".cargo_vcs_info.json": "a44291c4dc210702fe78616f4058b199721e2643c620f6b246ddda88888e709d",
@@ -108,10 +109,16 @@
       "patch_file": "AEGIS-CHROME-crypto.diff",
       "patch_sha256": "a3322aaf9b37e0156a378a1564dc69466b5aed642a998d7aaf3b760c5c0a8b5a",
       "documentation": "AEGIS-PATCH.md"
+    },
+    "Cargo.lock": {
+      "patched_sha256": "10b5c891d95849687c3c0689f081dd573419739d9ec8046d5b0460e60ab8996b",
+      "patch_file": "AEGIS-LOCK-PATCH.diff",
+      "patch_sha256": "7768e54c40b217cc1763403d5c267433fa2da0aea907dad53083d1920a0cb8c3",
+      "documentation": "AEGIS-PATCH.md"
     }
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "322058a54c17d148dd53b86385c1ffe83a15cce2de417108878c8699d90d580d"
+    "AEGIS-PATCH.md": "17a0f28cb7aa6875a9efd671a822d45318e2814128b16a9a2f9c6fc4b9a15f7d"
   },
   "local_additions": {
     "src/connection/chrome_initial.rs": "7fef4ddb1d30d4ae964a0af1418fabb56c9ed3fa54a863c53587ad2428dc2c5c",

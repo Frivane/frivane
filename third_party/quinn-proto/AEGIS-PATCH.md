@@ -85,3 +85,9 @@ and required BUILD/wire measurement. No new profile registration occurs.
 `local_additions` inventory records every new AEGIS source file. Reverse patches
 and checksums are deterministic against the recorded upstream bytes, not a
 claim that native tests or client measurements have run.
+
+## Обновление lock-файла, 03.12.2026
+
+Версия pin-project-lite 0.2.17 отозвана в crates.io. Lock-файл выбирает
+0.2.19; исходный хеш upstream сохранён, а отдельная разница записана
+в AEGIS-LOCK-PATCH.diff. Исходный код библиотеки не меняется.

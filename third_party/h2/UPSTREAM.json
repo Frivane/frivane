@@ -108,9 +108,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "Cargo.lock": {
-      "patched_sha256": "1a9f5e8e9c3ecb9c2d38d6a2615fee18af9560bbd3ace7ed5b7a1818444ef95f",
+      "patched_sha256": "fa535277085a7e453fe5c8c436bb9b7bf63bad88ff3dd1f9529f9aa625a18667",
       "patch_file": "AEGIS-LOCK-PATCH.diff",
-      "patch_sha256": "fe222396abf50b1cc237d1bc5cdfb752450575e220861989865f6473b113b069",
+      "patch_sha256": "e143f3671d347e22d15ebecdc2bb7fbe530fb27e971ec80b1fba257b6fca39d4",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/share.rs": {
@@ -169,6 +169,6 @@
     }
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "36111ba04a74aac4ac243edd6b6beb1743cb58b0c563a7310247a9114929834f"
+    "AEGIS-PATCH.md": "458969a148459e7615c5009151ac81f314e83ef08f3a54d214f4c093da15f5ef"
   }
 }

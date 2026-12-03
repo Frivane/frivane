@@ -7,8 +7,8 @@ import os
 from pathlib import Path
 import stat
 
-RUNNER_SHA256 = 'c9d8ef0ddac04b6491a82a4ff16700ca16bbe4a919c25119e8e2bd43d83aeffa'
-SELECTION_SHA256 = '13bf7427aa21de57641a34c9e1cc7fd2b6f35d33949ebb1dbbee383514bd12c2'
+RUNNER_SHA256 = '2b8e66ef80f6a748c379b2f95fa2817fc3b14089083fa1ba8b589dc5a259714b'
+SELECTION_SHA256 = '169855e1bdb6e1134b73ebdb3d1bcceb412e9823e93e8029635af973eec43878'
 
 
 def change_line(raw, name, operation):

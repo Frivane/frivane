@@ -1,6 +1,6 @@
 {
   "bounded_fifo_parent": "profile_auto_publication::linux::tests::private_fifo_record_refusal_is_bounded",
-  "cohort_receipt_sha256": "dcd032b12c85564b9ce32adf6fefe78331ae43dc9a99c74572c4101ccdb562a5",
+  "cohort_receipt_sha256": "842213abbacf97125558465bc66be6249b6b8754f87ed03b47f0a3159e2d496f",
   "cohort_schema": "aegis_auto_native_r10_source_binding_v1",
   "expected_count": 39,
   "include_ignored": [
@@ -11,15 +11,15 @@
   ],
   "internal_worker": "profile_auto_publication::linux::tests::private_fifo_record_refusal_worker",
   "schema": "aegis_installer_auto_native_selection_r10_v1",
-  "server_source_closure_sha256": "2dcb24a4279b46065ee98a9b8141e31dd114aad3fbe7fdb55fe7b6f885c72dad",
+  "server_source_closure_sha256": "e8a21a597bd123a721db5895c50c8cb38e0376518a6b05213f1861cf860d064a",
   "source_pins": {
-    "Cargo.lock": "011852e9c8c8b923127e51ec0f73ed1fdd93d0d95214ba1d728880d14dfd9058",
+    "Cargo.lock": "4a31aad845e232a3caba3b2b61154fdd75a172518278299941a9fda56bb8fd33",
     "Cargo.toml": "f9fb14dd23933892f48585d558c5e712e3550b8364a480fe64e7a6ae294c6202",
     "aegis-boot-policy/Cargo.toml": "96bb21b560a3fc07d1ecf0363d427fefe5381246cf273a7c6b21611356f875b9",
     "aegis-boot-policy/src/actors.rs": "34fa2af8ad559d2d0a296723251b24b299039796b7a7cf44f2de982db93201f8",
     "aegis-boot-policy/src/bin/aegis-debian13.rs": "d22ec3be4014f6ce38ce8a85fff64489f92ed5330ac7c211c9c45cc5374d5a41",
     "aegis-boot-policy/src/classic_editions.rs": "d9b03a55b44cab0d591cbee9250b6570948800f7d53d44868eb9ff08dcc815d3",
-    "aegis-boot-policy/src/cloud_inert/README.md": "2324090d07b63b8ac3d6a919ca013d381533c40fb0671d3030aff4dc45aef8ad",
+    "aegis-boot-policy/src/cloud_inert/README.md": "efda1a09bfbd5183d5d9b74a783e612eff9c8fa6e9ae651a52b2427364fbe7b2",
     "aegis-boot-policy/src/cloud_inert/boot.rs": "66371a51cb0b940385386872f395e2a3051c7456c58713fb3cda1e67ec3817de",
     "aegis-boot-policy/src/cloud_inert/collect.rs": "37f70358120eae93ce9f0650a548a22bb900a1e6262fd482ab398f2b21ec30b8",
     "aegis-boot-policy/src/cloud_inert/command.rs": "8d421383c6a19b7e0227a0beaad57bd1bde2d4d9c709e3709f75dd6afc6d7583",
