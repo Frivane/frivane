@@ -16,6 +16,7 @@ on:
       - '**/COPYING*'
       - '**/NOTICE*'
       - '**/AEGIS-PATCH.md'
+      - '.github/**'
   pull_request:
     paths:
       - '**'
@@ -29,6 +30,7 @@ on:
       - '**/COPYING*'
       - '**/NOTICE*'
       - '**/AEGIS-PATCH.md'
+      - '.github/**'
   # Scheduled workflows run on the default branch, main, without path filters.
   schedule:
     - cron: '23 4 * * 1'
