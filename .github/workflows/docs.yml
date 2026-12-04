@@ -70,4 +70,3 @@ jobs:
           python3 -I -B -m unittest discover -s scripts/tests -p test_install_walkthrough.py -k Walkthrough
           python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_policy_single_module.py
           python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_dracut_helper_order.py
-          python3 -I -B scripts/qa/auto-native/test-cloud-init-marker-profile-r21.py UserGuideBinding

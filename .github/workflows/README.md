@@ -6,7 +6,7 @@
 
 `CI` и `Supply chain metadata` используют упорядоченный `paths`, чтобы вернуть в полный прогон входные данные из `docs/`: JSON, TXT и TOML. Сейчас это `grants/study-receipt.schema.json`, `grants/study-receipt-example.json`, `operations/release-evidence-manifest.schema.json`, `platforms/macos/v35-ab-plan.json` и `platforms/macos/v36-ab-plan.json`. Файлы сайта вне `docs/`, каталоги `docs/**/assets/`, тексты `LICENSE*`, `COPYING*`, `NOTICE*` и атрибуция `AEGIS-PATCH.md` также сохраняют полный прогон. Изменения документов вместе с кодом запускают оба workflow.
 
-Каждый понедельник в 04:23 UTC полный `CI` запускается на main без фильтра путей, включая Rust-контракты документов. Ручной запуск также сохранён. `Knowledge Corpus` проверяет собственный корпус и Rust-код, поэтому его прежние фильтры оставлены.
+Каждый понедельник в 04:23 UTC полный `CI` запускается на main без фильтра путей, включая Rust-контракты документов. Ручной запуск также сохранён. `Knowledge Corpus` проверяет JSON/YAML корпуса и Rust-код, а Markdown не читает. В его фильтрах исключены только Markdown-файлы внутри `aegis-knowledge/`.
 
 Installed-system/root, signed-package, native-generation seal and release acceptance remain in private CI; optional native portability and packaging workflows here run only by manual dispatch.
 
