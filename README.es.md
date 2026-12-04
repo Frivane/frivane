@@ -1,0 +1,330 @@
+<h1 align="center">Frivane</h1>
+
+<p align="center"><b>Tu propio túnel para redes que bloquean, ralentizan o cortan las conexiones.</b><br>
+Servidor propio · una clave por dispositivo · sin servicio central · Rust</p>
+
+<p align="center">
+<a href="https://github.com/Frivane/frivane/releases/latest"><img alt="Versión" src="https://img.shields.io/github/v/release/Frivane/frivane"></a>
+<a href="LICENSE-MIT"><img alt="Licencia" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue"></a>
+</p>
+
+[English](README.md) · [Русский](README.ru.md) · [Español](README.es.md)
+
+Los programas, paquetes y comandos todavía usan el nombre `aegis`.
+
+Frivane es un túnel alojado en tu propio servidor para redes que usan inspección profunda de paquetes (DPI) para ralentizar, cortar o bloquear conexiones. Instalas un nodo de retransmisión en un servidor Linux que alquilas, invitas a tus dispositivos y envías por él el tráfico de una aplicación o de todo el dispositivo. En cada dispositivo, un componente llamado **Brain** observa el resultado de las conexiones y elige qué ruta permitida probar a continuación.
+
+Está pensado para personas que puedan administrar un servidor pequeño para sí mismas, su familia o su equipo, y para quienes desarrollan o investigan transportes resistentes a la censura. El cliente, el nodo de retransmisión y el instalador están escritos en Rust.
+
+**Primera versión pública: 0.3.50.** Linux, macOS y Android. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
+
+[Inicio rápido](#inicio-rápido) · [Descargas](#descargas) · [Cómo funciona](#cómo-funciona) · [Tecnología](#tecnología) · [Modelo de amenazas](#modelo-de-amenazas) · [Tu propio servidor](#tu-propio-servidor) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
+
+## Inicio rápido
+
+Tres pasos, en un servidor que tú controlas:
+
+1. Consulta los [requisitos del servidor](#requisitos-del-servidor) e [instálalo paso a paso](#instala-tu-servidor-paso-a-paso) desde tu ordenador por SSH. En un Mac, usa **Own Server…**.
+2. Acepta tu primera invitación en el dispositivo que quieras conectar y pulsa **Connect** en la aplicación o inicia el cliente Linux.
+3. [Invita a otra persona](#invita-a-otra-persona), con una invitación distinta para cada dispositivo.
+
+### Comandos de uso diario del cliente de sistema Linux
+
+| Tarea | Comando |
+| --- | --- |
+| Estado | `sudo systemctl --no-pager status aegis-client.service` |
+| Versión | `sudo aegis-client --version` |
+| Perfil activo | `sudo aegis-client profile show` |
+| Detener / iniciar | `sudo systemctl stop aegis-client.service` · `sudo systemctl start aegis-client.service` |
+| Registro de instalación | `sudo tail -f /var/log/aegis-install.log` |
+| Validar la configuración antes de usarla | `aegis-client --config client.toml --validate-config` |
+
+Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) · [modos de Linux](docs/users/linux/modes.md) · [todas las guías](docs/users/README.md)
+
+## Descargas
+
+| Plataforma | Archivo en [Releases](https://github.com/Frivane/frivane/releases/latest) | Notas |
+| --- | --- | --- |
+| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor están en la misma versión. [Guía de instalación](docs/users/linux/install.md) |
+| macOS | `AEGIS-macOS-67.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
+| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | |
+
+Esta versión no incluye Windows.
+
+### Verifica las descargas
+
+Los manifiestos de Linux tienen firmas Ed25519 separadas. Compruébalas con la [clave pública de la versión](scripts/release-ed25519-public.pem) de una copia de confianza de este repositorio (OpenSSL 3 o posterior):
+
+```sh
+openssl pkeyutl -verify -pubin -inkey scripts/release-ed25519-public.pem -rawin \
+  -in release.manifest.json -sigfile release.manifest.json.sig
+```
+
+Después compara el SHA-256 de cada paquete con el del manifiesto verificado. `SHA256SUMS-linux` y `SHA256SUMS-macos-android` enumeran todos los archivos; una suma de comprobación por sí sola no acredita su autoría. Mantén activadas las comprobaciones de firma de macOS y Android.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    subgraph device["Tu dispositivo"]
+        apps["Aplicación (SOCKS5)<br/>o túnel del sistema"] --> client["Cliente Frivane"]
+        client -->|"resultado de los intentos"| brain["Brain"]
+        brain -->|"orden de las rutas"| client
+    end
+    client -->|"canal 1: QUIC"| net["Red de acceso<br/>(puede usar DPI)"]
+    client -.->|"canal 2: HTTP/2"| net
+    net --> relay["Nodo en tu servidor"]
+    relay -->|"política de destinos"| dest["Destino"]
+```
+
+1. **Instala.** `aegis-provision` o la aplicación Mac se conecta a tu servidor por SSH, comprueba la clave del servidor que has confirmado y el sistema operativo e instala un paquete de servidor firmado. El servidor crea su propia autoridad de certificación y registro de dispositivos.
+2. **Invita.** Cada dispositivo recibe una invitación de un solo uso y un perfil. Genera su clave privada localmente y fija el resumen SHA-256 del perfil. Si el perfil deja de coincidir con ese valor, lo rechaza.
+3. **Conecta.** El cliente abre una conexión externa TLS o QUIC con el nodo. Dentro de ella, el dispositivo y el nodo se autentican mutuamente en una segunda sesión TLS. Antes de reenviar datos, el nodo comprueba la autorización del dispositivo y el destino.
+4. **Adapta.** Brain registra el resultado de cada intento y ordena las rutas que permite el perfil.
+
+### Brain: cómo se elige una ruta
+
+Brain es el componente del cliente que toma decisiones. Se ejecuta en tu dispositivo; el nodo de retransmisión no tiene Brain y lo que aprende no se envía a ningún servicio del proyecto. No ve directamente el equipo que bloquea la conexión. Trabaja con lo que el cliente puede medir en sus propias conexiones.
+
+**Qué mide.** Si un intento conecta, agota el tiempo de espera, se rechaza o se corta; en qué etapa falla; cuántos bytes circulan en cada sentido; cuánto tarda en abrirse. Con conmutación entre canales y sin moldeado de tráfico, también detecta si las comprobaciones de actividad de una conexión HTTP/2 abierta dejan de recibir respuesta o se vuelven lentas.
+
+**Qué decide.** Depende de la configuración del cliente:
+
+| Configuración | Qué controla Brain | Cuándo se activa |
+| --- | --- | --- |
+| Dispositivo registrado con dos o más canales. Un servidor propio nuevo ofrece QUIC y HTTP/2. | Qué canal prueba primero cada sesión. Un canal que falla descansa 5 segundos; cada fallo posterior duplica la pausa, hasta 5 minutos. En Linux, los fallos simultáneos de varias conexiones cuentan como uno. Al terminar la pausa, una sesión prueba el canal mientras las demás siguen usando el que funciona. En Linux y macOS esta información se guarda por separado para cada red de acceso; por defecto no se reutiliza tras reiniciar. | Por defecto |
+| Perfil de retransmisión con token compartido y varios transportes | El orden de los transportes configurados. Se mantiene el orden inicial hasta que uno acumule al menos ocho resultados, salvo que cargues datos externos de calibración o actives `recent_routes`. | Por defecto (`adaptive_transport`) |
+| Modos `direct` y `auto` | El orden de las estrategias de conexión, según éxito, demora y fallos recientes, con una bonificación para las menos probadas. Por defecto, aproximadamente una de cada diez elecciones es aleatoria. | Siempre en estos modos |
+| Perfil híbrido Geneva | Si una conexión IPv4 TCP va directamente o pasa por el nodo. Un fallo que parece interferencia envía las siguientes conexiones a ese destino por el nodo durante un periodo que aumenta si se repite. | Solo al seleccionar ese perfil |
+
+**Qué no decide.** Brain no añade servidores, transportes ni destinos, ni cambia claves, certificados o reglas de confianza. En modo de retransmisión no puede enviar tráfico fuera del túnel: si no se abre ningún canal, la conexión se cierra. En un conjunto de canales, un fallo de certificado, Encrypted ClientHello (ECH) o identidad detiene el intento y nunca justifica probar otro canal. Los datos ya enviados en una sesión establecida no se vuelven a enviar en una nueva.
+
+**Qué no puede saber.** En modo de retransmisión el cliente ve que un intento ha fallado, cuándo y cuántos datos han circulado. No identifica quién envió un reinicio de conexión. En las compilaciones de Linux con captura de paquetes, el modo directo también estima su origen a partir del TTL. Es una estimación.
+
+**Cuándo no tiene nada que elegir.** Un perfil con un solo canal no deja elección. Con `adaptive_transport = false` se mantiene el orden configurado de los transportes, salvo que cargues datos externos de calibración o actives `recent_routes`. El historial de rutas permanece en memoria a menos que actives `persist_state` para `direct` o `auto`. La memoria de canales en disco guarda números de canal y una clave de red con sal, sin direcciones. Dos estimadores experimentales (`recent_routes` y `endpoint_bandit`) permanecen desactivados salvo que un perfil los active.
+
+Reglas de decisión y código: [Brain](aegis-core/src/brain/README.md) · [conjunto de canales](docs/transports/carrier-pool.md)
+
+### Modo de retransmisión y modo directo
+
+| | Retransmisión | Directo |
+| --- | --- | --- |
+| Uso | Todos los dispositivos registrados | Se selecciona explícitamente; no necesita un nodo |
+| Conexión | Del dispositivo al nodo y del nodo al destino | Del dispositivo al destino |
+| Cifrado que añade Frivane | Entre el dispositivo y el nodo | Ninguno. Solo el cifrado propio de la aplicación, como HTTPS, protege el contenido. |
+| Visible para la red de acceso | Dirección del nodo o de la CDN, tamaños de paquetes y tiempos | Dirección de destino, tamaños de paquetes y tiempos |
+| Cómo trata el DPI | Cambia el canal de la conexión cifrada | Cambia la forma de enviar los primeros paquetes de una conexión |
+
+`auto` empieza en modo directo y puede pasar una conexión que este no consigue establecer a un nodo configurado. Si no hay ninguno disponible, esa conexión se bloquea.
+
+## Tecnología
+
+| Capa | Implementación | Por defecto u opcional |
+| --- | --- | --- |
+| Entorno de ejecución | Rust, Tokio | Siempre |
+| Sesión del dispositivo al nodo | TLS 1.3 con certificados en ambos extremos (rustls), dentro de la conexión externa | Por defecto para dispositivos registrados |
+| TLS externo | ClientHello de tipo Chrome sobre AWS-LC (familia BoringSSL) | Por defecto en las compilaciones de Linux publicadas y en el túnel de macOS. Una compilación básica desde el código fuente usa rustls. |
+| Encrypted ClientHello | RFC 9849 con configuración fijada; si un ECH obligatorio no se acepta, la conexión termina | Opcional |
+| Entrada local | SOCKS5; TUN de Linux con TCP/IP en espacio de usuario (smoltcp) y protección nftables; túnel de paquetes de macOS (NetworkExtension) | SOCKS5 o túnel del sistema, según el perfil |
+| Paquetes del servidor propio | Firmados con Ed25519, para x86_64 y aarch64 | Siempre |
+
+La opción de tipo Chrome se refiere al ClientHello. Frivane no afirma que toda la sesión parezca la de un navegador.
+
+| Transporte | Qué lleva | Por defecto u opcional |
+| --- | --- | --- |
+| QUIC para dispositivos registrados (HTTP/3 CONNECT) | TCP y UDP de dispositivos registrados | Primera opción de un servidor propio nuevo, con HTTP/2 como alternativa |
+| gRPC sobre HTTP/2, `grpc_stream` | TCP | Por defecto para dispositivos registrados; segundo en el orden predeterminado de los perfiles con token compartido |
+| gRPC sobre HTTP/2, `grpc_datagram` | UDP de aplicaciones sin usar UDP en la red de acceso. Las pérdidas se convierten en demora porque el flujo garantiza la entrega. | Por defecto para perfiles registrados con UDP |
+| gRPC a través de CDN | TCP, entrando por un nodo de CDN que tú configuras | Opcional |
+| WebSocket sobre HTTP/2 (RFC 8441), `https_ws` | TCP | Primero en el orden predeterminado de los perfiles con token compartido; opcional para dispositivos registrados |
+| MASQUE CONNECT-UDP, `masque_derived` | UDP y TCP de perfiles con token compartido | Último en el orden predeterminado de los perfiles con token compartido; los perfiles registrados lo rechazan |
+| Puente HTTPS propio, respuesta web propia | Sesiones registradas a través de un sitio que tú controlas | Opcional |
+| WebRTC DataChannel | Un flujo de bytes; necesita señalización privada | Opcional, función de compilación independiente |
+| Estrategias de paquetes Geneva | IPv4 TCP en Linux | Opcional |
+| Moldeado de tráfico y once métodos de investigación | Descritos individualmente en la matriz de investigación | Opcionales, desactivados por defecto |
+
+[Protocolos y transportes](docs/transports/README.md) · [límites de los perfiles](docs/architecture/profile-limits.md) · [métodos de investigación](docs/research/implementation-and-composition.md)
+
+## Modelo de amenazas
+
+| Quién | Qué ve en modo de retransmisión | Qué hace Frivane | Qué no hace Frivane |
+| --- | --- | --- | --- |
+| Red de acceso, DPI | Dirección del nodo o de la CDN, nombre externo del servidor salvo que ECH lo oculte, tamaños de paquetes y tiempos. También todo tráfico que no pase por Frivane, incluido el DNS de las aplicaciones que no lo usan | Cifra el contenido y los destinos del tráfico que lleva entre dispositivo y nodo; ofrece varios canales | No oculta la dirección del nodo, los tamaños ni los tiempos, ni garantiza que algún canal logre pasar o que no haya fugas DNS. |
+| Nodo de CDN, si lo usas | Tu dirección, el nombre del servidor y el volumen de tráfico; el TLS externo termina allí | Mantiene una sesión TLS interna entre el dispositivo registrado y el nodo de retransmisión que la CDN no puede leer | No protege del mismo modo los perfiles antiguos con token compartido |
+| Tu nodo y su proveedor de alojamiento | Destinos y tiempos, **y el contenido de cualquier aplicación sin cifrado propio de extremo a extremo** | Exige autorización del dispositivo y aplica una política de destinos que por defecto rechaza direcciones privadas, locales y de metadatos de la nube | No te hace anónimo frente al nodo |
+| Quien tenga un dispositivo perdido | Las claves de ese dispositivo | Permite revocar el dispositivo | No protege contra programas maliciosos ni contra un administrador del propio dispositivo |
+| Sondeos de red contra el nodo | Una respuesta sin autenticar | Responde con un señuelo; las sesiones registradas necesitan un certificado de dispositivo | No lo hace pasar por un sitio web corriente. Un servidor con autoridad de certificación privada se diferencia de un sitio público. |
+
+El modo directo no añade cifrado y muestra el destino a la red de acceso. Frivane no es un sistema de anonimato. Modelo completo: [modelo de amenazas](docs/security/22-threat-model.md).
+
+## Tu propio servidor
+
+Tu servidor es el punto de encuentro de los dispositivos que invitas. No necesitas crear una cuenta del proyecto ni depender de un servicio central.
+
+### Requisitos del servidor
+
+Estos requisitos corresponden a la aplicación **Own Server** y al instalador `aegis-provision`.
+
+| Elemento | Requisito |
+| --- | --- |
+| Sistema operativo | Ubuntu **22.04, 24.04 o 26.04**, o Debian **12 o 13**. Se rechazan otras versiones, incluidas Ubuntu 20.04/25.10 y Debian 11, testing y sid. |
+| Procesador | **1 vCPU** o más; Intel/AMD de 64 bits (`x86_64`/`amd64`) o ARM (`aarch64`/`arm64`). |
+| Memoria | **512 MB de RAM como mínimo; se recomienda 1 GB** con 1 vCPU. |
+| Disco | Al menos **1 GiB libre en el sistema de archivos raíz `/`**, para el programa, los certificados, la lista de dispositivos y los registros. |
+| Acceso | SSH como `root` o con un usuario autorizado para ejecutar `sudo`. Con clave SSH, necesita sudo sin contraseña. Si inicias sesión con contraseña, sudo usa esa misma contraseña; no hay un campo aparte para la de sudo. |
+| Software ya instalado | `openssl`, `python3` y **systemd**. Se rechazan los contenedores sin systemd. Si el servidor ya tiene un cortafuegos, instala `nftables` con el gestor de paquetes del sistema antes de configurarlo si falta. |
+| Red | Una **dirección IPv4 accesible**, o un nombre que resuelva a una. Este instalador no admite servidores que solo tengan IPv6. |
+| Puertos públicos | **TCP 443**, **UDP 443 si usas QUIC** y el puerto TCP de SSH (22 por defecto). Ábrelos también en el cortafuegos del panel de alojamiento. En un servidor nuevo, los puertos 443 y 9445 deben estar libres; SSH debe usar otro puerto. |
+| Puerto privado | **TCP 9445 solo en loopback**, para emitir certificados. No lo abras a internet en una instalación nueva. |
+
+Los servidores instalados con el antiguo puerto público de registro conservan esa configuración hasta una migración explícita. Consulta la [guía Own Server](docs/clients/own-server-user-guide.en.md#what-to-prepare) antes de cambiar su cortafuegos.
+
+### Instala tu servidor paso a paso
+
+**1. Prepara el VPS y el acceso SSH.** Alquila un VPS que cumpla la tabla. Ten a mano su dirección, el usuario SSH y la clave privada SSH o la contraseña de acceso. Conserva el acceso a la consola del proveedor en el navegador; suele llamarse **Console**, **VNC console** o **Serial console** en el panel del VPS.
+
+Usa esa consola para consultar la huella de la clave SSH del servidor:
+
+```sh
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_key.pub` o `ssh_host_rsa_key.pub` en el mismo directorio. Compara el valor con el instalador, carácter por carácter: identifica tu servidor. [Guía de la huella](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
+
+**2. Obtén el paquete firmado de Own Server.** Descarga `AEGIS-macOS-67.zip` de la [versión v0.3.50](https://github.com/Frivane/frivane/releases/tag/v0.3.50). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `AEGIS.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
+
+Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#compilar-desde-el-código-fuente) y añade su directorio al `PATH`. Crea un directorio privado nuevo en tu ordenador y extrae solo los paquetes y la clave pública del archivo descargado:
+
+```sh
+umask 077
+PRIVATE="$HOME/frivane-server"
+mkdir "$PRIVATE"
+unzip -j AEGIS-macOS-67.zip \
+  'AEGIS.app/Contents/Resources/own-server-*.aegis' \
+  'AEGIS.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
+```
+
+La clave pública sirve para comprobar firmas, no para firmar certificados. Antes de subir el paquete, el instalador comprueba su firma con la política de claves de publicación incorporada. [Confianza en los paquetes](aegis-own-server-policy/README.md)
+
+**3. Instala desde tu ordenador.** Sustituye la dirección, el usuario, la ruta de la clave y la huella del ejemplo. Este ejemplo envía el tráfico de una aplicación por SOCKS5 y usa únicamente TCP:
+
+```sh
+aegis-provision install --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" \
+  --package "$PRIVATE/packages/own-server-x86_64.aegis" \
+  --pubkey "$PRIVATE/packages/own-server.pub" \
+  --device-id laptop-a --product-mode socks-only --carriers tcp-only \
+  --out-dir "$PRIVATE/first-device"
+```
+
+| Parámetro | Significado |
+| --- | --- |
+| `--host` | Dirección IPv4 o nombre de tu servidor, sin puerto. |
+| `--user` | Usuario SSH con acceso root o sudo. |
+| `--identity-file` | Ruta absoluta de tu clave privada SSH, no del archivo `.pub`. Para acceder con contraseña, sustitúyelo por `--password-file` con la ruta de un archivo privado que la contenga; una clave cifrada también necesita `--passphrase-file`. |
+| `--fingerprint` | Huella de la clave SSH del servidor consultada en la consola del proveedor. |
+| `--state-dir` | Directorio local donde el instalador guarda la huella verificada para futuras conexiones. |
+| `--package` | Paquete firmado de Own Server: usa `own-server-aarch64.aegis` para un VPS ARM. |
+| `--pubkey` | Clave pública de firma del paquete, `own-server.pub`. |
+| `--device-id` | Identificador único de este dispositivo; guárdalo para el registro y la revocación. |
+| `--product-mode` | `socks-only` para aplicaciones concretas; `full-wide-tun` para un túnel del sistema con un cliente compatible. |
+| `--carriers` | `tcp-only` para HTTP/2 sobre TCP; `quic` ofrece primero QUIC y HTTP/2 como alternativa, y necesita UDP 443. Omítelo en un servidor nuevo para ofrecer QUIC por defecto. |
+| `--out-dir` | Directorio local nuevo para `bundle/`, el archivo privado `invitation` y `result.json` de este dispositivo. |
+
+SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación con los pasos de Linux de abajo. Para configurar un túnel de todo el sistema en Linux, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
+
+**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-67.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, pulsa **Install**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
+
+### Invita a otra persona
+
+**1. Emite una invitación por dispositivo.** Conserva las credenciales SSH del servidor para ti. Desde la línea de comandos, reutiliza el paquete, la huella verificada y el acceso SSH, elige otro identificador y directorio de salida y ejecuta:
+
+```sh
+aegis-provision invite --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" \
+  --package "$PRIVATE/packages/own-server-x86_64.aegis" \
+  --pubkey "$PRIVATE/packages/own-server.pub" \
+  --device-id phone-b --product-mode socks-only --out-dir "$PRIVATE/phone-b"
+```
+
+Los parámetros tienen el mismo significado que antes. `invite` reutiliza el servidor instalado. Mantén su modo de producto y sus canales; las actualizaciones normales no cambian el perfil instalado.
+
+En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el acceso SSH y guarda la invitación. La aplicación escribe un archivo privado `.aegis-invite` en Descargas y muestra dónde está.
+
+**2. Envíala en privado.** Entrega la invitación en persona o por un canal cifrado en el que puedas verificar con quién hablas. Para el registro por CLI, envía la carpeta `bundle/`, el archivo `invitation` y el identificador de ese dispositivo; para una aplicación, envía el archivo o enlace de invitación creado para ella. Cada invitación funciona **una sola vez, durante 24 horas**. Si caduca, emite otra. Conserva las credenciales del servidor y las claves de la autoridad de certificación.
+
+**3. La persona invitada la acepta en su dispositivo.**
+
+| Dispositivo | Pasos |
+| --- | --- |
+| Linux, SOCKS5 | Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
+| macOS | Instala la aplicación publicada en Aplicaciones. Para un archivo `.aegis-invite`, elige **Join with Invitation…**, selecciona el archivo, sigue la configuración y pulsa **Connect**. La clave se crea en el Mac de la persona invitada. |
+| Android 10+, arm64 | Instala `AEGIS-Android-0.3.50-r7.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Notas de Android](docs/platforms/android/README.md) |
+
+Ejemplo de Linux, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
+
+```sh
+aegis-provision enroll-local --client-bin /trusted/aegis-client \
+  --bundle-dir "$PRIVATE/phone-b/bundle" \
+  --identity-dir "$PRIVATE/client-identity" --config-dir "$PRIVATE/client-config" \
+  --invitation "$PRIVATE/phone-b/invitation" --device-id phone-b
+aegis-client --config "$PRIVATE/client-config/client.toml"
+```
+
+Configura la aplicación que quieras usar con la dirección SOCKS5 de `client.toml`. [Guía de registro por CLI](docs/users/self-hosted.md#2-enroll-and-connect-that-client)
+
+**No hace falta generar certificados de dispositivo a mano.** Al aceptar la invitación, el dispositivo genera una clave privada y el servidor firma su identidad pública. La clave privada permanece en ese dispositivo. Su certificado es su pase personal de acceso. Los certificados duran **30 días de forma predeterminada**, y no pueden seguir vigentes después de que caduque la autoridad que los firma. Un servidor existente puede estar configurado con una vigencia más corta. Puede renovarse al cumplirse dos tercios de su vigencia (20 días para un certificado de 30 días). Los clientes compatibles lo renuevan automáticamente mientras funcionan o al conectar; el servidor debe ser accesible y el dispositivo debe seguir autorizado. Si el certificado ya ha caducado, pide al propietario una nueva invitación. [Reglas de los certificados](aegis-core/src/secure_channel/enrollment.rs) · [Guía de renovación](docs/users/linux/install.md)
+
+**4. Revoca un dispositivo perdido o que ya no deba tener acceso.** Consulta la lista con `aegis-provision devices`, usando las mismas opciones SSH del ejemplo siguiente. Después revoca el identificador elegido:
+
+```sh
+aegis-provision revoke-device --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" --device-id phone-b
+```
+
+La revocación bloquea permanentemente ese identificador e impide su renovación. Usa uno nuevo si más adelante vuelves a invitar a la persona. `aegis-provision remove` elimina todo el servidor; usa `revoke-device` para retirar el acceso de un solo dispositivo. [Comandos del propietario](aegis-provision/src/lifecycle_cli.rs)
+
+## Compilar desde el código fuente
+
+Instala los [requisitos de compilación](docs/development/local-development.md) y la [versión fijada de Rust](rust-toolchain.toml) y ejecuta estos comandos desde la raíz del repositorio:
+
+```sh
+cargo build --locked -p aegis-client -p aegis-server -p aegis-provision --bins
+cargo test --locked -p aegis-core --lib brain
+cargo run --locked -p aegis-provision -- --help
+```
+
+Los ejecutables estarán en `target/debug/`; añade ese directorio al `PATH` para los ejemplos de línea de comandos. Una compilación desde el código fuente es una compilación de desarrollo, no un paquete de servidor firmado, y no incluye funciones opcionales salvo que las añadas.
+
+| Directorio | Contenido |
+| --- | --- |
+| [aegis-client](aegis-client/README.md) | Cliente: entrada SOCKS5 y túnel del sistema, registro y sesiones con el nodo |
+| [aegis-server](aegis-server/README.md) | Nodo de retransmisión: recepción de conexiones, autorización de dispositivos, autoridad de registro y reenvío |
+| [aegis-core](aegis-core/README.md) | Protocolo común, TLS, Brain y código de investigación |
+| [aegis-provision](aegis-provision/README.md) | Instalador del servidor propio: línea de comandos, biblioteca e interfaz para las aplicaciones |
+| [aegis-geneva](aegis-geneva/README.md), [aegis-webrtc](aegis-webrtc/README.md), [aegis-web-carrier](aegis-web-carrier/README.md) | Estrategias de paquetes y canales opcionales |
+| [tools/macos/aegis-network-extension](tools/macos/aegis-network-extension/README.md) | Aplicación macOS y túnel de paquetes |
+| [packaging](packaging/README.md), [scripts](scripts/README.md) | Paquetes, servicios y scripts de compilación y pruebas |
+| [docs](docs/README.md) | Guías y referencias |
+
+El [mapa del código fuente](docs/PROJECT-MAP.md) enumera todos los crates.
+
+## Próximos pasos
+
+- Aplicación de escritorio para Linux (Ubuntu, Debian, AlmaLinux) con una ventana en lugar de comandos.
+- El nombre `Frivane` en los programas y paquetes.
+- Bibliotecas Rust independientes: QUIC similar al de Chrome, perfiles y huellas de navegadores y estrategias de paquetes Geneva.
+- Una auditoría de seguridad independiente.
+
+## Seguridad, colaboración y licencias
+
+- Comunica las vulnerabilidades en privado: **Security → [Report a vulnerability](https://github.com/Frivane/frivane/security/advisories/new)**. [Política de seguridad](SECURITY.md)
+- [Privacidad](PRIVACY.md) · [Gobernanza](GOVERNANCE.md) · [Colaboración](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md)
+
+El código del proyecto se ofrece con licencia dual [MIT](LICENSE-MIT) o [Apache 2.0](LICENSE-APACHE). La adaptación de [Geneva](https://github.com/Kkevsterrr/geneva) a Rust reconoce la autoría de University of Maryland College Park (2020) bajo [BSD-3-Clause](packaging/licenses/geneva/LICENSE). Avisos de terceros: [NOTICE](NOTICE), [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
