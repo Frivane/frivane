@@ -1,0 +1,36 @@
+#!/usr/bin/python3 -I
+"""Test stand-in for ssh: records its argv and the remote program it was
+given, never contacts anything. FAKE_SSH_LOG: where to record. FAKE_SSH_MODE:
+ok (default), refuse, malformed, fail, silent for make-invite; overview writes
+the file FAKE_SSH_STATUS_FILE to stdout. FAKE_SSH_TOKEN: the invite token."""
+import json, os, sys
+
+program = sys.stdin.read()
+log = os.environ.get('FAKE_SSH_LOG')
+if log:
+    with open(log, 'a') as f:
+        f.write(json.dumps({'argv': sys.argv[1:], 'program': program}) + '\n')
+mode = os.environ.get('FAKE_SSH_MODE', 'ok')
+token = os.environ.get('FAKE_SSH_TOKEN', 'a' * 64)
+if mode == 'ok':
+    print(json.dumps({'ok': True, 'token': token}))
+elif mode == 'refuse':
+    print(json.dumps({'ok': False, 'error': 'invite_failed', 'rc': 1,
+                      'detail': 'Error: device enrollment is permanently cancelled ' + 'b' * 64}))
+elif mode == 'malformed':
+    print(json.dumps({'ok': True, 'token': 'not-a-token'}))
+elif mode == 'fail':
+    print('ssh: connect to host vps.example.org port 22: Operation timed out ' + 'c' * 64, file=sys.stderr)
+    sys.exit(255)
+elif mode == 'silent':
+    pass
+elif mode == 'overview':
+    path = os.environ.get('FAKE_SSH_STATUS_FILE', '')
+    if not path:
+        print('fake-ssh: FAKE_SSH_STATUS_FILE is unset', file=sys.stderr)
+        sys.exit(2)
+    with open(path, 'r', encoding='utf-8') as handle:
+        sys.stdout.write(handle.read())
+else:
+    print(f'fake-ssh: unknown mode {mode}', file=sys.stderr)
+    sys.exit(2)
