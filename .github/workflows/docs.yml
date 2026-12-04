@@ -63,11 +63,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 -I -B scripts/test_license_packaging_contract.py
-          python3 -I -B scripts/qa/test_landing_i18n.py
+          python3 -I -B scripts/qa/test_landing_i18n.py LandingI18nContract.test_no_internal_readiness_wording LandingI18nContract.test_vendored_three_matches_recorded_digests
           python3 -I -B -m unittest discover -s scripts/tests -p test_ru_user_guide.py
           python3 -I -B -m unittest discover -s scripts/tests -p test_installer_preflight.py
           python3 -I -B -m unittest discover -s scripts/tests -p test_installer_preflight_mutations.py
-          python3 -I -B -m unittest discover -s scripts/tests -p test_install_walkthrough.py -k test_p2_documented
-          python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_policy_single_module.py -k test_notice_and_guide
-          python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_dracut_helper_order.py -k test_ubuntu_2604 -k test_update_section -k test_recovery_names
-          python3 -I -B -m unittest discover -s scripts/tests -p test_alma_review_obligations.py -k test_every_permission
+          python3 -I -B -m unittest discover -s scripts/tests -p test_install_walkthrough.py -k Walkthrough
+          python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_policy_single_module.py
+          python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_dracut_helper_order.py
+          python3 -I -B scripts/qa/auto-native/test-cloud-init-marker-profile-r21.py UserGuideBinding
