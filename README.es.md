@@ -36,7 +36,7 @@ Tres pasos, en un servidor que tú controlas:
 | Versión | `sudo aegis-client --version` |
 | Perfil activo | `sudo aegis-client profile show` |
 | Detener / iniciar | `sudo systemctl stop aegis-client.service` · `sudo systemctl start aegis-client.service` |
-| Registro de instalación | `sudo tail -f /var/log/aegis-install.log` |
+| Registro del cliente | `sudo tail -f /var/log/aegis-client/runtime-events.jsonl` |
 | Validar la configuración antes de usarla | `aegis-client --config client.toml --validate-config` |
 
 Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) · [modos de Linux](docs/users/linux/modes.md) · [todas las guías](docs/users/README.md)
@@ -60,7 +60,7 @@ openssl pkeyutl -verify -pubin -inkey scripts/release-ed25519-public.pem -rawin 
   -in release.manifest.json -sigfile release.manifest.json.sig
 ```
 
-Después compara el SHA-256 de cada paquete con el del manifiesto verificado. `SHA256SUMS-linux` y `SHA256SUMS-macos-android` enumeran todos los archivos; una suma de comprobación por sí sola no acredita su autoría. Mantén activadas las comprobaciones de firma de macOS y Android.
+Después compara el SHA-256 de cada paquete con el del manifiesto verificado. `SHA256SUMS-linux` y `SHA256SUMS-macos-android` son las listas de sumas de esta versión; una suma de comprobación por sí sola no acredita su autoría. Mantén activadas las comprobaciones de firma de macOS y Android.
 
 ## Cómo funciona
 
@@ -168,8 +168,8 @@ Estos requisitos corresponden a la aplicación **Own Server** y al instalador `a
 | Elemento | Requisito |
 | --- | --- |
 | Sistema operativo | Ubuntu **22.04, 24.04 o 26.04**, o Debian **12 o 13**. Se rechazan otras versiones, incluidas Ubuntu 20.04/25.10 y Debian 11, testing y sid. |
-| Procesador | **1 vCPU** o más; Intel/AMD de 64 bits (`x86_64`/`amd64`) o ARM (`aarch64`/`arm64`). |
-| Memoria | **512 MB de RAM como mínimo; se recomienda 1 GB** con 1 vCPU. |
+| Procesador | Intel/AMD de 64 bits (`x86_64`/`amd64`) o ARM (`aarch64`/`arm64`). |
+| Memoria | Recomendamos **1 GB de RAM**. |
 | Disco | Al menos **1 GiB libre en el sistema de archivos raíz `/`**, para el programa, los certificados, la lista de dispositivos y los registros. |
 | Acceso | SSH como `root` o con un usuario autorizado para ejecutar `sudo`. Con clave SSH, necesita sudo sin contraseña. Si inicias sesión con contraseña, sudo usa esa misma contraseña; no hay un campo aparte para la de sudo. |
 | Software ya instalado | `openssl`, `python3` y **systemd**. Se rechazan los contenedores sin systemd. Si el servidor ya tiene un cortafuegos, instala `nftables` con el gestor de paquetes del sistema antes de configurarlo si falta. |
@@ -235,7 +235,7 @@ aegis-provision install --host vps.example.org --user owner \
 
 SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación con los pasos de Linux de abajo. Para configurar un túnel de todo el sistema en Linux, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
 
-**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-67.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, pulsa **Install**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
+**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-67.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
 
 ### Invita a otra persona
 
@@ -288,7 +288,7 @@ aegis-provision revoke-device --host vps.example.org --user owner \
   --state-dir "$PRIVATE/ssh-state" --device-id phone-b
 ```
 
-La revocación bloquea permanentemente ese identificador e impide su renovación. Usa uno nuevo si más adelante vuelves a invitar a la persona. `aegis-provision remove` elimina todo el servidor; usa `revoke-device` para retirar el acceso de un solo dispositivo. [Comandos del propietario](aegis-provision/src/lifecycle_cli.rs)
+La revocación bloquea permanentemente ese identificador e impide su renovación. Usa uno nuevo si más adelante vuelves a invitar a la persona. `aegis-provision remove --confirm-remove` elimina todo el servidor; usa `revoke-device` para retirar el acceso de un solo dispositivo. [Comandos del propietario](aegis-provision/src/lifecycle_cli.rs)
 
 ## Compilar desde el código fuente
 

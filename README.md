@@ -36,7 +36,7 @@ Three steps, on a server you control:
 | Version | `sudo aegis-client --version` |
 | Active profile | `sudo aegis-client profile show` |
 | Stop / start | `sudo systemctl stop aegis-client.service` · `sudo systemctl start aegis-client.service` |
-| Install log | `sudo tail -f /var/log/aegis-install.log` |
+| Client log | `sudo tail -f /var/log/aegis-client/runtime-events.jsonl` |
 | Check a config before use | `aegis-client --config client.toml --validate-config` |
 
 Problems and recovery: [Linux recovery](docs/users/linux/recovery.md) · [Linux modes](docs/users/linux/modes.md) · [All user guides](docs/users/README.md)
@@ -60,7 +60,7 @@ openssl pkeyutl -verify -pubin -inkey scripts/release-ed25519-public.pem -rawin 
   -in release.manifest.json -sigfile release.manifest.json.sig
 ```
 
-Then compare each package's SHA-256 with the verified manifest. `SHA256SUMS-linux` and `SHA256SUMS-macos-android` list every file; a checksum alone does not prove who made the file. Keep the macOS and Android platform signature checks on.
+Then compare each package's SHA-256 with the verified manifest. `SHA256SUMS-linux` and `SHA256SUMS-macos-android` are the checksum lists in this release; a checksum alone does not prove who made the file. Keep the macOS and Android platform signature checks on.
 
 ## How it works
 
@@ -168,8 +168,8 @@ These requirements apply to the **Own Server** app and `aegis-provision` install
 | Item | Requirement |
 | --- | --- |
 | Operating system | Ubuntu **22.04, 24.04 or 26.04**, or Debian **12 or 13**. Other versions are refused, including Ubuntu 20.04/25.10 and Debian 11, testing and sid. |
-| Processor | **1 vCPU** or more; 64-bit Intel/AMD (`x86_64`/`amd64`) or ARM (`aarch64`/`arm64`). |
-| Memory | **512 MB RAM minimum; 1 GB recommended** with 1 vCPU. |
+| Processor | 64-bit Intel/AMD (`x86_64`/`amd64`) or ARM (`aarch64`/`arm64`). |
+| Memory | We recommend **1 GB RAM**. |
 | Disk | At least **1 GiB free on the root filesystem `/`**, for the program, certificates, device list and logs. |
 | Access | SSH as `root` or a user allowed to run `sudo`. With a key login, that user needs passwordless sudo. With a password login, sudo uses the same password; there is no separate sudo password. |
 | Software already installed | `openssl`, `python3` and **systemd**. A container without systemd is refused. If the server already has a firewall, install `nftables` through the OS package manager before setup if it is missing. |
@@ -235,7 +235,7 @@ aegis-provision install --host vps.example.org --user owner \
 
 SSH uses port 22 by default; add `--port` for a different SSH port. Stop if a command reports an error. On success, the server has its own certificate authority and device registry. Accept the first invitation using the Linux steps below. For whole-system Linux setup, follow the [Linux installation guide](docs/users/linux/install.md).
 
-**On a Mac, use the app instead.** Unzip `AEGIS-macOS-67.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, press **Install**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
+**On a Mac, use the app instead.** Unzip `AEGIS-macOS-67.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, press **Install server**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
 
 ### Invite another person
 
@@ -288,7 +288,7 @@ aegis-provision revoke-device --host vps.example.org --user owner \
   --state-dir "$PRIVATE/ssh-state" --device-id phone-b
 ```
 
-Revocation permanently blocks that device ID and prevents renewal. Use a new ID if you later invite the person again. `aegis-provision remove` removes the whole server; use `revoke-device` to remove one device's access. [Owner commands](aegis-provision/src/lifecycle_cli.rs)
+Revocation permanently blocks that device ID and prevents renewal. Use a new ID if you later invite the person again. `aegis-provision remove --confirm-remove` removes the whole server; use `revoke-device` to remove one device's access. [Owner commands](aegis-provision/src/lifecycle_cli.rs)
 
 ## Build from source
 
