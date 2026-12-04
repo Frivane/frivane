@@ -47,7 +47,7 @@ Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) ·
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor están en la misma versión. [Guía de instalación](docs/users/linux/install.md) |
 | macOS | `AEGIS-macOS-67.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
-| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | |
+| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Esta versión no incluye Windows.
 
@@ -263,7 +263,7 @@ En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el ac
 | --- | --- |
 | Linux, SOCKS5 | Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
 | macOS | Instala la aplicación publicada en Aplicaciones. Para un archivo `.aegis-invite`, elige **Join with Invitation…**, selecciona el archivo, sigue la configuración y pulsa **Connect**. La clave se crea en el Mac de la persona invitada. |
-| Android 10+, arm64 | Instala `AEGIS-Android-0.3.50-r7.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Notas de Android](docs/platforms/android/README.md) |
+| Android 10+, arm64 | Instala `AEGIS-Android-0.3.50-r7.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Ejemplo de Linux, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
 

@@ -47,7 +47,7 @@ Problems and recovery: [Linux recovery](docs/users/linux/recovery.md) · [Linux 
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Server packages are in the same release. [Install guide](docs/users/linux/install.md) |
 | macOS | `AEGIS-macOS-67.zip` | Signed with Developer ID and notarized by Apple. Includes the **Own Server…** window |
-| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | |
+| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | [User guide](docs/platforms/android/user-guide.md) |
 
 Windows is not part of this release.
 
@@ -263,7 +263,7 @@ On a Mac, open **Own Server… → Invite a device**, enter SSH again and save t
 | --- | --- |
 | Linux, SOCKS5 | Install `aegis-client` from the release and build `aegis-provision` as above. Save the received bundle and invitation under a private directory. Run the commands below with the device ID supplied by the owner. |
 | macOS | Install the release app in Applications. For a `.aegis-invite` file, choose **Join with Invitation…**, select the file and follow the setup prompts, then **Connect**. This creates the key on the recipient's Mac. |
-| Android 10+, arm64 | Install `AEGIS-Android-0.3.50-r7.apk` from the release. Accept the invitation through **Open file**, **Paste link** or **Scan QR**, as offered by the app, then connect. [Android notes](docs/platforms/android/README.md) |
+| Android 10+, arm64 | Install `AEGIS-Android-0.3.50-r7.apk` from the release. Accept the invitation through **Open file**, **Paste link** or **Scan QR**, as offered by the app, then connect. [User guide](docs/platforms/android/user-guide.md) |
 
 Linux example, on the **recipient's computer** (`PRIVATE` is their own private directory, and `phone-b/` contains the received files):
 

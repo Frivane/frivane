@@ -6,7 +6,7 @@ Programs and packages are currently named `aegis`. You need a server you control
 
 Choose your platform's files from [Releases](https://github.com/Frivane/frivane/releases). Linux packages target Ubuntu 24.04/26.04, Debian 13 and AlmaLinux 9.8 on x86_64 or arm64. Client releases also cover macOS and Android 10+ (arm64). Windows is not included.
 
-Before executing an installer, follow [download verification](README.md#verify-downloads). Check the signed Linux manifest and the package hashes it contains. Keep the platform's signature checks enabled on macOS and Android.
+Before executing an installer, follow [download verification](README.md#verify-what-you-downloaded). Check the signed Linux manifest and the package hashes it contains. Keep the platform's signature checks enabled on macOS and Android.
 
 ## Set up your server
 
@@ -25,7 +25,7 @@ Redeem the one-time invitation on the device. For the command-line route, follow
 | --- | --- |
 | Linux | [Installation](docs/users/linux/install.md), [traffic modes](docs/users/linux/modes.md), [recovery](docs/users/linux/recovery.md) |
 | macOS | [User guide](docs/platforms/macos/user-guide.md), [installation reference](docs/platforms/macos/install-and-enable.md) |
-| Android | Use the APK from the release. The [Android source note](docs/platforms/android/README.md) explains which integration code is in this repository. |
+| Android | [User guide](docs/platforms/android/user-guide.md). The [Android source note](docs/platforms/android/README.md) explains which integration code is in this repository. |
 
 A SOCKS proxy carries traffic from applications configured to use it. A system tunnel requires the platform's installation and permission steps. Choose the mode for your intended use and follow its prerequisites.
 

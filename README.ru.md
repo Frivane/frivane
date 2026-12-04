@@ -47,7 +47,7 @@ Frivane подойдёт тем, кто может администрирова�
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Серверные пакеты находятся в том же выпуске. [Установка](docs/users/linux/install.md) |
 | macOS | `AEGIS-macOS-67.zip` | Подписан Developer ID и прошёл проверку нотарификации Apple. Включает окно **Own Server…** |
-| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | |
+| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | [Руководство](docs/platforms/android/user-guide.ru.md) |
 
 Windows в этот выпуск не входит.
 
@@ -263,7 +263,7 @@ aegis-provision invite --host vps.example.org --user owner \
 | --- | --- |
 | Linux, SOCKS5 | Установить `aegis-client` из выпуска и собрать `aegis-provision`, как описано выше. Сохранить полученные файлы в закрытом каталоге. Выполнить команды ниже с идентификатором, который сообщил владелец. |
 | macOS | Установить приложение из выпуска в «Программы». Для файла `.aegis-invite` выбрать **Join with Invitation…** («Присоединиться по приглашению…»), указать файл, пройти настройку и нажать **Connect**. Ключ создаётся на Mac получателя. |
-| Android 10+, arm64 | Установить `AEGIS-Android-0.3.50-r7.apk` из выпуска. Принять приглашение через **Open file**, **Paste link** или **Scan QR**, в зависимости от доступного в приложении способа, затем подключиться. [Об Android](docs/platforms/android/README.md) |
+| Android 10+, arm64 | Установить `AEGIS-Android-0.3.50-r7.apk` из выпуска. Принять приглашение через **Open file**, **Paste link** или **Scan QR**, в зависимости от доступного в приложении способа, затем подключиться. [Руководство](docs/platforms/android/user-guide.ru.md) |
 
 Пример Linux выполняется **на компьютере получателя** (`PRIVATE` — его собственный закрытый каталог, а в `phone-b/` лежат полученные файлы):
 

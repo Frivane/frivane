@@ -9,6 +9,7 @@
 | Check which servers are accepted and what to prepare | [What to prepare](users/self-hosted.md#what-to-prepare) |
 | Choose a Linux client mode or recover an installation | [Modes](users/linux/modes.md) · [Installation](users/linux/install.md) · [Recovery](users/linux/recovery.md) |
 | Use the Mac client | [Install and enable](platforms/macos/install-and-enable.md) · [User guide](platforms/macos/user-guide.md) |
+| Use the Android client | [User guide](platforms/android/user-guide.md) |
 
 ## Understand or change the code
 
