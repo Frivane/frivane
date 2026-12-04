@@ -49,8 +49,8 @@ installed evidence, not the default of newly saved V13 profiles.
 ## Historical installed/source snapshot — 3 November 2026
 
 This dated snapshot and the older v24 sections do not select the current app
-or waive its installed/DNS gates ([B-06](../../operations/beta-exit-roadmap.md#b-06),
-[B-14](../../operations/beta-exit-roadmap.md#b-14)).
+or waive its installed/DNS gates (B-06,
+B-14).
 
 Installed v43 from source `08f81156` completed an ordinary 30 PASS/0 FAIL
 window with `LEAK_CAPTURE=0`. It did not execute the required all-interface
@@ -516,7 +516,7 @@ persistent ACK connection, but during a heavy post-connect burst every
 connection to the relay slows, round trips stretch to 1.3-2 s, and the
 lease can lapse. The provider reasserts and rebuilds with its guard intended
 to retain the deny; that state is not a universal packet/DNS proof
-([B-06](../../operations/beta-exit-roadmap.md#b-06), [B-14](../../operations/beta-exit-roadmap.md#b-14)). Observed: 8 losses in the v22 window, 2 in v23
+(B-06, B-14). Observed: 8 losses in the v22 window, 2 in v23
 (both rebuilt at the first attempt), one during the v24 Wi-Fi-off cycle,
 and two in window-v41-verify-r1 on build 41 (2 November, the Mac's load
 average 10 to 14 under the owner's foreground apps; whoami failed inside
@@ -801,7 +801,7 @@ by 27 October, then v32 and v33). Its deferral, carried backoff and
   <UTC>, ...` on stderr. The renewal runs at the next **Connect**, before
   the filter arms. A session that lasts past `not_after` therefore expires
   with the reported `session_identity_expired` block, not an independent no-leak
-  verdict ([B-06](../../operations/beta-exit-roadmap.md#b-06), [B-14](../../operations/beta-exit-roadmap.md#b-14)): disconnect
+  verdict (B-06, B-14): disconnect
   and connect again once the line appears, well before the expiry it
   names. The filter no longer allows the authority at all; the
   `allow_authority` counter and `authority_armed` stay in `--filter-status`
@@ -933,7 +933,7 @@ once: build 37's two-hour window on 28 October 2026 was valid and failed.
 The tunnel stayed `Connected` with one provider and no session loss, but 36
 of 121 cycles failed, 34 of them on HTTP by name, at the fake-IP lifetime
 edge: confirmed offline on 29 October, with the fix in source and not yet
-installed ([v36 load acceptance](v36-load-acceptance.md#build-37-endurance-offline-analysis-and-the-fake-ip-fix-29-october-2026)).
+installed (v36 load acceptance).
 These are the limits of what they can show:
 
 - **The v33 load windows.** window-v33-load-r1 (the speed-test default, 4 x
@@ -1024,7 +1024,7 @@ These are the limits of what they can show:
 Measured on installed v33 (cable en7, relay about 185 ms away, relay
 unchanged at its deployed commit), and what v34 changes. v34 is source
 only until its acceptance windows run
-([v34 load acceptance](v34-load-acceptance.md)).
+(v34 load acceptance).
 
 - **The first limit: the 128 KiB stream window (v33).** The client's
   HTTP/2 receive window for each stream is 128 KiB
@@ -1104,7 +1104,7 @@ only until its acceptance windows run
 
 What installed v34 (extension 0.1.0/34) measured, and what v35 changes.
 v35 is source only until its declared windows run
-([v35 load acceptance](v35-load-acceptance.md)).
+(v35 load acceptance).
 
 - **v34 installed.** One stream (W1) ran at 9.3 Mbit/s, about 2.4 times
   v33's per-stream rate, with its window at 830 to 838 KiB. The S24b gate
@@ -1172,7 +1172,7 @@ v35 is source only until its declared windows run
 **Source candidate, 23 November 2026:** `fixed` now permits bounded growth to
 256 KiB with the existing rule and unchanged 7 MiB budget. The initial window
 remains 128 KiB; adaptive to 1 MiB is still opt-in. This is governed by the
-[v36 stand amendment](v36-load-acceptance.md#bounded-fixed-growth-23-november-2026)
+v36 stand amendment
 and is held for the owner's merge decision. The build-36 evidence below is
 historical; installed acceptance of the candidate remains open.
 
@@ -1269,7 +1269,7 @@ Sharing the AEGIS tunnel with devices on the Mac's shared network
 (Internet Sharing or a vmnet "shared" VM) exists **in code** on
 `degree/b06-mac-gateway-20261107`; no build carries it, nothing is
 installed and no gateway traffic has passed. Design, rules and status:
-[macOS LAN gateway](../../design/macos-lan-gateway.md) (§13). Limits by
+macOS LAN gateway (§13). Limits by
 design (owner decisions D1–D4, 7 November):
 
 - Off by default. A root helper (SMAppService daemon, allowed by the user
@@ -1343,10 +1343,10 @@ have **not** passed on the installed, notarized client:
   window failed `load_download`, see
   [endurance and load windows](#endurance-and-load-windows-s24-harness)).
   v34's adaptive stream window and placement ran installed: W1 passed, the
-  S24b gate W2 failed ([v35 load acceptance](v35-load-acceptance.md),
+  S24b gate W2 failed (v35 load acceptance,
   baselines). v35's window, placement and control arm have not run
   installed; their acceptance and A/B are declared in
-  [v35 load acceptance](v35-load-acceptance.md).
+  v35 load acceptance.
 
 Installed and passed: activation and replacement, identity import and
 forget, profile save/repair, Connected traffic through a real relay (IPv4
