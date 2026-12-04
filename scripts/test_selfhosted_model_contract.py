@@ -11,7 +11,7 @@ class SelfHostedModel(unittest.TestCase):
         text = (ROOT / 'README.md').read_text()
         self.assertIn('There is no central Frivane service or account', text)
         self.assertIn('everything runs on a server you control', text)
-        self.assertRegex(text, r'\[[^\]]+\]\(docs/users/self-hosted\.md\)')
+        self.assertRegex(text, r'\[[^\]]+\]\(docs/users/self-hosted\.md(#[^)]*)?\)')
 
     def test_every_current_linux_user_guide_explains_who_owns_the_server(self):
         for file in (ROOT / 'docs/users/linux').glob('*.md'):
