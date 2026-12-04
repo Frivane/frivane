@@ -8,7 +8,9 @@ Self-hosted · per-device keys · no central service · Rust</p>
 <a href="LICENSE-MIT"><img alt="License" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue"></a>
 </p>
 
-> Frivane is the new name of the project formerly called **AEGIS**. Programs, packages and commands are still named `aegis`; they will be renamed in a later release.
+[English](README.md) · [Русский](README.ru.md) · [Español](README.es.md)
+
+Programs, packages and commands currently use the `aegis` name.
 
 Frivane is a self-hosted tunnel for networks that use deep packet inspection (DPI) to slow, reset or block connections. You run a relay on a Linux server that you rent, invite your own devices, and send one application or a whole device through it. On each device a component called **Brain** watches how connections turn out and chooses which permitted path to try next.
 
@@ -20,43 +22,11 @@ It is meant for people who can administer a small server for themselves, their f
 
 ## Quick start
 
-Three steps: install the relay on your server, invite a device, connect it. You need a Linux VPS you control (see [Run your own server](#run-your-own-server)) and the files from the [latest release](https://github.com/Frivane/frivane/releases/latest).
+Three steps, on a server you control:
 
-**1. Install the relay on your VPS** (from your own computer, over SSH):
-
-```sh
-aegis-provision install --host vps.example.org --user owner \
-  --identity-file /absolute/private/vps-login.key \
-  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
-  --state-dir "$PRIVATE/ssh-state" \
-  --package /trusted/own-server-x86_64.aegis --pubkey /trusted/own-server.pub \
-  --device-id laptop-a --product-mode socks-only --carriers tcp-only \
-  --out-dir "$PRIVATE/first-device"
-```
-
-It checks the host key you confirmed, installs the signed server package and writes the first device's bundle (four public files) and its one-time invitation to `first-device/`. On a Mac you can do the same in the app: **Own Server…**.
-
-**2. Connect a device.** Copy that device's bundle and invitation to it through a channel you trust, then:
-
-| Device | What to do |
-| --- | --- |
-| Linux, one application (SOCKS5) | `aegis-provision enroll-local --client-bin /trusted/aegis-client --bundle-dir "$PRIVATE/first-device/bundle" --identity-dir "$PRIVATE/client-identity" --config-dir "$PRIVATE/client-config" --invitation "$PRIVATE/first-device/invitation" --device-id laptop-a`, then `aegis-client --config "$PRIVATE/client-config/client.toml"` and point the application at the local SOCKS5 port |
-| Linux, whole system | Install the client package from the release and run the system installer: [Linux install guide](docs/users/linux/install.md) |
-| macOS | Unzip `AEGIS-macOS-67.zip`, move the app to Applications, then either set up your server with **Own Server…** or import a prepared invitation folder with **Choose Folder…**, and press **Connect**. [macOS guide](docs/platforms/macos/user-guide.md) |
-| Android | Install `AEGIS-Android-0.3.50-r7.apk` from the release. The Android app lives on a separate branch; its step-by-step guide will be published with it. [Android notes](docs/platforms/android/README.md) |
-
-The device creates its own private key; the invitation works once.
-
-**3. Add more devices** — one invitation each:
-
-```sh
-aegis-provision invite --host vps.example.org --user owner \
-  --identity-file /absolute/private/vps-login.key \
-  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
-  --state-dir "$PRIVATE/ssh-state" \
-  --package /trusted/own-server-x86_64.aegis --pubkey /trusted/own-server.pub \
-  --device-id phone-b --product-mode socks-only --out-dir "$PRIVATE/phone-b"
-```
+1. Check the [server requirements](#server-requirements), then [install your server](#install-your-server-step-by-step) from your computer over SSH. On a Mac, use **Own Server…**.
+2. Accept your first invitation on the device you want to connect, then press **Connect** in the app or start the Linux client.
+3. [Invite another person](#invite-another-person), with a separate invitation for each device.
 
 ### Everyday commands (Linux system client)
 
@@ -179,36 +149,158 @@ The Chrome-class setting covers the ClientHello. Frivane does not claim that a w
 
 | Who | What they see in relay mode | What Frivane does | What Frivane does not do |
 | --- | --- | --- | --- |
-| Access network, DPI | Relay or CDN address, the outer server name unless ECH hides it, packet sizes and timing. Also any traffic that does not go through Frivane, including DNS of applications outside it | Encrypts content and destinations of the traffic it carries between device and relay; offers several carriers | Hide the relay's address, hide sizes and timing, or guarantee that any carrier gets through. DNS leak protection has not been established. |
+| Access network, DPI | Relay or CDN address, the outer server name unless ECH hides it, packet sizes and timing. Also any traffic that does not go through Frivane, including DNS of applications outside it | Encrypts content and destinations of the traffic it carries between device and relay; offers several carriers | Hide the relay's address, hide sizes and timing, guarantee that any carrier gets through, or guarantee protection against DNS leaks. |
 | CDN edge, if you use one | Your address, the hostname, traffic volume; outer TLS ends there | Keeps an inner TLS session between an enrolled device and the relay that the edge cannot read | Protect older shared-token profiles in the same way |
 | Your relay and its hosting provider | Destinations and timing, **and the content of any application that does not use its own end-to-end encryption** | Enforces device authorization and a target policy that by default refuses private, local and cloud-metadata destinations | Give you anonymity from the relay |
 | Someone with a lost device | The keys on that device | Lets you revoke that device | Protect against malware or an administrator on the device itself |
-| Network probes against the relay | An unauthenticated response | Answers with a decoy; enrolled sessions need a device certificate | Pass for an ordinary website. A server with a private certificate authority differs from a public site, and no current probe measurement exists. |
+| Network probes against the relay | An unauthenticated response | Answers with a decoy; enrolled sessions need a device certificate | Pass for an ordinary website. A server with a private certificate authority differs from a public site. |
 
 Direct mode adds no encryption and shows the destination to the access network. Frivane is not an anonymity system. Full model: [threat model](docs/security/22-threat-model.md).
 
 ## Run your own server
 
-You need a Linux VPS with an IPv4 address, SSH access and open TCP port 443 (QUIC also uses UDP 443). [What to prepare](docs/users/self-hosted.md#what-to-prepare) lists the supported systems.
+Your server is your meeting point for the devices you invite. There is no project account to create and no central service to depend on.
 
-- **Mac:** open **Own Server…** in the menu, enter the server address and SSH login, compare the host-key fingerprint with your hosting console, install, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
-- **Command line:** `aegis-provision` installs a signed server package over SSH, issues one-time invitations and enrolls devices. [Self-hosting guide](docs/users/self-hosted.md)
+### Server requirements
 
-Every device gets its own one-time invitation and its own key. Lost a device? Revoke it on your server.
+These requirements apply to the **Own Server** app and `aegis-provision` installer.
 
-[Linux install](docs/users/linux/install.md) · [Linux modes](docs/users/linux/modes.md) · [macOS user guide](docs/platforms/macos/user-guide.md)
+| Item | Requirement |
+| --- | --- |
+| Operating system | Ubuntu **22.04, 24.04 or 26.04**, or Debian **12 or 13**. Other versions are refused, including Ubuntu 20.04/25.10 and Debian 11, testing and sid. |
+| Processor | **1 vCPU** or more; 64-bit Intel/AMD (`x86_64`/`amd64`) or ARM (`aarch64`/`arm64`). |
+| Memory | **512 MB RAM minimum; 1 GB recommended** with 1 vCPU. |
+| Disk | At least **1 GiB free on the root filesystem `/`**, for the program, certificates, device list and logs. |
+| Access | SSH as `root` or a user allowed to run `sudo`. With a key login, that user needs passwordless sudo. With a password login, sudo uses the same password; there is no separate sudo password. |
+| Software already installed | `openssl`, `python3` and **systemd**. A container without systemd is refused. If the server already has a firewall, install `nftables` through the OS package manager before setup if it is missing. |
+| Network | A reachable **IPv4 address**, or a name that resolves to one. IPv6-only servers are not supported by this installer. |
+| Public ports | **TCP 443**, **UDP 443 when using QUIC**, and your SSH TCP port (22 by default). Open these in the hosting panel's firewall too. Ports 443 and 9445 must be free on a fresh server; SSH must use a different port. |
+| Private port | **TCP 9445 on loopback only** for issuing certificates. Do not open it to the internet on a new installation. |
+
+Servers installed with the older public enrollment port keep that layout until an explicit migration. Follow the [Own Server guide](docs/clients/own-server-user-guide.en.md#what-to-prepare) before changing their firewall.
+
+### Install your server, step by step
+
+**1. Prepare your VPS and SSH access.** Rent a VPS matching the table above. Have its address, SSH login and private SSH key (or login password) ready. Keep access to the hosting provider's browser console, usually called **Console**, **VNC console** or **Serial console** in the VPS control panel.
+
+Use that console to read the server's SSH host-key fingerprint:
+
+```sh
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Keep the `SHA256:…` value. If that key does not exist, check `ssh_host_ecdsa_key.pub` or `ssh_host_rsa_key.pub` in the same directory. Compare this value with the installer, character for character: it identifies your server. [Fingerprint guide](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
+
+**2. Get the signed Own Server package.** Download `AEGIS-macOS-67.zip` from [release v0.3.50](https://github.com/Frivane/frivane/releases/tag/v0.3.50). It contains both Linux server architectures and their public signing key in `AEGIS.app/Contents/Resources/`. These are also the packages used by the Mac app. The separate `.deb` and `.rpm` server packages use a different installer; they are not inputs to `aegis-provision`.
+
+For the command-line route on Linux or macOS, [build `aegis-provision`](#build-from-source) and put its directory on your `PATH`. Create a fresh private directory on your computer, then extract just the packages and public key from the downloaded archive:
+
+```sh
+umask 077
+PRIVATE="$HOME/frivane-server"
+mkdir "$PRIVATE"
+unzip -j AEGIS-macOS-67.zip \
+  'AEGIS.app/Contents/Resources/own-server-*.aegis' \
+  'AEGIS.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
+```
+
+The public key is for checking signatures, not signing certificates. The provisioner checks the package signature against its built-in release-key policy before uploading it. [Package trust](aegis-own-server-policy/README.md)
+
+**3. Install from your computer.** Replace the example address, login, key path and fingerprint. This example connects one application's traffic through SOCKS5 and uses TCP only:
+
+```sh
+aegis-provision install --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" \
+  --package "$PRIVATE/packages/own-server-x86_64.aegis" \
+  --pubkey "$PRIVATE/packages/own-server.pub" \
+  --device-id laptop-a --product-mode socks-only --carriers tcp-only \
+  --out-dir "$PRIVATE/first-device"
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `--host` | Your server's IPv4 address or hostname, without a port. |
+| `--user` | The SSH login with root or sudo access. |
+| `--identity-file` | Absolute path to your private SSH key, not the `.pub` file. For a password login, replace it with `--password-file` pointing to a private password file; an encrypted key also needs `--passphrase-file`. |
+| `--fingerprint` | The SSH host-key fingerprint you read through the hosting console. |
+| `--state-dir` | Local directory where the provisioner saves the verified host fingerprint for later connections. |
+| `--package` | Signed Own Server package: use `own-server-aarch64.aegis` instead for an ARM VPS. |
+| `--pubkey` | The package's public signing key, `own-server.pub`. |
+| `--device-id` | A unique identifier for this device; keep it for enrollment and revocation. |
+| `--product-mode` | `socks-only` for selected applications; `full-wide-tun` for a system tunnel with a compatible client. |
+| `--carriers` | `tcp-only` for HTTP/2 over TCP; `quic` offers QUIC first with HTTP/2 fallback and needs UDP 443. Omit it on a new server to offer QUIC by default. |
+| `--out-dir` | Fresh local output directory for this device's `bundle/`, private `invitation` file and `result.json`. |
+
+SSH uses port 22 by default; add `--port` for a different SSH port. Stop if a command reports an error. On success, the server has its own certificate authority and device registry. Accept the first invitation using the Linux steps below. For whole-system Linux setup, follow the [Linux installation guide](docs/users/linux/install.md).
+
+**On a Mac, use the app instead.** Unzip `AEGIS-macOS-67.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, press **Install**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
+
+### Invite another person
+
+**1. Issue one invitation per device.** Keep the server's SSH credentials to yourself. From the command line, reuse your package, verified fingerprint and SSH access, choose a new device ID and output directory, and run:
+
+```sh
+aegis-provision invite --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" \
+  --package "$PRIVATE/packages/own-server-x86_64.aegis" \
+  --pubkey "$PRIVATE/packages/own-server.pub" \
+  --device-id phone-b --product-mode socks-only --out-dir "$PRIVATE/phone-b"
+```
+
+The parameters have the same meaning as above. `invite` reuses the installed server. Keep its product mode and carrier settings; ordinary updates do not change the installed profile.
+
+On a Mac, open **Own Server… → Invite a device**, enter SSH again and save the invitation. The app writes a private `.aegis-invite` file to Downloads and shows its location.
+
+**2. Send it privately.** Hand over the invitation in person or through an authenticated, encrypted channel. For CLI enrollment, send that device's `bundle/` folder and `invitation` file, plus its device ID; for app enrollment, send the invitation file or link created for that app. Each invitation works **once, within 24 hours**. If it expires, issue another one. Keep server login details and authority keys on your side.
+
+**3. The recipient accepts it on their device.**
+
+| Device | Steps |
+| --- | --- |
+| Linux, SOCKS5 | Install `aegis-client` from the release and build `aegis-provision` as above. Save the received bundle and invitation under a private directory. Run the commands below with the device ID supplied by the owner. |
+| macOS | Install the release app in Applications. For a `.aegis-invite` file, choose **Join with Invitation…**, select the file and follow the setup prompts, then **Connect**. This creates the key on the recipient's Mac. |
+| Android 10+, arm64 | Install `AEGIS-Android-0.3.50-r7.apk` from the release. Accept the invitation through **Open file**, **Paste link** or **Scan QR**, as offered by the app, then connect. [Android notes](docs/platforms/android/README.md) |
+
+Linux example, on the **recipient's computer** (`PRIVATE` is their own private directory, and `phone-b/` contains the received files):
+
+```sh
+aegis-provision enroll-local --client-bin /trusted/aegis-client \
+  --bundle-dir "$PRIVATE/phone-b/bundle" \
+  --identity-dir "$PRIVATE/client-identity" --config-dir "$PRIVATE/client-config" \
+  --invitation "$PRIVATE/phone-b/invitation" --device-id phone-b
+aegis-client --config "$PRIVATE/client-config/client.toml"
+```
+
+Point the application you want to use at the SOCKS5 address in `client.toml`. [CLI enrollment guide](docs/users/self-hosted.md#2-enroll-and-connect-that-client)
+
+**You do not need to generate device certificates by hand.** When the recipient accepts an invitation, their device creates a private key and the server signs its public identity. The private key stays on that device. The device certificate is its personal access pass. Device certificates last **30 days by default**, and cannot outlive the signing authority. An existing server can be configured for a shorter lifetime. Renewal becomes due after two thirds of its lifetime (20 days for a 30-day certificate). Compatible clients renew automatically while running or when connecting; the server must be reachable and the device still authorized. If a certificate has already expired, ask the owner for a new invitation. [Certificate rules](aegis-core/src/secure_channel/enrollment.rs) · [Renewal guide](docs/users/linux/install.md)
+
+**4. Revoke a lost or unwanted device.** List devices with `aegis-provision devices`, using the same SSH access options as below. Then revoke the chosen ID:
+
+```sh
+aegis-provision revoke-device --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state" --device-id phone-b
+```
+
+Revocation permanently blocks that device ID and prevents renewal. Use a new ID if you later invite the person again. `aegis-provision remove` removes the whole server; use `revoke-device` to remove one device's access. [Owner commands](aegis-provision/src/lifecycle_cli.rs)
 
 ## Build from source
 
 Install the [build prerequisites](docs/development/local-development.md) and the [pinned Rust toolchain](rust-toolchain.toml), then run these commands from the repository root:
 
 ```sh
-cargo build --locked -p aegis-client -p aegis-server --bins
+cargo build --locked -p aegis-client -p aegis-server -p aegis-provision --bins
 cargo test --locked -p aegis-core --lib brain
 cargo run --locked -p aegis-provision -- --help
 ```
 
-A source build is a development build, not a signed package, and it has no optional features unless you add them.
+The binaries are in `target/debug/`; add that directory to your `PATH` for the command-line examples. A source build is a development build, not a signed server package, and it has no optional features unless you add them.
 
 | Directory | What it contains |
 | --- | --- |
