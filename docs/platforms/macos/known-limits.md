@@ -1,5 +1,7 @@
 # macOS: known limits
 
+Host names and operator paths below are illustrative deployment examples.
+
 ## Local network setting (V13, source only, 9 November 2026)
 
 New profiles and successful enrollments default to **Local network: on**.
