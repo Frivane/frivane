@@ -504,7 +504,9 @@ pub(crate) async fn connect_carrier_tcp(
     let observation =
         aegis_client::routing_export::DialObservation::begin().map_err(std::io::Error::other)?;
     crate::flow_timing::mark("relay_tcp_connect_started", "", 0);
-    let result = TcpStream::connect(address).await;
+    let result =
+        aegis_client::vm_runtime::tcp::connect_for(aegis_client::vm_runtime::assessment(), address)
+            .await;
     crate::flow_timing::mark(
         "relay_tcp_connect_finished",
         if result.is_ok() { "ok" } else { "error" },
@@ -512,6 +514,7 @@ pub(crate) async fn connect_carrier_tcp(
     );
     if let Ok(stream) = &result {
         crate::flow_timing::mark_tcp_info(stream);
+        aegis_client::vm_runtime::connectivity::observe_tcp(stream);
     }
     if let Some(observation) = observation {
         let recorded = observation.finish(result.is_ok());
@@ -964,7 +967,7 @@ async fn relay_tcp_tunnel(
     // Carrier failover only reorders the explicit admitted pool; every
     // attempt keeps its own authentication and no-replay rules.
     let carrier_session = carrier_failover::Session::prepare(settings, &pool)?;
-    let endpoints: Vec<(Option<usize>, EffectiveRelayEndpoint)> =
+    let mut endpoints: Vec<(Option<usize>, EffectiveRelayEndpoint)> =
         match (&endpoint_selection, &carrier_session) {
             (Some(selection), _) => selection
                 .rank(pool.into_iter().filter(endpoint_runtime_ready).collect())?
@@ -983,6 +986,7 @@ async fn relay_tcp_tunnel(
                 .map(|endpoint| (None, endpoint))
                 .collect(),
         };
+    policy::vm_planning::order_attempts(&mut endpoints, |(_, endpoint)| (endpoint.channel, false));
     let mut last_err = None;
     let mut last_transport = None;
     let mut last_relay_server = settings.server.clone();
@@ -1903,6 +1907,23 @@ type LearnedUdpAttempts = (
 );
 
 fn learned_udp_attempts(
+    settings: &RelaySettings,
+    host: &str,
+    port: u16,
+    associate: bool,
+) -> anyhow::Result<LearnedUdpAttempts> {
+    let (mut attempts, selection, carriers) =
+        learned_udp_attempts_unordered(settings, host, port, associate)?;
+    policy::vm_planning::order_attempts(&mut attempts, |attempt| {
+        (
+            attempt.channel,
+            attempt.family == TunnelTransportFamily::MasqueDerived,
+        )
+    });
+    Ok((attempts, selection, carriers))
+}
+
+fn learned_udp_attempts_unordered(
     settings: &RelaySettings,
     host: &str,
     port: u16,

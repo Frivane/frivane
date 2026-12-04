@@ -2,7 +2,7 @@
 //! engine, records only what it applied and rolls exactly that back.
 
 use aegis_capture_privsep::route_plan::{
-    apply, parse_default_gw_dev, plan, PlanError, RoutePlan, StepKind,
+    apply, parse_default_gw_dev, plan, start, NoPinJournal, PlanError, RoutePlan, StepKind,
 };
 use aegis_capture_privsep::wire::IfName;
 use aegis_capture_privsep::ANCHOR;
@@ -22,6 +22,38 @@ fn relay() -> Ipv6Addr {
 
 fn full_plan() -> RoutePlan {
     plan(&name(), ANCHOR, Some(("fe80::1", "eth0")), &[relay()]).unwrap()
+}
+
+#[test]
+fn vm_mtu_is_required_before_link_up_and_out_of_range_is_refused() {
+    use aegis_capture_privsep::route_plan::plan_with_mtu;
+    let plan = plan_with_mtu(&name(), ANCHOR, None, &[], 1280).unwrap();
+    assert_eq!(
+        plan.steps[0].argv,
+        argv(&["link", "set", "aegis-tun0", "mtu", "1280"])
+    );
+    assert_eq!(plan.steps[0].kind, StepKind::Required);
+    assert_eq!(
+        plan.steps[1].argv,
+        argv(&["link", "set", "aegis-tun0", "up"])
+    );
+    let mut seen = Vec::new();
+    let failure = start(&plan, &mut NoPinJournal, |args| {
+        seen.push(args.to_vec());
+        args != plan.steps[0].argv
+    })
+    .unwrap_err();
+    assert!(failure.contains("required capture step 0 failed"));
+    assert_eq!(
+        seen,
+        vec![
+            plan.steps[0].argv.clone(),
+            argv(&["link", "del", "aegis-tun0"])
+        ]
+    );
+    for bad in [0, 1279, 1501, usize::MAX] {
+        assert!(plan_with_mtu(&name(), ANCHOR, None, &[], bad).is_err());
+    }
 }
 
 #[test]

@@ -31,11 +31,14 @@ CUSTODY = QA + 'recipe-source-custody-r10.json'
 WORKFLOW = '.github/workflows/installer-auto-native-qa.yml'
 VALIDATOR = QA + 'validate-cohort-r10.py'
 EXTRAS = {
+    'scripts/tests/public_initrd_fixtures.py',
+             'aegis-boot-policy/src/cloud_inert/owned_boot.rs',
+             'scripts/tests/test_initrd_classic_predecessor.py',
     'Cargo.lock', 'Cargo.toml', 'aegis-boot-policy/Cargo.toml', 'aegis-boot-policy/src/actors.rs', 'aegis-boot-policy/src/bin/aegis-debian13.rs', 'aegis-boot-policy/src/debian13/archive/dependencies.rs', 'aegis-boot-policy/src/debian13/archive/elf.rs', 'aegis-boot-policy/src/debian13/archive/mod.rs', 'aegis-boot-policy/src/debian13/archive/newc.rs', 'aegis-boot-policy/src/debian13/archive/parent.rs', 'aegis-boot-policy/src/debian13/archive/roles.rs', 'aegis-boot-policy/src/debian13/boot.rs', 'aegis-boot-policy/src/debian13/cloud.rs', 'aegis-boot-policy/src/debian13/cmdline.rs', 'aegis-boot-policy/src/debian13/command.rs',
     'aegis-boot-policy/src/debian13/command_linux.rs', 'aegis-boot-policy/src/debian13/data/catalog.json', 'aegis-boot-policy/src/debian13/data/cloud.json', 'aegis-boot-policy/src/debian13/data/initramfs.json', 'aegis-boot-policy/src/debian13/data/publisher/files.jsonl', 'aegis-boot-policy/src/debian13/data/publisher/header.json', 'aegis-boot-policy/src/debian13/data/publisher/modules.jsonl', 'aegis-boot-policy/src/debian13/error.rs', 'aegis-boot-policy/src/debian13/gate.rs', 'aegis-boot-policy/src/debian13/host.rs', 'aegis-boot-policy/src/debian13/mod.rs', 'aegis-boot-policy/src/debian13/modules.rs', 'aegis-boot-policy/src/debian13/modules/index.rs', 'aegis-boot-policy/src/debian13/policy/authority.rs', 'aegis-boot-policy/src/debian13/policy/boot.rs',
     'aegis-boot-policy/src/debian13/policy/cli.rs', 'aegis-boot-policy/src/debian13/policy/engine.rs', 'aegis-boot-policy/src/debian13/policy/host.rs', 'aegis-boot-policy/src/debian13/policy/mod.rs', 'aegis-boot-policy/src/debian13/policy/owned.rs', 'aegis-boot-policy/src/debian13/policy/owner.rs', 'aegis-boot-policy/src/debian13/policy/recovery.rs', 'aegis-boot-policy/src/debian13/policy/release.rs', 'aegis-boot-policy/src/debian13/policy/store.rs', 'aegis-boot-policy/src/debian13/process.rs', 'aegis-boot-policy/src/debian13/publisher.rs', 'aegis-boot-policy/src/debian13/reader.rs', 'aegis-boot-policy/src/debian13/sources.rs', 'aegis-boot-policy/src/debian13/tests/archive_tests.rs', 'aegis-boot-policy/src/debian13/tests/cmdline_tests.rs',
     'aegis-boot-policy/src/debian13/tests/command_tests.rs', 'aegis-boot-policy/src/debian13/tests/elf_fixture.rs', 'aegis-boot-policy/src/debian13/tests/fixture.rs', 'aegis-boot-policy/src/debian13/tests/gate_tests.rs', 'aegis-boot-policy/src/debian13/tests/host_tests.rs', 'aegis-boot-policy/src/debian13/tests/module_tests.rs', 'aegis-boot-policy/src/debian13/tests/policy_tests.rs', 'aegis-boot-policy/src/debian13/tests/process_tests.rs', 'aegis-boot-policy/src/debian13/tests/reader_tests.rs', 'aegis-boot-policy/src/debian13/tests/source_tests.rs', 'aegis-boot-policy/src/debian13/tests/tool_tests.rs', 'aegis-boot-policy/src/debian13/tool.rs', 'aegis-boot-policy/src/files.rs', 'aegis-boot-policy/src/guard.rs', 'aegis-boot-policy/src/inherited.rs',
-    'aegis-boot-policy/src/lease.rs', 'aegis-boot-policy/src/lexical.rs', 'aegis-boot-policy/src/lib.rs', 'aegis-boot-policy/src/profile.rs', 'aegis-boot-policy/src/runtime/elf.rs', 'aegis-boot-policy/src/runtime/execute.rs', 'aegis-boot-policy/src/runtime/held.rs', 'aegis-boot-policy/src/runtime/io.rs', 'aegis-boot-policy/src/runtime/mod.rs', 'aegis-boot-policy/src/runtime/owner.rs', 'aegis-boot-policy/src/runtime/receipt.rs', 'aegis-boot-policy/src/runtime/tests/debian_tests.rs', 'aegis-boot-policy/src/runtime/tests/dracut_tests.rs', 'aegis-boot-policy/src/runtime/tests/elf_tests.rs', 'aegis-boot-policy/src/runtime/tests/execute_tests.rs',
+    'aegis-boot-policy/src/lease.rs', 'aegis-boot-policy/src/lexical.rs', 'aegis-boot-policy/src/classic_editions.rs', 'aegis-boot-policy/src/lib.rs', 'aegis-boot-policy/src/profile.rs', 'aegis-boot-policy/src/runtime/elf.rs', 'aegis-boot-policy/src/runtime/execute.rs', 'aegis-boot-policy/src/runtime/held.rs', 'aegis-boot-policy/src/runtime/io.rs', 'aegis-boot-policy/src/runtime/mod.rs', 'aegis-boot-policy/src/runtime/owner.rs', 'aegis-boot-policy/src/runtime/receipt.rs', 'aegis-boot-policy/src/runtime/tests/debian_tests.rs', 'aegis-boot-policy/src/runtime/tests/dracut_tests.rs', 'aegis-boot-policy/src/runtime/tests/elf_tests.rs', 'aegis-boot-policy/src/runtime/tests/execute_tests.rs',
     'aegis-boot-policy/src/runtime/tests/held_tests.rs', 'aegis-boot-policy/src/runtime/tests/helper_tests.rs', 'aegis-boot-policy/src/runtime/tests/inherited_tests.rs', 'aegis-boot-policy/src/runtime/tests/internal_crash_tests.rs', 'aegis-boot-policy/src/runtime/tests/mod.rs', 'aegis-boot-policy/src/runtime/tests/owner_tests.rs', 'aegis-boot-policy/src/runtime/tests/receipt_tests.rs', 'aegis-boot-policy/src/runtime/tests/source_race_tests.rs', 'aegis-boot-policy/src/runtime/tests/store_tests.rs', 'aegis-boot-policy/src/runtime/unsupported.rs', 'aegis-boot-policy/src/runtime/writer/mod.rs', 'aegis-boot-policy/src/runtime/writer/process.rs', 'aegis-boot-policy/src/runtime/writer/proof.rs', 'aegis-boot-policy/src/runtime/writer/tests.rs', 'aegis-boot-policy/src/state.rs',
     'aegis-boot-policy/src/tests/actor_tests.rs', 'aegis-boot-policy/src/tests/file_tests.rs', 'aegis-boot-policy/src/tests/guard_tests.rs', 'aegis-boot-policy/src/tests/lease_tests.rs', 'aegis-boot-policy/src/tests/mod.rs', 'aegis-boot-policy/src/tests/state_tests.rs', 'aegis-boot-policy/src/tests/systemd_tests.rs', 'aegis-boot-policy/tests/client_cli.rs', 'aegis-boot-policy/tests/debian13_cli.rs', 'aegis-boot-policy/tests/debian13_profile.rs', 'aegis-boot-policy/tests/fixtures/debian13/etc/initramfs-tools/initramfs.conf', 'aegis-boot-policy/tests/fixtures/debian13/initramfs-tools-core-copyright', 'aegis-boot-policy/tests/fixtures/debian13/publisher/README.md', 'aegis-boot-policy/tests/fixtures/debian13/publisher/cloud-initramfs-growroot-copyright', 'aegis-boot-policy/tests/fixtures/debian13/publisher/dmsetup-copyright',
     'aegis-boot-policy/tests/fixtures/debian13/publisher/fixture-paths.json', 'aegis-boot-policy/tests/fixtures/debian13/publisher/host-paths.json', 'aegis-boot-policy/tests/fixtures/debian13/publisher/udev-copyright', 'aegis-boot-policy/tests/fixtures/debian13/publisher/usr/share/initramfs-tools/hooks/dmsetup', 'aegis-boot-policy/tests/fixtures/debian13/publisher/usr/share/initramfs-tools/hooks/growroot', 'aegis-boot-policy/tests/fixtures/debian13/publisher/usr/share/initramfs-tools/scripts/init-bottom/udev', 'aegis-boot-policy/tests/fixtures/debian13/publisher/usr/share/initramfs-tools/scripts/init-top/udev', 'aegis-boot-policy/tests/fixtures/debian13/publisher/usr/share/initramfs-tools/scripts/local-bottom/growroot', 'aegis-boot-policy/tests/fixtures/debian13/usr/sbin/mkinitramfs', 'aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/hook-functions', 'aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/hooks/fsck', 'aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/hooks/keymap', 'aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/hooks/resume', 'aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/hooks/thermal', 'aegis-boot-policy/tests/fixtures/debian13/usr/share/initramfs-tools/init',
@@ -43,8 +46,61 @@ EXTRAS = {
     'aegis-core/Cargo.toml', 'aegis-core/src/config_types.rs', 'aegis-server/Cargo.toml', 'aegis-server/build.rs', 'aegis-server/src/config.rs', 'aegis-server/src/lib.rs', 'aegis-server/src/main.rs', 'aegis-web-carrier/Cargo.toml', 'aegis-web-carrier/src/lib.rs', 'install.sh', 'packaging/env/aegis-client.env.example', 'packaging/systemd/aegis-auto-capture-topology.service', 'packaging/systemd/aegis-auto-clean-shutdown.service', 'packaging/systemd/aegis-auto-config.service', 'packaging/systemd/aegis-auto-guardian-watchdog.service',
     'packaging/systemd/aegis-auto-guardian.service', 'packaging/systemd/aegis-auto-terminal-a@.service', 'packaging/systemd/aegis-auto-terminal-b@.service', 'packaging/systemd/aegis-auto-terminal-observer.service', 'packaging/systemd/aegis-auto-terminal-transition.service', 'packaging/systemd/aegis-auto-trace-rollback-actor.service', 'packaging/systemd/aegis-auto-trace-rollback.service', 'packaging/systemd/aegis-auto-trace-rollback.timer', 'packaging/systemd/aegis-auto-witness-topology.service', 'packaging/systemd/aegis-client.service', 'packaging/systemd/aegis-device-dhcp-refresh.service', 'packaging/systemd/aegis-device-dhcp-refresh.timer', 'packaging/systemd/aegis-foreign-policy-monitor.service', 'packaging/systemd/system-shutdown/aegis-auto-terminal-hook', 'scripts/aegis-device-egress-guard.sh', 'scripts/lib/aegis-device-guard-ruleset-settle.sh',
     'scripts/aegis-ubuntu-uninstall.sh', 'scripts/build-package-root.sh', 'scripts/build-release-bundle.sh', 'scripts/build-split-deb-packages.sh', 'scripts/lib/aegis_auto_boot_transition.py', 'scripts/lib/aegis_auto_capture.py', 'scripts/lib/aegis_auto_capture_topology.py', 'scripts/lib/aegis_auto_endpoint.py', 'scripts/lib/aegis_auto_foreign_monitor.py', 'scripts/lib/aegis_auto_foreign_policy.py', 'scripts/lib/aegis_auto_guard_policy.py', 'scripts/lib/aegis_auto_guardian.py', 'scripts/lib/aegis_auto_guardian_watchdog.py', 'scripts/lib/aegis_auto_launch.py', 'scripts/lib/aegis_auto_native_witness.py',
-    'scripts/lib/aegis_auto_sink.py', 'scripts/lib/aegis_auto_terminal_boot_store.py', 'scripts/lib/aegis_auto_terminal_register.py', 'scripts/lib/aegis_auto_terminal_witness.py', 'scripts/lib/aegis_auto_trace_rollback.py', 'scripts/lib/aegis_auto_ufw_pins.json', 'scripts/lib/aegis_auto_uninstall_journal.py', 'scripts/lib/aegis_auto_witness_topology.py', 'scripts/lib/aegis_initrd_classic.py', 'scripts/lib/aegis_initrd_policy.py', 'scripts/lib/aegis_installer_auto_v2.py', 'scripts/lib/root-state.sh', 'scripts/lib/aegis-ubuntu-manual-purge.sh', 'scripts/purge-installed-aegis.sh', 'scripts/qa/auto-native/create-fulltun-v2-inputs.sh', 'tools/measure/src/release_artifacts.rs',
+    'scripts/lib/aegis_auto_sink.py', 'scripts/lib/aegis_auto_terminal_boot_store.py', 'scripts/lib/aegis_auto_terminal_register.py', 'scripts/lib/aegis_auto_terminal_witness.py', 'scripts/lib/aegis_auto_trace_rollback.py', 'scripts/lib/aegis_auto_ufw_pins.json', 'scripts/lib/aegis_auto_uninstall_journal.py', 'scripts/lib/aegis_auto_witness_topology.py', 'scripts/lib/aegis_initrd_classic.py', 'scripts/lib/aegis_initrd_classic_editions.json', 'scripts/tests/test_initrd_classic_editions.py', 'scripts/lib/aegis_initrd_policy.py', 'scripts/lib/aegis_installer_auto_v2.py', 'scripts/lib/root-state.sh', 'scripts/lib/aegis-ubuntu-manual-purge.sh', 'scripts/purge-installed-aegis.sh', 'scripts/qa/auto-native/create-fulltun-v2-inputs.sh', 'tools/measure/src/release_artifacts.rs',
+    'aegis-boot-policy/src/cloud_inert/README.md',
+    'aegis-boot-policy/src/cloud_inert/boot.rs',
+    'aegis-boot-policy/src/cloud_inert/config.rs',
+    'aegis-boot-policy/src/cloud_inert/frozen.rs',
+    'aegis-boot-policy/src/cloud_inert/factory.rs',
+    'aegis-boot-policy/src/cloud_inert/host_boot.rs',
+    'aegis-boot-policy/src/cloud_inert/frozen_tests.rs',
+    'aegis-boot-policy/src/cloud_inert/gate.rs',
+    'aegis-boot-policy/src/cloud_inert/collect.rs',
+    'aegis-boot-policy/src/cloud_inert/command.rs',
+    'aegis-boot-policy/src/cloud_inert/mod.rs',
+    'aegis-boot-policy/src/cloud_inert/mounts.rs',
+    'aegis-boot-policy/src/cloud_inert/packages.rs',
+    'aegis-boot-policy/src/cloud_inert/parser_tests.rs',
+    'aegis-boot-policy/src/cloud_inert/tests.rs',
+    'aegis-boot-policy/src/cloud_inert/unit.rs',
+    'scripts/tests/test_public_boot_cloud_absence.py',
+    'scripts/tests/test_initrd_policy.py',
+    'scripts/test-device-boot-assessment-contract.sh',
+    'scripts/test-device-dracut-assessment-contract.sh',
+    'scripts/test-installer-auto-first-arm-contract.py',
 }
+CLASSIC_EDITIONS_ADDED = frozenset({
+    'aegis-boot-policy/src/classic_editions.rs',
+    'scripts/lib/aegis_initrd_classic_editions.json',
+    'scripts/tests/test_initrd_classic_editions.py',
+})
+CLOUD_INERT_ADDED = frozenset({
+    'scripts/tests/public_initrd_fixtures.py',
+    'aegis-boot-policy/src/cloud_inert/owned_boot.rs',
+    'scripts/tests/test_initrd_classic_predecessor.py',
+    'aegis-boot-policy/src/cloud_inert/README.md',
+    'aegis-boot-policy/src/cloud_inert/boot.rs',
+    'aegis-boot-policy/src/cloud_inert/config.rs',
+    'aegis-boot-policy/src/cloud_inert/frozen.rs',
+    'aegis-boot-policy/src/cloud_inert/factory.rs',
+    'aegis-boot-policy/src/cloud_inert/host_boot.rs',
+    'aegis-boot-policy/src/cloud_inert/frozen_tests.rs',
+    'aegis-boot-policy/src/cloud_inert/gate.rs',
+    'aegis-boot-policy/src/cloud_inert/collect.rs',
+    'aegis-boot-policy/src/cloud_inert/command.rs',
+    'aegis-boot-policy/src/cloud_inert/mod.rs',
+    'aegis-boot-policy/src/cloud_inert/mounts.rs',
+    'aegis-boot-policy/src/cloud_inert/packages.rs',
+    'aegis-boot-policy/src/cloud_inert/parser_tests.rs',
+    'aegis-boot-policy/src/cloud_inert/tests.rs',
+    'aegis-boot-policy/src/cloud_inert/unit.rs',
+    'scripts/tests/test_public_boot_cloud_absence.py',
+    'scripts/tests/test_initrd_policy.py',
+    'scripts/test-device-boot-assessment-contract.sh',
+    'scripts/test-device-dracut-assessment-contract.sh',
+    'scripts/test-installer-auto-first-arm-contract.py',
+})
+
 TERMINAL_ADDED = frozenset({
     'scripts/lib/aegis_auto_boot_transition.py',
     'scripts/lib/aegis_auto_terminal_boot_store.py',
@@ -94,7 +150,7 @@ FROZEN_EXACT = {
     QA + 'test_local_preadmission_r10.py': 'fc99ab41a364c105ca5ef0f33684cdfd4cae8772d08d5cdc87d8b07174491290',
     QA + 'test-trusted-installer-source-r10.py': '23d5752e83280d1cdaaf5b85ac09ec6259911f0796c2b004e5617880365ed541',
     QA + 'test-safe-native-failure-location.py': 'f67db9b36ab3b9c7493e3f90f47fed7be383f1ae7bb2e2c71f06e736afec27df',
-    VALIDATOR: '086d24f65aea36b4d193fe4895bbb164fc430f8b5947a3813e468c4536c38f3d',
+    VALIDATOR: 'cbda2b5748e3a9d54a9120c32764a5d97a34904e9a3c58d873abc4b563a78b8f',
     QA + 'run-local-host-stage-r10.py': '1eb5592cfaf9f6c5b9ac0dc1b5047c62544a3bf010a45d57beeefcedd912c72b',
     QA + 'run-local-transport-r10.py': '80627c81677eb2389a0031c9ee4f0d90baedc9a6749311472d48904617e08567',
     QA + 'test_local_host_stage_r10.py': 'de3670a8083a4fc681a0c814a9a90a95e79ac377092da97088091988d02c4ba4',
@@ -149,7 +205,7 @@ FROZEN_EXACT = {
     QA + 'run-initrd-normal-boot-r41.py': '3a38eb4f0362afc61a2e91e3175f682f188c33d15b061f66cebae20553c51e22',
     QA + 'test-initrd-normal-boot-guest-r41.py': 'ac32737e3c1060bc263b69b9b0e47a4092f9922adddc7528b204f2af94d55f6b',
     QA + 'test-initrd-normal-boot-profile-r41.py': '433e8370f9a2190fc41153efce1bba18128170949673474b97f59b22652f8901',
-    QA + 'test-native-bootstrap-helpers.py': '0d4edd6aee8d74176b097cc2ef6566a619f7cfc79daa5713161c6273e9cb0453',
+    QA + 'test-native-bootstrap-helpers.py': 'f6cb0e53e9c4409959eec41ef8c30c59a4f23b0691b0acf46a86df52c5ca171d',
     QA + 'test-product-cardinality-r41.py': '25bb56340d65c1b0de344c86d627ed49ce04fefaf2e0a82a3f21730f6c065f7c',
     QA + 'test-rebind-operator-r41.py': 'd12770e57b8481eb09c25d47ee763513791d4aaebbd15c7bcb3fc5ad858ad7a4',
     QA + 'test-run-initrd-normal-boot-r41.py': '982104d7aefe766cfed08841eec59ee1f704b5e5d58ce13bf3715237697d5f65',
@@ -186,9 +242,9 @@ FROZEN_TEMPLATE = {
     COMPOSITION: '9a7a05e83762b4b1b6f42b4d2cbf73aa53c0f223f81e43339c6bcd7fbfcf825f',
     COHORT: 'f4d5fb644980672d5973787beffe8a7fde613cf96583d8352837fe9a3776e3be',
     SELECTION: 'e874fc9863371bd0814b694f10475d47f679a7d77961e5b10d4575e8ecbd6ab1',
-    CONTROLLER: '2057f79fbf3ee5cc982500c920c81439d79173666960976d73bdefcb4e97c8e9',
+    CONTROLLER: '141a010ec543c1ec86584e30546807ebbf7e6fdbb64f726f9c03671ef78f220a',
     LISTING: 'a247f7040dc8a3ad2cd3bf83dc95a845a5c88bf56efb891e01ad006619634330',
-    CUSTODY: 'bdf65562569c868a98cf0c6693c8cce47e803e6dd1557a649202bc2c8381085d',
+    CUSTODY: 'bacc8bff5343bbc46d5a52e6ccbfea0254a6a11d7ea0fd8965d3b339db9699de',
 }
 FROZEN_WORKFLOW = '19a22d0cbdd133739f8d633053d875193fdf3a2f254572735919f227bbb2544b'
 
@@ -304,6 +360,10 @@ def open_root_no_symlinks(path):
 
 def historical_product_rosters(expected):
     """Finite exact predecessor identities, including both reviewed generic profiles."""
+    require(CLOUD_INERT_ADDED <= expected, "cloud_inert_roster_required")
+    require(CLASSIC_EDITIONS_ADDED <= expected, "classic_editions_roster_required")
+    current_predecessor = expected - CLOUD_INERT_ADDED - CLASSIC_EDITIONS_ADDED
+    expected = current_predecessor
     socks_added={'aegis-client/src/profile_auto_socks.rs'}
     require(socks_added<=expected, 'socks_module_member_required')
     before_socks=expected-socks_added
@@ -326,11 +386,12 @@ def historical_product_rosters(expected):
                     'aegis-boot-policy/src/runtime/tests/dracut_tests.rs'}
     debian_added = {'aegis-boot-policy/src/runtime/tests/debian_tests.rs'}
     boot_prior = {name for name in EXTRAS if name.startswith('aegis-boot-policy/')
-                  and '/debian13' not in name and not name.endswith('/aegis-debian13.rs')} - dracut_added - debian_added
+                  and '/debian13' not in name and not name.endswith('/aegis-debian13.rs')
+                  and name not in CLOUD_INERT_ADDED and name not in CLASSIC_EDITIONS_ADDED} - dracut_added - debian_added
     require(len(boot_prior) == 40, 'historical_boot_policy_roster_changed')
     return (pre_refresh-A10_ADDED,
             pre_refresh-{'scripts/aegis-ubuntu-uninstall.sh'},
-            pre_refresh-R19_ADDED,pre_refresh,pre_classic,prior,legacy,legacy|boot_prior,legacy|boot_prior|dracut_added,previous,settled_predecessor,before_socks)
+            pre_refresh-R19_ADDED,pre_refresh,pre_classic,prior,legacy,legacy|boot_prior,legacy|boot_prior|dracut_added,previous,settled_predecessor,before_socks,current_predecessor)
 
 
 def main():
@@ -500,7 +561,7 @@ def main():
     require(len(declarations) == 1, 'module_declaration_changed')
     modules = ast.literal_eval(declarations[0].value)
     expected = {'aegis-client/src/' + name + '.rs' for name in modules} | EXTRAS
-    require(len(modules) == 37 and len(expected) == 234 and A10_ADDED <= EXTRAS
+    require(len(modules) == 37 and len(expected) == 261 and A10_ADDED <= EXTRAS
             and TERMINAL_ADDED <= EXTRAS
             and 'packaging/systemd/aegis-auto-clean-shutdown.service' in EXTRAS,
             'source_roster_count_changed')

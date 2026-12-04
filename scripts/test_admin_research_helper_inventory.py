@@ -10,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/test-admin-research-delivery-split-contract.sh"
 # Independent expected policy, never derive test expectations from its producer.
-EXPECTED = ('scripts/lib/aegis-device-guard-ruleset-settle.sh', 'scripts/lib/root-state.sh', 'scripts/lib/aegis-ubuntu-manual-purge.sh', 'scripts/lib/aegis_installer_auto_v2.py', 'scripts/lib/aegis_auto_uninstall_journal.py', 'scripts/lib/aegis_auto_capture.py', 'scripts/lib/aegis_auto_capture_topology.py', 'scripts/lib/aegis_auto_endpoint.py', 'scripts/lib/aegis_auto_guard_policy.py', 'scripts/lib/aegis_auto_foreign_policy.py', 'scripts/lib/aegis_auto_foreign_monitor.py', 'scripts/lib/aegis_gateway_control.py', 'scripts/lib/aegis_gateway_policy_verify.py', 'scripts/lib/aegis_gateway_egress.py', 'scripts/lib/aegis_toml_loader.py', 'scripts/lib/aegis_gateway_tomli/__init__.py', 'scripts/lib/aegis_gateway_tomli/_parser.py', 'scripts/lib/aegis_gateway_tomli/_re.py', 'scripts/lib/aegis_gateway_tomli/_types.py', 'scripts/lib/aegis_gateway_tomli/LICENSE', 'scripts/lib/aegis_gateway_tomli/py.typed', 'scripts/lib/aegis_gateway_client_sandbox.py', 'scripts/lib/aegis_gateway_enroll.py', 'scripts/lib/aegis_gateway_socket_broker.py', 'scripts/lib/aegis_auto_ufw_pins.json', 'scripts/lib/aegis_initrd_policy.py', 'scripts/lib/aegis_initrd_classic.py', 'scripts/lib/aegis_auto_guardian.py', 'scripts/lib/aegis_auto_guardian_watchdog.py', 'scripts/lib/aegis_auto_terminal_witness.py', 'scripts/lib/aegis_auto_terminal_boot_store.py', 'scripts/lib/aegis_auto_terminal_register.py', 'scripts/lib/aegis_auto_boot_transition.py', 'scripts/lib/aegis_auto_launch.py', 'scripts/lib/aegis_auto_native_witness.py', 'scripts/lib/aegis_auto_sink.py', 'scripts/lib/aegis_auto_trace_rollback.py', 'scripts/lib/aegis_auto_witness_topology.py', 'scripts/aegis-device-egress-guard.sh', 'scripts/aegis-relay-geneva-profile.sh', 'scripts/bootstrap-wide-linux-validation-host.sh', 'scripts/generate-relay-materials.sh', 'scripts/render-client-bundle.sh', 'scripts/package-client-bundle.sh', 'scripts/issue-fronted-bundle.sh', 'scripts/purge-installed-aegis.sh', 'scripts/aegis-ubuntu-uninstall.sh', 'scripts/aegis-origin-guard.sh', 'scripts/aegis-wide-enable.sh', 'scripts/aegis-wide-disable.sh', 'scripts/aegis-wide-persist-install.sh', 'scripts/janitor-wide-linux-tproxy.sh', 'scripts/setup-wide-linux-redirect.sh', 'scripts/setup-wide-linux-tproxy.sh', 'scripts/setup-wide-linux-nfqueue.sh', 'scripts/aegis-rpi-gateway.sh', 'scripts/validate-debian-package-host.sh', 'scripts/build-ubuntu-controlled-pilot-playbook.sh', 'scripts/build-ubuntu-operator-reapply-canary.sh', 'scripts/build-ubuntu-controlled-pilot-bundle.sh', 'scripts/build-ubuntu-release-review.sh', 'scripts/build-ubuntu-controlled-pilot-review-bundle.sh', 'scripts/ubuntu-release-wave-status.sh', 'scripts/build-ubuntu-release-wave-bundle.sh', 'scripts/build-ubuntu-field-pilot-remote-bundle.sh', 'scripts/build-post-release-stealth-wave-summary.sh', 'scripts/mimicry-wire-validation-contract.sh', 'scripts/build-mimicry-wire-witness-summary.sh', 'scripts/validate-mimicry-wire-host.sh', 'scripts/build-ubuntu-mimicry-next-contour.sh')
+EXPECTED = ('scripts/lib/aegis-device-guard-ruleset-settle.sh', 'scripts/lib/root-state.sh', 'scripts/lib/aegis-ubuntu-manual-purge.sh', 'scripts/lib/aegis_installer_auto_v2.py', 'scripts/lib/aegis_auto_uninstall_journal.py', 'scripts/lib/aegis_auto_capture.py', 'scripts/lib/aegis_auto_capture_topology.py', 'scripts/lib/aegis_auto_endpoint.py', 'scripts/lib/aegis_auto_guard_policy.py', 'scripts/lib/aegis_auto_foreign_policy.py', 'scripts/lib/aegis_auto_foreign_monitor.py', 'scripts/lib/aegis_gateway_control.py', 'scripts/lib/aegis_gateway_policy_verify.py', 'scripts/lib/aegis_gateway_egress.py', 'scripts/lib/aegis_toml_loader.py', 'scripts/lib/aegis_gateway_tomli/__init__.py', 'scripts/lib/aegis_gateway_tomli/_parser.py', 'scripts/lib/aegis_gateway_tomli/_re.py', 'scripts/lib/aegis_gateway_tomli/_types.py', 'scripts/lib/aegis_gateway_tomli/LICENSE', 'scripts/lib/aegis_gateway_tomli/py.typed', 'scripts/lib/aegis_gateway_client_sandbox.py', 'scripts/lib/aegis_gateway_enroll.py', 'scripts/lib/aegis_gateway_socket_broker.py', 'scripts/lib/aegis_auto_ufw_pins.json', 'scripts/lib/aegis_initrd_policy.py', 'scripts/lib/aegis_initrd_classic.py', 'scripts/lib/aegis_initrd_classic_editions.json', 'scripts/lib/aegis_auto_guardian.py', 'scripts/lib/aegis_auto_guardian_watchdog.py', 'scripts/lib/aegis_auto_terminal_witness.py', 'scripts/lib/aegis_auto_terminal_boot_store.py', 'scripts/lib/aegis_auto_terminal_register.py', 'scripts/lib/aegis_auto_boot_transition.py', 'scripts/lib/aegis_auto_launch.py', 'scripts/lib/aegis_auto_native_witness.py', 'scripts/lib/aegis_auto_sink.py', 'scripts/lib/aegis_auto_trace_rollback.py', 'scripts/lib/aegis_auto_witness_topology.py', 'scripts/aegis-device-egress-guard.sh', 'scripts/aegis-relay-geneva-profile.sh', 'scripts/bootstrap-wide-linux-validation-host.sh', 'scripts/generate-relay-materials.sh', 'scripts/render-client-bundle.sh', 'scripts/package-client-bundle.sh', 'scripts/issue-fronted-bundle.sh', 'scripts/purge-installed-aegis.sh', 'scripts/aegis-ubuntu-uninstall.sh', 'scripts/aegis-origin-guard.sh', 'scripts/aegis-wide-enable.sh', 'scripts/aegis-wide-disable.sh', 'scripts/aegis-wide-persist-install.sh', 'scripts/janitor-wide-linux-tproxy.sh', 'scripts/setup-wide-linux-redirect.sh', 'scripts/setup-wide-linux-tproxy.sh', 'scripts/setup-wide-linux-nfqueue.sh', 'scripts/aegis-rpi-gateway.sh', 'scripts/validate-debian-package-host.sh', 'scripts/build-ubuntu-controlled-pilot-playbook.sh', 'scripts/build-ubuntu-operator-reapply-canary.sh', 'scripts/build-ubuntu-controlled-pilot-bundle.sh', 'scripts/build-ubuntu-release-review.sh', 'scripts/build-ubuntu-controlled-pilot-review-bundle.sh', 'scripts/ubuntu-release-wave-status.sh', 'scripts/build-ubuntu-release-wave-bundle.sh', 'scripts/build-ubuntu-field-pilot-remote-bundle.sh', 'scripts/build-post-release-stealth-wave-summary.sh', 'scripts/mimicry-wire-validation-contract.sh', 'scripts/build-mimicry-wire-witness-summary.sh', 'scripts/validate-mimicry-wire-host.sh', 'scripts/build-ubuntu-mimicry-next-contour.sh')
 
 def load_guard(script):
     source = script.read_text(encoding="utf-8")
@@ -55,7 +55,7 @@ class HelperInventory(unittest.TestCase):
     def refused(self, value):
         with self.assertRaises((AssertionError, TypeError)):
             self.guard(value)
-    def test_current_exact68_policy_is_accepted(self):
+    def test_current_exact71_policy_is_accepted(self):
         self.guard(list(EXPECTED))
     def test_missing_nfqueue_is_refused(self):
         self.refused([name for name in EXPECTED if name != "scripts/setup-wide-linux-nfqueue.sh"])
@@ -66,7 +66,11 @@ class HelperInventory(unittest.TestCase):
         for name in ('HELPER_SCRIPTS','WIDE_HELPER_SCRIPTS'):
             block=re.search(r'^'+name+r'=\(\n(.*?)^\)',package,re.M|re.S)
             self.assertIsNotNone(block);self.assertIn('"'+module+'"',block[1])
-        self.assertIn('|lib/aegis_initrd_classic.py) chmod 0500',package)
+        self.assertIn('|lib/aegis_initrd_classic.py|lib/aegis_initrd_classic_editions.json) chmod 0500',package)
+        editions='lib/aegis_initrd_classic_editions.json'
+        self.assertIn('scripts/'+editions,EXPECTED)
+        self.assertIn('"usr/local/lib/aegis/helpers/'+editions+'"',
+                      (ROOT/'scripts/build-split-deb-packages.sh').read_text())
         self.assertIn('lib/aegis_gateway_*.py|',package)
         protected=(ROOT/'scripts/build-split-deb-packages.sh').read_text()
         self.assertIn('"usr/local/lib/aegis/helpers/'+module+'"',protected)
@@ -79,7 +83,7 @@ class HelperInventory(unittest.TestCase):
         self.refused(list(EXPECTED[:-1]))
         self.refused([*EXPECTED, "scripts/unapproved-helper.sh"])
         value = list(EXPECTED); value[17] = "scripts/unapproved-helper.sh"; self.refused(value)
-    def test_duplicate_count68_and_reordered_policy_refuse(self):
+    def test_duplicate_count71_and_reordered_policy_refuse(self):
         value = list(EXPECTED); value[17] = value[0]; self.refused(value)
         value = list(EXPECTED); value[0], value[1] = value[1], value[0]; self.refused(value)
     def test_wrong_container_and_element_types_refuse(self):
@@ -102,13 +106,13 @@ class HelperInventory(unittest.TestCase):
         self.assertEqual(shell_names, list(EXPECTED))
         self.guard(rust_names); self.guard(shell_names)
 
-    def test_all_70_embedded_source_bytes_bind_exact_helper_paths(self):
+    def test_all_71_embedded_source_bytes_bind_exact_helper_paths(self):
         rust = (ROOT / 'tools/measure/src/release_artifacts.rs').read_text()
         body = rust.split('const HELPER_SOURCE_BYTES: &[(&str, &[u8])] = &[',1)[1].split('];',1)[0]
         pattern = (r'\(\s*"([^"\n]+)",\s*'
                    r'include_bytes!\("([^"\n]+)"\),\s*\),')
         rows = re.findall(pattern,body)
-        self.assertEqual(len(rows),70)
+        self.assertEqual(len(rows),71)
         self.assertFalse(re.sub(pattern,'',body).strip())
         self.assertEqual([name for name,_ in rows],list(EXPECTED))
         for name,embedded in rows:

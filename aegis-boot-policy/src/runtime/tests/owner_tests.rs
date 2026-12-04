@@ -142,3 +142,25 @@ fn legitimate_inverse_phase_change_keeps_binding_but_boot_change_refuses() {
     fixture.put(state::MANIFEST, &serde_json::to_vec(&owner).unwrap(), 0o600);
     assert!(checked(&fixture.root()).is_err());
 }
+
+#[test]
+fn native_classic_helper_is_a_complete_owned_role_with_its_own_bound() {
+    let fixture = Fixture::new();
+    let path = crate::debian13::policy::PROGRAM;
+    let bytes = vec![b'x'; (4 << 20) + 1];
+    fixture.put(path, &bytes, 0o755);
+    let mut owner: serde_json::Value = serde_json::from_slice(&fixture.owner_raw()).unwrap();
+    owner["owned"][path] = digest(&bytes).into();
+    fixture.put(state::MANIFEST, &serde_json::to_vec(&owner).unwrap(), 0o600);
+    assert!(Owner::load(&fixture.root()).is_ok());
+    assert_eq!(
+        crate::profile::files(&owner).unwrap(),
+        state::CLASSIC_NATIVE_FILES
+    );
+    fs::remove_file(fixture.path(path)).unwrap();
+    assert!(Owner::load(&fixture.root()).is_err());
+    fixture.put(path, b"changed", 0o755);
+    assert!(Owner::load(&fixture.root()).is_err());
+    fixture.put(path, &bytes, 0o644);
+    assert!(Owner::load(&fixture.root()).is_err());
+}

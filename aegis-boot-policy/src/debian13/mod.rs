@@ -2,7 +2,7 @@
 //! Доверенное чтение inode и транзакции остаются в общем механизме политики.
 
 #[cfg(target_os = "linux")]
-mod archive;
+pub(crate) mod archive;
 pub mod boot;
 pub mod cloud;
 #[cfg(target_os = "linux")]
@@ -13,16 +13,17 @@ pub mod error;
 mod gate;
 #[cfg(target_os = "linux")]
 mod host;
+mod libc_editions;
 #[cfg(target_os = "linux")]
 mod modules;
 #[cfg(target_os = "linux")]
 pub(crate) mod policy;
 #[cfg(target_os = "linux")]
-mod process;
+pub(crate) mod process;
 #[cfg(target_os = "linux")]
 mod publisher;
 #[cfg(target_os = "linux")]
-mod reader;
+pub(crate) mod reader;
 pub mod sources;
 #[cfg(target_os = "linux")]
 mod tool;

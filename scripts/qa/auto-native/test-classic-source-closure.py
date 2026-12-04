@@ -24,7 +24,7 @@ class ClassicSourceClosure(unittest.TestCase):
         controller=assignments('scripts/security/run-installer-auto-native-ci-r10.py')
         expected=set(controller['EXTRAS'])
         self.assertEqual(len(expected),len(controller['EXTRAS']))
-        self.assertEqual(len(controller['MODULES'])+len(expected),234)
+        self.assertEqual(len(controller['MODULES'])+len(expected),261)
         terminal={
             'scripts/lib/aegis_auto_boot_transition.py',
             'scripts/lib/aegis_auto_terminal_boot_store.py',
@@ -38,9 +38,11 @@ class ClassicSourceClosure(unittest.TestCase):
         }
         self.assertEqual(len(terminal),9)
         self.assertTrue(terminal<=expected)
-        self.assertEqual(len(controller['MODULES'])+len(expected-terminal-{name for name in expected if name.startswith('aegis-boot-policy/')}),99)
+        self.assertEqual(len(controller['MODULES'])+len(expected-terminal-{name for name in expected if name.startswith('aegis-boot-policy/')}),108)
         self.assertTrue({'scripts/lib/aegis_initrd_policy.py','scripts/lib/aegis_initrd_classic.py',
-            'scripts/lib/aegis_auto_foreign_policy.py','scripts/lib/aegis_auto_ufw_pins.json'}<=expected)
+            'scripts/lib/aegis_auto_foreign_policy.py','scripts/lib/aegis_auto_ufw_pins.json',
+            'scripts/lib/aegis_initrd_classic_editions.json','scripts/tests/test_initrd_classic_editions.py',
+            'aegis-boot-policy/src/classic_editions.rs'}<=expected)
         for name in ('scripts/qa/auto-native/renew-pins-r10.py','scripts/qa/auto-native/validate-cohort-r10.py'):
             values=assignments(name)
             with self.subTest(consumer=name):self.assertEqual(set(values.get('extras',values.get('EXTRAS'))),expected)

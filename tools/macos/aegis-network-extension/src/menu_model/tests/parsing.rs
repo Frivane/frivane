@@ -31,6 +31,15 @@ fn the_extension_list_is_read_for_this_provider_and_team_only() {
         }
     );
     let id = "dev.aegis.macos.PacketTunnel (0.1.0/39)";
+    let wrong_team = format!(
+        "{}{}",
+        &APPROVED_TEAM_ID[..9],
+        if APPROVED_TEAM_ID.ends_with('Z') {
+            'Y'
+        } else {
+            'Z'
+        }
+    );
     for (state, expected) in [
         (
             "activated waiting for user",
@@ -44,19 +53,19 @@ fn the_extension_list_is_read_for_this_provider_and_team_only() {
         ),
     ] {
         assert_eq!(
-            parse_extension_list(&listing(&[("ABCDE12345", id, state)])),
+            parse_extension_list(&listing(&[(APPROVED_TEAM_ID, id, state)])),
             expected,
             "{state}"
         );
     }
     // Another team's or a look-alike identifier never counts.
     assert_eq!(
-        parse_extension_list(&listing(&[("ABCDE12345", id, "activated enabled")])),
+        parse_extension_list(&listing(&[(&wrong_team, id, "activated enabled")])),
         ExtensionState::NotFound
     );
     assert_eq!(
         parse_extension_list(&listing(&[(
-            "ABCDE12345",
+            APPROVED_TEAM_ID,
             "dev.aegis.macos.PacketTunnelX (0.1.0/39)",
             "activated enabled"
         )])),
@@ -69,17 +78,17 @@ fn the_extension_list_is_read_for_this_provider_and_team_only() {
 fn the_newest_enabled_build_wins_over_approval_and_older_builds() {
     let text = listing(&[
         (
-            "ABCDE12345",
+            APPROVED_TEAM_ID,
             "dev.aegis.macos.PacketTunnel (0.1.0/38)",
             "activated enabled",
         ),
         (
-            "ABCDE12345",
+            APPROVED_TEAM_ID,
             "dev.aegis.macos.PacketTunnel (0.1.0/40)",
             "activated enabled",
         ),
         (
-            "ABCDE12345",
+            APPROVED_TEAM_ID,
             "dev.aegis.macos.PacketTunnel (0.1.0/39)",
             "activated waiting for user",
         ),

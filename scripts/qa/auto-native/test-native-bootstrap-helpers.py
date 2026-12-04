@@ -270,7 +270,7 @@ class BootstrapReuse(unittest.TestCase):
                 subject.install_passive_generic_guardian(self.root / 'worker', self.pins)
             run.assert_not_called()
         self.assertIn('packaging/systemd/aegis-auto-trace-rollback.timer', calls)
-        self.assertEqual(calls[:4], ['scripts/lib/' + n for n in subject._NATIVE_BOOTSTRAP_NAMES])
+        self.assertEqual(calls[:len(subject._NATIVE_BOOTSTRAP_NAMES)], ['scripts/lib/' + n for n in subject._NATIVE_BOOTSTRAP_NAMES])
         self.assertEqual(calls.count('scripts/lib/aegis_initrd_classic.py'), 1)
 
     def test_default_foreign_install_still_refuses_without_overwrite(self):

@@ -154,7 +154,12 @@ pub(super) async fn connect(settings: &RelaySettings) -> io::Result<RelayProtect
                 "relay Geneva runtime ownership differs from requested endpoint",
             ));
         }
-        let (tcp, guard) = selected.runtime.connect(addr).await?;
+        let policy =
+            aegis_client::vm_runtime::geneva::policy_for(aegis_client::vm_runtime::assessment());
+        let (tcp, guard) = selected
+            .runtime
+            .connect_with_path_policy(addr, policy)
+            .await?;
         tcp.set_nodelay(true)?;
         aegis_core::set_chrome_tcp_keepalive(&tcp)?;
         RelayProtectedTcp::protected(tcp, Box::new(guard))

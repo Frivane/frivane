@@ -12,7 +12,6 @@ import tempfile
 
 import aegis_initrd_policy as policy
 
-
 BUILD_HOOK = Path('/etc/initramfs-tools/hooks/zz-aegis-classic-network-policy')
 SOURCE_STAMP = Path('/var/lib/aegis-install/initrd-classic-source.json')
 BOOT = Path('/boot')
@@ -24,7 +23,6 @@ case "${1:-}" in prereqs) printf '%s\\n' 'bcache btrfs cloud-initramfs-dyn-netco
 exec /usr/bin/python3 -I -B /usr/lib/aegis/initrd-policy/aegis_initrd_policy.py classic-build "${DESTDIR:?}" "${version:?}"
 '''
 
-
 # The exact local override is independently qualified from the authenticated
 # Ubuntu 20260705 image, not from a failed candidate or mutable host digest.
 OVERLAY_LOCAL = Path('/etc/overlayroot.local.conf')
@@ -33,7 +31,6 @@ OVERLAY_BACKUP = Path('/var/lib/aegis-install/classic-overlay-before.conf')
 OVERLAY_FACTORY = (b'# CLOUD_IMG: This file was created/modified by the Cloud Image build process\n'
                    b'overlayroot_cfgdisk=LABEL=OROOTCFG\n')
 OVERLAY_DISABLED = b'overlayroot_cfgdisk="disabled"\noverlayroot=""\n'
-
 
 def overlay_file(path, mode):
     for parent in (path.parent, *path.parent.parents):
@@ -50,7 +47,6 @@ def overlay_file(path, mode):
         return [value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns]
     policy.need(facts(meta) == facts(after), 'classic overlay preparation file changed')
     return raw, facts(meta)
-
 
 def overlay_journal():
     if not OVERLAY_PREPARATION.exists() and not OVERLAY_PREPARATION.is_symlink():
@@ -71,10 +67,8 @@ def overlay_journal():
     policy.need(backup == OVERLAY_FACTORY, 'classic overlay backup changed')
     return value
 
-
 def save_overlay_journal(value):
     policy.atomic(OVERLAY_PREPARATION, (policy.json.dumps(value, sort_keys=True) + '\n').encode(), 0o600)
-
 
 def ordinary_overlay_boundary():
     # A phase word alone cannot authorize re-enabling an external cfgdisk.
@@ -100,7 +94,6 @@ def ordinary_overlay_boundary():
             policy.CLASSIC_GATE_HELPER[1:], policy.CLASSIC_CMDLINE_HELPER[1:])),
             'classic overlay restoration retains a networkless policy image')
 
-
 def restore_overlay_value(value):
     raw, _ = overlay_file(OVERLAY_LOCAL, 0o644)
     policy.need(raw in (OVERLAY_FACTORY, OVERLAY_DISABLED), 'classic overlay preparation target changed')
@@ -110,11 +103,10 @@ def restore_overlay_value(value):
     policy.need(overlay_file(OVERLAY_LOCAL, 0o644)[0] == OVERLAY_FACTORY, 'classic overlay restoration differs')
     value['phase'] = 'restored'; save_overlay_journal(value)
 
-
 def prepare_overlay(*, opt_in):
     policy.need(os.geteuid() == 0 and opt_in, 'explicit root --opt-in required for classic preparation')
     policy._cloud_preparation_quiet(Path('/'), policy.command)
-    policy.need(policy.detect_local_root()['class'] == 'local_provable', 'classic preparation requires local root')
+    policy.need(policy.detect_local_root(defer_recurring=os.uname().machine == 'x86_64')['class'] == 'local_provable', 'classic preparation requires local root')
     ordinary_overlay_boundary()
     value = overlay_journal()
     if not OVERLAY_LOCAL.exists() and not OVERLAY_LOCAL.is_symlink():
@@ -155,7 +147,6 @@ def prepare_overlay(*, opt_in):
         restore_overlay_value(value)
         raise
 
-
 def restore_overlay(*, opt_in):
     policy.need(os.geteuid() == 0 and opt_in, 'explicit root --opt-in required for classic restoration')
     policy._cloud_preparation_quiet(Path('/'), policy.command)
@@ -169,7 +160,6 @@ def restore_overlay(*, opt_in):
     restore_overlay_value(value)
     return dict(phase='restored', changed=True)
 
-
 def owned_policy_files(*, profile=None):
     # This stamp selects a source-owned generation for migration/removal. It
     # never substitutes for archive, nonce, changed-boot or admission checks.
@@ -178,11 +168,10 @@ def owned_policy_files(*, profile=None):
     source = {'schema': 'aegis_initrd_classic_source_v1', 'profile': profile,
         'policy_sha256': hashlib.sha256(Path(policy.__file__).read_bytes()).hexdigest(),
         'classic_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
-    return {**policy.release_helper_bytes(), BUILD_HOOK: BUILD_HOOK_BYTES,
+    return {**policy.release_helper_bytes(carry_native=profile in policy.CLASSIC_PROFILES), BUILD_HOOK: BUILD_HOOK_BYTES,
         SOURCE_STAMP: (policy.json.dumps(source, sort_keys=True) + '\n').encode(),
         policy.HOOK: policy.OWNED_HOOK_BYTES,
         policy.PREHOOK: policy.OWNED_HOOK_BYTES.replace(b'kernel-hook', b'kernel-preflight')}
-
 
 # Frozen git source pairs, not independently interchangeable hash allowlists.
 # c09f35b9 introduced callable classic apply (2e31c906 only defined ownership).
@@ -236,7 +225,6 @@ PREVIOUS_SHARED_SOURCES = (
     # Last generation whose hooks called the client package helper.
     ('b28918c5', 'ce93c19434ae2b2e048620abbb96d695ea2b9131258fd05c1a5a88c1156197b0', 'e38f2bd6e989ee3515840cc08e9aa4aa1cce834e2fbc43209f28c98caa331180', 1))
 
-
 def previous_policy_files(*, profile):
     """Exact historical ownership, only for explicit apply/inverse operations."""
     policy.need(profile in policy.CLASSIC_PROFILES, 'unknown previous classic profile')
@@ -253,11 +241,9 @@ def previous_policy_files(*, profile):
             policy.PREHOOK: PREVIOUS_KERNEL_HOOK.replace(b'kernel-hook', b'kernel-preflight')})
     return tuple(result)
 
-
 def ensure_helpers():
     """Bootstrap only missing passive source; never overwrite another version."""
-    names = ('aegis_initrd_policy.py', 'aegis_initrd_classic.py',
-             'aegis_auto_foreign_policy.py', 'aegis_auto_ufw_pins.json')
+    names = policy.BUNDLE_HELPER_NAMES
     sources = {name: policy.trusted_read(policy.HERE / name) for name in names}
     missing = []
     for name, raw in sources.items():
@@ -279,7 +265,6 @@ def ensure_helpers():
                 policy.need(not target.exists() and not target.is_symlink(), 'classic helper destination changed')
                 policy.atomic(target, sources[name], 0o500)
 
-
 def build_candidate(kernel, *, nonce):
     policy.need(policy.KERNEL.fullmatch(kernel) and re.fullmatch('[a-f0-9]{64}', nonce),
                 'invalid classic candidate identity')
@@ -292,12 +277,10 @@ def build_candidate(kernel, *, nonce):
     build_input_snapshot()
     return run_builder(candidate, kernel, nonce=nonce)
 
-
 class ClassicBuildFailure(ValueError):
     def __init__(self, logs, candidate):
         super().__init__('classic build refused; private diagnostics ' + str(logs))
         self.logs, self.candidate = logs, candidate
-
 
 def _build_stderr(logs):
     try:
@@ -307,7 +290,6 @@ def _build_stderr(logs):
             return ' '.join(''.join(ch for ch in text if ch.isprintable() or ch.isspace()).split())
     except OSError:
         return ''
-
 
 def run_builder(candidate, kernel, *, nonce=None, extra_args=()):
     """Keep ordinary inverse builds as private and diagnosable as apply."""
@@ -360,7 +342,6 @@ def run_builder(candidate, kernel, *, nonce=None, extra_args=()):
 
     return candidate
 
-
 def boot_snapshot(*, owner=None):
     value = policy.boot_snapshot()
     value['classic_overlay_inputs'] = policy.digest(overlay_snapshot())
@@ -375,7 +356,6 @@ def boot_snapshot(*, owner=None):
             value[str(path)] = hashlib.sha256(policy.trusted_read(path)).hexdigest()
     return value
 
-
 def local_module_baseline(entries, kernel):
     prefix = 'usr/lib/modules/' + kernel + '/'
     modules = {name for name, item in entries.items() if name.startswith(prefix) and
@@ -386,7 +366,6 @@ def local_module_baseline(entries, kernel):
                 'classic ordinary local module requires review')
     return modules
 
-
 def apply(*, opt_in):
     """Durable all-kernel classic transaction; does not authorize this boot."""
     need = policy.need
@@ -396,7 +375,7 @@ def apply(*, opt_in):
     manifest = policy.decode(policy.trusted_read(policy.MANIFEST)) if policy.MANIFEST.exists() else None
     if manifest is not None:
         need(policy.owner_profile(manifest) == profile, 'another initrd backend owns this host')
-    detector = policy.detect_local_root()
+    detector = policy.detect_local_root(defer_recurring=os.uname().machine == 'x86_64')
     need(policy.command('dpkg-query', '-W', '-f=${Version}', 'initramfs-tools-core').decode().strip() ==
          policy.CLASSIC_REVIEWED_CORE, 'unreviewed classic framework')
     kernels = sorted(path.name.removeprefix('vmlinuz-') for path in BOOT.glob('vmlinuz-*'))
@@ -502,7 +481,6 @@ def apply(*, opt_in):
     return dict(status='reboot_required', boot_profile=profile,
                 kernels=len(kernels), network_in_initrd=False)
 
-
 def remove_policy(manifest):
     policy.verify_ownership(manifest, partial=True, allow_previous=True)
     sources = policy.owned_policy_sources(manifest, allow_previous=True)
@@ -510,12 +488,11 @@ def remove_policy(manifest):
     for path in (*first, *(item for item in sources if item not in first)):
         policy.discard_partial_candidate(policy.staging_path(path))
         if path.exists() or path.is_symlink():
-            policy.need(policy.trusted_read(path) in sources[path], 'foreign classic inverse policy')
+            policy.need(policy.trusted_read(path, 32 << 20 if path.name == 'aegis-debian13' else policy.HELPER_SOURCE_LIMIT) in sources[path], 'foreign classic inverse policy')
             policy.inverse_recheck()
             path.unlink()
             policy.fsync_dir(path.parent)
     policy.remove_helper_directory()
-
 
 def _copy_image(source, destination):
     """Private execution backup, with bounded buffers and durable dirty pages."""
@@ -548,7 +525,6 @@ def _copy_image(source, destination):
     finally:
         os.close(source_fd)
 
-
 def _inverse_owner(phases):
     manifest = policy.decode(policy.trusted_read(policy.MANIFEST))
     policy.need(policy.owner_profile(manifest) == policy.classic_host_profile() and
@@ -564,7 +540,6 @@ def _inverse_owner(phases):
                 not meta.st_mode & 0o022, 'untrusted classic inverse boot directory')
     return manifest
 
-
 def _restore_grub(manifest):
     changed = False
     if policy.GRUB_REFUSAL.exists():
@@ -579,7 +554,6 @@ def _restore_grub(manifest):
         policy.atomic(BOOT / 'grub/grubenv', raw, 0o600); changed = True
     if changed:
         policy.command('update-grub', timeout=60)
-
 
 def rollback():
     manifest = _inverse_owner(('building', 'awaiting_reboot', 'active', 'uninstalling', 'rolling_back', 'rolled_back'))
@@ -608,7 +582,6 @@ def rollback():
     manifest['phase'] = 'rolled_back'; policy.save_manifest(manifest)
     return dict(status='rolled_back', network_in_initrd_restored=True, private_backups_retained=True)
 
-
 def build_normal(kernel, *, isolated=False, token=None):
     policy.inverse_recheck()
     policy.need(policy.KERNEL.fullmatch(kernel), 'invalid classic normal kernel')
@@ -628,7 +601,6 @@ def build_normal(kernel, *, isolated=False, token=None):
             extra_args += ['-d', str(config)]
         return run_builder(candidate, kernel, extra_args=extra_args)
 
-
 def _ordinary_image(candidate, required):
     entries = policy.archive_entries(candidate, metadata_payloads=frozenset((
         'usr/lib/dracut/modules.txt', 'etc/aegis-initrd-id')))
@@ -636,14 +608,11 @@ def _ordinary_image(candidate, required):
         policy.CLASSIC_GATE_HELPER[1:], policy.CLASSIC_CMDLINE_HELPER[1:])) and required <= set(entries),
         'ordinary classic regeneration retained owned policy or lost modules')
 
-
 INVERSE_TOKEN = None
-
 
 def candidate_path(kind, kernel, token=None):
     """An apply and a resumed inverse recognise only the names their manifest reserved."""
     return BOOT / ('.aegis-' + kind + '-' + kernel + '-' + (token or INVERSE_TOKEN or os.urandom(8).hex()))
-
 
 def begin_inverse(manifest, phase, kernels, kinds=('classic-normal', 'classic-rollback', 'original', 'classic-candidate')):
     """Reserve this inverse's candidate names durably, then drop a killed one's images."""
@@ -657,7 +626,6 @@ def begin_inverse(manifest, phase, kernels, kinds=('classic-normal', 'classic-ro
         for kind in kinds:
             policy.discard_partial_candidate(candidate_path(kind, kernel))
     policy.fsync_dir(BOOT)
-
 
 def uninstall():
     if not policy.MANIFEST.exists():
@@ -711,7 +679,6 @@ def uninstall():
     manifest['phase'] = 'removed'; policy.save_manifest(manifest)
     return dict(status='removed', network_in_initrd_restored=True, private_backups_retained=True)
 
-
 def kernel_preflight(kernel):
     need = policy.need
     need(type(kernel) is str and policy.KERNEL.fullmatch(kernel), 'invalid classic preflight kernel')
@@ -729,7 +696,7 @@ def kernel_preflight(kernel):
     need(fallback, 'classic kernel update requires a verified different-kernel fallback')
     fs = os.statvfs(BOOT)
     need(fs.f_bavail * fs.f_frsize >= 512 << 20, 'classic kernel update lacks boot space')
-    detector = policy.detect_local_root()
+    detector = policy.detect_local_root(defer_recurring=os.uname().machine == 'x86_64')
     overlay_snapshot()
     policy.reserve_candidates(manifest)
     normal = build_normal(kernel, isolated=True, token=manifest['inverse_token'])
@@ -749,7 +716,6 @@ def kernel_preflight(kernel):
     if normal.parent == BOOT and normal.name.startswith('.aegis-classic-normal-'):
         normal.unlink(); policy.fsync_dir(BOOT)
     return dict(status='classic_kernel_preflight_verified', kernel=kernel)
-
 
 def kernel_hook(kernel):
     need = policy.need
@@ -799,7 +765,7 @@ def kernel_hook(kernel):
             (BOOT / ('vmlinuz-' + fallback)).exists() and
             policy.sha_file(BOOT / ('initrd.img-' + fallback)) == manifest['images'][fallback]['sha256'],
             'classic kernel fallback changed')
-        policy.detect_local_root()
+        policy.detect_local_root(defer_recurring=os.uname().machine == 'x86_64')
         metadata = policy.archive_entries(image, metadata_payloads=frozenset((
             'usr/lib/dracut/modules.txt', 'etc/aegis-initrd-id')))
         nonce = metadata.get('etc/aegis-initrd-id', {}).get('data', b'').decode('ascii').strip()
@@ -937,40 +903,7 @@ STOCK_ROLES = {
     'usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth.in': ('/usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth.in', 'cad48268f9d8b89d3c26d432c8462c0054d7b44ed2b62f778dbe7ad452ee1155', 209, 420),
 }
 
-STOCK_ALIASES = {
-    'usr/lib/aarch64-linux-gnu/libaio.so.1t64': ('/usr/lib/aarch64-linux-gnu/libaio.so.1t64', 'libaio.so.1t64.0.2'),
-    'usr/lib/aarch64-linux-gnu/libbsd.so.0': ('/usr/lib/aarch64-linux-gnu/libbsd.so.0', 'libbsd.so.0.12.1'),
-    'usr/lib/aarch64-linux-gnu/libcryptsetup.so.12': ('/lib/aarch64-linux-gnu/libcryptsetup.so.12', 'libcryptsetup.so.12.10.0'),
-    'usr/lib/aarch64-linux-gnu/libdrm.so.2': ('/usr/lib/aarch64-linux-gnu/libdrm.so.2', 'libdrm.so.2.125.0'),
-    'usr/lib/aarch64-linux-gnu/libedit.so.2': ('/usr/lib/aarch64-linux-gnu/libedit.so.2', 'libedit.so.2.0.72'),
-    'usr/lib/aarch64-linux-gnu/libevdev.so.2': ('/usr/lib/aarch64-linux-gnu/libevdev.so.2', 'libevdev.so.2.3.0'),
-    'usr/lib/aarch64-linux-gnu/libexpat.so.1': ('/usr/lib/aarch64-linux-gnu/libexpat.so.1', 'libexpat.so.1.9.1'),
-    'usr/lib/aarch64-linux-gnu/libfuse3.so.3': ('/lib/aarch64-linux-gnu/libfuse3.so.3', 'libfuse3.so.3.14.0'),
-    'usr/lib/aarch64-linux-gnu/libgcrypt.so.20': ('/usr/lib/aarch64-linux-gnu/libgcrypt.so.20', 'libgcrypt.so.20.4.3'),
-    'usr/lib/aarch64-linux-gnu/libgpg-error.so.0': ('/usr/lib/aarch64-linux-gnu/libgpg-error.so.0', 'libgpg-error.so.0.34.0'),
-    'usr/lib/aarch64-linux-gnu/libjson-c.so.5': ('/usr/lib/aarch64-linux-gnu/libjson-c.so.5', 'libjson-c.so.5.3.0'),
-    'usr/lib/aarch64-linux-gnu/liblz4.so.1': ('/usr/lib/aarch64-linux-gnu/liblz4.so.1', 'liblz4.so.1.9.4'),
-    'usr/lib/aarch64-linux-gnu/liblzo2.so.2': ('/lib/aarch64-linux-gnu/liblzo2.so.2', 'liblzo2.so.2.0.0'),
-    'usr/lib/aarch64-linux-gnu/libmd.so.0': ('/usr/lib/aarch64-linux-gnu/libmd.so.0', 'libmd.so.0.1.0'),
-    'usr/lib/aarch64-linux-gnu/libmount.so.1': ('/usr/lib/aarch64-linux-gnu/libmount.so.1', 'libmount.so.1.1.0'),
-    'usr/lib/aarch64-linux-gnu/libntfs-3g.so.89': ('/lib/aarch64-linux-gnu/libntfs-3g.so.89', 'libntfs-3g.so.89.0.0'),
-    'usr/lib/aarch64-linux-gnu/libply-splash-core.so.5': ('/usr/lib/aarch64-linux-gnu/libply-splash-core.so.5', 'libply-splash-core.so.5.0.0'),
-    'usr/lib/aarch64-linux-gnu/libply.so.5': ('/usr/lib/aarch64-linux-gnu/libply.so.5', 'libply.so.5.0.0'),
-    'usr/lib/aarch64-linux-gnu/libpopt.so.0': ('/usr/lib/aarch64-linux-gnu/libpopt.so.0', 'libpopt.so.0.0.2'),
-    'usr/lib/aarch64-linux-gnu/libsgutils2-1.46.so.2': ('/usr/lib/aarch64-linux-gnu/libsgutils2-1.46.so.2', 'libsgutils2-1.46.so.2.0.0'),
-    'usr/lib/aarch64-linux-gnu/libsmartcols.so.1': ('/usr/lib/aarch64-linux-gnu/libsmartcols.so.1', 'libsmartcols.so.1.1.0'),
-    'usr/lib/aarch64-linux-gnu/libstdc++.so.6': ('/usr/lib/aarch64-linux-gnu/libstdc++.so.6', 'libstdc++.so.6.0.33'),
-    'usr/lib/aarch64-linux-gnu/libsystemd.so.0': ('/usr/lib/aarch64-linux-gnu/libsystemd.so.0', 'libsystemd.so.0.38.0'),
-    'usr/lib/aarch64-linux-gnu/libuuid.so.1': ('/usr/lib/aarch64-linux-gnu/libuuid.so.1', 'libuuid.so.1.3.0'),
-    'usr/lib/aarch64-linux-gnu/libxkbcommon.so.0': ('/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0', 'libxkbcommon.so.0.0.0'),
-    'usr/lib/aarch64-linux-gnu/libz.so.1': ('/usr/lib/aarch64-linux-gnu/libz.so.1', 'libz.so.1.3'),
-    'usr/sbin/cache_check': ('/usr/sbin/cache_check', 'pdata_tools'),
-    'usr/sbin/fsck.ext4': ('/usr/sbin/fsck.ext4', 'e2fsck'),
-    'usr/sbin/mount.ntfs': ('/sbin/mount.ntfs', 'mount.ntfs-3g'),
-    'usr/sbin/mount.ntfs-3g': ('/sbin/mount.ntfs-3g', '/bin/ntfs-3g'),
-    'usr/sbin/thin_check': ('/usr/sbin/thin_check', 'pdata_tools'),
-    'usr/sbin/vgchange': ('/usr/sbin/vgchange', 'lvm'),
-}
+STOCK_ALIASES = {path: tuple(pin) for path, pin in policy.CLASSIC_BASELINE['STOCK_ALIASES'].items()}
 
 STOCK_BUILD_SOURCES = {
     '/etc/cryptsetup-initramfs/conf-hook': ('cryptsetup-initramfs:all=2:2.7.0-1ubuntu4.2', 'ae5eeebdd2c309fe9f82140fcd72efbf1113a09010ee236fda87fa0c72662c3f', 1644, 420),
@@ -1022,7 +955,6 @@ STOCK_BUILD_SOURCES = {
     '/usr/share/initramfs-tools/scripts/functions': ('initramfs-tools-core:all=0.142ubuntu25.8', '6358cb0bc4784bb8dc13d5c9beaf65d5e88f51c9a459daeed0f1311bfc07aa96', 22861, 420),
     '/usr/share/mdadm/mkconf': ('mdadm:arm64=4.3-1ubuntu2.1', '5abc5d2e3083dd2a172d6735e3dd11c29ebd0f30c7b2935a2ac4f626bf87efa0', 2789, 493),
 }
-
 
 # Separately reviewed Ubuntu 24.04 amd64 roles of the pinned published image
 # 6a81c37564db9b1ee84e141922625e1d7c5b389b99bb3c572e0243607d5bb4d2 (release 20260926)
@@ -1262,7 +1194,6 @@ LOCAL_BINARIES = frozenset('[ [[ acpid arch ascii ash awk base32 basename blockd
 SOURCE_HARDLINK_GROUPS = tuple(tuple('/usr/lib/klibc/bin/' + name for name in group)
     for group in (('gunzip', 'gzip', 'zcat'), ('halt', 'poweroff', 'reboot')))
 
-
 # Generated factory inputs belong to Ubuntu's exact published 20260705 image
 # 7df0201546f75b8bcc1044594c806c35749421ad3c9bc1be2a3ab806cfae39cc.
 # They are not DEB payloads and do not grant arbitrary local configuration.
@@ -1279,8 +1210,7 @@ AMD64_PUBLIC_DATA = frozenset(('etc/ld.so.conf', 'etc/ld.so.conf.d/x86_64-linux-
 # the pinned published amd64 image 6a81c375...; equal bytes, separate binding.
 AMD64_FACTORY_IMAGE_INPUTS = {'etc/default/keyboard': ('9d2d64b5b738ef55ecc80e236cd00caba19d3afe1921c74fa7d73c9477ebe6eb', 150, 420), 'etc/default/console-setup': ('e8601d8158edf57a2aa1aedb57d4a4d9e8856a52e4bdae4347f6afcb1ae975c6', 284, 420), 'etc/console-setup/cached_UTF-8_del.kmap.gz': ('916b4203c5f2a000896c8269e1a0836ec1d4ea07a3d0aa113b157256f93b0d48', 5085, 420)}
 
-
-def classic_tables(profile):
+def classic_tables(profile, installed=None):
     """Reviewed per-architecture role tables; module data is read at call time."""
     arch = policy.classic_arch(profile)
     if profile == policy.CLASSIC_PROFILE:
@@ -1290,9 +1220,10 @@ def classic_tables(profile):
         roles, aliases, build = AMD64_STOCK_ROLES, AMD64_STOCK_ALIASES, AMD64_STOCK_BUILD_SOURCES
         public_data, factory, empty = (AMD64_PUBLIC_DATA, AMD64_FACTORY_IMAGE_INPUTS,
                                        AMD64_STOCK_EMPTY_MODULE_PARENTS)
+    if installed is not None:
+        build = {path: tuple(pin) for path, pin in policy._classic_editions('build', profile, installed=sorted(installed), build=build).items()}
     return dict(arch, profile=profile, roles=roles, aliases=aliases, build=build,
                 public_data=public_data, factory=factory, empty_parents=empty)
-
 
 def verify_stage_order(name, raw, entries):
     stage = name.split('/')[1]
@@ -1528,22 +1459,14 @@ def classic_gnu_sources(*, installed=None, profile=None):
 
 
 def classic_system_sources(installed, *, profile=None):
-    """Qualify the documented complete Noble package base before mutations.
-
-    The private three-tool callback factory alone does not qualify all stock
-    coreutils roles (head/sha512sum), or the large OpenSSL payload.
-    """
+    """Qualify the complete Noble package base, including stock GNU/OpenSSL roles."""
     profile = policy.classic_host_profile() if profile is None else profile
     tables = classic_tables(profile)
-    arch = tables['dpkg_arch']
-    required = {'coreutils:' + arch + '=9.4-3ubuntu6.3',
-                'libssl3t64:' + arch + '=3.0.13-0ubuntu3.16',
-                'openssl:' + arch + '=3.0.13-0ubuntu3.16'}
-    policy.need(required <= installed,
-        'classic package prerequisites required: coreutils 9.4-3ubuntu6.3, libssl3t64/openssl 3.0.13-0ubuntu3.16')
+    policy._classic_editions('prerequisites', profile, installed=sorted(installed))
     hashes, cache, generations = {}, {}, {}
     for role in ('usr/bin/head', 'usr/bin/sha512sum'):
         source, sha, size, mode = tables['roles'][role]
+        _, sha, size, mode = policy._classic_editions('build', profile, installed=sorted(installed), build={source: ('coreutils:' + tables['dpkg_arch'] + '=9.4-3ubuntu6.3', sha, size, mode)})[source]
         path = Path(source); meta = path.lstat()
         policy.need(stat.S_ISREG(meta.st_mode) and meta.st_uid == meta.st_gid == 0 and
             meta.st_nlink == 1 and meta.st_size == size and stat.S_IMODE(meta.st_mode) == mode,
@@ -1561,13 +1484,16 @@ def classic_system_sources(installed, *, profile=None):
             continue
         policy.need(len(packages) == 1, 'classic large source package missing or ambiguous ' + package)
         meta = path.lstat()
+        editions = policy.classic_file_editions(name, (sha, size, mode), profile, package)
         policy.need(stat.S_ISREG(meta.st_mode) and meta.st_uid == meta.st_gid == 0 and
-            meta.st_nlink == 1 and meta.st_size == size and stat.S_IMODE(meta.st_mode) == mode,
+            meta.st_nlink == 1 and any((meta.st_size, stat.S_IMODE(meta.st_mode)) ==
+                (length, permissions) for _, length, permissions in editions),
             'classic large source prerequisite metadata ' + name)
         generations[name] = alias_generation(meta)
         body = policy.large_public_source(name, meta.st_mode, baseline, cache,
             profile=profile)
-        policy.need(body.sha256 == sha, 'classic large source prerequisite factory ' + name)
+        policy.need((body.sha256, body.size, stat.S_IMODE(meta.st_mode)) in editions,
+            'classic large source prerequisite factory ' + name)
         hashes[name] = body.sha256
     policy.need(all(alias_generation(Path(name).lstat()) == value
         for name, value in generations.items()), 'classic large sources changed during qualification')
@@ -1577,7 +1503,11 @@ def classic_system_sources(installed, *, profile=None):
 def verify_build_sources(*, profile=None, owner=None):
     """Authenticate both prereqs and normal hook execution before mkinitramfs."""
     profile = policy.classic_host_profile() if profile is None else profile
-    tables = classic_tables(profile)
+    raw_packages = policy.command('dpkg-query', '-W',
+        '-f=${db:Status-Abbrev} ${Package}:${Architecture}=${Version}\n', timeout=30).decode('ascii').splitlines()
+    policy.need(len(raw_packages) <= 8192, 'classic installed package inventory bound')
+    installed = {line[4:] for line in raw_packages if line.startswith('ii  ')}
+    tables = classic_tables(profile, installed)
     build_sources = tables['build']
     hook_sources = {BUILD_HOOK_BYTES}
     if owner is not None:
@@ -1610,10 +1540,6 @@ def verify_build_sources(*, profile=None, owner=None):
             else:
                 policy.need(str(child) in build_sources, 'unknown classic builder source ' + str(child))
                 present.add(str(child))
-    raw_packages = policy.command('dpkg-query', '-W',
-        '-f=${db:Status-Abbrev} ${Package}:${Architecture}=${Version}\n', timeout=30).decode('ascii').splitlines()
-    policy.need(len(raw_packages) <= 8192, 'classic installed package inventory bound')
-    installed = {line[4:] for line in raw_packages if line.startswith('ii  ')}
     gnu_tools = classic_gnu_sources(installed=installed, profile=profile)
     system_hashes = classic_system_sources(installed, profile=profile)
     expected = {name for name, pin in build_sources.items() if pin[0] in installed}
@@ -1642,8 +1568,9 @@ def stock_source(name, public, *, profile=policy.CLASSIC_PROFILE):
     source, sha, size, mode = classic_tables(profile)['roles'][name]
     raw = public(source)
     meta = Path(source).stat()
-    policy.need(len(raw) == size and hashlib.sha256(raw).hexdigest() == sha and
-                stat.S_IMODE(meta.st_mode) == mode, 'classic stock publisher role changed ' + name)
+    policy.need((hashlib.sha256(raw).hexdigest(), len(raw), stat.S_IMODE(meta.st_mode)) in
+        policy.classic_file_editions(source, (sha, size, mode), profile),
+        'classic stock publisher role changed ' + name)
     return raw
 
 
@@ -1657,13 +1584,16 @@ def alias_generation(meta):
 def pinned_builder_source(path, *, profile=policy.CLASSIC_PROFILE):
     """Authenticate a producer before using one of its generated file roles."""
     path = Path(path)
-    _package, expected_sha, size, mode = classic_tables(profile)['build'][str(path)]
+    package, expected_sha, size, mode = classic_tables(profile)['build'][str(path)]
+    editions = policy.classic_file_editions(str(path), (expected_sha, size, mode),
+        profile, package.split(':', 1)[0])
     before = path.lstat()
     policy.need(stat.S_ISREG(before.st_mode) and before.st_uid == before.st_gid == 0 and
-        before.st_nlink == 1 and before.st_size == size and stat.S_IMODE(before.st_mode) == mode,
+        before.st_nlink == 1 and any((before.st_size, stat.S_IMODE(before.st_mode)) ==
+            (length, permissions) for _, length, permissions in editions),
         'classic generated-role producer metadata changed')
     raw = policy.trusted_read(path)
-    policy.need(hashlib.sha256(raw).hexdigest() == expected_sha and
+    policy.need((hashlib.sha256(raw).hexdigest(), len(raw), stat.S_IMODE(before.st_mode)) in editions and
         alias_generation(path.lstat()) == alias_generation(before), 'classic generated-role producer changed')
     return raw
 
@@ -1769,6 +1699,29 @@ def verify_hardlink_groups(entries):
             'incomplete or inconsistent classic archive hardlink group')
 
 
+def native_cloud_extension(nonce, script, entries=None):
+    path = policy._cloud_native_path()
+    request = script if entries is None else policy.json.dumps({'late_script': script.decode(), 'entries': {
+        name: dict(mode=item['mode'], uid=0, gid=0, nlink=item['nlink'], size=item['data'].size if isinstance(item['data'], policy.StreamedBody) else len(item['data']),
+            sha256=item['data'].sha256 if isinstance(item['data'], policy.StreamedBody) else hashlib.sha256(item['data']).hexdigest())
+        for name, item in entries.items()}}).encode()
+    value = policy._cloud_native_action(path, 'factory-classic' if entries is None else 'verify-classic-extension', nonce, data=request)
+    policy.need(type(value) is dict and set(value) == {'schema', 'late_script', 'hook', 'closure_sha256', 'files', 'sources',
+        'whole_image_verified', 'host_admission'} and value['schema'] == 'aegis_cloud_inert_classic_factory_v1' and
+        value['whole_image_verified'] is False and value['host_admission'] is False and
+        all(type(value[key]) is str for key in ('late_script', 'hook', 'closure_sha256')) and
+        re.fullmatch('[a-f0-9]{64}', value['closure_sha256']) and type(value['files']) is dict and type(value['sources']) is dict and
+        3 <= len(value['files']) <= 20 and 2 <= len(value['sources']) <= 18, 'unknown: native classic factory schema')
+    for name, leaf in value['files'].items():
+        policy.need(type(name) is str and type(leaf) is dict and set(leaf) == {'mode', 'uid', 'gid', 'nlink', 'size', 'sha256'} and
+            all(type(leaf[key]) is int for key in ('mode', 'uid', 'gid', 'nlink', 'size')) and type(leaf['sha256']) is str and
+            re.fullmatch('[a-f0-9]{64}', leaf['sha256']) and 0 <= leaf['size'] <= policy.MAX_ENTRY and
+            leaf['mode'] in (stat.S_IFREG | 0o644, stat.S_IFREG | 0o755) and
+            leaf['uid'] == leaf['gid'] == 0 and leaf['nlink'] == 1, 'unknown: native classic leaf schema')
+    policy.need(all(type(key) is str and type(source) is str for key, source in value['sources'].items()),
+        'unknown: native classic sources schema')
+    return value
+
 def populate_build(root, kernel, *, nonce=None):
     """Populate only a root-private stock mkinitramfs workspace, never /boot."""
     need = policy.need
@@ -1839,6 +1792,11 @@ def populate_build(root, kernel, *, nonce=None):
         init = policy.trusted_read('/usr/share/initramfs-tools/init')
         functions = policy.trusted_read('/usr/share/initramfs-tools/scripts/functions')
         hook = policy.classic_build_hook(nonce, init, functions, gnu_tools=gnu_tools, profile=profile)
+        native = policy._cloud_native_path() if machine == 'x86_64' else None
+        if native is not None:
+            facts = policy._cloud_native_receipt(native)
+            if facts['proven_inert'] and facts['evidence']['reason'] == 'structurally_inert':
+                hook += native_cloud_extension(nonce, policy.classic_late_recheck_script(nonce))['hook'].encode()
         env = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C',
             'DESTDIR': root, 'version': kernel, 'verbose': 'n', 'DPKG_ARCH': arch['dpkg_arch']}
         with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
@@ -1875,7 +1833,10 @@ def verify_archive(kernel, image, *, nonce, profile=None):
                          'usr/lib64/ld-linux-x86-64.so.2')
     gnu_targets = {target for target, _ in tables['default_gnu'].values()}
     before = policy.sha_file(image)
-    entries = policy.archive_entries(image, profile=profile)
+    native_plan = native_cloud_extension(nonce, policy.classic_late_recheck_script(nonce)) if (
+        machine == 'x86_64' and policy._cloud_native_path() is not None) else None
+    entries = policy.archive_entries(image, profile=profile,
+        native_roles=native_plan['files'] if native_plan is not None else None)
     verify_hardlink_groups(entries)
     baseline = policy.package_baseline(kernel, profile=profile)
     source_hashes, large_cache, files = {}, {}, {}
@@ -1895,6 +1856,9 @@ def verify_archive(kernel, image, *, nonce, profile=None):
 
     init, functions = public('/usr/share/initramfs-tools/init'), public('/usr/share/initramfs-tools/scripts/functions')
     payloads = policy.classic_build_payloads(nonce, init, functions)
+    extension = native_cloud_extension(nonce, policy.classic_late_recheck_script(nonce), entries) if 'etc/aegis-cloud-inert-closure.json' in entries else None
+    if extension is not None:
+        payloads[policy.CLASSIC_GATE_HELPER[1:]] = (extension['late_script'].encode(), 0o644)
     builtin = public('/usr/lib/initramfs-tools/bin/busybox')
     module_prefix = 'usr/lib/modules/' + kernel + '/'
     module_indices = frozenset(('modules.alias', 'modules.alias.bin', 'modules.dep', 'modules.dep.bin',
@@ -1979,9 +1943,11 @@ def verify_archive(kernel, image, *, nonce, profile=None):
             if name in payloads:
                 expected, expected_mode = payloads[name]
                 need(mode == stat.S_IFREG | expected_mode and item['nlink'] == 1, 'classic barrier metadata ' + name)
+            elif extension is not None and name in extension['files']:
+                pass
             elif name in SCRIPT_PINS:
                 expected = public('/usr/share/initramfs-tools/' + name)
-                need(hashlib.sha256(expected).hexdigest() == SCRIPT_PINS[name], 'classic script revision ' + name)
+                need((hashlib.sha256(expected).hexdigest(), len(expected), stat.S_IMODE(mode)) in policy.classic_file_editions('/usr/share/initramfs-tools/' + name, (SCRIPT_PINS[name], len(expected), stat.S_IMODE(mode)), profile), 'classic script revision ' + name)
                 need(item['nlink'] == 1 and mode == stat.S_IFREG | (0o644 if name in
                     ('scripts/functions', 'scripts/local') else 0o755), 'classic script metadata ' + name)
             elif name.startswith('scripts/') and name.endswith('/ORDER'):
@@ -2103,4 +2069,5 @@ def verify_archive(kernel, image, *, nonce, profile=None):
         archive_projection_sha256=policy.digest(files), public_source_sha256=policy.digest(source_hashes),
         kernel_modules=sorted(name for name in entries if name.startswith(module_prefix) and
             re.search(r'\.ko(?:\.(?:xz|gz|zst))?$', name)),
-        installed_acceptance=False, boot_acceptance=False)
+        installed_acceptance=False, boot_acceptance=False,
+        **({'cloud_closure_sha256': extension['closure_sha256']} if extension is not None else {}))

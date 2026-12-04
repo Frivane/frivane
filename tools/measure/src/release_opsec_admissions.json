@@ -18,42 +18,42 @@
     },
     {
       "path": "install.sh",
-      "sha256": "8c88adf10f631412365903608aac961742992659a2fea4a465f7402b313ced8b",
+      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
       "class": "censor",
       "count": 4,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "8c88adf10f631412365903608aac961742992659a2fea4a465f7402b313ced8b",
+      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
       "class": "disclosure_credential",
       "count": 17,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "8c88adf10f631412365903608aac961742992659a2fea4a465f7402b313ced8b",
+      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
       "class": "disclosure_developer_path",
       "count": 2,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "8c88adf10f631412365903608aac961742992659a2fea4a465f7402b313ced8b",
+      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
       "class": "disclosure_private_host",
       "count": 7,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "8c88adf10f631412365903608aac961742992659a2fea4a465f7402b313ced8b",
+      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
       "class": "firewall",
       "count": 31,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "8c88adf10f631412365903608aac961742992659a2fea4a465f7402b313ced8b",
+      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
       "class": "unexpected_public_ipv4_literal",
       "count": 4,
       "owner_decision": "2026-11-25"

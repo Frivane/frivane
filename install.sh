@@ -5471,6 +5471,7 @@ install_client_auto_native_assets() {
     aegis_auto_ufw_pins.json \
     aegis_initrd_policy.py \
     aegis_initrd_classic.py \
+    aegis_initrd_classic_editions.json \
     aegis_auto_guardian.py \
     aegis_auto_guardian_watchdog.py \
     aegis_auto_terminal_witness.py \
@@ -6630,42 +6631,19 @@ def owned_refusal(error):
     print(json.dumps({'schema':'aegis_install_refusal_v1','code':code,'action':action,'detail':detail,'message':message},sort_keys=True,separators=(',',':')),file=sys.stderr)
     raise SystemExit(78)
 cloud_state='absent'
+cloud_snapshots={}
+def encode_boot_proof(value):
+    if 'cloud_inert' in cloud_snapshots:
+        value['cloud_inert']=cloud_snapshots['cloud_inert']
+    return json.dumps(value,sort_keys=True,separators=(',',':'))
 try:
     module_root=trusted(sys.argv[3])
     trusted(module_root/'aegis_initrd_policy.py')
     trusted(module_root/'aegis_auto_foreign_policy.py')
 except (OSError,RuntimeError,SystemExit):
-    # Public v3/non-AUTO layouts may omit AUTO inspectors on a no-cloud host.
-    # Their absence cannot prove or admit the disabled-marker cloud profile.
-    for indicator in CLOUD_INDICATORS:
-        try: os.lstat(indicator)
-        except FileNotFoundError: continue
-        except OSError: cloud_refusal('cloud-init indicator cannot be read')
-        cloud_refusal('trusted cloud-init inspector unavailable')
-    # A missing binary alone is not absence: units/generators can live in any
-    # systemd search path or remain loaded in PID1 after a fragment is removed.
-    try:
-        for directory in CLOUD_UNIT_DIRS + CLOUD_GENERATOR_DIRS:
-            try: entries=os.listdir(directory)
-            except FileNotFoundError: continue
-            if len(entries)>65536: cloud_refusal('cloud-init search path bound')
-            if any(entry.startswith(CLOUD_UNIT_PREFIXES) and not entry.endswith(
-                    ('.wants','.requires','.upholds')) for entry in entries):
-                cloud_refusal('cloud-init unit or generator present')
-        result=subprocess.run(['systemctl','list-units','--all','--no-legend',
-            '--no-pager','--plain',*CLOUD_UNIT_PATTERNS],stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=5,check=False)
-        if result.returncode or len(result.stdout)>1<<20 or len(result.stderr)>4096:
-            cloud_refusal('cloud-init PID1 absence unavailable')
-        rows=result.stdout.decode('utf-8','strict').splitlines()
-        if len(rows)>4096: cloud_refusal('cloud-init PID1 unit bound')
-        for row in rows:
-            tokens=row.split()
-            if tokens and tokens[0] in ('\u25cf','*'): tokens=tokens[1:]
-            if not tokens or len(tokens)>1 and tokens[1]=='not-found': continue
-            cloud_refusal('cloud-init PID1 unit present')
-    except (OSError,ValueError,subprocess.SubprocessError):
-        cloud_refusal('cloud-init absence cannot be inspected')
+    # Unit/executable absence alone cannot prove dpkg/seed absence. Without
+    # the trusted inspector and native collector, retain the typed refusal.
+    cloud_refusal('trusted cloud-init inspector unavailable')
 else:
     sys.dont_write_bytecode=True
     sys.path.insert(0,str(module_root))
@@ -6674,7 +6652,7 @@ else:
     except ImportError:
         cloud_refusal('trusted cloud-init inspector unavailable')
     try:
-        cloud_state=verify_cloud_init_boot({})
+        cloud_state=verify_cloud_init_boot(cloud_snapshots,defer_recurring=True)
     except CloudInitRefusal as error:
         if len(sys.argv) < 5 or sys.argv[4] != '1':
             journal_cloud_init_refusal(error)
@@ -6730,14 +6708,16 @@ if not is_dracut and pathlib.Path('/var/lib/aegis-install/boot-backup/manifest.j
             result=verify_profile(kernel,image,boot=not (len(sys.argv)>2 and sys.argv[2]),profile=profile)
         except (OSError,ValueError,subprocess.SubprocessError,ImportError) as error:
             owned_refusal(error)
-        print(json.dumps({k:result[k] for k in ('initramfs_network','initrd_sha256','kernel','checked_policy_files','boot_profile','network_manager')}))
+        if cloud_state == 'inert_pending' and 'cloud_inert' not in result: owned_refusal(ValueError('native cloud recurring barrier missing from whole image'))
+        if 'cloud_inert' in result: cloud_snapshots['cloud_inert']=result['cloud_inert']
+        print(encode_boot_proof({k:result[k] for k in ('initramfs_network','initrd_sha256','kernel','checked_policy_files','boot_profile','network_manager')}))
         sys.exit(0)
-if cloud_state=='disabled_proved':
+if cloud_state in ('disabled_proved','inert_pending'):
     # Only the complete owned-image branch above can prove a recurring
     # switch-root barrier. Inactive/removed or absent owners cannot borrow the
     # legacy stock-image classifier's install-time-only cloud proof.
     from aegis_initrd_policy import CLOUD_INIT_SWITCH_ROOT
-    error=CloudInitRefusal(CLOUD_INIT_SWITCH_ROOT,'disabled_profile_requires_owned_networkless_normal_boot')
+    error=CloudInitRefusal(CLOUD_INIT_SWITCH_ROOT,'cloud_profile_requires_owned_networkless_normal_boot')
     if len(sys.argv) < 5 or sys.argv[4] != '1':
         journal_cloud_init_refusal(error)
     print(cloud_init_refusal_json(error),file=sys.stderr)
@@ -7423,7 +7403,7 @@ if is_dracut:
             need(decode_index(payload(module_prefix+name))==mapping,'kernel binary index differs from canonical oracle '+name)
         checked+=len(index_names)
 
-    print(json.dumps({'initramfs_network':'absent_verified','initrd_sha256':hashlib.sha256(image.read_bytes()).hexdigest(),'kernel':kernel,'checked_policy_files':checked,'boot_profile':'dracut-057-rpm-local-v1','network_manager':'packaged_dormant' if network else 'absent'}))
+    print(encode_boot_proof({'initramfs_network':'absent_verified','initrd_sha256':hashlib.sha256(image.read_bytes()).hexdigest(),'kernel':kernel,'checked_policy_files':checked,'boot_profile':'dracut-057-rpm-local-v1','network_manager':'packaged_dormant' if network else 'absent'}))
     sys.exit(0)
 
 if 'usr/lib/dracut/modules.txt' in debian_dracut:
@@ -7440,7 +7420,7 @@ if 'usr/lib/dracut/modules.txt' in debian_dracut:
             result=verify_profile(kernel,image,boot=not (len(sys.argv)>2 and sys.argv[2]))
         except (OSError,ValueError,subprocess.SubprocessError,ImportError) as error:
             owned_refusal(error)
-        print(json.dumps({k:result[k] for k in ('initramfs_network','initrd_sha256','kernel','checked_policy_files','boot_profile','network_manager')}))
+        print(encode_boot_proof({k:result[k] for k in ('initramfs_network','initrd_sha256','kernel','checked_policy_files','boot_profile','network_manager')}))
         sys.exit(0)
     networkd=bool({'systemd-networkd','systemd-network-management'}&set(modules.decode().split())) or any('/systemd/system/' in name for name in debian_dracut)
     print(json.dumps({
@@ -7508,12 +7488,13 @@ for name,data in selected.items():
             if key=='MODULES': need(value!='netboot','netboot initramfs')
     else:
         need(not data.strip(),'optional network/unlock boot policy requires separate review')
-print(json.dumps({'initramfs_network':'absent_verified','initrd_sha256':hashlib.sha256(image.read_bytes()).hexdigest(),'kernel':kernel,'checked_policy_files':len(selected)}))
+print(encode_boot_proof({'initramfs_network':'absent_verified','initrd_sha256':hashlib.sha256(image.read_bytes()).hexdigest(),'kernel':kernel,'checked_policy_files':len(selected)}))
 PY
 }
 
 device_assess_full_wide_host() {
   local bundle="$1" client="$2" boot_proof
+  "$client" vm-assess >/dev/null || return $?
   boot_proof="$(device_verify_initramfs)" || return $?
   "$client" device bundle-inspect --bundle-dir "$bundle" --json | device_assess_guard_host "$boot_proof"
 }
@@ -7554,6 +7535,9 @@ PY
 device_assess_guard_host() {
   local boot_proof="$1" assessment_mode="${2:-device-full-wide-tun}" previous="${3:-}" lan_choice="${4:-allow}"
   [[ "$assessment_mode" == device-full-wide-tun || "$assessment_mode" == full-wide-tun || "$assessment_mode" == wide-redirect-safe ]] || return 1
+  if [[ "$assessment_mode" != device-full-wide-tun ]]; then
+    "$PREFLIGHT_CLIENT_BINARY" vm-assess >/dev/null || return $?
+  fi
   python3 -I -B -c '
 import ipaddress,json,os,pathlib,re,shutil,signal,stat,subprocess,sys
 p=json.load(sys.stdin)

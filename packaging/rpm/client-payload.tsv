@@ -27,6 +27,7 @@ rootfs	usr/local/lib/aegis/helpers/lib/aegis-client-gateway-slice.conf	usr/local
 rootfs	usr/local/lib/aegis/helpers/lib/aegis_auto_ufw_pins.json	usr/local/lib/aegis/helpers/lib/aegis_auto_ufw_pins.json
 rootfs	usr/local/lib/aegis/helpers/lib/aegis_initrd_policy.py	usr/local/lib/aegis/helpers/lib/aegis_initrd_policy.py
 rootfs	usr/local/lib/aegis/helpers/lib/aegis_initrd_classic.py	usr/local/lib/aegis/helpers/lib/aegis_initrd_classic.py
+rootfs	usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json	usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json
 rootfs	usr/local/lib/aegis/helpers/lib/aegis_auto_guardian.py	usr/local/lib/aegis/helpers/lib/aegis_auto_guardian.py
 rootfs	usr/local/lib/aegis/helpers/lib/aegis_auto_guardian_watchdog.py	usr/local/lib/aegis/helpers/lib/aegis_auto_guardian_watchdog.py
 rootfs	usr/local/lib/aegis/helpers/lib/aegis_auto_terminal_witness.py	usr/local/lib/aegis/helpers/lib/aegis_auto_terminal_witness.py

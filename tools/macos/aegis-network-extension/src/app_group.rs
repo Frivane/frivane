@@ -2077,6 +2077,10 @@ fn atomic_publish_runtime(
     Ok(())
 }
 #[cfg(test)]
+#[path = "app_group_identity_tests.rs"]
+mod identity_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::ffi::OsStrExt;
@@ -2400,31 +2404,6 @@ mod tests {
         drop(held);
         drop(parent);
         std::fs::remove_dir_all(base).unwrap();
-    }
-    #[test]
-    fn exact_provider_role_rejects_wrong_application_or_entitlement() {
-        let team = APPROVED_TEAM_ID;
-        let provider = "ABCDE12345.dev.aegis.macos.PacketTunnel";
-        assert!(exact_provider_role(team, provider, true));
-        assert!(!exact_provider_role(team, provider, false));
-        assert!(!exact_provider_role(
-            team,
-            "ABCDE12345.dev.aegis.macos",
-            true
-        ));
-        assert!(!exact_provider_role(
-            team,
-            "ABCDE12345.dev.aegis.macos.OtherTunnel",
-            true
-        ));
-        assert!(!exact_provider_role("OTHER12345", provider, true));
-        assert!(!exact_provider_role("abcde12345", provider, true));
-        assert!(!exact_provider_role(
-            "ABCDE12345",
-            "ABCDE12345.dev.aegis.macos.PacketTunnel",
-            true
-        ));
-        assert!(CurrentCodeAppGroupClaim::capture("group.OTHER12345.dev.aegis.macos").is_err());
     }
     #[test]
     fn exact_host_role_is_distinct_from_provider_role() {

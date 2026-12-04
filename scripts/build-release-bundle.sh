@@ -120,6 +120,7 @@ HELPER_SCRIPTS=(
   "lib/aegis_auto_ufw_pins.json"
   "lib/aegis_initrd_policy.py"
   "lib/aegis_initrd_classic.py"
+  "lib/aegis_initrd_classic_editions.json"
   "lib/aegis_auto_guardian.py"
   "lib/aegis_auto_guardian_watchdog.py"
   "lib/aegis_auto_terminal_witness.py"
@@ -428,6 +429,22 @@ verify_release_host_paths "${RESEARCH_ARCHIVE}"
 cargo run --locked -q -p aegis-measure -- write-archive-sha256 \
   --archive "${RESEARCH_ARCHIVE}" --sha256-path "${RESEARCH_ARCHIVE}.sha256"
 verify_lockfile_unchanged
+
+# Desktop is a separate companion artifact: never add it to the established
+# two-role DEB manifest or recursively into its administrative source bundle.
+if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
+  [[ "${DEBIAN_REVISION}" == 16410 && -n "${CLIENT_DEB}" ]] || {
+    echo "Desktop requires the exact revision 16410 administrative client DEB" >&2; exit 1;
+  }
+  AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-desktop --bins --target "${TARGET_TRIPLE}"
+  for desktop_distro in ubuntu2404 ubuntu2604 debian13; do
+    cargo run --locked -q -p aegis-desktop --bin aegis-desktop-package -- \
+      --release "${BUNDLE_DIR}" --binaries "${TARGET_DIR}/${TARGET_TRIPLE}/release" \
+      --output "${OUTPUT_DIR}/desktop" --arch "$(map_deb_arch "${ARCH}")" \
+      --version "${VERSION}-${DEBIAN_REVISION}" --distro "${desktop_distro}"
+  done
+  verify_lockfile_unchanged
+fi
 
 cat <<EOF
 Release bundle created

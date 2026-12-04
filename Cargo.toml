@@ -1,11 +1,13 @@
 [workspace]
 resolver = "2"
 members = [
+    "aegis-desktop",
     "aegis-boot-policy",
     "aegis-core",
     "aegis-chrome-profile",
     "aegis-client",
     "aegis-capture-privsep",
+    "aegis-vm-detect",
     "aegis-server",
     "aegis-quic-boring",
     "aegis-geneva",

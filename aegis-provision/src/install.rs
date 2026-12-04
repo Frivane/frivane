@@ -1394,7 +1394,7 @@ pub fn write_outcome(directory: &Path, outcome: &Outcome) -> Result<(), Provisio
     let bytes = serde_json::to_vec_pretty(&public)
         .map_err(|_| ProvisionError::new(ErrorCode::Internal, "result", Lang::En))?;
     write_file(&directory.join("result.json"), &bytes, 0o644)?;
-    Ok(())
+    crate::invitation_file::write(directory, outcome)
 }
 
 fn write_file(path: &Path, bytes: &[u8], mode: u32) -> Result<(), ProvisionError> {

@@ -122,6 +122,10 @@ fn parse() -> Result<Catalog> {
             files.insert(pin.path.clone(), pin);
         }
     }
+    need(
+        super::libc_editions::validate(&files),
+        "libc_edition_layout",
+    )?;
     let mut modules = BTreeMap::new();
     for line in include_str!("data/publisher/modules.jsonl").lines() {
         let module: Module = serde_json::from_str(line).map_err(|_| refuse("publisher_catalog"))?;

@@ -1,0 +1,13 @@
+[
+  {"systemd":"oracle","vendor":"innotek GmbH","product":"VirtualBox","expected":"VirtualBox"},
+  {"systemd":"vmware","vendor":"VMware, Inc.","product":"VMware Virtual Platform","expected":"VMware"},
+  {"systemd":"kvm","vendor":"QEMU","product":"Standard PC (Q35 + ICH9, 2009)","expected":"QEMU/KVM"},
+  {"systemd":"microsoft","vendor":"Microsoft Corporation","product":"Virtual Machine","expected":"Hyper-V"},
+  {"systemd":"parallels","vendor":"Parallels International GmbH.","product":"Parallels ARM Virtual Machine","expected":"Parallels"},
+  {"systemd":"qemu","vendor":"QEMU","product":"UTM Virtual Machine","expected":"UTM"},
+  {"systemd":"none","vendor":"Microsoft Corporation","product":"Surface Pro","expected":null},
+  {"systemd":"none","vendor":"Dell Inc.","product":"OptiPlex 7010","expected":null},
+  {"systemd":"docker","vendor":null,"product":null,"expected":null},
+  {"systemd":"xen","vendor":null,"product":null,"expected":"Virtual machine (unknown hypervisor)"},
+  {"systemd":null,"vendor":"VMware, Inc.","product":null,"expected":"VMware"}
+]

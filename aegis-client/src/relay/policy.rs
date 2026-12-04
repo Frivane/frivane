@@ -1,4 +1,6 @@
 use super::identity::browser_coherent_identity;
+#[path = "vm_planning.rs"]
+pub(super) mod vm_planning;
 #[cfg(test)]
 use super::identity::chrome_coherent_user_agent;
 #[cfg(test)]
@@ -939,6 +941,7 @@ fn planned_transport_order_filtered(
         let offset = (seed as usize) % ordered.len();
         ordered.rotate_left(offset);
     }
+    vm_planning::order_families(&mut ordered);
     ordered.truncate(policy.max_transport_attempts.max(1).min(ordered.len()));
     ordered
 }

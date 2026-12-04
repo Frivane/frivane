@@ -163,7 +163,11 @@ impl Host {
             .ok_or_else(|| refuse("package_unreviewed"))?;
         need(
             actual.status == "install ok installed"
-                && actual.version == pin.version
+                && super::libc_editions::version_allowed(
+                    pin,
+                    &actual.version,
+                    &actual.architecture,
+                )
                 && actual.architecture == pin.architecture,
             "package_unreviewed",
         )?;
@@ -208,6 +212,19 @@ impl Host {
         )
     }
 
+    pub(crate) fn source_pin(&self, logical: &str) -> Result<FilePin> {
+        let pin = publisher::catalog()
+            .files
+            .get(logical)
+            .ok_or_else(|| refuse("package_unreviewed"))?;
+        if pin.package == "libc6" {
+            let actual = self.package(&pin.package)?;
+            super::libc_editions::file(pin, &actual.version, &actual.architecture)
+        } else {
+            Ok(pin.clone())
+        }
+    }
+
     pub(crate) fn source(&mut self, logical: &str) -> Result<Arc<[u8]>> {
         let logical = publisher::canonical(logical)?;
         self.source_at(&logical, &mut BTreeSet::new())
@@ -221,11 +238,7 @@ impl Host {
         if let Some(bytes) = self.bodies.get(logical) {
             return Ok(bytes.clone());
         }
-        let pin = publisher::catalog()
-            .files
-            .get(logical)
-            .ok_or_else(|| refuse("package_unreviewed"))?
-            .clone();
+        let pin = self.source_pin(logical)?;
         self.ownership(&pin)?;
         if pin.kind == "link" {
             self.reader
@@ -239,9 +252,12 @@ impl Host {
         let group: Vec<_> = publisher::catalog()
             .files
             .values()
+            .filter(|candidate| candidate.package == pin.package)
+            .map(|candidate| self.source_pin(&candidate.path))
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
             .filter(|candidate| {
-                candidate.package == pin.package
-                    && candidate.kind == "file"
+                candidate.kind == "file"
                     && candidate.mode == pin.mode
                     && candidate.sha256 == pin.sha256
                     && candidate.size == pin.size

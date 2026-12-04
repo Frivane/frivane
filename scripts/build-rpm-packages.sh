@@ -61,6 +61,7 @@ fi
 ARCH="$(host_arch)"
 META="$(cargo run --locked -q -p aegis-measure -- release-package-metadata --root "${ROOT}")"
 VERSION="$(printf '%s\n' "${META}" | sed -n '2p')"
+DESKTOP_TARGET_DIR="$(printf '%s\n' "${META}" | sed -n '1p')"
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aegis-rpm-build.XXXXXX")"
 STAGED_SET=""
@@ -692,6 +693,18 @@ mv -- "${STAGED_SET}/rpm-packages.manifest.json" "${OUTPUT_DIR}/rpm-packages.man
 python3 -I -B "${ROOT}/scripts/verify-rpm-package-set.py" "${OUTPUT_DIR}" \
   --arch "${ARCH}" --version "${VERSION}" --rpm-release "${RPM_RELEASE}"
 rmdir -- "${STAGED_SET}"
+
+# The desktop companion uses the same canonical client RPM and prebuilt desktop
+# ELF. A complete administrative source bundle is an explicit, verified input.
+if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
+  : "${AEGIS_DESKTOP_ADMIN_RELEASE_DIR:?Desktop requires a complete administrative release directory}"
+  [[ "${RPM_RELEASE}" == 16410 ]] || { echo "Desktop requires revision 16410" >&2; exit 1; }
+  desktop_target="${ARCH}-unknown-linux-gnu"
+  cargo run --locked -q -p aegis-desktop --bin aegis-desktop-package -- \
+    --release "${AEGIS_DESKTOP_ADMIN_RELEASE_DIR}" --binaries "${DESKTOP_TARGET_DIR}/${desktop_target}/release" \
+    --output "${OUTPUT_DIR}/desktop" --arch "${ARCH}" --version "${VERSION}-${RPM_RELEASE}" \
+    --distro almalinux98 --client "${OUTPUT_DIR}/aegis-client-${VERSION}-${RPM_RELEASE}.el9.${ARCH}.rpm"
+fi
 
 cat <<EOF
 Split RPM packages created

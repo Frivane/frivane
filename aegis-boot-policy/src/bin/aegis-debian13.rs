@@ -16,6 +16,29 @@ fn provenance() -> String {
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(target_os = "linux")]
+    if arguments == ["classic-editions"] {
+        match aegis_boot_policy::classic_editions::execute() {
+            Ok(bytes) => {
+                if std::io::stdout().lock().write_all(&bytes).is_err() {
+                    std::process::exit(74);
+                }
+                return;
+            }
+            Err(_) => std::process::exit(78),
+        }
+    }
+    if arguments.first().is_some_and(|item| item == "cloud-inert") {
+        match aegis_boot_policy::cloud_inert::execute(&arguments[1..]) {
+            Ok(output) => {
+                if std::io::stdout().lock().write_all(&output.bytes).is_err() {
+                    std::process::exit(74);
+                }
+                std::process::exit(output.exit_code);
+            }
+            Err(_) => std::process::exit(64),
+        }
+    }
     if arguments == ["--version"] {
         if std::io::stdout()
             .lock()

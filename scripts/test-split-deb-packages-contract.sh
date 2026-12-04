@@ -91,11 +91,11 @@ split_helpers = roster(split, 'CLIENT_PROTECTED_HELPER_PATHS')
 assert all(split_helpers.count(path) == 1 for path in protected_extras)
 assert tuple(path for path in split_helpers if path not in protected_extras) == helper_paths
 assert roster(split, 'CLIENT_AUTO_UNIT_PATHS') == unit_paths
-assert len(helpers) == 49 and len(split_helpers) == 51 and len(units) == 26
+assert len(helpers) == 50 and len(split_helpers) == 52 and len(units) == 26
 assert 'lib/aegis-device-guard-ruleset-settle.sh' in helpers
 for name in ('lib/aegis_auto_foreign_policy.py', 'lib/aegis_auto_foreign_monitor.py',
              'lib/aegis_auto_ufw_pins.json', 'lib/aegis_initrd_policy.py',
-             'lib/aegis_auto_uninstall_journal.py', 'lib/aegis_initrd_classic.py',
+             'lib/aegis_auto_uninstall_journal.py', 'lib/aegis_initrd_classic.py', 'lib/aegis_initrd_classic_editions.json',
              'lib/aegis_auto_terminal_witness.py', 'lib/aegis_auto_terminal_boot_store.py',
              'lib/aegis_auto_terminal_register.py', 'lib/aegis_auto_boot_transition.py'):
     assert name in helpers, name
@@ -125,7 +125,8 @@ for name, relative in zip(helpers, helper_paths):
     elif (name.startswith('lib/aegis_auto_') or name.startswith('lib/aegis_gateway_')
           or name.startswith('lib/aegis_gateway_tomli/') or name in (
               'lib/aegis_installer_auto_v2.py', 'lib/aegis_toml_loader.py',
-              'lib/aegis_initrd_policy.py', 'lib/aegis_initrd_classic.py')):
+              'lib/aegis_initrd_policy.py', 'lib/aegis_initrd_classic.py',
+              'lib/aegis_initrd_classic_editions.json')):
         expected_mode = 0o500
     else:
         expected_mode = 0o755

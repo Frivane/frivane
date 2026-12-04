@@ -368,6 +368,8 @@ fn configured_udp_capture_accept_reason_code(
 
 #[derive(clap::Subcommand, Clone, Debug)]
 enum TopCommand {
+    /// Offline VM, adapter, NAT-risk and tunnel-MTU assessment (JSON).
+    VmAssess,
     /// Explicitly print an existing private local SOCKS username/password record.
     SocksCredentials(crate::socks_credentials::CredentialsArgs),
     /// Run an explicitly configured owned HTTPS request/reply carrier.
@@ -5846,6 +5848,7 @@ async fn maybe_spawn_ipv6_tun_engine(
     // construction — no dependence on a spawn-time DNS snapshot of relay IPs.
     crate::relay::set_relay_force_ipv4(true);
     let mut engine_cfg = TunEngineConfig::new(cfg.relay.clone());
+    engine_cfg.dns_upstream = cfg.ingress.wide.dns_relay_upstream;
     engine_cfg.forward_gate = Some(forward_gate);
     // F20 (experimental): the privilege-separated unit sets the fixed owner
     // socket; any other value refuses the start rather than running as root.
@@ -7605,6 +7608,11 @@ mod closed_profile_failure_tests {
     }
 }
 
+#[cfg(test)]
+mod vm_assessment_tests;
+
+mod vm_guest_ingress;
+
 async fn run_client_inner(
     args: Args,
     external_shutdown: Option<watch::Receiver<bool>>,
@@ -7624,6 +7632,16 @@ async fn run_client_inner(
         }
     }
     match &args.command {
+        Some(TopCommand::VmAssess) => {
+            if !args.json {
+                aegis_client::vm_runtime::notice();
+            }
+            println!(
+                "{}",
+                serde_json::to_string(aegis_client::vm_runtime::assessment())?
+            );
+            return Ok(());
+        }
         Some(TopCommand::SocksCredentials(command)) => return socks_credentials::show(command),
         Some(TopCommand::Carrier(command)) => return boxed_startup(|| carrier::run(command)).await,
         #[cfg(feature = "webrtc-carrier")]
@@ -7716,6 +7734,7 @@ async fn run_client_inner(
             "▌ AEGIS · by Degree Team · v{} — adaptive censorship-resilient transport",
             env!("CARGO_PKG_VERSION")
         );
+        aegis_client::vm_runtime::notice();
     }
 
     #[cfg(target_os = "linux")]
@@ -9060,6 +9079,8 @@ where
     let mut gateway_tick = tokio::time::interval(std::time::Duration::from_millis(200));
     #[cfg(target_os = "linux")]
     gateway_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let vm_change = aegis_client::vm_runtime::lifecycle::changed(cfg.ingress.wide.enabled);
+    tokio::pin!(vm_change);
     loop {
         #[cfg(target_os = "linux")]
         let worker_failure = wide_workers.failure();
@@ -9129,6 +9150,14 @@ where
         let gateway_refreshed = std::future::pending::<anyhow::Result<()>>();
         let accept_result = tokio::select! {
             biased;
+            reason = &mut vm_change => {
+                #[cfg(target_os = "linux")]
+                wide_forward_gate.revoke();
+                #[cfg(target_os = "linux")]
+                gateway_authority.take();
+                backend.shutdown().await;
+                anyhow::bail!("{reason}: guest network must be readmitted; client must restart");
+            }
             reason = device_renewal.failure() => {
                 #[cfg(target_os = "linux")]
                 wide_forward_gate.revoke();
@@ -9279,6 +9308,7 @@ where
                 continue;
             }
         };
+        vm_guest_ingress::retarget(&mut intent, &cfg);
         if let IngressTransport::UdpDatagram(datagram) = &intent.transport {
             let wide_udp_surface =
                 active_wide_udp_event_surface(&cfg, backend_kind_code, datagram.target.port);

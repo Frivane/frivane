@@ -1,0 +1,1071 @@
+{
+  "schema": "aegis_classic_public_editions_v1",
+  "architectures": {
+    "amd64": {
+      "libc6:amd64=2.39-0ubuntu8.12": {
+        "deb_sha256": "d821b41fc59cb4978ecd53bc83e5c964ac15d305c8d2ac4c8a35aebe55010fb9",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libc.so.6": [
+            "755a371e86cc9f564ab54f66140747700fb0a103f698f659f2060f707897e09a",
+            2129424,
+            493
+          ],
+          "/usr/lib/x86_64-linux-gnu/libm.so.6": [
+            "5dcc4d25466e29ca390ed6fabb371c69b65dff6fa4e91c34561057a020d6994a",
+            952616,
+            420
+          ]
+        }
+      },
+      "libexpat1:amd64=2.6.1-2ubuntu0.8": {
+        "deb_sha256": "2f602b6436fc3364c17cdc185c9108f8a7ed223577966bac300a4dc3a2291417",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libexpat.so.1.9.1": [
+            "c188f9c3e754488b984562e49fcc89db56f558f345bf9b817e44c82e272c2d7e",
+            190728,
+            420
+          ]
+        }
+      },
+      "libsgutils2-1.46-2:amd64=1.46-3ubuntu4.1": {
+        "deb_sha256": "34182fafb36e742f6de6c5f59815671ab6b9531900c5319761812a176ecc863a",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libsgutils2-1.46.so.2.0.0": [
+            "863a2d0d8b01a5d0c6fe7e297fcadc39dde8c638b06f96693b392e395808b620",
+            268800,
+            420
+          ]
+        }
+      },
+      "libssl3t64:amd64=3.0.13-0ubuntu3.17": {
+        "deb_sha256": "39d433d97273dab1943ae15ad362d8c3dcd7c7f77135c67a15fd6a079dd7bc46",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libcrypto.so.3": [
+            "752eeb4617a42b19d1e72eb4e69e1b504d2aba2da9e8b4236a10e7e1adb0dc8b",
+            5309400,
+            420
+          ]
+        }
+      },
+      "libsystemd0:amd64=255.4-1ubuntu8.18": {
+        "deb_sha256": "2da3fa28302cf007075e89cdc3aabe6973916afcd62c3884b86f67b77c73a5b4",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libsystemd.so.0.38.0": [
+            "b10be60fc80ea6910df1b253658e638bd29f3d1aeeb3798006fc66972366cb94",
+            910592,
+            420
+          ]
+        }
+      },
+      "libsystemd0:amd64=255.4-1ubuntu8.19": {
+        "deb_sha256": "341983d7034366a9c2f34c2288805404802f2011032ffcdbcadb3194edbf161e",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libsystemd.so.0.38.0": [
+            "b5a4dfe246bfe8a13a465791369e754cd90e6e2bfcc86f69f874e884e2b1e64a",
+            910592,
+            420
+          ]
+        }
+      },
+      "open-iscsi:amd64=2.1.9-3ubuntu5.5": {
+        "deb_sha256": "4c3e9f6cd8f7ffebd551f7cd1ea616ba6c4eb33b3b5375d3738648fadbf9ae6d",
+        "files": {
+          "/usr/share/initramfs-tools/hooks/iscsi": [
+            "7948af63634d4ce94a35f5b127f3f23250bc16d630f6449082cb36331359139e",
+            672,
+            493
+          ]
+        }
+      },
+      "sg3-utils:amd64=1.46-3ubuntu4.1": {
+        "deb_sha256": "df2382e101a8effc83dd57bf08871c1fe955c72e4435a4b3dc9adb64ee077584",
+        "files": {
+          "/usr/bin/sg_inq": [
+            "0aa9dcc98c02bd9f170803d1ea365db69127000733b93b4620e7da76b38f7353",
+            122480,
+            493
+          ]
+        }
+      },
+      "sg3-utils-udev:all=1.46-3ubuntu4.1": {
+        "deb_sha256": "84764ba9205135e0990552a883d8bcb5fa95777678f099e0bcde3f740071fa54",
+        "files": {
+          "/usr/lib/udev/rules.d/55-scsi-sg3_id.rules": [
+            "92e699f8c8240023cbe3b992c288e26af3e784db1777dc98ac0754329aa3475e",
+            6664,
+            420
+          ],
+          "/usr/lib/udev/rules.d/58-scsi-sg3_symlink.rules": [
+            "e657c4eb3b51f83231115f2b8ee0a0a2e3a6503cda7a31e21b63417643a585ca",
+            2863,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/sg3-utils": [
+            "55e900e557ecf816fdf3d21d5635e1b9c38b722b6633fc8b38005b77af08baca",
+            485,
+            493
+          ]
+        }
+      },
+      "udev:amd64=255.4-1ubuntu8.18": {
+        "deb_sha256": "1d7cadb0638e46995c1320d9c14fde7f776803e1a189d9fc4e896b30c169c15c",
+        "files": {
+          "/usr/lib/udev/rules.d/64-btrfs.rules": [
+            "a4bc67740cd0988415907b0fdb5e9cd955be2626b5095b55c7eed4aa4e99bb53",
+            616,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/udev": [
+            "102b94df29abac0b32ad7b7e254436dfc6ac508981978a97e2c40629d05aa918",
+            2650,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-bottom/udev": [
+            "ef4a20c970512185e6372566e48fc4b6755f9098c841efe5ce6f1f22827f2326",
+            611,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/udev": [
+            "5893d2c4c9426b2d6166586cb5bd1852be8fa22ba2984b9e1b2ca15f8b9cca5f",
+            572,
+            493
+          ]
+        }
+      },
+      "udev:amd64=255.4-1ubuntu8.19": {
+        "deb_sha256": "4300b4ffb8e6143afa65b3cccaaad8ceb01ac4306238ec65a17237dd61f947c9",
+        "files": {
+          "/usr/lib/udev/rules.d/64-btrfs.rules": [
+            "a4bc67740cd0988415907b0fdb5e9cd955be2626b5095b55c7eed4aa4e99bb53",
+            616,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/udev": [
+            "102b94df29abac0b32ad7b7e254436dfc6ac508981978a97e2c40629d05aa918",
+            2650,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-bottom/udev": [
+            "ef4a20c970512185e6372566e48fc4b6755f9098c841efe5ce6f1f22827f2326",
+            611,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/udev": [
+            "5893d2c4c9426b2d6166586cb5bd1852be8fa22ba2984b9e1b2ca15f8b9cca5f",
+            572,
+            493
+          ]
+        }
+      },
+      "zlib1g:amd64=1:1.3.dfsg-3.1ubuntu2.3": {
+        "deb_sha256": "376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9",
+        "files": {
+          "/usr/lib/x86_64-linux-gnu/libz.so.1.3": [
+            "f61677c7bdb7c2aa2a243ea781bfd16afcb361cede7b4ef76127a9d8eb9a5242",
+            113000,
+            420
+          ]
+        }
+      },
+      "coreutils:amd64=9.4-3ubuntu6": {
+        "deb_sha256": "0d19c3e94f04ff1aafde46701fe1783da0a068a4904adc3794c30140f1aaeb8f",
+        "files": {
+          "/usr/bin/head": [
+            "f3e0bed1ad6f878e8f5518d4ed757357c6856f33bd553cb443003dc2f496723c",
+            43528,
+            493
+          ],
+          "/usr/bin/readlink": [
+            "50ed90349234d4db9575c4945f20467666387695a4abf619f14066d097700891",
+            43432,
+            493
+          ],
+          "/usr/bin/sha256sum": [
+            "f293048f656688883ee919eb3f4b12926aaa13362de0eb6e3b5716b915b18b35",
+            39336,
+            493
+          ],
+          "/usr/bin/sha512sum": [
+            "cdf1d46bfa3dd52417c84155dcf05a5fc72369d25564d4a3aeaef159bdfb3b10",
+            39336,
+            493
+          ],
+          "/usr/bin/stat": [
+            "708bae43fa1b9ca0c507e026566dc151852e935db3fa9e292ac4a5f3e42f76cc",
+            88592,
+            493
+          ]
+        }
+      },
+      "initramfs-tools-core:all=0.142ubuntu25": {
+        "deb_sha256": "0813fb9bd938a501363cb9016d21954e6ff0a70a3613971560978c4e7aa58a8e",
+        "files": {
+          "/etc/initramfs-tools/initramfs.conf": [
+            "e8dd8ab00c5c23384e388bcfe98c37fc3b5ee4beaf13f1194ac8545e7695243a",
+            1502,
+            420
+          ],
+          "/usr/sbin/mkinitramfs": [
+            "c09384828785cc97877ffc300c6c9e8e18b61ea03180e92ac65936c28b54ebfe",
+            15491,
+            493
+          ],
+          "/usr/share/initramfs-tools/hook-functions": [
+            "d4287a17096d94ff83c4bbd7d5efe98e3de6ac8c8b18d375f03ed358ae267ce8",
+            27323,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/dhcpcd": [
+            "e5a9536fae14baf1d3a470a21774d54121a77c6dbfc9fb81d53905b9fec32317",
+            1335,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/fixrtc": [
+            "e8b27bb8211ad1d9dfd5fa51093d03acdeae519e87ba2a7ba805fdfce09afe4d",
+            436,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/framebuffer": [
+            "bee0e54ca4da4a5c45ce7583ed025e3e00bde3c17d797f0dd5a1894ba9d96b2e",
+            386,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/fsck": [
+            "58469e9dd515852f083ee460e80c2b238454cba87b19121b9720aadb5b24e799",
+            2109,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/resume": [
+            "71182a2cba9c6964511752f2f6a5758869c30f4b1caa4888de3c9c26bd318e6a",
+            3218,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/thermal": [
+            "8000b165e2c6ef915fc8d7d6bf2af07942d461cb240e0590c5d1f99a56d8b14f",
+            1172,
+            493
+          ],
+          "/usr/share/initramfs-tools/init": [
+            "8c04f27755125a79cc3d2cf375d9cb673f2ed43e6f523838eed9e204f81c6118",
+            7686,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/functions": [
+            "23ccdf63297b84671d332f959481721abe58a0fc2c319c71700068d7d4e35468",
+            23207,
+            420
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/all_generic_ide": [
+            "59697cff80663c30132578d3fc6128692ff15826b4e32df3468e85db03ba3b93",
+            396,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/blacklist": [
+            "50d990344cb18e8fad0d77992e68ca2c504283d578abb358ffbd90342a03ebf2",
+            519,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/framebuffer": [
+            "97e354dc7b56ef24db5c0227098e1af69e52f941f2870c3f70762a7161aedfe4",
+            3289,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/local": [
+            "9a839a12d83a6ee4b9a8d527bfabd6d4f16792377d9336009943d3ebd82f197e",
+            8002,
+            420
+          ],
+          "/usr/share/initramfs-tools/scripts/local-premount/fixrtc": [
+            "4b0c4e40fcacc4475eda40ff2d9220ee50b6335b6d0853cb7718f8c4dff7b29b",
+            4276,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/local-premount/resume": [
+            "d6adc1299b5be388bc221436ef902bde0a6c6c816f423bad81056315ccb5de5c",
+            1482,
+            493
+          ]
+        }
+      },
+      "klibc-utils:amd64=2.0.13-4": {
+        "deb_sha256": "5da9c7f0af59068c57959ee8b8dedf7e7c19316fff250203707e45a6d20f273a",
+        "files": {
+          "/usr/share/initramfs-tools/hooks/klibc-utils": [
+            "56e06e437c8b05f066d3f86f9af7b49425b27949164aaf83890dbe154ebe42ba",
+            694,
+            493
+          ]
+        }
+      }
+    },
+    "arm64": {
+      "base-files:arm64=13ubuntu10.5": {
+        "deb_sha256": "acae0c7e25255782c62e14c65e58a3390bf18c660b5ece85a75c7e3449034765",
+        "files": {
+          "/usr/lib/os-release": [
+            "87458b3b1f1ca0e5c693ade771de7007c3783bdc692fa6b39eb6414bf2af2763",
+            400,
+            420
+          ]
+        }
+      },
+      "keyboard-configuration:all=1.226ubuntu1.1": {
+        "deb_sha256": "efd41eab2266789a7b43b2f36516860c28f19920d0c656b3cdc2647547f61330",
+        "files": {
+          "/usr/share/initramfs-tools/hooks/console_setup": [
+            "a225e852daa52d67e7b5bda47db4f76b92338f66f109338efa1f4052ec309cd8",
+            3142,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/console_setup": [
+            "891ca7be4f0cafa825a9bef2986641d8e5ab79e274dd7acb151b17376dfd65c2",
+            3424,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/panic/console_setup": [
+            "0712fdc62ef261ad646467bc9604dc85c33e514023a84e6af83dc13048353f51",
+            3405,
+            493
+          ]
+        }
+      },
+      "libc6:arm64=2.39-0ubuntu8.12": {
+        "deb_sha256": "2578bc27d4e077f5e93c283d2502bc693c516d9590a20a27840b548a4d436820",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libm.so.6": [
+            "1bd8c762a2d70a2f6520469f5e014f3ac993bc0e924c7c6eb4cfdfd5e6acfc3b",
+            591800,
+            420
+          ]
+        }
+      },
+      "libexpat1:arm64=2.6.1-2ubuntu0.8": {
+        "deb_sha256": "9f29f7479cb9c9eb730175864b7fdb776bbe68713a2303feb9167e859088a546",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1": [
+            "865980a81dea183a7661fef4ba64337dd52d7bd7ea90f30161b7bacc66f4a00d",
+            198720,
+            420
+          ]
+        }
+      },
+      "libgcrypt20:arm64=1.10.3-2ubuntu0.2": {
+        "deb_sha256": "ee18187ed456e97171adbbf116c9ddc303134e2dc4183d89dec44dcad75c80fe",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libgcrypt.so.20.4.3": [
+            "0021b10f8cf217477b73eb3721ed5711c02f77d9251a346552f6099928329151",
+            1000536,
+            420
+          ]
+        }
+      },
+      "libmount1:arm64=2.39.3-9ubuntu6.6": {
+        "deb_sha256": "7c1a65b7f2b61e8bb4fa48ece49f065a88d2f1559a1b1b5be85f4898a2d818fe",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libmount.so.1.1.0": [
+            "cfa453687fb8eee3c6f8e06de6ab2c1f9dfc59b94d05477593fae99fe7fe1e6d",
+            330272,
+            420
+          ]
+        }
+      },
+      "libntfs-3g89t64:arm64=1:2022.10.3-1.2ubuntu3.2": {
+        "deb_sha256": "684e0f4df60017d2a69c3a2ea1bcfee44950e622f011ac6ce036addb84a8ae87",
+        "files": {
+          "/lib/aarch64-linux-gnu/libntfs-3g.so.89.0.0": [
+            "a2d05868a2c20e3c5ef8ed288c1c3de1d35d9ecd2e4d47f5491b06e4e6e9af86",
+            395728,
+            420
+          ]
+        }
+      },
+      "libplymouth5:arm64=24.004.60-1ubuntu7.2": {
+        "deb_sha256": "2b6e091659ef9957db3b2257a7bdb739842ce6643d151098d801bb4ed8c4d3e6",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libply-splash-core.so.5.0.0": [
+            "16224156f8fd5ad150f07153aca81fa40c7e1321b999e4181fcf6303ff585e0c",
+            200704,
+            420
+          ],
+          "/usr/lib/aarch64-linux-gnu/libply.so.5.0.0": [
+            "d2f66b60e931dfbffa64b987ff15dddca97ceee04d80ab03d39d9b830aecdabc",
+            133824,
+            420
+          ]
+        }
+      },
+      "libsgutils2-1.46-2:arm64=1.46-3ubuntu4.1": {
+        "deb_sha256": "ad2551dff7964e5b69c6a9177884c27ac8be7de1849549fca74eeefbdcfd264e",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libsgutils2-1.46.so.2.0.0": [
+            "2c8ea48de0d5766eacb18d8587faeb56f3602af1515716544817ec461d34fdab",
+            288792,
+            420
+          ]
+        }
+      },
+      "libsmartcols1:arm64=2.39.3-9ubuntu6.6": {
+        "deb_sha256": "d2bfce4187247cbad75031f8bf9a116ed34d506ae6d71fb39220eca8694dfb94",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libsmartcols.so.1.1.0": [
+            "68162e76b51805d8c486a5e89a97bfb2ff0f041150b233ebab0f8603b4861974",
+            133048,
+            420
+          ]
+        }
+      },
+      "libssl3t64:arm64=3.0.13-0ubuntu3.17": {
+        "deb_sha256": "112da35d4a8963111ac943e1c77ecdf970ee063aa89d5c54dc0cd3fa1b1b356d",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libcrypto.so.3": [
+            "8877d29c5c5c79b8b178596dbb7f21a7b28f289e3f5cf94e09ad96703fcf7726",
+            4663464,
+            420
+          ]
+        }
+      },
+      "libsystemd0:arm64=255.4-1ubuntu8.18": {
+        "deb_sha256": "4f3b34215f5d76d69c12249b167fc416d9bc58d6669274f39cb30775c1c2f823",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0": [
+            "6c2255f2d61559d51ef711dae7172555930ad12557def699271549949edc1241",
+            989464,
+            420
+          ]
+        }
+      },
+      "libsystemd0:arm64=255.4-1ubuntu8.19": {
+        "deb_sha256": "e31335e465b7663df4f50c1b639bfff01a704ab2a030a25169be9ba2f05f4780",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0": [
+            "3297b1be76c7dd642ab0224b8d894138ccc1a272649dc31a3f12e5159318cc1b",
+            989464,
+            420
+          ]
+        }
+      },
+      "libuuid1:arm64=2.39.3-9ubuntu6.6": {
+        "deb_sha256": "5b567480e96bd683e3d03609d9129ba57ece4b486ce67b81a06aee28e4a87146",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libuuid.so.1.3.0": [
+            "c5e4db4464688e9fa7a67c7219a478927de65450bcb2815fec10cb3e1b5bfc0d",
+            67576,
+            420
+          ]
+        }
+      },
+      "ntfs-3g:arm64=1:2022.10.3-1.2ubuntu3.2": {
+        "deb_sha256": "07ccef23191a702ad925b4ffa8a78462955962aecebb311b0131113d288f4034",
+        "files": {
+          "/bin/ntfs-3g": [
+            "5a1d7a41006c5e5de816ad7deb7c99e6ee05f88a31c93bc156d76f322ea03338",
+            199464,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/ntfs_3g": [
+            "4eadf545d99bfdc5a274b7a37fbbd4f238ffb9dc48b18a460271582de7c03009",
+            304,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/local-bottom/ntfs_3g": [
+            "a9fc8e10ba7af2a21513b88f2443c0bfeae129f370e02592776ff31f246b7227",
+            345,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/local-premount/ntfs_3g": [
+            "1d5253aa05e2fc6ca4cb887296a1b1324b403b27fda74e368995c701336f1c25",
+            226,
+            493
+          ]
+        }
+      },
+      "open-iscsi:arm64=2.1.9-3ubuntu5.5": {
+        "deb_sha256": "a7015152a0ffcb99f071d001d49d8afe629c1ffecb7b9b5ab4b4ac34648c347f",
+        "files": {
+          "/usr/share/initramfs-tools/hooks/iscsi": [
+            "7948af63634d4ce94a35f5b127f3f23250bc16d630f6449082cb36331359139e",
+            672,
+            493
+          ]
+        }
+      },
+      "plymouth:arm64=24.004.60-1ubuntu7.2": {
+        "deb_sha256": "318b3fcaa60ad9b36a6c3a77cf518b51269eecb09de7860a9b42e3a16cd3c226",
+        "files": {
+          "/usr/bin/plymouth": [
+            "964c1d831b366e72380e8e52bb32f307527a3c6e9a604a3e5647109cce3b26b4",
+            67672,
+            493
+          ],
+          "/usr/lib/aarch64-linux-gnu/plymouth/details.so": [
+            "2986949269240fa8b0932affa87a00e8a8d8218963aebf6fa6251b59ca5ac1e5",
+            68048,
+            420
+          ],
+          "/usr/lib/aarch64-linux-gnu/plymouth/renderers/drm.so": [
+            "917581a7820d8c596e03cfd88e0f02863d0f14b020431b26c2288532778db276",
+            68680,
+            420
+          ],
+          "/usr/lib/aarch64-linux-gnu/plymouth/renderers/frame-buffer.so": [
+            "474a28f4932655d651e272fc1d6c1ef63d2afd4ff97c472edf96f14810d8db76",
+            68440,
+            420
+          ],
+          "/usr/lib/aarch64-linux-gnu/plymouth/text.so": [
+            "44b0cf56573475f2a65d29bc169646cdd02cd7031d9074db8e8107a7004cc640",
+            68184,
+            420
+          ],
+          "/usr/libexec/plymouth/plymouthd-fd-escrow": [
+            "c5a929628fb836b3e08251c02b1b050bfc0c7293a055a4e8384052991b61cbe7",
+            67672,
+            493
+          ],
+          "/usr/sbin/plymouthd": [
+            "ca61d7639294ec57189512aa14abf2a21c899604a2eab9a365712d6e34d9c40c",
+            199056,
+            493
+          ],
+          "/usr/share/initramfs-tools/conf-hooks.d/plymouth": [
+            "66f8286e2a9623a417c8263d26db337e2ef8305ae70d64f0316a3f364ed8ef4b",
+            117,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/plymouth": [
+            "77881bda1c90e29840c5e4696ee489456f8f54631c101fc20cab791d2d2182ee",
+            6188,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-bottom/plymouth": [
+            "546ee4815ee712aae32b8cd51abee941e6e7946b73d3dc9a124837f22669216f",
+            190,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-premount/plymouth": [
+            "97fd03b2f1abeb0475367bf0d65004cfa8a1a113cce87795356882aaf4eac18a",
+            492,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/panic/plymouth": [
+            "1e0641b5e8d8eebaf74c4da430435f7fce678d3d571da41fab571abfdcdc5400",
+            174,
+            493
+          ],
+          "/usr/share/plymouth/themes/details/details.plymouth": [
+            "cbaa2bd034af419ffa9db2baaaceab76a0b858c34e38a157d20a56bd8f938502",
+            84,
+            420
+          ],
+          "/usr/share/plymouth/themes/text/text.plymouth": [
+            "f4dab831263ad4447449891918b98289c888612ed24185ef3129d05ba658046d",
+            94,
+            420
+          ]
+        }
+      },
+      "plymouth-theme-ubuntu-text:arm64=24.004.60-1ubuntu7.2": {
+        "deb_sha256": "aa2e5ca2d7377962a7f224e2fef16452cfe4b88244cf1c4035cd8ef6abde8612",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/plymouth/ubuntu-text.so": [
+            "f26e606034b97c54c310fbae50168b646c79b033ae54cb4b7ce886678a8a949e",
+            68016,
+            420
+          ],
+          "/usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth.in": [
+            "cad48268f9d8b89d3c26d432c8462c0054d7b44ed2b62f778dbe7ad452ee1155",
+            209,
+            420
+          ]
+        }
+      },
+      "sg3-utils:arm64=1.46-3ubuntu4.1": {
+        "deb_sha256": "dcc264855b24e44ac5fc986cbe6f4b1d234411b1a9523b01760d78907c095080",
+        "files": {
+          "/usr/bin/sg_inq": [
+            "8c4e6478e7c79fd1474b0b30194cd5496978eda82190389640aa1773004d220a",
+            142720,
+            493
+          ]
+        }
+      },
+      "sg3-utils-udev:all=1.46-3ubuntu4.1": {
+        "deb_sha256": "84764ba9205135e0990552a883d8bcb5fa95777678f099e0bcde3f740071fa54",
+        "files": {
+          "/usr/lib/udev/rules.d/55-scsi-sg3_id.rules": [
+            "92e699f8c8240023cbe3b992c288e26af3e784db1777dc98ac0754329aa3475e",
+            6664,
+            420
+          ],
+          "/usr/lib/udev/rules.d/58-scsi-sg3_symlink.rules": [
+            "e657c4eb3b51f83231115f2b8ee0a0a2e3a6503cda7a31e21b63417643a585ca",
+            2863,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/sg3-utils": [
+            "55e900e557ecf816fdf3d21d5635e1b9c38b722b6633fc8b38005b77af08baca",
+            485,
+            493
+          ]
+        }
+      },
+      "udev:arm64=255.4-1ubuntu8.18": {
+        "deb_sha256": "28d470fefc0d50af219cd47624b0f301aaffdd6e809ecbebca8496d25b670ef1",
+        "files": {
+          "/usr/lib/udev/rules.d/64-btrfs.rules": [
+            "a4bc67740cd0988415907b0fdb5e9cd955be2626b5095b55c7eed4aa4e99bb53",
+            616,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/udev": [
+            "102b94df29abac0b32ad7b7e254436dfc6ac508981978a97e2c40629d05aa918",
+            2650,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-bottom/udev": [
+            "ef4a20c970512185e6372566e48fc4b6755f9098c841efe5ce6f1f22827f2326",
+            611,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/udev": [
+            "5893d2c4c9426b2d6166586cb5bd1852be8fa22ba2984b9e1b2ca15f8b9cca5f",
+            572,
+            493
+          ]
+        }
+      },
+      "udev:arm64=255.4-1ubuntu8.19": {
+        "deb_sha256": "45c77efc9a7ef8bde3942b7faeea82d450d3515e246ae3d6ad9bc9b092830ac0",
+        "files": {
+          "/usr/lib/udev/rules.d/64-btrfs.rules": [
+            "a4bc67740cd0988415907b0fdb5e9cd955be2626b5095b55c7eed4aa4e99bb53",
+            616,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/udev": [
+            "102b94df29abac0b32ad7b7e254436dfc6ac508981978a97e2c40629d05aa918",
+            2650,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-bottom/udev": [
+            "ef4a20c970512185e6372566e48fc4b6755f9098c841efe5ce6f1f22827f2326",
+            611,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/udev": [
+            "5893d2c4c9426b2d6166586cb5bd1852be8fa22ba2984b9e1b2ca15f8b9cca5f",
+            572,
+            493
+          ]
+        }
+      },
+      "util-linux:arm64=2.39.3-9ubuntu6.6": {
+        "deb_sha256": "35fe3704515c63e08da036e218426d8609a6c1c470482c8784644edc4c8ea59d",
+        "files": {
+          "/usr/sbin/fsck": [
+            "2c1d9e2b0b2142bf16b6b88ee95b8cf51aad57ff9625557a81ededc6f1cea03f",
+            67792,
+            493
+          ],
+          "/usr/sbin/wipefs": [
+            "bd60e2c7911f2562c75e525b6fe6b2c855785ac4df9ae080764996e93bbadda7",
+            67744,
+            493
+          ]
+        }
+      },
+      "zlib1g:arm64=1:1.3.dfsg-3.1ubuntu2.3": {
+        "deb_sha256": "84536bcf440cf0f988899b24b6c7df32cb9ff9f0dfa97d5e7efcc2dc088d15dc",
+        "files": {
+          "/usr/lib/aarch64-linux-gnu/libz.so.1.3": [
+            "52a1d5c0cbffb3596c7f0636cb1af8e131e00eb77ff92d1353057d5161d420d3",
+            133272,
+            420
+          ]
+        }
+      },
+      "initramfs-tools-core:all=0.142ubuntu25": {
+        "deb_sha256": "0813fb9bd938a501363cb9016d21954e6ff0a70a3613971560978c4e7aa58a8e",
+        "files": {
+          "/etc/initramfs-tools/initramfs.conf": [
+            "e8dd8ab00c5c23384e388bcfe98c37fc3b5ee4beaf13f1194ac8545e7695243a",
+            1502,
+            420
+          ],
+          "/usr/sbin/mkinitramfs": [
+            "c09384828785cc97877ffc300c6c9e8e18b61ea03180e92ac65936c28b54ebfe",
+            15491,
+            493
+          ],
+          "/usr/share/initramfs-tools/hook-functions": [
+            "d4287a17096d94ff83c4bbd7d5efe98e3de6ac8c8b18d375f03ed358ae267ce8",
+            27323,
+            420
+          ],
+          "/usr/share/initramfs-tools/hooks/dhcpcd": [
+            "e5a9536fae14baf1d3a470a21774d54121a77c6dbfc9fb81d53905b9fec32317",
+            1335,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/fixrtc": [
+            "e8b27bb8211ad1d9dfd5fa51093d03acdeae519e87ba2a7ba805fdfce09afe4d",
+            436,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/framebuffer": [
+            "bee0e54ca4da4a5c45ce7583ed025e3e00bde3c17d797f0dd5a1894ba9d96b2e",
+            386,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/fsck": [
+            "58469e9dd515852f083ee460e80c2b238454cba87b19121b9720aadb5b24e799",
+            2109,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/resume": [
+            "71182a2cba9c6964511752f2f6a5758869c30f4b1caa4888de3c9c26bd318e6a",
+            3218,
+            493
+          ],
+          "/usr/share/initramfs-tools/hooks/thermal": [
+            "8000b165e2c6ef915fc8d7d6bf2af07942d461cb240e0590c5d1f99a56d8b14f",
+            1172,
+            493
+          ],
+          "/usr/share/initramfs-tools/init": [
+            "8c04f27755125a79cc3d2cf375d9cb673f2ed43e6f523838eed9e204f81c6118",
+            7686,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/functions": [
+            "23ccdf63297b84671d332f959481721abe58a0fc2c319c71700068d7d4e35468",
+            23207,
+            420
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/all_generic_ide": [
+            "59697cff80663c30132578d3fc6128692ff15826b4e32df3468e85db03ba3b93",
+            396,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/blacklist": [
+            "50d990344cb18e8fad0d77992e68ca2c504283d578abb358ffbd90342a03ebf2",
+            519,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/init-top/framebuffer": [
+            "97e354dc7b56ef24db5c0227098e1af69e52f941f2870c3f70762a7161aedfe4",
+            3289,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/local": [
+            "9a839a12d83a6ee4b9a8d527bfabd6d4f16792377d9336009943d3ebd82f197e",
+            8002,
+            420
+          ],
+          "/usr/share/initramfs-tools/scripts/local-premount/fixrtc": [
+            "4b0c4e40fcacc4475eda40ff2d9220ee50b6335b6d0853cb7718f8c4dff7b29b",
+            4276,
+            493
+          ],
+          "/usr/share/initramfs-tools/scripts/local-premount/resume": [
+            "d6adc1299b5be388bc221436ef902bde0a6c6c816f423bad81056315ccb5de5c",
+            1482,
+            493
+          ]
+        }
+      },
+      "coreutils:arm64=9.4-3ubuntu6": {
+        "deb_sha256": "6a49cb31be2c0d5403da0c675a5b3af9e7b2461b2d4c6a0e243f1627bed9cc81",
+        "files": {
+          "/usr/bin/head": [
+            "abdec3f987a13f4c04133d742656381f10d2be1989d369b16d0def330cf8b7cb",
+            67952,
+            493
+          ],
+          "/usr/bin/readlink": [
+            "0b3c9b95118dbb6c31848729f708607cdc696631a2a9cb33fe65164b1c169f38",
+            67888,
+            493
+          ],
+          "/usr/bin/sha256sum": [
+            "ffb52ec22da029403b8e2a2ee4e07bc4f111f1ec3c6d8fac2f2b5788891dd825",
+            67896,
+            493
+          ],
+          "/usr/bin/sha512sum": [
+            "72e1e62b7b71f56b87c53159a19bbff85d0cda2c72d538856e58c321bb3a7d33",
+            67896,
+            493
+          ],
+          "/usr/bin/stat": [
+            "3edb4ce3aff580faae2e28181621f98c7ca1ecc3901426288583e4c88bacb807",
+            133488,
+            493
+          ]
+        }
+      },
+      "klibc-utils:arm64=2.0.13-4": {
+        "deb_sha256": "9d230d4a1a8207b6ed14f9fe8f83a2abf22120cf4d7593203794d051729c85e9",
+        "files": {
+          "/usr/share/initramfs-tools/hooks/klibc-utils": [
+            "56e06e437c8b05f066d3f86f9af7b49425b27949164aaf83890dbe154ebe42ba",
+            694,
+            493
+          ]
+        }
+      }
+    }
+  },
+  "baseline": {
+    "CLASSIC_LARGE_PUBLIC_FILES": {
+      "/usr/lib/aarch64-linux-gnu/libcrypto.so.3": [
+        "libssl3t64",
+        "b27a2396652ee28629c94d59d667c417dbffdf2dee84e5bf140bd17d3eedb7d9",
+        4663464,
+        420
+      ],
+      "/usr/lib/aarch64-linux-gnu/libstdc++.so.6.0.33": [
+        "libstdc++6",
+        "6e3112d35cfc86db7ee85b27e1746f67408e2837ff8628b46386c3eabd5682a4",
+        2633224,
+        420
+      ],
+      "/usr/sbin/lvm": [
+        "lvm2",
+        "987de8fca36168ca8c95361b4517112e9e3cd265bd732d299ec848fcdcfb2d9f",
+        3196312,
+        493
+      ]
+    },
+    "CLASSIC_LARGE_PUBLIC_FILES_AMD64": {
+      "/usr/lib/x86_64-linux-gnu/libcrypto.so.3": [
+        "libssl3t64",
+        "6866ed711dab8927e1bf82bf1cd30e828bdfc34f3cc1e83b1c9eb01ce6c37d9a",
+        5309400,
+        420
+      ],
+      "/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33": [
+        "libstdc++6",
+        "1fd75fe70354a416d75aef22bcae68c47bd25d20e2d0568c30b1a9838cf62f11",
+        2592224,
+        420
+      ],
+      "/usr/sbin/lvm": [
+        "lvm2",
+        "7e2299bed497407342a72d00099598e3118e9c9adcece207f0516200cdeadef3",
+        3156712,
+        493
+      ],
+      "/usr/lib/x86_64-linux-gnu/libc.so.6": [
+        "libc6",
+        "3a15d66867d83762c7f2f1e37359cb8f6c5743edb369c65285cb0b1c4f7498bf",
+        2129424,
+        493
+      ]
+    },
+    "CLASSIC_GNU_TOOLS": {
+      "/usr/bin/stat": [
+        "/usr/bin/gnustat",
+        "cb620f40df0a87f49ffa0b2e3f587f26a0f7040c42d2e4955a32952196389ae1"
+      ],
+      "/usr/bin/readlink": [
+        "/usr/bin/gnureadlink",
+        "ca85270bfc923c930577f93d5123ce9d09193df7d8ed040c80b5ab8ff99d2fc5"
+      ],
+      "/usr/bin/sha256sum": [
+        "/usr/bin/gnusha256sum",
+        "a077f232a92c082920430659ec57b49a388b3564c4f4f512698d9cbd6e7512a9"
+      ]
+    },
+    "CLASSIC_GNU_TOOLS_AMD64": {
+      "/usr/bin/stat": [
+        "/usr/bin/gnustat",
+        "166809d4415b69e598e9ad20539e85223394cb7db38903b0b0a9104a13434739"
+      ],
+      "/usr/bin/readlink": [
+        "/usr/bin/gnureadlink",
+        "4c6117ae99adf14e90ee49c860ca6f827db657423d0d0b3e4f6eb29d39daebe0"
+      ],
+      "/usr/bin/sha256sum": [
+        "/usr/bin/gnusha256sum",
+        "4d2db56c867e5324e0084c9e897f6360d37517de77ac96f2bd31494223d69a60"
+      ]
+    },
+    "CLASSIC_BOOT_SOURCE_PINS": {
+      "init": "26f5f5a706dd766158c01c7a9f4c75814a77519e9a4f7489a3cf8cf6312e8aef",
+      "scripts/functions": "6358cb0bc4784bb8dc13d5c9beaf65d5e88f51c9a459daeed0f1311bfc07aa96"
+    },
+    "CLASSIC_GNU_TOOLS_PREVIOUS": {
+      "/usr/bin/stat": [
+        "/usr/bin/gnustat",
+        "86b89355842f54a49698069b345eabb94c2f26d2f33b5734ec91c68de8fe6f7a"
+      ],
+      "/usr/bin/readlink": [
+        "/usr/bin/gnureadlink",
+        "068bf5e7b3cfa43ae02ccf7b854f13863adb05d75d011a2de9e89adafd1a524b"
+      ],
+      "/usr/bin/sha256sum": [
+        "/usr/bin/gnusha256sum",
+        "f3d040161f5c29e4c7cd4e3d6bb513ce9a43b9d1bd06f456a6aab3d34d0f1e33"
+      ]
+    },
+    "STOCK_ALIASES": {
+      "usr/lib/aarch64-linux-gnu/libaio.so.1t64": [
+        "/usr/lib/aarch64-linux-gnu/libaio.so.1t64",
+        "libaio.so.1t64.0.2"
+      ],
+      "usr/lib/aarch64-linux-gnu/libbsd.so.0": [
+        "/usr/lib/aarch64-linux-gnu/libbsd.so.0",
+        "libbsd.so.0.12.1"
+      ],
+      "usr/lib/aarch64-linux-gnu/libcryptsetup.so.12": [
+        "/lib/aarch64-linux-gnu/libcryptsetup.so.12",
+        "libcryptsetup.so.12.10.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libdrm.so.2": [
+        "/usr/lib/aarch64-linux-gnu/libdrm.so.2",
+        "libdrm.so.2.125.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libedit.so.2": [
+        "/usr/lib/aarch64-linux-gnu/libedit.so.2",
+        "libedit.so.2.0.72"
+      ],
+      "usr/lib/aarch64-linux-gnu/libevdev.so.2": [
+        "/usr/lib/aarch64-linux-gnu/libevdev.so.2",
+        "libevdev.so.2.3.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libexpat.so.1": [
+        "/usr/lib/aarch64-linux-gnu/libexpat.so.1",
+        "libexpat.so.1.9.1"
+      ],
+      "usr/lib/aarch64-linux-gnu/libfuse3.so.3": [
+        "/lib/aarch64-linux-gnu/libfuse3.so.3",
+        "libfuse3.so.3.14.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libgcrypt.so.20": [
+        "/usr/lib/aarch64-linux-gnu/libgcrypt.so.20",
+        "libgcrypt.so.20.4.3"
+      ],
+      "usr/lib/aarch64-linux-gnu/libgpg-error.so.0": [
+        "/usr/lib/aarch64-linux-gnu/libgpg-error.so.0",
+        "libgpg-error.so.0.34.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libjson-c.so.5": [
+        "/usr/lib/aarch64-linux-gnu/libjson-c.so.5",
+        "libjson-c.so.5.3.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/liblz4.so.1": [
+        "/usr/lib/aarch64-linux-gnu/liblz4.so.1",
+        "liblz4.so.1.9.4"
+      ],
+      "usr/lib/aarch64-linux-gnu/liblzo2.so.2": [
+        "/lib/aarch64-linux-gnu/liblzo2.so.2",
+        "liblzo2.so.2.0.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libmd.so.0": [
+        "/usr/lib/aarch64-linux-gnu/libmd.so.0",
+        "libmd.so.0.1.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libmount.so.1": [
+        "/usr/lib/aarch64-linux-gnu/libmount.so.1",
+        "libmount.so.1.1.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libntfs-3g.so.89": [
+        "/lib/aarch64-linux-gnu/libntfs-3g.so.89",
+        "libntfs-3g.so.89.0.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libply-splash-core.so.5": [
+        "/usr/lib/aarch64-linux-gnu/libply-splash-core.so.5",
+        "libply-splash-core.so.5.0.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libply.so.5": [
+        "/usr/lib/aarch64-linux-gnu/libply.so.5",
+        "libply.so.5.0.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libpopt.so.0": [
+        "/usr/lib/aarch64-linux-gnu/libpopt.so.0",
+        "libpopt.so.0.0.2"
+      ],
+      "usr/lib/aarch64-linux-gnu/libsgutils2-1.46.so.2": [
+        "/usr/lib/aarch64-linux-gnu/libsgutils2-1.46.so.2",
+        "libsgutils2-1.46.so.2.0.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libsmartcols.so.1": [
+        "/usr/lib/aarch64-linux-gnu/libsmartcols.so.1",
+        "libsmartcols.so.1.1.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libstdc++.so.6": [
+        "/usr/lib/aarch64-linux-gnu/libstdc++.so.6",
+        "libstdc++.so.6.0.33"
+      ],
+      "usr/lib/aarch64-linux-gnu/libsystemd.so.0": [
+        "/usr/lib/aarch64-linux-gnu/libsystemd.so.0",
+        "libsystemd.so.0.38.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libuuid.so.1": [
+        "/usr/lib/aarch64-linux-gnu/libuuid.so.1",
+        "libuuid.so.1.3.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libxkbcommon.so.0": [
+        "/usr/lib/aarch64-linux-gnu/libxkbcommon.so.0",
+        "libxkbcommon.so.0.0.0"
+      ],
+      "usr/lib/aarch64-linux-gnu/libz.so.1": [
+        "/usr/lib/aarch64-linux-gnu/libz.so.1",
+        "libz.so.1.3"
+      ],
+      "usr/sbin/cache_check": [
+        "/usr/sbin/cache_check",
+        "pdata_tools"
+      ],
+      "usr/sbin/fsck.ext4": [
+        "/usr/sbin/fsck.ext4",
+        "e2fsck"
+      ],
+      "usr/sbin/mount.ntfs": [
+        "/sbin/mount.ntfs",
+        "mount.ntfs-3g"
+      ],
+      "usr/sbin/mount.ntfs-3g": [
+        "/sbin/mount.ntfs-3g",
+        "/bin/ntfs-3g"
+      ],
+      "usr/sbin/thin_check": [
+        "/usr/sbin/thin_check",
+        "pdata_tools"
+      ],
+      "usr/sbin/vgchange": [
+        "/usr/sbin/vgchange",
+        "lvm"
+      ]
+    },
+    "CLASSIC_GNU_TOOLS_RELEASE_AMD64": {
+      "/usr/bin/stat": [
+        "/usr/bin/gnustat",
+        "708bae43fa1b9ca0c507e026566dc151852e935db3fa9e292ac4a5f3e42f76cc"
+      ],
+      "/usr/bin/readlink": [
+        "/usr/bin/gnureadlink",
+        "50ed90349234d4db9575c4945f20467666387695a4abf619f14066d097700891"
+      ],
+      "/usr/bin/sha256sum": [
+        "/usr/bin/gnusha256sum",
+        "f293048f656688883ee919eb3f4b12926aaa13362de0eb6e3b5716b915b18b35"
+      ]
+    },
+    "CLASSIC_GNU_TOOLS_RELEASE_ARM64": {
+      "/usr/bin/stat": [
+        "/usr/bin/gnustat",
+        "3edb4ce3aff580faae2e28181621f98c7ca1ecc3901426288583e4c88bacb807"
+      ],
+      "/usr/bin/readlink": [
+        "/usr/bin/gnureadlink",
+        "0b3c9b95118dbb6c31848729f708607cdc696631a2a9cb33fe65164b1c169f38"
+      ],
+      "/usr/bin/sha256sum": [
+        "/usr/bin/gnusha256sum",
+        "ffb52ec22da029403b8e2a2ee4e07bc4f111f1ec3c6d8fac2f2b5788891dd825"
+      ]
+    }
+  }
+}

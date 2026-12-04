@@ -101,9 +101,9 @@ fn gateway_scope_refusal_table() {
         (base.replace("192.168.64.0/24", "192.168.64.0/024"), "cidr_malformed"),
         (base.replace("192.168.64.0/24", "192.168.64.0"), "cidr_malformed"),
         (base.replace("192.168.64.0/24", "192.168.64.0/33"), "cidr_malformed"),
-        (base.replace("192.168.64.0/24", "203.0.113.60/24"), "client_scope_not_private_ipv4"),
+        (base.replace("192.168.64.0/24", "198.51.100.0/24"), "client_scope_not_private_ipv4"),
         (base.replace("192.168.64.0/24", "0.0.0.0/0"), "client_scope_not_private_ipv4"),
-        (base.replace("192.168.64.0/24", "203.0.113.126/16"), "client_scope_not_private_ipv4"),
+        (base.replace("192.168.64.0/24", "172.32.0.0/16"), "client_scope_not_private_ipv4"),
         (base.replace("192.168.64.0/24", "fd00::/64"), "cidr_malformed"),
         (
             base.replace(r#"["192.168.64.0/24"]"#, r#"["192.168.64.0/24","192.168.64.0/24"]"#),
@@ -206,7 +206,7 @@ fn gateway_scope_port_scope_refusals_follow_b14() {
 fn gateway_scope_values_parse_strictly() {
     let net = Ipv4Net::parse("10.0.0.0/8").unwrap();
     assert!(net.contains("10.255.0.1".parse().unwrap()));
-    assert!(!net.contains("203.0.113.46".parse().unwrap()));
+    assert!(!net.contains("11.0.0.1".parse().unwrap()));
     assert_eq!(
         net.broadcast(),
         "10.255.255.255".parse::<Ipv4Addr>().unwrap()

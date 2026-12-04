@@ -11,7 +11,6 @@ mod guard;
 mod inherited;
 #[cfg(target_os = "linux")]
 mod lease;
-#[cfg(target_os = "linux")]
 mod lexical;
 #[cfg(target_os = "linux")]
 mod profile;
@@ -23,6 +22,9 @@ pub mod runtime;
 #[cfg(target_os = "linux")]
 mod state;
 
+#[cfg(target_os = "linux")]
+pub mod classic_editions;
+pub mod cloud_inert;
 pub mod debian13;
 
 /// Trusted root-owned paths and the guard state contract for the removal barrier.

@@ -37,7 +37,10 @@ fn validate_embedded_helper_sources() {
                         leaf,
                         "lib/aegis_gateway_tomli/LICENSE" | "lib/aegis_gateway_tomli/py.typed"
                     )
-                    || leaf == "lib/aegis_auto_ufw_pins.json"),
+                    || matches!(
+                        leaf,
+                        "lib/aegis_auto_ufw_pins.json" | "lib/aegis_initrd_classic_editions.json"
+                    )),
             "unsafe helper declaration"
         );
         assert!(seen.insert(leaf), "duplicate helper declaration");
@@ -52,7 +55,7 @@ fn validate_embedded_helper_sources() {
         println!("cargo:rerun-if-changed={}", path.display());
         count += 1;
     }
-    assert_eq!(count, 70, "helper inventory count changed");
+    assert_eq!(count, 71, "helper inventory count changed");
     for terminal in [
         "lib/aegis_auto_terminal_witness.py",
         "lib/aegis_auto_terminal_boot_store.py",

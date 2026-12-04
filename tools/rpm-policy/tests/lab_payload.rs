@@ -14,7 +14,12 @@ fn standalone_lab_payload_covers_client_manifest_without_activation() {
     std::fs::write(&client, b"INERT BUILD FIXTURE; NEVER EXECUTED").unwrap();
     let destination = temp.path().join("payload");
     let files = lab_payload::stage(&repository(), &client, &destination).unwrap();
-    assert_eq!(files.len(), 130);
+    assert_eq!(files.len(), 131);
+    let catalog = "usr/local/lib/aegis/helpers/lib/aegis_initrd_classic_editions.json";
+    assert_eq!(
+        std::fs::read(destination.join(catalog)).unwrap(),
+        std::fs::read(repository().join("scripts/lib/aegis_initrd_classic_editions.json")).unwrap()
+    );
     for row in payload::entries(payload::MANIFEST).unwrap() {
         assert!(
             destination.join(row.destination).is_file(),

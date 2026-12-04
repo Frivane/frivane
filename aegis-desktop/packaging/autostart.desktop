@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AEGIS Setup
+Name[ru]=Настройка AEGIS
+Exec=/usr/bin/aegis-desktop --resume
+Icon=dev.aegis.desktop
+Terminal=false
+X-GNOME-Autostart-enabled=true

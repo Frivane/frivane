@@ -144,6 +144,10 @@ if output_stat.st_uid != effective_uid or stat.S_IMODE(output_stat.st_mode) & 0o
 PY_RELEASE_OUTPUT_ANCESTRY
 cp "${ROOT}/bootstrap-install.sh" "${OUTPUT_DIR}/bootstrap-install.sh"
 cp "${ROOT}/install-server.sh" "${OUTPUT_DIR}/install-server.sh"
+if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
+  python3 -I -B "${ROOT}/scripts/render-get-frivane.py" --check
+  cp "${ROOT}/get-frivane.sh" "${OUTPUT_DIR}/get-frivane.sh"
+fi
 
 "${ROOT}/scripts/build-package-root.sh" "${OUTPUT_DIR}" >/dev/null
 "${ROOT}/scripts/build-deb-package.sh" "${OUTPUT_DIR}" >/dev/null
@@ -211,7 +215,8 @@ if command -v rpmbuild >/dev/null 2>&1 && command -v rpm >/dev/null 2>&1; then
   if [[ -n "${DEBIAN_REVISION}" ]]; then
     rpm_revision_args=(--build-revision "${DEBIAN_REVISION}")
   fi
-  if ! "${ROOT}/scripts/build-rpm-packages.sh" "${OUTPUT_DIR}" \
+  if ! AEGIS_DESKTOP_ADMIN_RELEASE_DIR="${AEGIS_DESKTOP_ADMIN_RELEASE_DIR:-${OUTPUT_DIR}/aegis-${VERSION}-linux-${ARCH}}" \
+      "${ROOT}/scripts/build-rpm-packages.sh" "${OUTPUT_DIR}" \
       ${rpm_revision_args[@]+"${rpm_revision_args[@]}"} >/dev/null; then
     echo "release delivery refused: the RPM packages were not built" >&2
     exit 1

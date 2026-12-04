@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct Identity {
     pub needed: Vec<String>,
     pub interpreter: Option<String>,
-    soname: Option<String>,
+    pub(crate) soname: Option<String>,
     pub search: Vec<String>,
 }
 

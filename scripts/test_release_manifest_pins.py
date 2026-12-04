@@ -11,7 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 # Hybrid signing: release.yml holds no key or pin; release-publish.yml verifies
 # the owner's signatures against the same pin.
-PINS = ('scripts/release-ed25519-public.pem', 'bootstrap-install.sh',
+PINS = ('scripts/release-ed25519-public.pem', 'bootstrap-install.sh', 'get-frivane.sh',
         'scripts/sign-windows-release-manifest.sh', '.github/workflows/release-publish.yml')
 # SHA-256 of the 44-byte SubjectPublicKeyInfo and of the raw 32-byte key.
 REVIEWED_SPKI = '79f6f90f1b5a712c155b725842db75f114a417940974727765750489a4196eb4'

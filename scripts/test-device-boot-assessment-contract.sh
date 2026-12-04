@@ -14,8 +14,8 @@ assert 'auto_v2_first_arm "$candidate" "$planning_config" "$selected_mode" "$hel
 assert 'auto_v2_first_arm "$candidate" /etc/aegis/client/aegis.toml "$selected_mode" "$helper_dir" stopped-successor || return $?' in source
 # Exercise the production module-root gate without the fixture's /tmp or
 # runner-UID trust exceptions. Stop exactly where the existing /boot checks
-# begin: the no-cloud case must reach them, even for a public v3 bundle with
-# no AUTO policy helpers or for a user-owned source tree.
+# begin: even a unitless host needs trusted native package/seed proof. Missing
+# helpers and untrusted ancestors must refuse before archive admission.
 gate=program.split("need(not pathlib.Path('/sys/firmware/ibft')",1)[0]
 policy=ast.parse((Path(sys.argv[1])/'scripts/lib/aegis_initrd_policy.py').read_text())
 gate_tree=ast.parse(gate)
@@ -52,12 +52,8 @@ with tempfile.TemporaryDirectory(prefix='aegis-public-boot-gate-',dir='/tmp') as
             else: indicator.unlink(missing_ok=True)
             result=subprocess.run([sys.executable,'-I','-B','-c',chosen,'','',str(root)],
                                   text=True,capture_output=True,timeout=10,env=fixture_env)
-            if present:
-                assert result.returncode==78,(label,result.returncode,result.stderr)
-                assert json.loads(result.stderr)['code']=='cloud_init_early_network_unverified',(label,result.stderr)
-            else:
-                assert result.returncode==0 and result.stdout.strip()=='boot_checks_reached',(
-                    label,result.returncode,result.stdout,result.stderr)
+            assert result.returncode==78,(label,result.returncode,result.stderr)
+            assert json.loads(result.stderr)['code']=='cloud_init_early_network_unverified',(label,result.stderr)
             print('PASS: '+label+(' with cloud indicator' if present else ' without cloud indicator'))
 def archive(entries):
     out=bytearray()
@@ -86,12 +82,17 @@ with tempfile.TemporaryDirectory(prefix='aegis-boot-assessment-',dir='/tmp') as 
     # Never let this synthetic archive test inspect the runner's cloud-init.
     cloud_root=work/'cloud-root';cloud_root.mkdir()
     cloud_binary=cloud_root/'usr/bin/cloud-init';cloud_binary.parent.mkdir(parents=True)
-    assert adapted.count('verify_cloud_init_boot({})')==1
+    assert adapted.count('verify_cloud_init_boot(cloud_snapshots,defer_recurring=True)')==1
     # PID1 is the runner's own; the synthetic contract answers list-units
     # with no cloud-init row.
-    adapted=adapted.replace('verify_cloud_init_boot({})',
-        "verify_cloud_init_boot({},root=pathlib.Path("+repr(str(cloud_root))+
-        "),read=lambda path,limit=2097152: path.read_bytes(),run=lambda *args: b'')",1)
+    # This archive-only fixture supplies the no-cloud precondition. Native
+    # dpkg/seed/positive receipt admission is exercised by cloud_inert Rust
+    # and NativeCloudReceipt tests; no host absence is inferred here.
+    adapted=adapted.replace('verify_cloud_init_boot(cloud_snapshots,defer_recurring=True)',
+        "('absent' if not pathlib.Path("+repr(str(cloud_binary))+
+        ").exists() and not pathlib.Path("+repr(str(cloud_root/'etc/cloud/cloud-init.disabled'))+
+        ").exists() else verify_cloud_init_boot(cloud_snapshots,root=pathlib.Path("+repr(str(cloud_root))+
+        "),read=lambda path,limit=2097152: path.read_bytes(),run=lambda *args: b''))",1)
     # Model root ownership only inside this synthetic cloud-init tree. The
     # production ancestry/mode/symlink checks remain byte-for-byte intact.
     fixture_lstat = '''\nimport aegis_initrd_policy as _fixture_policy\nimport types as _fixture_types\n_original_cloud_lstat = _fixture_policy.cloud_lstat\ndef _fixture_cloud_lstat(path):\n    info = _original_cloud_lstat(path)\n    if pathlib.Path(path).is_relative_to(pathlib.Path(FIXTURE_CLOUD_ROOT)):\n        return _fixture_types.SimpleNamespace(**{key: (0 if key == 'st_uid' else getattr(info, key)) for key in dir(info) if key.startswith('st_')})\n    return info\n_fixture_policy.cloud_lstat = _fixture_cloud_lstat\n'''.replace('FIXTURE_CLOUD_ROOT',repr(str(cloud_root)))
@@ -436,7 +437,7 @@ with tempfile.TemporaryDirectory(prefix='aegis-boot-assessment-',dir='/tmp') as 
     def assert_no_outside_write(label):
         leaked=write_log.read_text()
         assert leaked=='',(label,leaked)
-    def run_owned(phase,statement,items=None):
+    def run_owned(phase,statement,items=None,*,cloud_pending=False):
         manifest=work/'owned-manifest.json'
         manifest.write_bytes(json.dumps({'schema':'aegis_initrd_policy_owner_v1',
             'boot_profile':'dracut-110-deb-local-v1','phase':phase},sort_keys=True).encode())
@@ -444,6 +445,8 @@ with tempfile.TemporaryDirectory(prefix='aegis-boot-assessment-',dir='/tmp') as 
         cmdline.write_text('root=LABEL=fixture ro')
         program=adapted.replace("pathlib.Path('/var/lib/aegis-install/boot-backup/manifest.json')",
             'pathlib.Path('+repr(str(manifest))+')',1)
+        if cloud_pending:
+            program=program.replace("'absent' if not pathlib.Path(", "'inert_pending' if not pathlib.Path(",1)
         extra=('    MANIFEST = pathlib.Path('+repr(str(manifest))+')\n'
             '    def trusted_read(path, limit=4194304, sync=False):\n'
             '        return MANIFEST.read_bytes()\n')
@@ -474,6 +477,16 @@ with tempfile.TemporaryDirectory(prefix='aegis-boot-assessment-',dir='/tmp') as 
     assert admitted.returncode==0 and admitted.stderr=='' and json.loads(admitted.stdout)==proof,(
         admitted.returncode,admitted.stdout,admitted.stderr)
     print('PASS: successful owned verify_profile still admits and prints the proof')
+    pending=run_owned('active','return '+repr(proof),cloud_pending=True)
+    assert_owned_refusal(pending,'owned_boot_profile_unproved','profile_mismatch','pending residue without native boot comparison')
+    joined={**proof,'cloud_inert':{'proven_inert':True,'evidence':{'recurring_barrier':True}}}
+    accepted=run_owned('active','return '+repr(joined),cloud_pending=True)
+    assert accepted.returncode==0 and json.loads(accepted.stdout)['cloud_inert']==joined['cloud_inert'],(accepted.returncode,accepted.stdout,accepted.stderr)
+    for phase in ('removed','rolled_back'):
+        refused=run_owned(phase,"raise AssertionError('inactive owner cannot qualify residue')",cloud_pending=True)
+        assert refused.returncode==78 and json.loads(refused.stderr)['code']=='cloud_init_switch_root_unverified',refused.stderr
+    print('PASS: pending residue needs the complete current owned native boot comparison; inactive owners refuse')
+
     for phase in ('removed','rolled_back'):
         inactive=run_owned(phase,"raise AssertionError('inactive owner must not call verify_profile')")
         assert inactive.returncode==0,(phase,inactive.returncode,inactive.stdout,inactive.stderr)
@@ -625,3 +638,8 @@ for kind,message,typed in [
         assert isinstance(result,str) and result.startswith('AEGIS initrd policy refused: '),(message,result)
 print('PASS: 6 initrd-policy typed/generic error routes')
 PY
+
+# Keep the relocated native projection regressions on this scheduled contract.
+(cd "$ROOT/scripts/tests" && python3 -B -m unittest -v \
+  test_initrd_classic_predecessor.NativeClassicExtension \
+  test_initrd_classic_predecessor.NativeClassicArchiveStreaming)

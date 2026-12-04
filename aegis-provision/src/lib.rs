@@ -8,6 +8,7 @@ mod hostkey;
 mod identity;
 pub mod inline_secret_args;
 mod install;
+mod invitation_file;
 mod lifecycle;
 mod lifecycle_devices;
 mod lifecycle_time;
