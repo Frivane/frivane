@@ -1,0 +1,73 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
+      - 'scripts/qa/check-doc-links.py'
+      - 'scripts/qa/test_doc_links.py'
+      - 'scripts/test_selfhosted_model_contract.py'
+  pull_request:
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
+      - 'scripts/qa/check-doc-links.py'
+      - 'scripts/qa/test_doc_links.py'
+      - 'scripts/test_selfhosted_model_contract.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Public source boundary already runs on every push/PR in its own workflow.
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Link checker regression fixtures
+        run: python3 -I -B scripts/qa/test_doc_links.py
+
+      - name: Changed Markdown links and anchors
+        env:
+          DOCS_EVENT: ${{ github.event_name }}
+          DOCS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DOCS_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # PR checkout is a merge commit; compare the actual PR commits and
+          # read the resulting merge tree so new links can use base changes.
+          args=(--base "$DOCS_BASE" --head "$DOCS_HEAD")
+          if [[ "$DOCS_EVENT" == pull_request ]]; then args+=(--pull-request); fi
+          python3 -I -B scripts/qa/check-doc-links.py "${args[@]}"
+
+      - name: Self-hosted documentation contract
+        if: ${{ !cancelled() }}
+        run: python3 -I -B scripts/test_selfhosted_model_contract.py
+
+      - name: Fast documentation and installer source contracts
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -I -B scripts/test_license_packaging_contract.py
+          python3 -I -B scripts/qa/test_landing_i18n.py
+          python3 -I -B -m unittest discover -s scripts/tests -p test_ru_user_guide.py
+          python3 -I -B -m unittest discover -s scripts/tests -p test_installer_preflight.py
+          python3 -I -B -m unittest discover -s scripts/tests -p test_installer_preflight_mutations.py
+          python3 -I -B -m unittest discover -s scripts/tests -p test_install_walkthrough.py -k test_p2_documented
+          python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_policy_single_module.py -k test_notice_and_guide
+          python3 -I -B -m unittest discover -s scripts/tests -p test_initrd_dracut_helper_order.py -k test_ubuntu_2604 -k test_update_section -k test_recovery_names
+          python3 -I -B -m unittest discover -s scripts/tests -p test_alma_review_obligations.py -k test_every_permission

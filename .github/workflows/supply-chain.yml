@@ -1,8 +1,33 @@
 name: Supply chain metadata
 on:
   pull_request:
+    # Documents use docs.yml; data, site assets and license texts remain inputs.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'docs/**/*.json'
+      - 'docs/**/*.txt'
+      - 'docs/**/*.toml'
+      - 'docs/**/assets/**'
+      - '**/LICENSE*'
+      - '**/COPYING*'
+      - '**/NOTICE*'
+      - '**/AEGIS-PATCH.md'
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'docs/**/*.json'
+      - 'docs/**/*.txt'
+      - 'docs/**/*.toml'
+      - 'docs/**/assets/**'
+      - '**/LICENSE*'
+      - '**/COPYING*'
+      - '**/NOTICE*'
+      - '**/AEGIS-PATCH.md'
   workflow_dispatch:
 permissions:
   contents: read
