@@ -2,9 +2,9 @@
 //! No Chromium implementation is included. Default/server behavior is unchanged.
 use super::{Connection, ConnectionError, SpaceId, Timer};
 use crate::{
+    ConnectionId, Duration, Instant, TransportError, TransportErrorCode,
     config::TransportConfig,
     frame::{self, Close},
-    ConnectionId, Duration, Instant, TransportError, TransportErrorCode,
 };
 use bytes::{Bytes, BytesMut};
 use rand::{CryptoRng, Rng};
@@ -26,6 +26,10 @@ pub(super) fn transport(config: Arc<TransportConfig>, enabled: bool) -> Arc<Tran
     // this literal fail to compile, which forces a review of the opt-in copy.
     let c = &*config;
     Arc::new(TransportConfig {
+        #[cfg(feature = "browser-family-firefox")]
+        firefox_active_connection_id_limit: c.firefox_active_connection_id_limit,
+        #[cfg(feature = "browser-family-firefox")]
+        firefox_receive_limits: c.firefox_receive_limits,
         max_concurrent_bidi_streams: c.max_concurrent_bidi_streams,
         max_concurrent_uni_streams: c.max_concurrent_uni_streams,
         max_idle_timeout: c.max_idle_timeout,
@@ -184,7 +188,10 @@ impl Connection {
         if self.chrome_initial.is_none() {
             return true;
         }
-        if dcid.len() != DCID_LEN || !scid.is_empty() || version != 1 {
+        if dcid.len() != DCID_LEN
+            || !scid.is_empty()
+            || !matches!(version, crate::version::V1 | crate::version::V2)
+        {
             self.kill(TransportError::PROTOCOL_VIOLATION("Chrome Initial endpoint refused").into());
             return false;
         }

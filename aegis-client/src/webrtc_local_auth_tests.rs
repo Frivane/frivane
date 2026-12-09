@@ -1,8 +1,8 @@
 //! Actual sidecar session with an owned TLS broker and real intermediary/device.
 use super::*;
 use crate::carrier::local_auth_tests::{
-    authenticate, connect_request, positive_wire, serve_device, toml_path, IdentityFixture, Tasks,
-    CLEANUP_BOUND, USER, WORK_BOUND,
+    begin_authentication, connect_request, positive_wire, serve_device, toml_path, IdentityFixture,
+    Tasks, CLEANUP_BOUND, USER, WORK_BOUND,
 };
 use anyhow::{ensure, Result};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -201,12 +201,19 @@ impl Harness {
         for _ in 0..4 {
             let listener = listener.clone();
             let broker = broker.clone();
-            let acceptor = fixture.outer.clone();
+            let acceptor = super::broker_tls_tests::acceptor(fixture)?;
             let observed = remote.clone();
             tasks.0.spawn(async move {
                 let (tcp, _) = listener.accept().await?;
                 observed.fetch_add(1, Ordering::SeqCst);
                 let tls = acceptor.accept(tcp).await?;
+                assert_eq!(
+                    tls.get_ref()
+                        .1
+                        .negotiated_key_exchange_group()
+                        .map(|g| g.name()),
+                    Some(rustls::NamedGroup::X25519MLKEM768)
+                );
                 let _ = broker.serve_tls(tls).await;
                 Ok(())
             });
@@ -272,37 +279,71 @@ async fn exercise(kind: u8) -> Result<()> {
         let (mut client, done) = harness.local().await?;
         match kind {
             0 => {
-                client.write_all(&[5,1,0]).await?;
-                let mut reply = [0;2]; client.read_exact(&mut reply).await?;
-                // Obey method negotiation. Only the actually admitted old
-                // session receives CONNECT; refusal has no unread request.
-                if reply == [5,0] { client.write_all(&connect_request(target)?).await?; }
-                let _ = timeout(Duration::from_millis(250), async { while harness.remote.load(Ordering::SeqCst) == 0 { tokio::task::yield_now().await; } }).await;
-                ensure!(reply == [5,255], "unauthenticated method admitted: selected={} remote_connects={} target_opens={}", reply[1], harness.remote.load(Ordering::SeqCst), opens.load(Ordering::SeqCst));
-                let mut tail = Vec::new(); client.read_to_end(&mut tail).await?;
-                ensure!(tail.is_empty() && done.await?, "auth refusal did not close directly");
+                client.write_all(&[5, 1, 0]).await?;
+                let mut reply = [0; 2];
+                let received = client.read(&mut reply).await?;
+                // A legacy method-0 admission still exercises the forbidden owner.
+                if received == 2 && reply == [5, 0] {
+                    client.write_all(&connect_request(target)?).await?;
+                    let _ = timeout(Duration::from_millis(250), async {
+                        while harness.remote.load(Ordering::SeqCst) == 0 {
+                            tokio::task::yield_now().await;
+                        }
+                    })
+                    .await;
+                }
+                ensure!(
+                    received == 0,
+                    "unauthenticated greeting returned bytes: {received}"
+                );
+                ensure!(done.await?, "silent refusal did not return an error");
             }
             1 => {
-                let (method, auth) = authenticate(&mut client, "wrong-local-password").await?;
-                ensure!(method == [5,2] && auth == [1,1], "RFC1929 refusal changed");
-                let mut tail = Vec::new(); client.read_to_end(&mut tail).await?;
-                ensure!(tail.is_empty() && done.await?, "auth refusal did not close directly");
+                let method = begin_authentication(&mut client, "wrong-local-password").await?;
+                let mut tail = Vec::new();
+                client.read_to_end(&mut tail).await?;
+                ensure!(
+                    method == [5, 2] && tail.is_empty(),
+                    "authentication refusal was not silent"
+                );
+                ensure!(done.await?, "authentication refusal did not close directly");
             }
-            2 => { positive_wire(&mut client, target).await?; ensure!(opens.load(Ordering::SeqCst) == 1 && harness.remote.load(Ordering::SeqCst) == 1, "actual broker/device/target path was not exercised"); }
+            2 => {
+                positive_wire(&mut client, target).await?;
+                ensure!(
+                    opens.load(Ordering::SeqCst) == 1 && harness.remote.load(Ordering::SeqCst) == 1,
+                    "actual broker/device/target path was not exercised"
+                );
+            }
             3 => {
                 let start = tokio::time::Instant::now();
-                client.write_all(&[5,1,2]).await?; let mut method = [0;2]; client.read_exact(&mut method).await?;
-                ensure!(method == [5,2], "partial-auth method changed");
+                client.write_all(&[5, 1, 2]).await?;
+                let mut method = [0; 2];
+                client.read_exact(&mut method).await?;
+                ensure!(method == [5, 2], "partial-auth method changed");
                 tokio::time::sleep(Duration::from_millis(120)).await;
-                client.write_all(&[1, USER.len() as u8, USER.as_bytes()[0]]).await?;
-                let mut tail = Vec::new(); timeout(Duration::from_millis(160), client.read_to_end(&mut tail)).await??;
-                ensure!(tail.is_empty() && done.await? && start.elapsed() < Duration::from_millis(350), "auth trickle renewed original deadline");
+                client
+                    .write_all(&[1, USER.len() as u8, USER.as_bytes()[0]])
+                    .await?;
+                let mut tail = Vec::new();
+                timeout(Duration::from_millis(160), client.read_to_end(&mut tail)).await??;
+                ensure!(
+                    tail.is_empty() && done.await? && start.elapsed() < Duration::from_millis(350),
+                    "auth trickle renewed original deadline"
+                );
             }
             _ => unreachable!(),
         }
-        if kind != 2 { ensure!(harness.remote.load(Ordering::SeqCst) == 0 && opens.load(Ordering::SeqCst) == 0, "preauth work reached broker/target owner"); }
+        if kind != 2 {
+            ensure!(
+                harness.remote.load(Ordering::SeqCst) == 0 && opens.load(Ordering::SeqCst) == 0,
+                "preauth work reached broker/target owner"
+            );
+        }
         Ok(())
-    }).await.map_err(|_| anyhow::anyhow!("WebRTC local-auth work deadline"));
+    })
+    .await
+    .map_err(|_| anyhow::anyhow!("WebRTC local-auth work deadline"));
     // Outside the operation: a timeout/error still enters separately bounded
     // cleanup. Panic Drop aborts retained handles, but is not joined evidence.
     let cleanup = timeout(CLEANUP_BOUND + Duration::from_secs(1), harness.finish()).await;
@@ -338,4 +379,13 @@ fn webrtc_load_requires_private_record_before_run_can_bind() -> Result<()> {
     assert!(load(&path).is_err());
     assert!(!fixture.directory.path().join("missing.json").exists());
     Ok(())
+}
+
+#[tokio::test]
+async fn broker_tls_loaded_client_negotiates_hybrid() -> Result<()> {
+    let fixture = IdentityFixture::new()?;
+    let mut harness = Harness::new(&fixture, 10000).await?;
+    let result = super::broker_tls_tests::handshake(harness.tls.clone(), &fixture).await;
+    harness.finish().await?;
+    result
 }

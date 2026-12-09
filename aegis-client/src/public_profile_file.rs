@@ -14,6 +14,12 @@ pub const MEMBERS: [&str; 4] = [
 /// Optional file beside the four members. It is not part of the profile digest.
 /// A renewal trusts it only after the predecessor CA signature verifies.
 pub const CA_TRANSITION_FILE: &str = "ca-transition.json";
+/// Optional direct-relay idle. Not part of the profile digest, and not a
+/// member of `bundle.json`: clients that deny unknown profile fields reject
+/// the shared bundle if the field is inside it. Publishing this file breaks
+/// those clients until they ignore non-digest filenames. See
+/// `docs/platforms/android/carrier-idle-compat-20261113.md`.
+pub const CARRIER_IDLE_FILE: &str = "carrier-idle.json";
 /// A separate same-CA profile transition; mutually exclusive with CA rotation.
 pub const PROFILE_TRANSITION_FILE: &str = "profile-transition.json";
 pub const MAX_PUBLIC_BYTES: u64 = 64 * 1024;

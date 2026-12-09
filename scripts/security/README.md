@@ -75,8 +75,8 @@ CI runs this narrow gate independently of the Rust build. It reports excluded
 binary/large/other files; it does not inspect Git history or archives, recognize
 every possible credential encoding, verify revocation or replace a full secret
 audit. It inventories the retained evidence fixtures under
-private notes (not included); other evidence stays outside Git (see the
-evidence archive). A fixture enters
+`scripts/tests/fixtures/evidence/`; other evidence stays outside Git (see the
+[evidence archive](../../docs/operations/evidence-archive.md)). A fixture enters
 the tree only after review and must contain no credentials or raw private
 captures. See the October security repair record.
 
@@ -160,12 +160,10 @@ independent full capture duration and total traffic including cover/overhead.
 Output contains fixed codes and aggregate state, without input IDs or paths.
 A valid record never certifies consent, real measurements or privacy acceptance.
 
-Set `PRIVATE_GRANT_REGISTER` to your private register before running the final check below.
-
 ```sh
 python3 -B -m unittest discover -s scripts/security -p 'test_grant_register.py' -v
 python3 -B -m unittest discover -s scripts/security -p 'test_study_receipt.py' -v
-python3 scripts/security/check-grant-register.py "$PRIVATE_GRANT_REGISTER"
+python3 scripts/security/check-grant-register.py docs/operations/grant-readiness-2026-10-11.md
 python3 scripts/security/check-study-receipt.py docs/grants/study-receipt-example.json
 ```
 

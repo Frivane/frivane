@@ -1,21 +1,29 @@
 //! Непрерывная блокировка RPM и readback каждого неизменяемого файла.
+#[cfg(target_os = "linux")]
+use crate::admission;
 use crate::{
-    admission, command,
+    command,
     package::{canonical_path, VerifiedPackage},
     sha256, Error, Result,
 };
-use std::fs::{self, File, OpenOptions};
+#[cfg(target_os = "linux")]
+use std::fs::File;
+use std::fs::{self, OpenOptions};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 pub struct DatabaseLease {
+    #[cfg(target_os = "linux")]
     lock: File,
+    #[cfg(target_os = "linux")]
     path: PathBuf,
     root: PathBuf,
     cookie: String,
+    #[cfg(target_os = "linux")]
     identity: (u64, u64),
+    #[cfg(target_os = "linux")]
     pid: u32,
 }
 
@@ -138,6 +146,7 @@ fn cookie(root: &Path) -> Result<String> {
 }
 
 impl DatabaseLease {
+    #[cfg(target_os = "linux")]
     pub(crate) fn package_names(&self) -> Result<std::collections::BTreeSet<String>> {
         self.check_lock()?;
         let bytes = query(&self.root, &["-qa", "--queryformat", "%{NAME}\n"])?;
@@ -158,6 +167,7 @@ impl DatabaseLease {
         Ok(names)
     }
 
+    #[cfg(target_os = "linux")]
     pub(crate) fn identity_matches(&self, expected: &crate::package::Identity) -> Result<()> {
         self.check_lock()?;
         let bytes = query(

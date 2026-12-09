@@ -3,6 +3,7 @@
 pub(crate) mod admission;
 pub(crate) mod bundle_endpoint;
 pub(crate) mod decoy;
+pub(crate) mod device_hold;
 #[cfg(feature = "legacy-challenge-v1")]
 mod fresh_legacy;
 pub(crate) mod fronted;
@@ -13,6 +14,7 @@ mod legacy_v3_window;
 pub mod poisson_control;
 pub(crate) mod quic;
 mod secure;
+mod secure_quic_udp;
 mod secure_udp;
 mod target_refusal;
 mod websocket;
@@ -101,6 +103,7 @@ where
 }
 
 use crate::config::{ServerConfig, ServerLimits, TargetPolicyConfig, TransportConfig};
+use crate::outer_tls::NegotiatedAlpn;
 use crate::rate_limit::RateLimiter;
 use aegis_core::tunnel::{
     encode_stream_frame, seal_tunnel_response, TunnelRequest, TunnelRequestKind, TunnelResponse,
@@ -113,7 +116,6 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::time::{timeout, Duration};
-use tokio_rustls::server::TlsStream;
 
 /// One absolute clock from TCP admission through device/token authentication.
 #[derive(Clone)]
@@ -121,6 +123,9 @@ pub(crate) struct AdmissionBudget {
     pub(super) route_lease: Option<crate::own_server_routes::Lease>,
     pub deadline: tokio::time::Instant,
     pub timeout: Duration,
+    /// Idle after the last authenticated stream. `new` sets this equal to
+    /// `timeout`, so callers that never opt in keep today's close.
+    pub after_auth: Duration,
     socket_permit: Option<Arc<std::sync::Mutex<Option<admission::SocketAdmissionPermit>>>>,
 }
 
@@ -130,14 +135,21 @@ impl AdmissionBudget {
             deadline: tokio::time::Instant::now() + timeout,
             route_lease: None,
             timeout,
+            after_auth: timeout,
             socket_permit: None,
         }
+    }
+
+    pub(crate) fn with_after_auth(mut self, after_auth: Duration) -> Self {
+        self.after_auth = after_auth;
+        self
     }
 
     pub(crate) fn bounded(self, timeout: Duration) -> Self {
         Self {
             deadline: self.deadline.min(tokio::time::Instant::now() + timeout),
             timeout: self.timeout.min(timeout),
+            after_auth: self.after_auth.min(timeout),
             socket_permit: self.socket_permit,
             route_lease: self.route_lease,
         }
@@ -447,8 +459,8 @@ pub(crate) fn benign_io_close(err: &anyhow::Error) -> bool {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn handle_tls_session<S: AsyncRead + AsyncWrite + Unpin>(
-    mut tls: TlsStream<S>,
+pub(crate) async fn handle_tls_session<S: AsyncRead + AsyncWrite + Unpin + NegotiatedAlpn>(
+    mut tls: S,
     auth_keyring: &TunnelAuthKeyring,
     fallback: &str,
     limits: &ServerLimits,
@@ -469,8 +481,6 @@ pub(crate) async fn handle_tls_session<S: AsyncRead + AsyncWrite + Unpin>(
     admission.check_deadline()?;
 
     let alpn = tls
-        .get_ref()
-        .1
         .alpn_protocol()
         .map(|p| String::from_utf8_lossy(p).to_string());
     if auth_keyring.operational_log().includes_sensitive_context() {
@@ -478,7 +488,7 @@ pub(crate) async fn handle_tls_session<S: AsyncRead + AsyncWrite + Unpin>(
     } else {
         tracing::debug!(event_code = "tls_session_accepted", "tls session accepted");
     }
-    if matches!(tls.get_ref().1.alpn_protocol(), Some(b"h2")) {
+    if matches!(tls.alpn_protocol(), Some(b"h2")) {
         return grpc::handle_grpc_session_with_admission(
             tls,
             auth_keyring,
@@ -1273,6 +1283,7 @@ mod startup_training_tests {
         cfg.limits.shutdown_grace_ms = 1000;
         cfg.transport.quic_listen = Some("127.0.0.1:0".into());
         cfg.transport.inner_tls = Some(ServerSettings {
+            kx_floor: None,
             cert: cert_path,
             key: key_path,
             client_ca: ca_path,

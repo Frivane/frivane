@@ -16,6 +16,8 @@ EXPECTED = (
     'aegis-own-server-policy/src/certificate_time/tests.rs',
     'aegis-own-server-policy/src/lib.rs',
     'aegis-own-server-policy/src/manifest.rs',
+    'aegis-own-server-policy/src/manifest/dual.rs',
+    'aegis-own-server-policy/src/manifest/dual_tests.rs',
     'aegis-own-server-policy/src/manifest/tests.rs',
     'aegis-own-server-policy/src/release_authority.rs',
     'aegis-own-server-policy/src/release_authority/tests.rs',

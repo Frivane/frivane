@@ -9,6 +9,10 @@ mod android;
 #[path = "identity/tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "identity/m0_golden_tests.rs"]
+mod m0_golden;
+
 #[derive(Clone, Copy, Debug)]
 enum ClientOs {
     Windows,

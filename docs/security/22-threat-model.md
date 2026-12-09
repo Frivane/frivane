@@ -11,9 +11,9 @@ and repair/acceptance record track all
 approval are separate states. This documentation update closes none of those
 findings, the eleven research acceptance gates, or beta exit.
 
-The September 9 privacy review (archived: private notes (not included)) and
-September 10 source audit (archived: private notes (not included))
-are historical checkpoints. September 11 remediation (archived: private notes (not included))
+The September 9 privacy review (archived: `docs/audit/user-data-protection-2026-09-09.md`) and
+September 10 source audit (archived: `docs/audit/comprehensive-security-audit-2026-09-10.md`)
+are historical checkpoints. September 11 remediation (archived: `docs/audit/security-remediation-2026-09-11.md`)
 records successor source changes, including whole-stream inner TLS (F05),
 device credentials/revocation (F07), selected state-key storage (F09), private
 diagnostics (F10) and bootstrap freshness (F11). Older defects in those reviews
@@ -121,8 +121,8 @@ and can be filtered by domain; this does not impose a half-CDN blocking cost.
 Direct-origin paths and historical address disclosure remain separate exposure.
 
 The legacy feature-enabled AWS-LC/BoringSSL-family TCP and QUIC paths have
-dated canonical JA4 (private archive (not included))
-and QUIC JA4 (private archive (not included))
+dated canonical JA4 (`evidence-archive/live/2026-08-10/chrome-canonical-ja4-parity/result.json`)
+and QUIC JA4 (`evidence-archive/live/2026-08-11/quic-masque-ja4-parity`)
 observations against live Chrome. The earlier custom cipher/extension hash
 omitted signature algorithms and is superseded by the canonical observation.
 Matching a JA4 string is not proof of byte-identical ClientHello or a whole
@@ -143,7 +143,7 @@ B-07,
 B-08).
 
 The decoy keeps one stable identity per process and handles HEAD. The retained
-active-probe artifact (private archive (not included))
+active-probe artifact (`evidence-archive/live/2026-08-11/active-probe-resistance/result.json`)
 records **0.375 against a 0.8 target, FAIL** (five of eight probes distinguished
 its chosen control). Later notes identify control/metric instability and
 individual fixes; they do not establish a passing adversarial gate. Current
@@ -151,7 +151,7 @@ branded primary paths remain finding #8. Active-probe resistance is **PARTIAL**.
 
 Compatibility shaping changes application write sizes and timing; probabilistic
 legacy write splitting does not insert padding or guarantee TLS-record splits.
-Opt-in traffic-privacy mechanisms and the
+[Opt-in traffic-privacy mechanisms](../operations/traffic-privacy.md) and the
 [composition matrix](../research/implementation-and-composition.md) have distinct
 source/runtime contracts. Inner application records and controlled local
 composition do not prove fixed physical packets, trained-classifier immunity,
@@ -213,7 +213,7 @@ claim. Operators can create individual markers through isolated per-user relays,
 pinned profiles or distinguishable configuration.
 
 Drill J on 2026-05-31 examined a shared-relay topology
-(private archive (not included)). Its historical report
+(`evidence-archive/live/2026-05-31/stable-wire-identity-audit/`). Its historical report
 found no persistent `auth_key_id`-class per-user marker in the measured direct
 and Cloudflare-fronted sessions. It reported no server resumption ticket or
 QUIC NEW_TOKEN, fresh session CIDs, local-only fake-IP state, and a remaining

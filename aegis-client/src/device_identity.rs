@@ -118,6 +118,12 @@ pub struct StatusArgs {
     pub json: bool,
 }
 
+#[cfg(target_os = "android")]
+pub fn prepare_keystore(args: &PrepareArgs) -> anyhow::Result<()> {
+    let _status = aegis_client::device_key_ops::with_external_key(|| store::prepare(args))?;
+    Ok(())
+}
+
 pub async fn run_device(args: &DeviceArgs) -> anyhow::Result<()> {
     match &args.action {
         #[cfg(target_os = "linux")]

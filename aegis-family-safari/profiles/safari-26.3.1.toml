@@ -1,0 +1,151 @@
+# Safari 26.3.1 mimicry profile, schema 2 (browser-line interface v1.1: key
+# names = BrowserProfile field names, enums in snake_case, externally tagged).
+# Every value is measured and checked against ../fixtures by tests/ and by
+# scripts/qa/safari-fixtures/check.py; nothing is filled in by guess or taken
+# from another browser.
+#
+# What backs each layer (macOS 26.3.1, 2026-11-16 phase-0 survey):
+#   TLS over TCP  - Safari itself (and WKWebView, URLSession: the same hello);
+#   HTTP/2        - WKWebView (Safari rejected the capture certificate);
+#   QUIC          - URLSession;
+#   user agent    - not captured; iOS - not captured.
+# Not qualified: not part of the release catalog until those gaps close.
+schema = 2
+family = "safari"
+version = "26.3.1"
+measured_on = "2026-11-16"
+qualified = false
+not_captured = ["h3", "safari_user_agent", "safari_http2", "safari_quic", "ios", "quic_tp_rotation_distribution", "tls_resumption", "alt_svc_quic_trigger"]
+
+[identity]
+major = 26
+# Safari's own user agent was not captured. WKWebView sent
+# "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+# the embedded-WebKit string without "Version/"; it is not Safari's and is not used.
+user_agents = []
+brands = []
+
+[tls]
+carrier_alpn_http11 = ["http/1.1"]
+carrier_alpn_h2 = ["h2"]
+
+[tls.hello]
+tls13_ciphers = ["TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256", "TLS_AES_128_GCM_SHA256"]
+# Wire order. The three 3DES suites come last and are written but never
+# negotiated: a server that selects one gets a fatal alert
+# (docs/browsers/safari-fork-patches.md section 1).
+tls12_ciphers = [
+  { name = "ECDHE-ECDSA-AES256-GCM-SHA384", support = "negotiable" },
+  { name = "ECDHE-ECDSA-AES128-GCM-SHA256", support = "negotiable" },
+  { name = "ECDHE-ECDSA-CHACHA20-POLY1305", support = "negotiable" },
+  { name = "ECDHE-RSA-AES256-GCM-SHA384", support = "negotiable" },
+  { name = "ECDHE-RSA-AES128-GCM-SHA256", support = "negotiable" },
+  { name = "ECDHE-RSA-CHACHA20-POLY1305", support = "negotiable" },
+  { name = "ECDHE-ECDSA-AES256-SHA", support = "negotiable" },
+  { name = "ECDHE-ECDSA-AES128-SHA", support = "negotiable" },
+  { name = "ECDHE-RSA-AES256-SHA", support = "negotiable" },
+  { name = "ECDHE-RSA-AES128-SHA", support = "negotiable" },
+  { name = "AES256-GCM-SHA384", support = "negotiable" },
+  { name = "AES128-GCM-SHA256", support = "negotiable" },
+  { name = "AES256-SHA", support = "negotiable" },
+  { name = "AES128-SHA", support = "negotiable" },
+  { name = "ECDHE-ECDSA-DES-CBC3-SHA", support = "advertise_only" },
+  { name = "ECDHE-RSA-DES-CBC3-SHA", support = "advertise_only" },
+  { name = "DES-CBC3-SHA", support = "advertise_only" }
+]
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384", "P-521"]
+key_shares = ["X25519MLKEM768", "X25519"]
+# Separate private keys in the hybrid and the X25519 share (26 of 26 hellos).
+x25519_shared_with_hybrid = false
+# Verify preferences, unique. The wire list repeats 0x0805 in place.
+signature_algorithms = [0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601, 0x0201]
+signature_algorithms_wire = [0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0805, 0x0501, 0x0806, 0x0601, 0x0201]
+advertise_only_groups = []
+# GREASE cipher, two extensions (first empty, last one byte 00), group,
+# version and key_share; none in signature_algorithms.
+grease = { cipher = true, extensions = 2, group = true, version = true, key_share = true, signature_algorithm = false, quic_transport_param = false }
+# The AWS-LC/BoringSSL kExtensions order, nothing permuted.
+extension_order = "stack_default"
+ech_grease = "off"
+alpn = ["h2", "http/1.1"]
+cert_compression = ["zlib"]
+ocsp_stapling = true
+signed_cert_timestamps = true
+session_ticket = false
+delegated_credentials = []
+opaque_extensions = []
+
+[quic.hello]
+tls13_ciphers = ["TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256", "TLS_AES_128_GCM_SHA256"]
+tls12_ciphers = []
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384", "P-521"]
+key_shares = ["X25519MLKEM768", "X25519"]
+x25519_shared_with_hybrid = false
+signature_algorithms = [0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601, 0x0201]
+signature_algorithms_wire = [0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0805, 0x0501, 0x0806, 0x0601, 0x0201]
+advertise_only_groups = []
+grease = { cipher = true, extensions = 2, group = true, version = true, key_share = true, signature_algorithm = false, quic_transport_param = false }
+extension_order = "stack_default"
+ech_grease = "off"
+alpn = ["h3"]
+cert_compression = ["zlib"]
+ocsp_stapling = true
+signed_cert_timestamps = true
+session_ticket = false
+delegated_credentials = []
+opaque_extensions = []
+
+[quic.transport]
+# URLSession, five runs. Never sent: max_idle_timeout (0x01),
+# max_udp_payload_size (0x03), initial_max_streams_bidi (0x08), max_ack_delay,
+# max_datagram_frame_size, version_information, GREASE parameters.
+apply = true
+max_idle_timeout_ms = "absent"
+max_udp_payload_size = "absent"
+initial_max_data = 16777216
+initial_max_stream_data_bidi_local = 2097152
+initial_max_stream_data_bidi_remote = 2097152
+initial_max_stream_data_uni = 2097152
+initial_max_streams_bidi = "absent"
+initial_max_streams_uni = { value = 8 }
+max_ack_delay_ms = "absent"
+active_connection_id_limit = { value = 64 }
+min_ack_delay = "absent"
+grease_quic_bit = false
+google_initial_rtt = "absent"
+grease_params = "absent"
+extra = []
+# Private parameter, always last.
+extra_tail = [{ id = 0xff080808, body = "07" }]
+# The seven standard parameters (initial_source_connection_id 0x0f is empty)
+# rotate as one cycle in this order. Starts seen: 0 (1 run), 4 (2), 5 (2);
+# how the stack picks a start is not captured.
+order = { rotate_among = { ids = [0x04, 0x05, 0x06, 0x07, 0x09, 0x0e, 0x0f], starts = [0, 4, 5] } }
+
+[quic.initial]
+# Two 1200-byte datagrams, one Initial each: CRYPTO from offset 0 then PADDING,
+# the rest of CRYPTO then PADDING; one-byte packet numbers from 0.
+dcid_len = { fixed = 8 }
+scid_len = 0
+first_packet_number = { fixed = 0 }
+datagram_size = 1200
+padding = "padding_frames"
+crypto_layout = "in_order"
+
+[http2]
+# WKWebView, six connections; URLSession sends the same SETTINGS and window.
+settings = [[2, 0], [4, 4194304], [3, 100], [9, 1]]
+connection_window_increment = 10485760
+pseudo_header_order = ["method", "scheme", "path", "authority"]
+first_stream_id = 1
+
+# No PRIORITY flag on HEADERS: RFC 9218 "priority" header instead
+# ("u=0, i" for navigation, "u=3, i" for fetch; family identity rule).
+[[http2.requests]]
+kind = "navigation"
+header_order = ["accept", "sec-fetch-site", "sec-fetch-dest", "accept-encoding", "sec-fetch-mode", "user-agent", "priority", "accept-language"]
+
+# Same-origin fetch POST with a one-byte text body.
+[[http2.requests]]
+kind = "fetch_post"
+header_order = ["content-type", "accept", "sec-fetch-site", "priority", "accept-language", "accept-encoding", "sec-fetch-mode", "origin", "user-agent", "referer", "content-length", "sec-fetch-dest"]

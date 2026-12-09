@@ -471,7 +471,7 @@ class CoordinatorFaults(unittest.TestCase):
         parent = SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=0, st_gid=0)
         sock = SimpleNamespace(st_mode=stat.S_IFSOCK | 0o600, st_uid=0)
         with mock.patch("builtins.open", return_value=ShortRead(raw)), \
-             mock.patch.object(GUARDIAN.Path, "lstat", side_effect=[parent, sock]), \
+             mock.patch.object(GUARDIAN.Path, "stat", side_effect=[parent, sock]), \
              mock.patch.object(GUARDIAN.Path, "iterdir", return_value=iter([Path("/proc/42/fd/7")])), \
              mock.patch.object(GUARDIAN.os, "readlink", return_value="socket:[987]"):
             GUARDIAN._passive_actor_socket(path, 42)
@@ -2191,8 +2191,6 @@ if sys.stdin.buffer.readline():
             with self.assertRaises(MODULE.Refused):
                 MODULE.worker_phase(proc, ["finalize"], MODULE.time.monotonic())
 
-    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
-                         "requires isolated root-owned Linux pointer publication")
     def test_pointer_is_unique_and_private_and_retained_on_stop_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -2220,8 +2218,6 @@ if sys.stdin.buffer.readline():
                 self.assertTrue((root / "current.json").exists())
                 self.assertEqual(list(root.glob("archived-*.json")), [])
 
-    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
-                         "requires isolated root-owned Linux pointer publication")
     def test_stopped_pointer_archive_is_delegated_to_locked_rust_command(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -2258,8 +2254,6 @@ if sys.stdin.buffer.readline():
                         MODULE.stop_current()
                 self.assertEqual((root / "current.json").read_bytes(), before)
 
-    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
-                         "requires isolated root-owned Linux pointer publication")
     def test_requested_socks_refuses_stopped_wide_before_pointer_archive(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -19,9 +19,32 @@ def load(name, path):
     return module
 SCOPES = load('notice_scopes', ROOT / 'scripts/lib/notice_scope_inventory.py')
 NOTICES = load('notice_generator', ROOT / 'scripts/generate-third-party-notices.py')
+REFRESH = load('notice_refresh', ROOT / 'scripts/refresh-third-party-notice-scopes.py')
 
 
 class ScopeInputs(unittest.TestCase):
+    def test_refresh_retains_audited_scopes_and_adds_live_memberships(self):
+        registry = NOTICES.REGISTRY
+        old = {'packages': [dict(name='old', version='1.0.0', source=registry,
+                                 scopes=['android-arm64-jni-chrome'])],
+               'registry_checksums': {'old 1.0.0': 'a' * 64},
+               'external_android': {'source_commit': 'reviewed'},
+               'audit_inputs': {'graph': 'b' * 64}}
+        live = {('new', '2.0.0', registry): {'scopes': {'linux-arm64-desktop'}}}
+        lock = ('[[package]]\nname="new"\nversion="2.0.0"\nsource="' + registry +
+                '"\nchecksum="' + 'c' * 64 + '"\n').encode()
+        result = REFRESH.merge(old, live, {'Cargo.lock': 'd' * 64}, [lock], 'e' * 40)
+        self.assertEqual(result['external_android'], old['external_android'])
+        self.assertEqual(result['audit_inputs'], old['audit_inputs'])
+        self.assertIn(old['packages'][0], result['packages'])
+        self.assertEqual(result['source_bindings'], {'Cargo.lock': 'd' * 64})
+        self.assertEqual(result['registry_checksums']['new 2.0.0'], 'c' * 64)
+        self.assertEqual(result['scope_closures']['linux-arm64-desktop'],
+                         [dict(name='new', version='2.0.0', source=registry)])
+        old['registry_checksums']['new 2.0.0'] = 'f' * 64
+        with self.assertRaisesRegex(ValueError, 'conflicting locked'):
+            REFRESH.merge(old, live, {}, [lock], 'e' * 40)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=os.path.realpath(tempfile.gettempdir()))
         self.addCleanup(self.tmp.cleanup)

@@ -49,7 +49,7 @@ use crate::{
     flow_log::{Outcome, Refusal},
     flow_pool::{
         is_dial_failed, is_permit_wait, CarrierLost, FlowPool, StreamGuard, StreamSlot,
-        RETRY_MARGIN,
+        TrafficPools, RETRY_MARGIN,
     },
     prepared_crypto::{handshake_refusal, PreparedCryptoInputs},
     provider_session_body::EpochPins,
@@ -85,6 +85,9 @@ use tokio::{
     time::MissedTickBehavior,
 };
 
+#[path = "held_relay_open.rs"]
+mod open;
+
 /// How often a live flow re-judges the gate and the lease.
 pub(crate) const RECHECK: Duration = Duration::from_millis(25);
 /// One permit per concurrent flow: the packet engine's own relay-work budget.
@@ -107,6 +110,8 @@ pub(crate) const MAX_DRAIN: Duration = Duration::from_secs(2);
 type Inner = crate::authorized_stream::AuthorizedRecordStream;
 
 enum CarrierGuard {
+    #[cfg(feature = "udp-quic-datagram")]
+    Udp(Box<udp::Guard>),
     Pool(StreamGuard),
     Web(Pin<Box<dyn Future<Output = ()> + Send>>),
     #[cfg(feature = "sfu-media-vp8")]
@@ -118,6 +123,8 @@ impl CarrierGuard {
         match self {
             Self::Pool(stream) => own(stream.relay_end(inner)),
             Self::Web(_) => own(inner),
+            #[cfg(feature = "udp-quic-datagram")]
+            Self::Udp(guard) => guard.inner.relay_end(inner),
             #[cfg(feature = "sfu-media-vp8")]
             Self::Sfu(_) => own(inner),
         }
@@ -127,6 +134,8 @@ impl CarrierGuard {
         match self {
             Self::Pool(stream) => stream.ended().await,
             Self::Web(terminal) => terminal.as_mut().await,
+            #[cfg(feature = "udp-quic-datagram")]
+            Self::Udp(guard) => Box::pin(guard.inner.ended()).await,
             #[cfg(feature = "sfu-media-vp8")]
             Self::Sfu(terminal) => terminal.as_mut().await,
         }
@@ -402,12 +411,14 @@ pub(crate) struct HeldRelayServices {
     lease: RefreshableDeadline,
     gate: Arc<WorkGate>,
     limiter: Arc<EstablishLimiter>,
-    pool: Option<Arc<FlowPool>>,
+    pool: Option<TrafficPools>,
     web: Option<WebBackend>,
     #[cfg(feature = "sfu-media-vp8")]
     sfu: Option<SfuBackend>,
     // `RELAY_IDLE_REAP`; tests shorten it.
     idle_reap: Duration,
+    #[cfg(feature = "udp-quic-datagram")]
+    udp_routes: Option<udp::Routes>,
 }
 
 impl HeldRelayServices {
@@ -429,11 +440,13 @@ impl HeldRelayServices {
             bridge,
             gate: pool.gate().clone(),
             limiter: pool.limiter().clone(),
-            pool: Some(pool),
+            pool: Some(TrafficPools::new(pool)),
             web: None,
             #[cfg(feature = "sfu-media-vp8")]
             sfu: None,
             idle_reap: RELAY_IDLE_REAP,
+            #[cfg(feature = "udp-quic-datagram")]
+            udp_routes: Some(udp::Routes::default()),
         })
     }
 
@@ -476,6 +489,8 @@ impl HeldRelayServices {
             #[cfg(feature = "sfu-media-vp8")]
             sfu: None,
             idle_reap: RELAY_IDLE_REAP,
+            #[cfg(feature = "udp-quic-datagram")]
+            udp_routes: Some(udp::Routes::default()),
         })
     }
 
@@ -519,6 +534,8 @@ impl HeldRelayServices {
                 private,
             }),
             idle_reap: RELAY_IDLE_REAP,
+            #[cfg(feature = "udp-quic-datagram")]
+            udp_routes: Some(udp::Routes::default()),
         })
     }
 
@@ -533,7 +550,7 @@ impl HeldRelayServices {
     /// The session's flow pool.
     #[cfg(test)]
     pub(crate) fn pool(&self) -> &Arc<FlowPool> {
-        self.pool.as_ref().expect("pooled test service")
+        self.pool.as_ref().expect("pooled test service").tcp()
     }
 
     /// The session limiter every flow establishment takes a permit of.
@@ -661,216 +678,6 @@ impl HeldRelayServices {
         }
     }
 
-    /// `open`, with the outcome of a failure.
-    async fn open_traced(
-        &self,
-        transport: Transport,
-        host: String,
-        port: u16,
-    ) -> Result<(Inner, CarrierGuard, LiveFlow), Failed> {
-        if let Some(web) = &self.web {
-            return self.open_web_traced(web, transport, host, port).await;
-        }
-        #[cfg(feature = "sfu-media-vp8")]
-        if let Some(sfu) = &self.sfu {
-            return self.open_sfu_traced(sfu, transport, host, port).await;
-        }
-        let pool = self
-            .pool
-            .as_ref()
-            .ok_or_else(|| (denied(), Outcome::Closed))?;
-        if host.is_empty() || port == 0 {
-            return Err((denied(), Outcome::Refused(Refusal::Other)));
-        }
-        let budget = Duration::from_millis(self.crypto.signed_relay().connect_timeout_ms);
-        let deadline = tokio::time::Instant::now() + budget;
-        let mut retried = false;
-        // S16i-2: its place in the queue for a live place, then the place
-        // itself, taken with its first reserved stream.
-        let mut ticket = self.limiter.live_ticket();
-        let mut live: Option<LiveFlow> = None;
-        loop {
-            if live.is_none() {
-                self.limiter
-                    .live_ready(&ticket, deadline.into_std())
-                    .await
-                    .map_err(|_| (denied(), Outcome::Refused(Refusal::LiveCap)))?;
-            }
-            let mut slot = pool
-                .reserve(deadline)
-                .await
-                .map_err(|error| (denied(), reserve_outcome(&error)))?;
-            let held = match live.take() {
-                Some(held) => held,
-                None => match self.limiter.take_live(&mut ticket) {
-                    Some(held) => held,
-                    None => {
-                        // The cap narrowed meanwhile: the stream goes back.
-                        drop(slot);
-                        continue;
-                    }
-                },
-            };
-            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-            let mut permit = self
-                .limiter
-                .acquire(Purpose::Flow, self.limiter.flow_wait(left))
-                .await
-                .map_err(|_| (denied(), Outcome::Refused(Refusal::PermitWait)))?;
-            // A stream that waited for its permit until its connection no
-            // longer takes one would race the relay's deadline, and one
-            // reserved before a strike or the fallback narrowed the pool, or
-            // a capacity refusal its connection, would share its
-            // connection's handshakes beyond the narrower pool (S16h-8b,
-            // 8c, 8d): give it back and take a fresh one.
-            let mode = self.limiter.pool_mode();
-            if !slot.reusable(mode) || !slot.fits(mode) {
-                drop(permit);
-                drop(slot);
-                live = Some(held);
-                continue;
-            }
-            let srtt = slot.conn().srtt();
-            // S16h-8b, strike level 2: a handshake only on a connection
-            // whose path proved its life within PROOF_FRESH; one that does
-            // not is a connection loss before this stream sent a byte.
-            let unproven = self.limiter.pool_mode().needs_proof()
-                && !slot.conn().proven_within(PROOF_FRESH).await;
-            let opened = if unproven {
-                crate::apple::log_code("pool_proof", "none");
-                Err(conn_lost())
-            } else {
-                self.establish(&mut slot, transport, (&host, port), &mut permit, deadline)
-                    .await
-            };
-            // Judged before the permit (or its unanswered-Open count) returns,
-            // so no probe-blocked waiter starts ahead of a backoff; an
-            // accepted Open verifies the identity.
-            match opened {
-                Ok((inner, stream_id)) => {
-                    permit.succeeded();
-                    return Ok((inner, CarrierGuard::Pool(slot.into_guard(stream_id)), held));
-                }
-                Err(error) => {
-                    // A stream lost while the relay may have been in its
-                    // inner handshake, to a cause it may never have seen:
-                    // one entry of the epoch's strike ledger (S16h-8b).
-                    if slot.take_strike(is_conn_lost(&error)) {
-                        self.limiter.strike();
-                    }
-                    let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-                    if is_conn_lost(&error)
-                        && !permit.is_written()
-                        && !retried
-                        && left >= srtt * 2 + RETRY_MARGIN
-                    {
-                        retried = true;
-                        crate::apple::log_code("pool_conn_lost", "retry");
-                        drop(permit);
-                        drop(slot);
-                        live = Some(held);
-                        continue;
-                    }
-                    if is_conn_lost(&error) {
-                        let why = if permit.is_written() {
-                            "after_open"
-                        } else {
-                            "no_retry"
-                        };
-                        crate::apple::log_code("pool_conn_lost", why);
-                    }
-                    self.limiter.judge(Purpose::Flow, &error);
-                    drop(permit);
-                    let outcome = Outcome::Refused(refusal(&error, slot.noted()));
-                    return Err((error, outcome));
-                }
-            }
-        }
-    }
-
-    async fn open_web_traced(
-        &self,
-        web: &WebBackend,
-        transport: Transport,
-        host: String,
-        port: u16,
-    ) -> Result<(Inner, CarrierGuard, LiveFlow), Failed> {
-        if host.is_empty() || port == 0 || web.pins.generation() != web.generation {
-            return Err((denied(), Outcome::Closed));
-        }
-        #[cfg(feature = "enrolled-quic")]
-        let quic = match self.crypto.selected_channel() {
-            Ok(aegis_core::carrier_program::CarrierChannel::MasqueQuic) => true,
-            Ok(aegis_core::carrier_program::CarrierChannel::WebResponse) => false,
-            _ => return Err((denied(), Outcome::Closed)),
-        };
-        #[cfg(feature = "enrolled-quic")]
-        if quic && transport != Transport::Tcp {
-            return Err((denied(), Outcome::Refused(Refusal::Other)));
-        }
-        let deadline = tokio::time::Instant::now()
-            + Duration::from_millis(self.crypto.signed_relay().connect_timeout_ms);
-        let mut ticket = self.limiter.live_ticket();
-        self.limiter
-            .live_ready(&ticket, deadline.into_std())
-            .await
-            .map_err(|_| (denied(), Outcome::Refused(Refusal::LiveCap)))?;
-        let live = self
-            .limiter
-            .take_live(&mut ticket)
-            .ok_or_else(|| (denied(), Outcome::Refused(Refusal::LiveCap)))?;
-        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-        let mut permit = self
-            .limiter
-            .acquire(Purpose::Flow, self.limiter.flow_wait(left))
-            .await
-            .map_err(|_| (denied(), Outcome::Refused(Refusal::PermitWait)))?;
-        let opened = async {
-            #[cfg(feature = "enrolled-quic")]
-            if quic {
-                return self
-                    .crypto
-                    .open_target_on_quic(
-                        &web.interface,
-                        &web.pins,
-                        web.generation,
-                        &self.gate,
-                        transport,
-                        (host, port),
-                        &mut permit,
-                        deadline,
-                    )
-                    .await;
-            }
-            let tcp = tokio::time::timeout_at(deadline, connect_bound(self.peer, &web.interface))
-                .await
-                .map_err(|_| denied())??;
-            self.crypto
-                .open_target_on_web(
-                    tcp,
-                    &web.interface,
-                    &web.pins,
-                    web.generation,
-                    transport,
-                    (host, port),
-                    &mut permit,
-                    deadline,
-                )
-                .await
-        }
-        .await;
-        match opened {
-            Ok(flow) => {
-                permit.succeeded();
-                Ok((flow.inner, CarrierGuard::Web(flow.terminal), live))
-            }
-            Err(error) => {
-                self.limiter.judge(Purpose::Flow, &error);
-                Err((error, Outcome::Refused(Refusal::Other)))
-            }
-        }
-    }
-
     #[cfg(feature = "sfu-media-vp8")]
     async fn open_sfu_traced(
         &self,
@@ -970,7 +777,7 @@ impl HeldRelayServices {
                 {
                     slot.note(Refusal::CarrierReset);
                 }
-                return Err(self.carrier_refusal(&error));
+                return Err(self.carrier_refusal(transport, &error));
             }
             Err(_) => {
                 slot.handshake_done(false);
@@ -982,11 +789,15 @@ impl HeldRelayServices {
                     return Err(conn_lost());
                 }
                 slot.note(Refusal::HsBound);
-                return Err(self.carrier_refusal(&denied().into()));
+                return Err(self.carrier_refusal(transport, &denied().into()));
             }
         };
         if carrier.confirmed {
-            self.pool.as_ref().expect("H2 pool only").carrier_answered();
+            self.pool
+                .as_ref()
+                .expect("H2 pool only")
+                .for_transport(transport)
+                .carrier_answered();
             // The 200 is already in hand, so the relay is in this stream's
             // inner handshake. A glued stream writes its ClientHello first
             // and marks the same exposure when its 200 arrives: a loss
@@ -1013,7 +824,7 @@ impl HeldRelayServices {
     /// never authentication class, but `RESETS_UNANSWERED` of them
     /// pool-wide count as an unanswered Open; else the handshake class (a
     /// TLS error or an explicit carrier refusal).
-    fn carrier_refusal(&self, error: &anyhow::Error) -> io::Error {
+    fn carrier_refusal(&self, transport: Transport, error: &anyhow::Error) -> io::Error {
         if error.downcast_ref::<CarrierLost>().is_some() {
             return conn_lost();
         }
@@ -1021,7 +832,13 @@ impl HeldRelayServices {
             .downcast_ref::<h2::Error>()
             .is_some_and(h2::Error::is_reset)
         {
-            return if self.pool.as_ref().expect("H2 pool only").carrier_reset() {
+            return if self
+                .pool
+                .as_ref()
+                .expect("H2 pool only")
+                .for_transport(transport)
+                .carrier_reset()
+            {
                 open_unanswered()
             } else {
                 denied()
@@ -1241,12 +1058,22 @@ impl RelayServices for HeldRelayServices {
             // this flow (the engine answers SERVFAIL) and returns its permit
             // and channel instead of waiting out the server's idle timeout.
             let budget = Duration::from_millis(self.crypto.signed_relay().connect_timeout_ms);
+            #[cfg(feature = "udp-quic-datagram")]
+            let learner = stream.udp_learner();
             let exchange = async {
                 secure_channel::datagram::write(&mut inner, payload).await?;
-                secure_channel::datagram::read(&mut inner)
+                #[cfg(feature = "udp-quic-datagram")]
+                if let Some(learner) = &learner {
+                    learner.accepted_sent();
+                }
+                let reply = secure_channel::datagram::read(&mut inner)
                     .await?
-                    .ok_or_else(denied)
-                    .map_err(anyhow::Error::from)
+                    .ok_or_else(denied)?;
+                #[cfg(feature = "udp-quic-datagram")]
+                if let Some(learner) = &learner {
+                    learner.observed_response();
+                }
+                anyhow::Ok(reply)
             };
             let exchanged = tokio::select! {
                 result = tokio::time::timeout(budget, exchange) => {
@@ -1277,16 +1104,26 @@ impl RelayServices for HeldRelayServices {
             let (inner, mut stream, _live) =
                 self.open(Transport::Udp, target.host.clone(), port).await?;
             let cleanup = inner.cleanup_handle();
+            #[cfg(feature = "udp-quic-datagram")]
+            let learner = stream.udp_learner();
             let (mut reader, mut writer) = tokio::io::split(inner);
             let send = async {
                 while let Some(payload) = outbound.recv().await {
                     secure_channel::datagram::write(&mut writer, &payload).await?;
+                    #[cfg(feature = "udp-quic-datagram")]
+                    if let Some(learner) = &learner {
+                        learner.accepted_sent();
+                    }
                 }
                 writer.shutdown().await?;
                 anyhow::Ok(())
             };
             let receive = async {
                 while let Some(payload) = secure_channel::datagram::read(&mut reader).await? {
+                    #[cfg(feature = "udp-quic-datagram")]
+                    if let Some(learner) = &learner {
+                        learner.observed_response();
+                    }
                     incoming
                         .send(UdpPacket {
                             target: target.clone(),
@@ -1314,3 +1151,10 @@ impl RelayServices for HeldRelayServices {
 #[cfg(test)]
 #[path = "held_relay_services_tests.rs"]
 mod tests;
+
+#[cfg(feature = "udp-quic-datagram")]
+#[path = "held_relay_udp.rs"]
+mod udp;
+
+#[path = "held_relay_web.rs"]
+mod web;

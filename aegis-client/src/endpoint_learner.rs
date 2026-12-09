@@ -20,6 +20,8 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+mod explain;
+
 const MAX_TOTAL_CONTEXTS: usize = 64;
 const PROFILE_PREFIX: &[u8] = b"aegis.endpoint-paper-bandit.profile.v1\0";
 const CONTEXT_PREFIX: &[u8] = b"aegis.endpoint-paper-bandit.context.v1\0";
@@ -519,6 +521,7 @@ impl EndpointLearner {
                 },
             )?;
         }
+        explain::ranked(self, &state, &ranked);
         Ok(ranked)
     }
 

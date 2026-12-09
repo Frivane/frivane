@@ -984,6 +984,7 @@ impl RelayIdentity {
     /// timeout (aegis-core's default is 5 s) and `admission` as its limits.
     fn inner_server(&self, timeout: Duration, admission: &AdmissionLimits) -> Server {
         Server::load(&ServerSettings {
+            kx_floor: None,
             device_registry: None,
             cert: self.dir.join("server.pem"),
             key: self.dir.join("server.key"),

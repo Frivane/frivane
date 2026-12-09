@@ -2,7 +2,7 @@
 
 Public scope/provenance index for the coordinator-held browser survey. This is
 not a new browser qualification or a copy of private operator material.
-Original private report (not included), SHA256:
+Original `browser-survey-20261116/report.md` SHA256:
 `9977f97b83a244344d5627a16353692d31afcbe96319453b6016780282dd4741`.
 
 ## §§5.4–5.5: platform and HTTP identity
@@ -30,7 +30,7 @@ the larger profile-crate migration are **not implemented or qualified here**.
 ## Narrow Chrome 157 header evidence
 
 Source: Chrome for Testing 157.0.8103.38, macOS headless, same-origin fetch
-POST, stream 3 of a private HTTP/2 capture (not included).
+POST, stream 3 of `raw/chrome-157.0.8103.38/tcp-name-run-1/tcp-04-h2.bin`.
 Survey SHA256SUMS (`b127fcf57c10a34774abd280685c4c6a67e2d0de532e17d0c9d2775040c5e78f`)
 authenticates both raw H2 (`c22fe7861127420d25010057925248c99822eb76e17c0730d4d6350bbc5c9199`)
 and decoded parsed.json (`41f2fd620e9951d73c37d25feecf59c06629244bc572b9feb0b1d503f7ddd9cc`).

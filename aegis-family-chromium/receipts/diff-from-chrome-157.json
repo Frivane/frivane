@@ -1,0 +1,388 @@
+{
+ "baseline_capture": "chrome-157.0.8103.38",
+ "baseline_catalog": [
+  "aegis-chrome-profile/fixtures/chrome-157-tcp-clienthellos.hex",
+  "aegis-chrome-profile/fixtures/chrome-157-tcp-clienthellos-sni.hex",
+  "aegis-chrome-profile/fixtures/h2-connection-preface.hex",
+  "aegis-chrome-profile/chrome-stable.toml"
+ ],
+ "extension_id_deltas": [
+  {
+   "edge_extra": [],
+   "edge_missing": [
+    4832,
+    51764
+   ],
+   "opera_extra": [],
+   "opera_missing": [
+    4832
+   ],
+   "transport": "tcp-sni"
+  },
+  {
+   "edge_extra": [],
+   "edge_missing": [
+    4832,
+    51764
+   ],
+   "opera_extra": [],
+   "opera_missing": [
+    4832
+   ],
+   "transport": "tcp-ip"
+  },
+  {
+   "edge_extra": [],
+   "edge_missing": [
+    4832,
+    51764
+   ],
+   "opera_extra": [],
+   "opera_missing": [
+    4832
+   ],
+   "transport": "quic"
+  }
+ ],
+ "extra": [
+  {
+   "item": "chrome-control-sec-ch-ua",
+   "note": "same-day headless control; a headed Google Chrome brand list was not in this capture",
+   "value": [
+    "\"Chromium\";v=\"157\", \"Not-A.Brand\";v=\"99\""
+   ]
+  },
+  {
+   "item": "headless-user-agent",
+   "note": "the capture ran headless; HeadlessChrome is the captured token",
+   "value": {
+    "chrome": [
+     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36"
+    ],
+    "edge": [
+     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0"
+    ],
+    "opera": [
+     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 OPR/140.0.0.0"
+    ]
+   }
+  },
+  {
+   "chrome_stable_toml": [
+    "content-length",
+    "sec-ch-ua-platform",
+    "user-agent",
+    "sec-ch-ua",
+    "content-type",
+    "sec-ch-ua-mobile",
+    "accept",
+    "origin",
+    "sec-fetch-site",
+    "sec-fetch-mode",
+    "sec-fetch-dest",
+    "accept-encoding",
+    "accept-language",
+    "priority"
+   ],
+   "item": "fetch-post-versus-chrome-stable-toml",
+   "measured": [
+    ":method",
+    ":authority",
+    ":scheme",
+    ":path",
+    "content-length",
+    "sec-ch-ua-platform",
+    "user-agent",
+    "sec-ch-ua",
+    "content-type",
+    "sec-ch-ua-mobile",
+    "accept",
+    "origin",
+    "sec-fetch-site",
+    "sec-fetch-mode",
+    "sec-fetch-dest",
+    "referer",
+    "accept-encoding",
+    "accept-language",
+    "priority"
+   ],
+   "note": "referer is in the same-day Chrome, Edge and Opera captures; the checked-in Chrome profile text is older and is not edited"
+  },
+  {
+   "counts": {
+    "chrome": 3,
+    "edge": 3,
+    "opera": 0
+   },
+   "edge_resume_extra": [
+    41
+   ],
+   "edge_resume_missing": [],
+   "item": "session-resumption",
+   "opera": "not_captured"
+  },
+  {
+   "document": {
+    "chrome": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+    "edge": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+    "opera": "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+   },
+   "edge_matches_same_day_chrome": false,
+   "image": {
+    "chrome": "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "edge": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "opera": "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+   },
+   "item": "accept-header",
+   "note": "Edge omits image/jxl in the document and image Accept values. Opera matches the same-day Chrome control. POST Accept is */* for all three.",
+   "opera_matches_same_day_chrome": true,
+   "post": {
+    "chrome": "*/*",
+    "edge": "*/*",
+    "opera": "*/*"
+   }
+  }
+ ],
+ "named": [
+  {
+   "detail": "absent on 26 edge ClientHellos",
+   "id": "edge-no-0x12e0",
+   "ok": true
+  },
+  {
+   "detail": "absent on 26 edge ClientHellos",
+   "id": "edge-no-0xca34",
+   "ok": true
+  },
+  {
+   "detail": "edge [b'ORIG'] chrome [b'ORIGNOIP']",
+   "id": "edge-quic-orig",
+   "ok": true
+  },
+  {
+   "detail": "absent on 34 opera ClientHellos",
+   "id": "opera-no-0x12e0",
+   "ok": true
+  },
+  {
+   "detail": "sha256 734236b257e52e7d202b222a0694fedf187c12b11a4fcc733dd00f3331b7f16c on opera, chrome control, 8 catalog hellos, chrome-stable.toml",
+   "id": "opera-0xca34-same-body",
+   "ok": true
+  },
+  {
+   "detail": "opera [b'ORIG'] chrome [b'ORIGNOIP']",
+   "id": "opera-quic-orig",
+   "ok": true
+  },
+  {
+   "detail": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+   "id": "edge-ua-edg-157",
+   "ok": true
+  },
+  {
+   "detail": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 OPR/140.0.0.0",
+   "id": "opera-ua-opr-140",
+   "ok": true
+  },
+  {
+   "detail": "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"157\", \"Chromium\";v=\"157\"",
+   "id": "edge-sec-ch-ua",
+   "ok": true
+  },
+  {
+   "detail": "\"Not-A.Brand\";v=\"99\", \"Opera\";v=\"140\", \"Chromium\";v=\"157\"",
+   "id": "opera-sec-ch-ua",
+   "ok": true
+  }
+ ],
+ "named_passed": 10,
+ "named_total": 10,
+ "schema": "aegis.browser.diff-from-chrome-157.v1",
+ "shared": [
+  {
+   "equal": true,
+   "field": "tcp.ciphers",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.groups",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.sigalgs",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.alpn",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.alps",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.compress_certificate",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.versions",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.psk_modes",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.session_id_len",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.key_share",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "tcp.grease_extension_count",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "quic.sigalgs",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "quic.alpn",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "quic.alps",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "quic.groups",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "quic.compress_certificate",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "equal": true,
+   "field": "quic.grease_extension_count",
+   "variants": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "bytes": 70,
+   "equal": true,
+   "field": "h2.preface"
+  },
+  {
+   "equal": true,
+   "field": "h2.settings"
+  },
+  {
+   "equal": true,
+   "field": "h2.window"
+  },
+  {
+   "equal": true,
+   "field": "h2.priorities"
+  },
+  {
+   "equal": true,
+   "field": "h2.header_orders"
+  }
+ ],
+ "transport_normalized": {
+  "chrome": [
+   "11=v1+one-grease 1=30000 20=65536 3128=4f5249474e4f4950 3=1472 4=15728640 5=6291456 6=6291456 7=6291456 8=100 9=103 f="
+  ],
+  "edge": [
+   "11=v1+one-grease 1=30000 20=65536 3128=4f524947 3=1472 4=15728640 5=6291456 6=6291456 7=6291456 8=100 9=103 f="
+  ],
+  "opera": [
+   "11=v1+one-grease 1=30000 20=65536 3128=4f524947 3=1472 4=15728640 5=6291456 6=6291456 7=6291456 8=100 9=103 f="
+  ]
+ }
+}

@@ -102,8 +102,11 @@ fn a_resolved_gateway_gives_the_network_its_key() {
     assert_eq!(home, key(&Network::observe(&SALT, tables.clone())));
     assert_eq!(
         home,
-        NetworkKey::derive(&SALT, &[b"eth0", &[172, 16, 0, 1], b"aa:bb:cc:00:11:22"]),
-        "a key written by an earlier version still matches"
+        NetworkKey::derive(
+            &SALT,
+            &[b"eth0", &[172, 16, 0, 1], b"aa:bb:cc:00:11:22", b"other"]
+        ),
+        "the network type is part of the local fingerprint"
     );
     assert_ne!(home, key(&Network::observe(&[4; 32], tables.clone())));
     tables.neighbour("0x2", "AA:BB:CC:00:11:23");
@@ -147,7 +150,7 @@ fn a_link_without_neighbours_keeps_its_key() {
     });
     assert_eq!(
         key(&Network::observe(&SALT, tables)),
-        NetworkKey::derive(&SALT, &[b"eth0", &[172, 16, 0, 1], b""])
+        NetworkKey::derive(&SALT, &[b"eth0", &[172, 16, 0, 1], b"", b"other"])
     );
 }
 
@@ -156,4 +159,84 @@ fn a_link_without_neighbours_keeps_its_key() {
 fn an_interface_the_system_does_not_know_is_assumed_to_resolve_neighbours() {
     assert!(System.routes().is_some());
     assert!(System.resolves_neighbours("no-such-interface"));
+}
+
+struct TypedFacts {
+    tables: Arc<Tables>,
+    kind: &'static str,
+}
+
+impl Facts for TypedFacts {
+    fn routes(&self) -> Option<String> {
+        self.tables.routes()
+    }
+    fn neighbours(&self) -> String {
+        self.tables.neighbours()
+    }
+    fn resolves_neighbours(&self, interface: &str) -> bool {
+        self.tables.resolves_neighbours(interface)
+    }
+    fn link_type(&self, _: &str) -> &'static str {
+        self.kind
+    }
+}
+
+#[test]
+fn the_same_gateway_on_different_link_types_has_different_keys() {
+    let tables = Tables::new();
+    tables.neighbour("0x2", "aa:bb:cc:00:11:22");
+    let observe = |kind| {
+        key(&Network::observe(
+            &SALT,
+            Arc::new(TypedFacts {
+                tables: tables.clone(),
+                kind,
+            }),
+        ))
+    };
+    assert_ne!(observe("wifi"), observe("wired"));
+    assert_eq!(observe("wifi"), observe("wifi"));
+}
+
+#[test]
+fn a_known_or_cached_key_is_refused_after_the_route_moves() {
+    for initially_known in [false, true] {
+        let tables = Tables::new();
+        if initially_known {
+            tables.neighbour("0x2", "aa:bb:cc:00:11:22");
+        }
+        let network = Network::observe(&SALT, tables.clone());
+        tables.neighbour("0x2", "aa:bb:cc:00:11:22");
+        assert!(network.key().is_some());
+        tables.move_route();
+        assert_eq!(network.key(), None);
+    }
+}
+
+#[test]
+fn a_known_or_cached_key_is_refused_when_the_gateway_device_changes() {
+    for initially_known in [false, true] {
+        let tables = Tables::new();
+        if initially_known {
+            tables.neighbour("0x2", "aa:bb:cc:00:11:22");
+        }
+        let network = Network::observe(&SALT, tables.clone());
+        tables.neighbour("0x2", "aa:bb:cc:00:11:22");
+        assert!(network.key().is_some());
+        tables.neighbour("0x2", "aa:bb:cc:00:11:33");
+        assert_eq!(network.key(), None);
+    }
+}
+
+#[test]
+fn a_point_to_point_key_is_refused_when_its_route_disappears() {
+    let tables = Arc::new(Tables {
+        routes: Mutex::new(ROUTES.into()),
+        neighbours: Mutex::new(HEADER.into()),
+        point_to_point: true,
+    });
+    let network = Network::observe(&SALT, tables.clone());
+    assert!(network.key().is_some());
+    *tables.routes.lock().unwrap() = "Iface\tDestination\n".into();
+    assert_eq!(network.key(), None);
 }

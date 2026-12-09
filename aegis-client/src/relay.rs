@@ -3,15 +3,21 @@
 mod association_workers;
 mod byte_progress;
 mod carrier_failover;
+pub(crate) mod device_authorization;
 mod endpoint_bandit;
 mod events;
+mod explain;
+mod fleet;
 #[cfg(feature = "legacy-challenge-v1")]
 mod fresh_legacy;
 mod geneva_outer;
 mod grpc;
 mod identity;
+mod quic_socket;
 pub(crate) use geneva_outer::failure as outer_geneva_failure;
 pub(crate) use geneva_outer::shutdown as shutdown_outer_geneva;
+#[cfg(target_os = "android")]
+mod android_dial;
 mod local_session;
 pub(crate) mod masque;
 pub(crate) mod masque_crypto;
@@ -19,10 +25,13 @@ mod policy;
 mod reported_transport;
 mod request_shape;
 mod secure;
+pub(crate) use secure::fetch_floor;
 pub(crate) use secure::open_enrollment;
 pub(crate) use secure::policy_ack;
 #[cfg(all(test, windows))]
 pub(crate) use secure::tests::configs as secure_test_configs;
+#[cfg(target_os = "android")]
+pub(crate) use secure::watch_outer_ping;
 #[cfg(any(target_os = "linux", all(test, unix)))]
 pub(crate) use secure::{open_policy_refresh, PolicyRefreshSession};
 mod surface;
@@ -43,6 +52,8 @@ mod carrier_loop_tests;
 pub(crate) mod latency_tests;
 #[cfg(test)]
 mod learning_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod mobile_latency_tests;
 #[cfg(test)]
 #[path = "../../tests/research_profiles.rs"]
 pub(crate) mod research_profiles;
@@ -62,8 +73,8 @@ pub(crate) use aegis_client::relay_endpoint_policy::{
     transport_authority_for_host, EffectiveRelayEndpoint, RelayTransportAuthority,
 };
 
-use crate::ingress::UdpSessionControl;
-use crate::{anyhow_error_chain_messages, anyhow_error_kind_code};
+use aegis_client::relay_session_control::UdpSessionControl;
+use aegis_client::runtime_errors::{anyhow_error_chain_messages, anyhow_error_kind_code};
 use aegis_core::carrier_program::CarrierChannel;
 #[cfg(test)]
 use aegis_core::mimicry::StackProfileId;
@@ -471,7 +482,7 @@ fn transport_timing_code(family: TunnelTransportFamily) -> &'static str {
 pub(crate) async fn connect_relay_tcp(server: &str) -> std::io::Result<TcpStream> {
     #[cfg(test)]
     record_test_dial(server);
-    if RELAY_FORCE_IPV4.load(Ordering::Relaxed) {
+    if RELAY_FORCE_IPV4.load(Ordering::Relaxed) && !fleet::allows_ipv6(server) {
         let mut last_err: Option<std::io::Error> = None;
         for addr in tokio::net::lookup_host(server).await? {
             if addr.is_ipv4() {
@@ -504,6 +515,9 @@ pub(crate) async fn connect_carrier_tcp(
     let observation =
         aegis_client::routing_export::DialObservation::begin().map_err(std::io::Error::other)?;
     crate::flow_timing::mark("relay_tcp_connect_started", "", 0);
+    #[cfg(target_os = "android")]
+    let result = android_dial::connect_protected(address).await;
+    #[cfg(not(target_os = "android"))]
     let result =
         aegis_client::vm_runtime::tcp::connect_for(aegis_client::vm_runtime::assessment(), address)
             .await;
@@ -695,6 +709,7 @@ fn relay_tunnel_status_from_error(err: &anyhow::Error) -> Option<&'static str> {
 #[derive(Debug, Clone, Error)]
 #[error("{message}")]
 pub struct RelayTerminalFailure {
+    pub device_refusal: Option<aegis_client::device_certificate_status::DeviceRefusal>,
     pub message: String,
     pub error_kind: Option<&'static str>,
     pub error_chain: Vec<String>,
@@ -710,11 +725,12 @@ pub struct RelayTerminalFailure {
 fn relay_terminal_error_details(
     error: Option<anyhow::Error>,
     fallback_message: &str,
-) -> (String, Option<&'static str>, Vec<String>) {
+) -> device_authorization::TerminalDetails {
     let Some(error) = error else {
         let message = fallback_message.to_string();
-        return (message.clone(), None, vec![message]);
+        return (message.clone(), None, vec![message], None);
     };
+    let device_refusal = device_authorization::refusal(&error);
     let error_kind = anyhow_error_kind_code(&error);
     let error_chain = anyhow_error_chain_messages(&error);
     let message = if error_chain.is_empty() {
@@ -722,7 +738,7 @@ fn relay_terminal_error_details(
     } else {
         error_chain.join(": ")
     };
-    (message, error_kind, error_chain)
+    (message, error_kind, error_chain, device_refusal)
 }
 
 #[derive(Debug, Clone, Error)]
@@ -850,6 +866,9 @@ fn maybe_inject_test_udp_datagram_failure() -> Option<anyhow::Error> {
     ))
 }
 
+mod session_channel;
+use session_channel::{enrolled_session_channel, enrolled_udp_session_channel};
+
 fn check_browser_profile_attempt(
     settings: &RelaySettings,
     family: TunnelTransportFamily,
@@ -903,7 +922,7 @@ async fn run_relay_tunnel_inner(
     // do not opt into adaptive-relay learning pass `None`.
     outcome_tx: Option<&RelayOutcomeSink>,
 ) -> anyhow::Result<()> {
-    let result = relay_tcp_tunnel(
+    let result = fleet::tcp(
         &mut local,
         settings,
         target_host,
@@ -1119,7 +1138,7 @@ async fn relay_tcp_tunnel(
                             initial_payload,
                             &session_counters,
                             endpoint_ticket.as_ref(),
-                            endpoint.channel,
+                            enrolled_session_channel(endpoint.channel),
                             carrier_ticket.as_ref(),
                         )
                         .await
@@ -1185,6 +1204,7 @@ async fn relay_tcp_tunnel(
                 std::time::Duration::from_millis(settings.connect_timeout_ms),
             )
             .with_observed_timing(&session_counters);
+            aegis_client::tcp_rotation::observe(&endpoint_settings.server_name, &outcome.signal);
             if let Some(tx) = outcome_tx {
                 let _ = tx.send(outcome.clone());
             }
@@ -1242,6 +1262,7 @@ async fn relay_tcp_tunnel(
                     return Ok(());
                 }
                 Err(err) => {
+                    fleet::failed(&err, session_counters.was_opened());
                     emit_relay_transport_failed(
                         reported,
                         RelayTransportFailureContext {
@@ -1341,9 +1362,10 @@ async fn relay_tcp_tunnel(
         };
         prior_endpoint_label = Some(endpoint_settings.server.clone());
     }
-    let (message, error_kind, error_chain) =
+    let (message, error_kind, error_chain, device_refusal) =
         relay_terminal_error_details(last_err, "no transport configured");
     Err(anyhow::Error::new(RelayTerminalFailure {
+        device_refusal,
         message,
         error_kind,
         error_chain,
@@ -1565,9 +1587,10 @@ pub async fn run_relay_udp_associate(
     });
 
     let Some(family) = planned.into_iter().next() else {
-        let (message, error_kind, error_chain) =
+        let (message, error_kind, error_chain, device_refusal) =
             relay_terminal_error_details(None, "no UDP-capable transport configured");
         return Err(anyhow::Error::new(RelayTerminalFailure {
+            device_refusal,
             message,
             error_kind,
             error_chain,
@@ -1646,9 +1669,10 @@ pub async fn run_relay_udp_associate(
                 &err,
             );
             last_transport = Some(format!("{:?}", family));
-            let (message, error_kind, error_chain) =
+            let (message, error_kind, error_chain, device_refusal) =
                 relay_terminal_error_details(Some(err), "UDP relay transport failed");
             Err(anyhow::Error::new(RelayTerminalFailure {
+                device_refusal,
                 message,
                 error_kind,
                 error_chain,
@@ -1701,7 +1725,7 @@ pub async fn run_relay_udp_datagram_once(
     aegis_core::shaping_lifecycle::observe_settings(
         settings.authenticated_shaping.as_ref(),
         aegis_core::shaping_lifecycle::Role::Client,
-        run_relay_udp_datagram_once_inner(settings, target, payload),
+        fleet::datagram(settings, target, payload),
     )
     .await
 }
@@ -1805,7 +1829,7 @@ async fn run_relay_udp_datagram_once_inner(
                         payload,
                         endpoint_ticket.as_ref(),
                         carrier_ticket.as_ref(),
-                        plan.channel,
+                        enrolled_udp_session_channel(plan.channel),
                     )
                     .await
                 } else {
@@ -1850,6 +1874,7 @@ async fn run_relay_udp_datagram_once_inner(
                 return Ok(response);
             }
             Err(err) => {
+                fleet::failed(&err, udp_payload_was_committed(&err));
                 emit_relay_transport_failed(
                     reported,
                     RelayTransportFailureContext {
@@ -1879,9 +1904,10 @@ async fn run_relay_udp_datagram_once_inner(
     }
 
     let committed = last_err.as_ref().is_some_and(udp_payload_was_committed);
-    let (message, error_kind, error_chain) =
+    let (message, error_kind, error_chain, device_refusal) =
         relay_terminal_error_details(last_err, "no UDP-capable transport configured");
     let error = anyhow::Error::new(RelayTerminalFailure {
+        device_refusal,
         message,
         error_kind,
         error_chain,
@@ -1985,13 +2011,20 @@ pub async fn run_relay_udp_flow(
     settings: &RelaySettings,
     target_host: &str,
     target_port: u16,
-    outbound_rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
+    mut outbound_rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
     incoming_tx: tokio::sync::mpsc::Sender<crate::socks5::UdpPacket>,
 ) -> anyhow::Result<()> {
     aegis_core::shaping_lifecycle::observe_settings(
         settings.authenticated_shaping.as_ref(),
         aegis_core::shaping_lifecycle::Role::Client,
-        run_relay_udp_flow_inner(settings, target_host, target_port, outbound_rx, incoming_tx),
+        fleet::udp(
+            settings,
+            target_host,
+            target_port,
+            &mut outbound_rx,
+            &incoming_tx,
+            false,
+        ),
     )
     .await
 }
@@ -2001,8 +2034,8 @@ async fn run_relay_udp_flow_inner(
     settings: &RelaySettings,
     target_host: &str,
     target_port: u16,
-    mut outbound_rx: tokio::sync::mpsc::Receiver<Vec<u8>>,
-    incoming_tx: tokio::sync::mpsc::Sender<crate::socks5::UdpPacket>,
+    outbound_rx: &mut tokio::sync::mpsc::Receiver<Vec<u8>>,
+    incoming_tx: &tokio::sync::mpsc::Sender<crate::socks5::UdpPacket>,
 ) -> anyhow::Result<()> {
     let session_profile =
         policy::build_session_profile(settings, Some((target_host, target_port)))?;
@@ -2059,8 +2092,8 @@ async fn run_relay_udp_flow_inner(
                     settings,
                     target_host,
                     target_port,
-                    &mut outbound_rx,
-                    &incoming_tx,
+                    outbound_rx,
+                    incoming_tx,
                 )
                 .await
             }
@@ -2072,11 +2105,11 @@ async fn run_relay_udp_flow_inner(
                             host: target_host.to_owned(),
                             port: target_port,
                         },
-                        &mut outbound_rx,
-                        &incoming_tx,
+                        outbound_rx,
+                        incoming_tx,
                         endpoint_ticket.as_ref(),
                         carrier_ticket.as_ref(),
-                        plan.channel,
+                        enrolled_udp_session_channel(plan.channel),
                     )
                     .await
                 } else {
@@ -2084,8 +2117,8 @@ async fn run_relay_udp_flow_inner(
                         settings,
                         target_host,
                         target_port,
-                        &mut outbound_rx,
-                        &incoming_tx,
+                        outbound_rx,
+                        incoming_tx,
                     )
                     .await
                 }
@@ -2170,7 +2203,14 @@ async fn run_relay_udp_associate_flow(
     aegis_core::shaping_lifecycle::observe_settings(
         settings.authenticated_shaping.as_ref(),
         aegis_core::shaping_lifecycle::Role::Client,
-        run_relay_udp_associate_flow_inner(&settings, target, outbound_rx, incoming_tx),
+        fleet::udp(
+            &settings,
+            &target.host,
+            target.port,
+            outbound_rx,
+            incoming_tx,
+            true,
+        ),
     )
     .await
 }
@@ -2204,7 +2244,7 @@ async fn run_relay_udp_associate_flow_inner(
                 incoming_tx,
                 ticket.as_ref(),
                 carrier_ticket.as_ref(),
-                attempt.channel,
+                enrolled_udp_session_channel(attempt.channel),
             )
             .await
             {
@@ -2487,8 +2527,9 @@ mod tests {
                 "deadline has elapsed".to_string(),
             ]
         );
-        let (message, error_kind, error_chain) =
+        let (message, error_kind, error_chain, device_refusal) =
             relay_terminal_error_details(Some(err), "relay failed");
+        assert_eq!(device_refusal, None);
         assert_eq!(error_kind, Some("timed_out"));
         assert_eq!(
             error_chain,
@@ -4331,6 +4372,7 @@ mod tests {
         use std::path::PathBuf;
 
         let web = WebResponseSettings {
+            tcp_rotation: Default::default(),
             authority: "web.example".into(),
             descriptor_path: "/private/descriptor".into(),
             allowed_ingress_ips: vec!["192.0.2.20".parse().unwrap()],
@@ -4348,6 +4390,7 @@ mod tests {
         settings.transport_priority = vec![TunnelTransportFamily::GrpcStream];
         settings.udp_transport_priority = Some(vec![TunnelTransportFamily::GrpcDatagram]);
         settings.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.example".into(),
             server_ca: PathBuf::from("inner-ca.pem"),
             cert: PathBuf::from("device.pem"),
@@ -4437,6 +4480,7 @@ mod tests {
         settings.transport_priority = vec![TunnelTransportFamily::GrpcStream];
         settings.udp_transport_priority = Some(vec![TunnelTransportFamily::GrpcDatagram]);
         settings.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.example".into(),
             server_ca: PathBuf::from("inner-ca.pem"),
             cert: PathBuf::from("device.pem"),

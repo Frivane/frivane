@@ -24,7 +24,16 @@ class ClassicSourceClosure(unittest.TestCase):
         controller=assignments('scripts/security/run-installer-auto-native-ci-r10.py')
         expected=set(controller['EXTRAS'])
         self.assertEqual(len(expected),len(controller['EXTRAS']))
-        self.assertEqual(len(controller['MODULES'])+len(expected),261)
+        libc_editions={
+            'aegis-boot-policy/src/debian13/data/libc_editions.json',
+            'aegis-boot-policy/src/debian13/libc_editions.rs',
+            'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
+            'aegis-boot-policy/src/dracut_editions.json',
+        }
+        self.assertEqual(len(libc_editions),4)
+        self.assertTrue(libc_editions<=expected)
+        self.assertEqual(len(controller['MODULES'])+len(expected-libc_editions),261)
+        self.assertEqual(len(controller['MODULES'])+len(expected),265)
         terminal={
             'scripts/lib/aegis_auto_boot_transition.py',
             'scripts/lib/aegis_auto_terminal_boot_store.py',

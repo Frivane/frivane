@@ -121,11 +121,48 @@ impl PreparedChromeQuic {
             identity: ClientIdentity {
                 chain: certs.iter().map(|cert| cert.to_vec()).collect(),
                 key: zeroize::Zeroizing::new(key.secret_der().to_vec()),
+                external: None,
             },
             profile,
             selected_id: selected_id.map(str::to_owned),
         };
         // Build once now, so a key AWS-LC refuses fails before any socket.
+        prepared.config(true)?;
+        Ok(prepared)
+    }
+
+    /// Same as [`Self::new`] for a key that cannot be exported. `signer` is
+    /// the only copy of the signing capability; `key` stays empty.
+    pub fn external(
+        roots: rustls::RootCertStore,
+        certs: &[CertificateDer<'static>],
+        signer: Arc<dyn aegis_quic_boring::ExternalSigner>,
+        selected_id: Option<&str>,
+    ) -> anyhow::Result<Self> {
+        let profile =
+            aegis_chrome_profile::profile_for_selection(selected_id).map_err(anyhow::Error::msg)?;
+        anyhow::ensure!(
+            profile.quic.transport.has_complete_recipe(),
+            "unmeasured signed Chrome QUIC transport recipe"
+        );
+        anyhow::ensure!(!roots.is_empty(), "enrolled QUIC outer roots required");
+        anyhow::ensure!(!certs.is_empty(), "enrolled QUIC certificate absent");
+        let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(
+            Arc::new(roots),
+            Arc::new(rustls::crypto::ring::default_provider()),
+        )
+        .build()
+        .map_err(|_| anyhow::anyhow!("enrolled QUIC outer roots refused"))?;
+        let prepared = Self {
+            verifier: Arc::new(ExplicitRoots(verifier)),
+            identity: ClientIdentity {
+                chain: certs.iter().map(|cert| cert.to_vec()).collect(),
+                key: zeroize::Zeroizing::new(Vec::new()),
+                external: Some(signer),
+            },
+            profile,
+            selected_id: selected_id.map(str::to_owned),
+        };
         prepared.config(true)?;
         Ok(prepared)
     }

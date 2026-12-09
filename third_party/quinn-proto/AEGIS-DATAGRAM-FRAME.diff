@@ -1,6 +1,22 @@
 --- a/src/transport_parameters.rs
 +++ b/src/transport_parameters.rs
-@@ -140,6 +140,21 @@
+@@ -81,6 +81,7 @@
+             /// The endpoint is willing to receive QUIC packets containing any value for the fixed
+             /// bit
+             pub(crate) grease_quic_bit: bool,
++            pub(crate) version_information: Option<crate::version::Information>,
+ 
+             /// Minimum amount of time in microseconds by which the endpoint is able to delay
+             /// sending acknowledgments
+@@ -125,6 +126,7 @@
+                     max_datagram_frame_size: None,
+                     initial_src_cid: None,
+                     grease_quic_bit: false,
++                    version_information: None,
+                     min_ack_delay: None,
+ 
+                     original_dst_cid: None,
+@@ -140,6 +142,21 @@
  }
  
  apply_params!(make_struct);
@@ -22,8 +38,30 @@
  
  impl TransportParameters {
      pub(crate) fn new(
-@@ -167,9 +182,7 @@
-                 CidQueue::LEN as u32
+@@ -150,7 +167,7 @@
+         server_config: Option<&ServerConfig>,
+         rng: &mut impl Rng,
+     ) -> Self {
+-        Self {
++        let params = Self {
+             initial_src_cid: Some(initial_src_cid),
+             initial_max_streams_bidi: config.max_concurrent_bidi_streams,
+             initial_max_streams_uni: config.max_concurrent_uni_streams,
+@@ -164,12 +181,19 @@
+             active_connection_id_limit: if cid_gen.cid_len() == 0 {
+                 2 // i.e. default, i.e. unsent
+             } else {
+-                CidQueue::LEN as u32
++                #[cfg(feature = "browser-family-firefox")]
++                if server_config.is_none() && config.firefox_active_connection_id_limit {
++                    8
++                } else {
++                    CidQueue::LEN as u32
++                }
++                #[cfg(not(feature = "browser-family-firefox"))]
++                {
++                    CidQueue::LEN as u32
++                }
              }
              .into(),
 -            max_datagram_frame_size: config
@@ -33,7 +71,40 @@
              grease_quic_bit: endpoint_config.grease_quic_bit,
              min_ack_delay: Some(
                  VarInt::from_u64(u64::try_from(TIMER_GRANULARITY.as_micros()).unwrap()).unwrap(),
-@@ -940,4 +953,50 @@
+@@ -181,7 +205,10 @@
+                 order
+             }),
+             ..Self::default()
+-        }
++        };
++        #[cfg(feature = "browser-family-firefox")]
++        let params = config.apply_firefox_receive_limits(params, server_config.is_none());
++        params
+     }
+ 
+     /// Check that these parameters are legal when resuming from
+@@ -307,6 +334,9 @@
+ impl TransportParameters {
+     /// Encode `TransportParameters` into buffer
+     pub fn write<W: BufMut>(&self, w: &mut W) {
++        if let Some(info) = self.version_information {
++            info.write(w);
++        }
+         for idx in self
+             .write_order
+             .as_ref()
+@@ -429,6 +459,10 @@
+                 return Err(Error::Malformed);
+             }
+             let len = len as usize;
++            if id == 0x11 {
++                crate::version::Information::read(r, len, &mut params.version_information)?;
++                continue;
++            }
+             let Ok(id) = TransportParameterId::try_from(id) else {
+                 // unknown transport parameters are ignored
+                 r.advance(len);
+@@ -940,4 +974,50 @@
          high_limit.validate_resumption_from(&low_limit).unwrap();
          low_limit.validate_resumption_from(&high_limit).unwrap_err();
      }

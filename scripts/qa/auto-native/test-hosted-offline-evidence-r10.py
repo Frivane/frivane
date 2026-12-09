@@ -304,13 +304,13 @@ class HostedSourceSnapshot(unittest.TestCase):
                 guest = base / "guest"
                 guest.mkdir()
                 source.extractall(guest, filter="data")
-            # The production verifier fixes /srv/ubuntu paths. Replace only
+            # The production verifier fixes /home/ubuntu paths. Replace only
             # those two roots for this disposable local fixture.
             guest_manifest = base / "source-manifest.json"
             guest_manifest.write_bytes(manifest.read_bytes())
             verifier = hosted.source_verifier().replace(
-                "root=Path('/srv/ubuntu/aegis')", f"root=Path({str(guest)!r})").replace(
-                "Path('/srv/ubuntu/source-manifest.json')",
+                "root=Path('/home/ubuntu/aegis')", f"root=Path({str(guest)!r})").replace(
+                "Path('/home/ubuntu/source-manifest.json')",
                 f"Path({str(guest_manifest)!r})")
             script = base / "source-verify.py"
             script.write_text(verifier)

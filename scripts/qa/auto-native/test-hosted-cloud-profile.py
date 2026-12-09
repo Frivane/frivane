@@ -44,7 +44,7 @@ class Wiring(unittest.TestCase):
         parsed = subprocess.run(['bash', '-n'], input=script, capture_output=True)
         self.assertEqual(parsed.returncode, 0, parsed.stderr)
         for token in (b'sha256sum -c', b'source-verify.py', b'git status --porcelain',
-                      b'test ! -e /srv/ubuntu/aegis', b'test ! -L /srv/ubuntu/aegis'):
+                      b'test ! -e /home/ubuntu/aegis', b'test ! -L /home/ubuntu/aegis'):
             self.assertIn(token, script)
         self.assertNotIn(b'cloud-init.disabled', script)
         self.assertNotIn(b'systemctl mask', script)
@@ -53,12 +53,12 @@ class Wiring(unittest.TestCase):
         script = h.guest_worker('123', '1', 'a' * 40, 'b' * 64, 'c' * 64, 'd' * 64)
         self.assertEqual(subprocess.run(['bash', '-n'], input=script,
                                        capture_output=True).returncode, 0)
-        self.assertEqual(script.count(b'/usr/bin/python3 -I -B /srv/ubuntu/cloud-profile-guard.py'), 2)
-        first = script.index(b'/srv/ubuntu/cloud-profile-guard.py')
-        last = script.rindex(b'/srv/ubuntu/cloud-profile-guard.py')
+        self.assertEqual(script.count(b'/usr/bin/python3 -I -B /home/ubuntu/cloud-profile-guard.py'), 2)
+        first = script.index(b'/home/ubuntu/cloud-profile-guard.py')
+        last = script.rindex(b'/home/ubuntu/cloud-profile-guard.py')
         self.assertLess(first, script.index(b'apt-get update'))
         self.assertLess(last, script.index(b'run-lane-r10.py preflight'))
-        self.assertNotIn(b'tar -C /srv/ubuntu/aegis -xf', script)
+        self.assertNotIn(b'tar -C /home/ubuntu/aegis -xf', script)
 
     def test_main_prepares_source_and_cloud_profile_before_worker(self):
         tree = ast.parse((HERE / 'run-hosted-guest-r10.py').read_text())
@@ -185,7 +185,7 @@ class RootRecordGuard(unittest.TestCase):
             record = root / 'cloud-profile.json'
             replacements = {h.GUEST_ROOT + '/cloud-profile.json': str(record),
                             '/proc/sys/kernel/random/boot_id': str(boot),
-                            '/srv/ubuntu/aegis/scripts/qa/auto-native/cloud-init-marker-guest-r21.py': str(step)}
+                            '/home/ubuntu/aegis/scripts/qa/auto-native/cloud-init-marker-guest-r21.py': str(step)}
             class Paths(ast.NodeTransformer):
                 def visit_Constant(self, node):
                     if isinstance(node.value, str) and node.value in replacements:
@@ -198,7 +198,7 @@ class RootRecordGuard(unittest.TestCase):
                         'release_acceptance': False, 'before_boot_id': ProfileProtocol.before,
                         'after_boot_id': ProfileProtocol.after, 'marker_ino': 42,
                         'guest_step_sha256': h.sha(step),
-                        'arguments': {'checkout': '/srv/ubuntu/aegis', 'expected_files': expected,
+                        'arguments': {'checkout': '/home/ubuntu/aegis', 'expected_files': expected,
                                       'before_boot_id': ProfileProtocol.before, 'marker_ino': 42}}
             mutations = [None, lambda r: r.update(head='b' * 40),
                          lambda r: r.update(after_boot_id=ProfileProtocol.before),

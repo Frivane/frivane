@@ -198,7 +198,7 @@ fn mask_emails(line: &str) -> String {
     )
 }
 
-/// The user name after the macOS home root and the per-user part of
+/// The user name after `/Users/` and the per-user part of
 /// `/var/folders/` are replaced.
 fn mask_paths(line: &str) -> String {
     let line = mask_path_segments(line, "/Users/", 1, "<user>");
@@ -206,7 +206,7 @@ fn mask_paths(line: &str) -> String {
 }
 
 /// Replace the `count` path segments after each `marker` with `label`.
-/// The shared directory names nobody and is kept.
+/// `/Users/Shared` names nobody and is kept.
 fn mask_path_segments(line: &str, marker: &str, count: usize, label: &str) -> String {
     let stop = |c: char| c == '/' || c.is_whitespace() || c == '"' || c == '\'';
     let mut out = String::with_capacity(line.len());
@@ -389,7 +389,7 @@ fn opt_time(value: Option<u64>) -> String {
 pub fn report(input: &ReportInput) -> String {
     let obs = input.observation;
     let mut lines = vec![
-        "AEGIS diagnostics (masked: no keys, tokens, invitations, user names or full IP addresses)"
+        "Frivane diagnostics (masked: no keys, tokens, invitations, user names or full IP addresses)"
             .to_owned(),
         format!("generated: {}", friendly_utc(input.now)),
         format!("app: {}", input.app_version),
@@ -713,7 +713,7 @@ pub fn friend_mask(text: &str, device_id: Option<&str>) -> String {
 /// Whole value used when a desktop-file field is not on the closed list.
 const HIDDEN: &str = "<скрыто>";
 
-const FILE_HEADER: &str = "AEGIS diagnostics file (states, error codes, numbers and dates only; any other value is <скрыто>; a device id is the first 4 characters of its SHA-256)";
+const FILE_HEADER: &str = "Frivane diagnostics file (states, error codes, numbers and dates only; any other value is <скрыто>; a device id is the first 4 characters of its SHA-256)";
 
 const SESSION_PHASES: [&str; 5] = ["none", "constructing", "ready", "sealed", "joined"];
 
@@ -1143,14 +1143,14 @@ fn is_dotted_number(text: &str) -> bool {
     !prev_dot && dots >= 1 && digits >= 2
 }
 
-/// `AEGIS-диагностика-YYYY-MM-DD.txt` for `now` (UTC).
+/// `Frivane-диагностика-YYYY-MM-DD.txt` for `now` (UTC).
 pub fn diagnostic_file_name(now: u64) -> String {
     let text = utc_text(now);
-    format!("AEGIS-диагностика-{}.txt", &text[..10])
+    format!("Frivane-диагностика-{}.txt", &text[..10])
 }
 
 fn valid_diagnostic_name(name: &str) -> bool {
-    let Some(rest) = name.strip_prefix("AEGIS-диагностика-") else {
+    let Some(rest) = name.strip_prefix("Frivane-диагностика-") else {
         return false;
     };
     let Some(date) = rest.strip_suffix(".txt") else {

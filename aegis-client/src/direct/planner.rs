@@ -246,6 +246,7 @@ fn build_direct_plan_with_caps(
         for strategy in instantiate_strategies(&id, dst, ghost.clone(), observation) {
             let requirements = strategy.requirements();
             if let Some(reason) = requirements.unsatisfied_reason(dst, raw_caps) {
+                super::explain::filtered(strategy.id(), &reason);
                 tracing::debug!(
                     strategy = strategy.id(),
                     ?dst,

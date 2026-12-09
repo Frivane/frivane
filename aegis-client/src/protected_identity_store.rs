@@ -2,9 +2,14 @@
 //! This enforces file custody only. Parsing, certificate validation, online
 //! issuance, authenticated relay ACK and packet authority remain separate.
 
+#[cfg(target_os = "android")]
+use std::os::fd::AsRawFd;
+
 use crate::protected_identity_file::{read_private, validate_file};
 use aegis_core::secure_channel::enrollment;
-use anyhow::{ensure, Context, Result};
+#[cfg(not(target_os = "android"))]
+use anyhow::Context;
+use anyhow::{ensure, Result};
 use std::{
     fs::{self, File, OpenOptions},
     io::Read,
@@ -98,6 +103,18 @@ impl ProtectedIdentityStore {
             lock_identity,
         };
         owner.revalidate()?;
+        // std File::try_lock returns an I/O error in the app process on this
+        // platform. libc flock acquires the same exclusion, and the process
+        // does not fork.
+        #[cfg(target_os = "android")]
+        {
+            let rc = unsafe { libc::flock(owner.lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+            if rc != 0 {
+                let err = std::io::Error::last_os_error();
+                anyhow::bail!("device enrollment is busy or cannot be locked: {err}");
+            }
+        }
+        #[cfg(not(target_os = "android"))]
         owner
             .lock
             .try_lock()

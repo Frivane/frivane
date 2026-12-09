@@ -1,5 +1,5 @@
 #!/bin/bash
-# B-06 S21: clean stop and uninstall of the installed AEGIS.app. Owner-only:
+# B-06 S21: clean stop and uninstall of the installed Frivane.app. Owner-only:
 # run it yourself. In order, each step bounded and each refusal stopping the
 # run before the next step:
 #   verify                 the installed app is the notarized product bundle
@@ -33,7 +33,7 @@
 #                          (v30: password-only, no Touch ID)
 #   verify-identity-absent host --ping: identity absent below an admitted container
 #   deactivate             host --deactivate (bounded 120 s, distinct exit codes)
-#   move-app               AEGIS.app moves to <state>/uninstalled/ (never deleted;
+#   move-app               Frivane.app moves to <state>/uninstalled/ (never deleted;
 #                          v26: a v25 copy, whose host has the filter verbs
 #                          without the administrator prompt, and (v30 review)
 #                          a v26 to v29 copy, whose prompt offers Touch ID,
@@ -105,7 +105,7 @@ usage() {
     cat >&2 <<'EOF'
 usage: uninstall-app.sh [--dest DIR] [--state-dir DIR] [--artifacts-dir DIR]
                         [--identity-unverified] [--dry-run]
-  --dest DIR             directory holding AEGIS.app (default /Applications)
+  --dest DIR             directory holding Frivane.app (default /Applications)
   --state-dir DIR        packaging state; the app moves to DIR/uninstalled/
                          (default ~/Library/Application Support/aegis-packaging/install)
   --artifacts-dir DIR    receipts and host logs (default $AEGIS_PACKAGING_ARTIFACTS
@@ -159,7 +159,7 @@ case "$STATE" in /*) ;; *) die 'absolute --state-dir required' ;; esac
 case "$ARTIFACTS" in /*) ;; *) die 'absolute --artifacts-dir required' ;; esac
 [ "$(id -u)" != 0 ] || die 'do not run as root'
 
-target="$DEST/AEGIS.app"
+target="$DEST/Frivane.app"
 HOST="$target/Contents/MacOS/aegis-ne-host"
 EXT="$target/Contents/Library/SystemExtensions/$PROVIDER_ID.systemextension"
 CONTAINER="$HOME/Library/Group Containers/$GROUP"
@@ -253,7 +253,7 @@ authorization_advice() {
         *_authorization_cancelled|*_authorization_denied|*_authorization_timeout)
             echo 'Run this script again and approve the prompt' ;;
         identity_authorization_proof_rule_unexpected)
-            echo "No prompt was shown: Apple's right $PROOF_RIGHT does not have the rule the AEGIS identity check rests on, and running this script again will not help. Compare it with docs/platforms/macos/troubleshooting.md (security authorizationdb read $PROOF_RIGHT); an administrator restores Apple's rule" ;;
+            echo "No prompt was shown: Apple's right $PROOF_RIGHT does not have the rule the Frivane identity check rests on, and running this script again will not help. Compare it with docs/platforms/macos/troubleshooting.md (security authorizationdb read $PROOF_RIGHT); an administrator restores Apple's rule" ;;
         identity_authorization_unprovable)
             echo "The prompt was approved but the approval could not be proved for $PROOF_RIGHT (expired or refused); run this script again and type the password promptly; if it repeats, see docs/platforms/macos/troubleshooting.md (exit 67)" ;;
         *_authorization_right_inadmissible)
@@ -274,7 +274,7 @@ gate_advice() {
         'identity_gate_closed identity_rule_inadmissible'*)
             echo "The authorization right $IDENTITY_RIGHT has a rule other than the one the host registers (password-only administrator); an administrator removes it (sudo security authorizationdb remove $IDENTITY_RIGHT) and the host registers its own on the next run" ;;
         'identity_gate_closed proof_rule_'*)
-            echo "Apple's right $PROOF_RIGHT does not have the rule the AEGIS identity check rests on (security authorizationdb read $PROOF_RIGHT); see docs/platforms/macos/troubleshooting.md" ;;
+            echo "Apple's right $PROOF_RIGHT does not have the rule the Frivane identity check rests on (security authorizationdb read $PROOF_RIGHT); see docs/platforms/macos/troubleshooting.md" ;;
         'identity_gate_closed proof_probe_denied'*)
             echo "The provider's sandbox did not let it check an administrator approval on this macOS: no identity change can be approved; see docs/platforms/macos/known-limits.md and troubleshooting.md" ;;
         # v30 review: failed or unavailable is an Authorization Services
@@ -293,7 +293,7 @@ if [ ! -e "$target" ] && [ ! -L "$target" ]; then
     [ -z "$latest" ] || echo "latest uninstalled copy: $latest"
     for name in verify identity-gate emergency-stop remove-profile remove-filter verify-filter-absent forget-identity \
         verify-identity-absent deactivate move-app; do
-        stage "$name" skipped 'AEGIS.app absent'
+        stage "$name" skipped 'Frivane.app absent'
     done
     report_container
     record --set uninstall_result=already-absent --set latest_uninstalled_copy="$latest"
@@ -332,7 +332,7 @@ if [ "$DRY_RUN" = 0 ]; then
         && grep -qF -- '--deactivate [PROVIDER_ID]' "$ERR" \
         || fail verify "installed host $version does not support --deactivate (probe exit $RC: $(first_err)); nothing was stopped, removed or forgotten; install a build with --deactivate first"
 fi
-stage verify ok "AEGIS.app $version" --set bundle_version="$version" \
+stage verify ok "Frivane.app $version" --set bundle_version="$version" \
     --set host_cdhash="$host_cdhash" --set provider_cdhash="$provider_cdhash"
 
 # gateway: B-06 macOS LAN gateway. The helper owns a pf anchor and holds IP
@@ -554,7 +554,7 @@ else
     attempt=1
     while :; do
         if [ "$DRY_RUN" = 0 ]; then
-            echo "forget-identity attempt $attempt: type an administrator password in the system prompt to remove the AEGIS identity (v30: password only)"
+            echo "forget-identity attempt $attempt: type an administrator password in the system prompt to remove the Frivane identity (v30: password only)"
         fi
         host "forget-identity-$attempt" "$IDENTITY_WATCHDOG" --forget-identity
         [ "$DRY_RUN" = 0 ] || break
@@ -660,7 +660,7 @@ if [ "$deactivate_needed" = 1 ]; then
 fi
 
 # move-app: a Trash-equivalent move into the packaging state, never a delete.
-backup=$(fresh "$UNINSTALLED/AEGIS.app.uninstalled-$version")
+backup=$(fresh "$UNINSTALLED/Frivane.app.uninstalled-$version")
 run mkdir -p "$UNINSTALLED" || fail move-app "cannot create $UNINSTALLED"
 if [ "$DRY_RUN" = 1 ]; then
     run bounded "$TOOL_WATCHDOG" mv "$target" "$backup"

@@ -37,6 +37,7 @@ pub(crate) fn refuse(code: &'static str) -> Error {
     }
 }
 
+// Every caller is a Linux-only module; other targets (Android JNI, macOS) build only the types.
 #[cfg(target_os = "linux")]
 pub(crate) fn need(value: bool, code: &'static str) -> Result<()> {
     if value {

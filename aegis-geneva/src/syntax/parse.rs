@@ -8,6 +8,7 @@
 //!          | 'duplicate' '(' action ',' action ')'
 //!          | 'fragment' '{' PROTO ':' offset ':' order '}' '(' action ',' action ')'
 //!          | 'tamper' '{' PROTO ':' field ':' mode [':' value] '}' '(' action ')'
+//!          | 'tls_record_split' '{' [offset (':' offset)*] '}' '(' action ')'
 //! ```
 //!
 //! Hand-written rather than generated: the grammar is small, and a parser that
@@ -16,6 +17,7 @@
 //! why a run went nowhere.
 
 use crate::actions::payload::PayloadMode;
+use crate::actions::tls_record_split::SplitPlan;
 use crate::error::{Error, Result};
 use crate::packet::field::{Field, Proto};
 use crate::packet::model::tcp_flags;
@@ -94,6 +96,17 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn parse_action(&mut self) -> Result<Action> {
         self.skip_ws();
+        if self.eat("tls_record_split") {
+            self.expect("{")?;
+            let plan = SplitPlan::parse(self.take_until('}')?)?;
+            self.expect("(")?;
+            let next = self.parse_action()?;
+            self.expect(")")?;
+            return Ok(Action::TlsRecordSplit {
+                plan,
+                next: Box::new(next),
+            });
+        }
         if self.eat("duplicate") {
             let (left, right) = self.parse_two_children()?;
             return Ok(Action::Duplicate {

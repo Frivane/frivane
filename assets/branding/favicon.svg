@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>.mark{fill:#00EDDB}</style>
+  <path class="mark" d="M12 10h44L46 20H24v12h22L36 42H24v12H12V10Z"/>
+  <path class="mark" d="m38 48 14-14v14L38 62V48Z" opacity=".55"/>
+</svg>

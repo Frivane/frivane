@@ -82,6 +82,9 @@ struct Inner {
     /// Client HEADERS PRIORITY: dependency, wire weight octet, exclusive.
     /// `None` writes no PRIORITY flag.
     headers_priority: Option<(u32, u8, bool)>,
+
+    /// AEGIS (browser families): request shape options; off by default.
+    aegis_shape: crate::client::RequestShape,
 }
 
 #[derive(Debug)]
@@ -273,6 +276,10 @@ where
         use http::Method;
 
         let protocol = request.extensions_mut().remove::<Protocol>();
+        // AEGIS (browser families): an optional per-request priority.
+        let request_priority = request
+            .extensions_mut()
+            .remove::<crate::client::RequestPriority>();
 
         // Clear before taking lock, incase extensions contain a StreamRef.
         request.extensions_mut().clear();
@@ -326,7 +333,10 @@ where
             request,
             protocol,
             end_of_stream,
-            me.headers_priority,
+            request_priority
+                .map(crate::client::RequestPriority::wire)
+                .or(me.headers_priority),
+            me.aegis_shape.pseudo_order,
         )?;
 
         let mut stream = me.store.insert(stream.id, stream);
@@ -345,6 +355,22 @@ where
             stream.unlink();
             stream.remove();
             return Err(err.into());
+        }
+
+        // AEGIS (Firefox family): a stream WINDOW_UPDATE queued right behind
+        // this request's HEADERS, before its DATA. The receive window grows
+        // by the same amount, so flow-control accounting stays exact.
+        if let Some(increment) = me.aegis_shape.stream_window_increment {
+            if stream.recv_flow.inc_window(increment).is_ok()
+                && stream.recv_flow.assign_capacity(increment).is_ok()
+            {
+                me.actions.send.aegis_queue_window_update(
+                    increment,
+                    send_buffer,
+                    &mut stream,
+                    &mut me.actions.task,
+                );
+            }
         }
 
         // Given that the stream has been initialized, it should not be in the
@@ -387,6 +413,11 @@ where
     /// Remember the HEADERS PRIORITY this connection writes on client requests.
     pub fn set_headers_priority(&self, priority: Option<(u32, u8, bool)>) {
         self.inner.lock().unwrap().headers_priority = priority;
+    }
+
+    /// AEGIS (browser families): remember the request shape options.
+    pub(crate) fn set_aegis_request_shape(&self, shape: crate::client::RequestShape) {
+        self.inner.lock().unwrap().aegis_shape = shape;
     }
 }
 
@@ -474,6 +505,7 @@ impl Inner {
             store: Store::new(),
             refs: 1,
             headers_priority: None,
+            aegis_shape: crate::client::RequestShape::default(),
         }))
     }
 
@@ -567,7 +599,7 @@ impl Inner {
                     Err(RecvHeaderBlockError::Oversize(resp)) => {
                         if let Some(resp) = resp {
                             let sent = actions.send.send_headers(
-                                resp, send_buffer, stream, counts, &mut actions.task);
+                                *resp, send_buffer, stream, counts, &mut actions.task);
                             debug_assert!(sent.is_ok(), "oversize response should not fail");
 
                             actions.send.schedule_implicit_reset(

@@ -368,7 +368,7 @@ fn names(dir: &Path) -> Vec<String> {
 fn a_restarted_provider_starts_from_what_the_last_one_learned() {
     let dir = private_temp("restart", 0o700);
     let id = identity("memory-restart");
-    let net = NetworkKey::UNKNOWN;
+    let net = network(30);
     let carriers = remembering(id, &lasting(), 2, net, &dir);
     assert_eq!(carriers.order(), &[0, 1]);
     carriers

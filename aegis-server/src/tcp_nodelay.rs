@@ -164,13 +164,34 @@ pub(crate) mod tests {
                 );
                 continue;
             }
-            let accepts = text.matches("listener.accept()").count();
+            let accepts = text.matches("listener.accept()").count()
+                + text.matches("self.tcp.accept()").count();
+            // Enrollment also accepts HTTP/2 streams after its TCP socket
+            // has been prepared. Keep that typed owner separate from TCP.
+            let h2_accepts = if name == "enrollment_service.rs" {
+                assert!(text.contains("let mut builder = h2::server::Builder::new();"));
+                assert!(text.contains("builder.handshake(stream)"));
+                text.matches("connection.accept()").count()
+            } else {
+                0
+            };
+            assert_eq!(
+                text.matches(".accept()").count(),
+                accepts + h2_accepts,
+                "{name} contains an unclassified accept receiver"
+            );
             let prepared = text.matches("tcp_nodelay::prepare(").count();
             if accepts == 0 || prepared < accepts {
                 unprepared.push(format!("{name}: {accepts} accept, {prepared} prepare"));
             }
         }
-        for expected in ["lib.rs", "enrollment_service.rs", "webrtc.rs", "carrier.rs"] {
+        for expected in [
+            "lib.rs",
+            "enrollment_service.rs",
+            "webrtc.rs",
+            "carrier.rs",
+            "first_hop.rs",
+        ] {
             assert!(
                 listeners.iter().any(|name| name == expected),
                 "{expected} no longer binds a listener: {listeners:?}"

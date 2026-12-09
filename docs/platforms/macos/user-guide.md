@@ -2,7 +2,9 @@
 
 This guide is for people who were invited to try AEGIS on their Mac. It
 covers the AEGIS menu-bar app, which arrived with AEGIS 0.1.0 build 39.
-Get the current app from [Releases](https://github.com/Frivane/frivane/releases). If something looks wrong, send private diagnostics (see the end of this guide) to your server administrator.
+AEGIS is a test version: it has not been released, and it may still fail
+in ways this guide does not describe. If something looks wrong, send the
+diagnostics (see the end of this guide) to the person who invited you.
 
 The tunnel/guard source is intended to route controlled traffic through the
 inviter's relay. This build-39 UI guide is not evidence that every interface,

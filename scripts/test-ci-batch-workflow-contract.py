@@ -110,14 +110,20 @@ with tempfile.TemporaryDirectory(prefix="aegis-ci-asset-flow-") as temporary:
 original = json.loads((root / "third_party/h2/UPSTREAM.json").read_text())
 # The two HEADERS priority files (client.rs, frame/priority.rs) joined with
 # the reviewed Chrome 157 fetch POST weight (77b11603, 939d9258); the shared
-# H2 send-queue byte budget (61275ba0) added six more. The advisory coverage
-# contract admits exactly these thirteen.
+# H2 send-queue byte budget (61275ba0) added six more, and the browser-family
+# request shape (stream WINDOW_UPDATE behind HEADERS) one more. Behaviour-
+# preserving clippy fixes (3e901462, 8dc5c32a, 5fdfe21f; independent review
+# review-h2-clippy-20261205) added five more. The advisory coverage contract
+# admits exactly these nineteen.
 expected = ["src/frame/headers.rs", "src/client.rs", "src/frame/priority.rs",
             "Cargo.lock", "src/share.rs",
             "src/proto/streams/streams.rs", "src/proto/streams/recv.rs",
             "src/server.rs", "src/proto/mod.rs", "src/proto/connection.rs",
             "src/proto/streams/mod.rs", "src/proto/streams/prioritize.rs",
-            "src/proto/streams/counts.rs"]
+            "src/proto/streams/counts.rs", "src/proto/streams/send.rs",
+            "src/hpack/table.rs", "src/proto/streams/store.rs",
+            "src/proto/streams/stream.rs", "src/frame/data.rs",
+            "src/proto/streams/state.rs"]
 assert original["local_modifications"] == expected
 with tempfile.TemporaryDirectory(prefix="aegis-h2-window-") as temporary:
     fixture = Path(temporary)
@@ -147,6 +153,11 @@ with tempfile.TemporaryDirectory(prefix="aegis-h2-window-") as temporary:
         shutil.copyfile(root / "third_party/aws-lc-sys" / name,
                         fixture / "third_party/aws-lc-sys" / name)
 
+    aws = fixture / "third_party/aws-lc-sys"
+    addition = "aws-lc/ssl/aegis_record_size_limit.h"
+    (aws / addition).parent.mkdir(parents=True)
+    shutil.copyfile(root / "third_party/aws-lc-sys" / addition, aws / addition)
+
     def admitted(metadata):
         (fixture / "third_party/h2/UPSTREAM.json").write_text(json.dumps(metadata))
         return subprocess.run(
@@ -154,7 +165,7 @@ with tempfile.TemporaryDirectory(prefix="aegis-h2-window-") as temporary:
             cwd=fixture, capture_output=True, text=True, check=False,
         ).returncode == 0
 
-    assert admitted(original), "reviewed thirteen-file h2 inventory refused"
+    assert admitted(original), "reviewed nineteen-file h2 inventory refused"
     old = json.loads(json.dumps(original))
     old["local_modifications"] = old["local_modifications"][:2]
     old["local_patches"] = {k: v for k, v in old["local_patches"].items()
@@ -164,4 +175,16 @@ with tempfile.TemporaryDirectory(prefix="aegis-h2-window-") as temporary:
     extra["local_modifications"].append("src/unreviewed.rs")
     extra["local_patches"]["src/unreviewed.rs"] = {}
     assert not admitted(extra), "unreviewed h2 file admitted"
-print("PASS: full-matrix CI steps and strict thirteen-file h2 custody")
+    # Опись AWS-LC остаётся точной; лишний путь и подмена заголовка запрещены.
+    provenance = aws / "UPSTREAM.json"
+    aws_original = json.loads(provenance.read_text())
+    extra_aws = json.loads(json.dumps(aws_original))
+    extra_aws["local_modifications"].append("aws-lc/ssl/unreviewed.cc")
+    extra_aws["local_patches"]["aws-lc/ssl/unreviewed.cc"] = {}
+    provenance.write_text(json.dumps(extra_aws))
+    assert not admitted(original), "unreviewed AWS-LC file admitted"
+    provenance.write_text(json.dumps(aws_original))
+    header = aws / addition
+    header.write_bytes(header.read_bytes() + b"\n// changed\n")
+    assert not admitted(original), "changed AWS-LC addition admitted"
+print("PASS: full-matrix CI steps and strict nineteen-file h2 custody")

@@ -25,7 +25,11 @@ PRIVATE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aegis-operator-private.XXXXXX")"
 chmod 0700 "$PRIVATE_DIR"
 trap 'rm -f "$TMP"; rm -rf "$PRIVATE_DIR"' EXIT
 for m in "${MODES[@]}"; do
-  "$BIN" operator plan --mode "$m" >"$TMP" 2>/dev/null || fail "plan failed for mode $m"
+  if [[ "$m" == "client-ipv6-tun-lab" ]]; then
+    "$BIN" operator plan --mode "$m" --controlled-prefix fd00:ae61::/64 >"$TMP" 2>/dev/null || fail "plan failed for mode $m"
+  else
+    "$BIN" operator plan --mode "$m" >"$TMP" 2>/dev/null || fail "plan failed for mode $m"
+  fi
   python3 - "$m" "$TMP" <<'PY'
 import json, sys
 m = sys.argv[1]
@@ -48,7 +52,11 @@ done
 
 # 2) Wide modes require root; light modes do not.
 for m in client-wide-redirect client-wide-tproxy client-wide-nfqueue-observer client-ipv6-tun-lab; do
-  out="$("$BIN" operator plan --mode "$m")"
+  if [[ "$m" == "client-ipv6-tun-lab" ]]; then
+    out="$("$BIN" operator plan --mode "$m" --controlled-prefix fd00:ae61::/64)"
+  else
+    out="$("$BIN" operator plan --mode "$m")"
+  fi
   case "$out" in *'"requires_root": true'*) ;; *) fail "$m must require root" ;; esac
 done
 for m in client-socks cloudflare-fronted masque-direct; do

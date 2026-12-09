@@ -30,7 +30,8 @@ fn refused() -> io::Error {
 
 #[allow(dead_code)]
 pub(crate) struct BoundRelayPolicy {
-    settings: Settings,
+    pub(crate) settings: Settings,
+    pub(crate) template_peer: SocketAddr,
     public_digest: String,
     // The exact four public files are owned, not reloaded to compare policy.
     public: [Vec<u8>; 4],
@@ -38,7 +39,7 @@ pub(crate) struct BoundRelayPolicy {
     web_response: Option<CapturedWebResponseSnapshot>,
     sfu_media: Option<CapturedSfuSnapshot>,
     sfu_declaration: Option<SfuDeclaration>,
-    macos_packet: Option<MacosPacketPolicy>,
+    pub(crate) macos_packet: Option<MacosPacketPolicy>,
 }
 
 #[allow(dead_code)]
@@ -133,6 +134,10 @@ impl BoundRelayPolicy {
         settings.relay.ca_cert = Some(bundle.join("outer-ca.pem"));
         if let Some(inner) = &mut settings.relay.inner_tls {
             inner.server_ca = bundle.join("inner-ca.pem");
+            inner.kx_floor = aegis_core::secure_channel::kx_floor_local::device_paths(
+                identity,
+                inner.kx_floor.as_ref(),
+            )?;
         } else {
             return Err(refused());
         }
@@ -192,6 +197,7 @@ impl BoundRelayPolicy {
         settings.validate_ech().map_err(|_| refused())?;
         let digest = profile_digest_bytes(&public);
         Ok(Self {
+            template_peer: settings.relay.server.parse().map_err(|_| refused())?,
             settings,
             public_digest: digest,
             public,
@@ -264,7 +270,7 @@ impl BoundRelayPolicy {
     /// A bundle without a macOS packet section authorizes no runtime binding.
     pub(crate) fn signed_runtime_terms(&self) -> io::Result<SignedRuntimeTerms<'_>> {
         let signed = self.macos_packet.as_ref().ok_or_else(refused)?;
-        let relay: SocketAddr = self.settings.relay.server.parse().map_err(|_| refused())?;
+        let relay = self.template_peer;
         Ok(SignedRuntimeTerms {
             relay: relay.ip(),
             dns: &signed.dns_servers,
@@ -276,7 +282,7 @@ impl BoundRelayPolicy {
     /// The held profile's enrollment authority, if it names one (v31: for
     /// the renewal monitor's guard check, never armed in the leak guard).
     /// None as well when a renewal would present another outer name than the
-    /// session carrier (reviewer_a review of 01beb28c): the monitor then treats an
+    /// session carrier (reviewer review of 01beb28c): the monitor then treats an
     /// armed guard as refusing the renewal and never seals for it.
     pub(crate) fn authority_address(&self) -> Option<SocketAddr> {
         if !crate::renewal_exchange::renewal_server_name_matches(&self.public[0]) {
@@ -618,6 +624,7 @@ mod tests {
         public[0] = serde_json::to_vec(&profile).unwrap();
         let held = || CapturedWebResponseSnapshot {
             settings: WebResponseSettings {
+                tcp_rotation: Default::default(),
                 authority: "web.test".into(),
                 descriptor_path: "/private/descriptor".into(),
                 allowed_ingress_ips: vec!["127.0.0.3".parse().unwrap()],

@@ -1,7 +1,7 @@
 # Windows client developer kit
 
 The IPv4/IPv6 tunnel, DNS, guard, enrollment and upgrade **source procedures**
-are documented in [Windows system tunnel](../../windows-system-tunnel.md), not
+are documented in [Windows system tunnel](windows-system-tunnel.md), not
 accepted as a complete Windows product. The commands below retain a historical
 13 September SOCKS developer recipe; current builders/kit schemas must be
 checked separately (B-04,
@@ -145,6 +145,6 @@ $env:AEGIS_TEST_WINCTL = (Resolve-Path target\debug\aegis-winctl.exe).Path
 cargo test --locked -p aegis-winctl -- --include-ignored
 ```
 
-See Windows WFP development (archived: private archive (not included)) for the separate
+See Windows WFP development (archived: `docs/archive/design-baselines/windows-wide-capture-plan.md`) for the separate
 controlled IPv4 TCP lab. Historical reboot/browser receipts do not establish a
 current-build system-wide or reboot acceptance result.

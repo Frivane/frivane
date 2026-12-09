@@ -64,7 +64,7 @@ fn activation_reports_the_system_settings_wait_as_it_happens() {
 
 #[test]
 fn import_results_follow_the_host_exit_codes() {
-    let dir = Path::new("/srv/someone/aegis-enroll");
+    let dir = Path::new("/Users/someone/aegis-enroll");
     let mut fake = Fake::new(vec![(
         "import",
         ok_run("import_result=committed manifest_match=true committed_files=11\n"),
@@ -126,7 +126,7 @@ fn a_full_refresh_reads_every_fact_read_only() {
         ("filter-status", filter("ok", 0, "guarding")),
     ]);
     fake.extension = ok_run(
-        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/39)\tAEGIS\t[activated enabled]\n",
+        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/39)\tFrivane\t[activated enabled]\n",
     );
     let mut obs = Observation {
         approval_requested: true,
@@ -186,7 +186,7 @@ fn an_unreachable_provider_is_not_asked_again_in_the_same_refresh() {
         ("filter-status", filter("provider_unavailable", 69, "open")),
     ]);
     fake.extension = ok_run(
-        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/39)\tAEGIS\t[activated enabled]\n",
+        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/39)\tFrivane\t[activated enabled]\n",
     );
     let mut obs = Observation::default();
     let events = refresh(&mut fake, &mut obs, true, 1);

@@ -4378,7 +4378,7 @@ fn host_renewal_line_names_time_left_and_warns_before_expiry() {
     assert!(!deferred.contains('/'), "{deferred}");
 }
 
-/// reviewer_a review of 14e76ba1 (NE-RENEWAL-2): a report whose state is still
+/// reviewer review of 14e76ba1 (NE-RENEWAL-2): a report whose state is still
 /// `valid` when the host reads it after not_after shows the expiry, as the
 /// menu does from the clock.
 #[test]

@@ -498,11 +498,15 @@ impl OnlineProfile {
                 "online runtime trust anchors differ from public profile"
             );
         }
-        let online = if sfu_capability {
+        let mut online = if sfu_capability {
             Self::load_at(bundle, directory, None, None, false, None, true)?
         } else {
             Self::load(bundle, directory)?
         };
+        online.tls.kx_floor = aegis_core::secure_channel::kx_floor_local::device_paths(
+            directory,
+            identity.kx_floor.as_ref(),
+        )?;
         if before_recovery {
             let binding = stored_browser_binding(directory)?;
             if binding
@@ -757,6 +761,7 @@ impl OnlineProfile {
             .map_err(anyhow::Error::msg)?;
         }
         let tls = enrollment_tls::ClientSettings {
+            kx_floor: aegis_core::secure_channel::kx_floor_local::device_paths(identity, None)?,
             server_name: metadata.inner_server_name,
             server_ca: bundle.join("inner-ca.pem"),
         };

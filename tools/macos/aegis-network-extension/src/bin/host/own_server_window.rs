@@ -27,16 +27,17 @@ use crate::appkit::{
     NSAlert, NSApplication, NSButton, NSColor, NSFont, NSOpenPanel, NSSecureTextField, NSTextField,
     NSView, NSWindow, ALERT_FIRST_BUTTON, ALERT_STYLE_INFORMATIONAL, MODAL_RESPONSE_OK,
 };
-use aegis_network_extension::invite_package::InvitePackage;
+#[path = "install_completion.rs"]
+mod install_completion;
 #[path = "own_server_lifecycle.rs"]
 mod owner_lifecycle;
 #[path = "own_server_style.rs"]
 mod style;
-use aegis_network_extension::menu_l10n::tr;
+use aegis_network_extension::menu_l10n::{self, tr};
 use aegis_network_extension::own_server_load::{
-    base64_standard_decode, confirmation_shows_full_fingerprint, fingerprint_surface,
-    host_signature_valid, own_server_view, secret_surface, select_bundle_resource,
-    select_provision_library, select_server_packages, signed_by_same_team, OwnServerPhase as Phase,
+    confirmation_shows_full_fingerprint, fingerprint_surface, host_signature_valid,
+    own_server_view, secret_surface, select_bundle_resource, select_provision_library,
+    select_server_packages, signed_by_same_team, OwnServerPhase as Phase,
 };
 use style::{layout_frames, placeholder, style_button, style_entry, Kind};
 
@@ -1237,11 +1238,7 @@ fn start_install(mtm: MainThreadMarker) {
         }
     });
     apply(mtm);
-    let lang = if tr("Connecting", "Подключаемся") == "Подключаемся" {
-        "ru"
-    } else {
-        "en"
-    };
+    let lang = menu_l10n::provision_lang();
     std::thread::Builder::new()
         .name("aegis-own-server".into())
         .spawn(move || {
@@ -1298,11 +1295,7 @@ fn start_remove(_mtm: MainThreadMarker) {
         return;
     };
     BUSY.with(|busy| busy.set(true));
-    let lang = if tr("Connecting", "Подключаемся") == "Подключаемся" {
-        "ru"
-    } else {
-        "en"
-    };
+    let lang = menu_l10n::provision_lang();
     std::thread::Builder::new()
         .name("aegis-own-server".into())
         .spawn(move || {
@@ -1380,6 +1373,18 @@ struct RemoveJob {
     lang: &'static str,
 }
 
+fn show_completion_warning(mtm: MainThreadMarker, notice: install_completion::Notice) {
+    let Some(copy) = install_completion::alert(notice) else {
+        return;
+    };
+    let alert = NSAlert::new(mtm);
+    alert.setAlertStyle(ALERT_STYLE_INFORMATIONAL);
+    alert.setMessageText(&ns(tr(copy.title_en, copy.title_ru)));
+    alert.setInformativeText(&ns(tr(copy.body_en, copy.body_ru)));
+    let _ = alert.addButtonWithTitle(&ns("OK"));
+    let _ = alert.runModal();
+}
+
 fn install_worker(job: InstallJob) {
     let outcome = run_install(&job);
     DispatchQueue::main().exec_async(move || {
@@ -1414,6 +1419,8 @@ fn install_worker(job: InstallJob) {
                     }
                 });
                 apply(mtm);
+                // Acknowledge the warning before join. The success line below stays.
+                show_completion_warning(mtm, done.completion);
                 let status_line = if done.commit_applied {
                     tr(
                         "The server is installed, but the invitation could not be returned. Choose Invite a device; do not reinstall.",
@@ -1477,6 +1484,8 @@ struct Done {
     fingerprint: Option<String>,
     device_id: String,
     commit_applied: bool,
+    /// From `completion_warning`. Absent keeps the ordinary success text.
+    completion: install_completion::Notice,
     /// The returned invitation as an `.aegis-invite`, or why it was not
     /// admitted. `None` when the run returned no invitation.
     invite: Option<Result<InviteBytes, &'static str>>,
@@ -1505,6 +1514,7 @@ fn install_failure_result(
         fingerprint,
         device_id: String::new(),
         commit_applied: true,
+        completion: install_completion::Notice::Absent,
         invite: None,
     })
 }
@@ -1530,6 +1540,7 @@ fn show_code_text(mtm: MainThreadMarker, code: &str, text: &str) {
     BUSY.with(|busy| busy.set(false));
     apply(mtm);
     eprintln!("own_server_failed {code}");
+    owner_lifecycle::show_error(mtm, text);
 }
 
 /// The `carriers` of the install request. Only the install form asks: off,
@@ -1671,38 +1682,17 @@ fn run_install(job: &InstallJob) -> Result<Done, Coded> {
         .and_then(|value| value.as_str())
         .unwrap_or("")
         .to_owned();
-    let invite = invite_from_result(&parsed).map(InviteBytes);
+    let completion = install_completion::notice(&parsed);
+    let invite = install_completion::invite_from_result(&parsed).map(InviteBytes);
     wipe_json(&mut parsed);
     Ok(Done {
         port,
         fingerprint: (!fingerprint.is_empty()).then_some(fingerprint),
         device_id,
         commit_applied: false,
+        completion,
         invite: Some(invite),
     })
-}
-
-/// The `.aegis-invite` bytes for the device the install result names: its
-/// profile and CA (the outer, inner and device CA are the one CA the server
-/// issued, as `aegis_provision::write_outcome` writes them) and its
-/// invitation. Admitted exactly as a file the person chose would be.
-fn invite_from_result(parsed: &serde_json::Value) -> Result<Zeroizing<Vec<u8>>, &'static str> {
-    let text = |key: &str| {
-        parsed
-            .get(key)
-            .and_then(|value| value.as_str())
-            .unwrap_or("")
-    };
-    let profile =
-        base64_standard_decode(text("profile_b64")).ok_or("invite_bundle_member_invalid")?;
-    let ca = base64_standard_decode(text("ca_pem_b64")).ok_or("invite_bundle_member_invalid")?;
-    let token = Zeroizing::new(text("invitation").to_owned());
-    let package = InvitePackage::new(
-        text("device_id"),
-        [profile, ca.clone(), ca.clone(), ca],
-        token,
-    )?;
-    Ok(package.encode())
 }
 
 /// An unspent invitation. `Debug` never shows it.
@@ -1791,7 +1781,7 @@ fn hand_over_invite(
         (Intent::Invite, Some(Ok(bytes))) => {
             let downloads = home.join("Downloads");
             let directory = if downloads.is_dir() { downloads } else { home };
-            match save_invite(&bytes.0, &directory, &format!("AEGIS-{device_id}"), false) {
+            match save_invite(&bytes.0, &directory, &format!("Frivane-{device_id}"), false) {
                 Ok(path) => {
                     let alert = NSAlert::new(mtm);
                     alert.setAlertStyle(ALERT_STYLE_INFORMATIONAL);
@@ -1800,8 +1790,8 @@ fn hand_over_invite(
                         "{}\n\n{}",
                         path.display(),
                         tr(
-                            "Send this file only to the device you invite. It works once. On a Mac, open AEGIS and choose Join with Invitation…",
-                            "Отправьте этот файл только тому устройству, которое приглашаете. Он действует один раз. На Mac откройте AEGIS и выберите «Присоединиться по приглашению…».",
+                            "Send this file only to the device you invite. It works once. On a Mac, open Frivane and choose Join with Invitation…",
+                            "Отправьте этот файл только тому устройству, которое приглашаете. Он действует один раз. На Mac откройте Frivane и выберите «Присоединиться по приглашению…».",
                         )
                     )));
                     let _ = alert.addButtonWithTitle(&ns("OK"));
@@ -2064,6 +2054,7 @@ extern "C" fn on_progress(
             .to_string_lossy()
             .into_owned()
     };
+    let title = menu_l10n::progress_title(&title);
     let index = (stage + 1).clamp(1, 5);
     DispatchQueue::main().exec_async(move || {
         UI.with(|ui| {
@@ -2092,8 +2083,8 @@ extern "C" fn choose_existing(_kind: *const c_char, _user: *mut c_void) -> i32 {
             let alert = NSAlert::new(mtm);
             alert.setAlertStyle(ALERT_STYLE_INFORMATIONAL);
             alert.setMessageText(&ns(tr(
-                "AEGIS is already installed.",
-                "На сервере уже стоит AEGIS.",
+                "Frivane is already installed.",
+                "На сервере уже стоит Frivane.",
             )));
             alert.setInformativeText(&ns(tr(
                 "Update the program and keep the authority, or use it as it is and only issue an invitation.",

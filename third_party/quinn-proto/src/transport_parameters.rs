@@ -81,6 +81,7 @@ macro_rules! make_struct {
             /// The endpoint is willing to receive QUIC packets containing any value for the fixed
             /// bit
             pub(crate) grease_quic_bit: bool,
+            pub(crate) version_information: Option<crate::version::Information>,
 
             /// Minimum amount of time in microseconds by which the endpoint is able to delay
             /// sending acknowledgments
@@ -125,6 +126,7 @@ macro_rules! make_struct {
                     max_datagram_frame_size: None,
                     initial_src_cid: None,
                     grease_quic_bit: false,
+                    version_information: None,
                     min_ack_delay: None,
 
                     original_dst_cid: None,
@@ -165,7 +167,7 @@ impl TransportParameters {
         server_config: Option<&ServerConfig>,
         rng: &mut impl Rng,
     ) -> Self {
-        Self {
+        let params = Self {
             initial_src_cid: Some(initial_src_cid),
             initial_max_streams_bidi: config.max_concurrent_bidi_streams,
             initial_max_streams_uni: config.max_concurrent_uni_streams,
@@ -179,7 +181,16 @@ impl TransportParameters {
             active_connection_id_limit: if cid_gen.cid_len() == 0 {
                 2 // i.e. default, i.e. unsent
             } else {
-                CidQueue::LEN as u32
+                #[cfg(feature = "browser-family-firefox")]
+                if server_config.is_none() && config.firefox_active_connection_id_limit {
+                    8
+                } else {
+                    CidQueue::LEN as u32
+                }
+                #[cfg(not(feature = "browser-family-firefox"))]
+                {
+                    CidQueue::LEN as u32
+                }
             }
             .into(),
             max_datagram_frame_size: advertised_max_datagram_frame_size(config),
@@ -194,7 +205,10 @@ impl TransportParameters {
                 order
             }),
             ..Self::default()
-        }
+        };
+        #[cfg(feature = "browser-family-firefox")]
+        let params = config.apply_firefox_receive_limits(params, server_config.is_none());
+        params
     }
 
     /// Check that these parameters are legal when resuming from
@@ -320,6 +334,9 @@ impl From<UnexpectedEnd> for Error {
 impl TransportParameters {
     /// Encode `TransportParameters` into buffer
     pub fn write<W: BufMut>(&self, w: &mut W) {
+        if let Some(info) = self.version_information {
+            info.write(w);
+        }
         for idx in self
             .write_order
             .as_ref()
@@ -442,6 +459,10 @@ impl TransportParameters {
                 return Err(Error::Malformed);
             }
             let len = len as usize;
+            if id == 0x11 {
+                crate::version::Information::read(r, len, &mut params.version_information)?;
+                continue;
+            }
             let Ok(id) = TransportParameterId::try_from(id) else {
                 // unknown transport parameters are ignored
                 r.advance(len);

@@ -5,6 +5,21 @@ use std::{io, time::Duration};
 pub trait PacketIo {
     fn receive(&mut self) -> io::Result<Option<Vec<u8>>>;
     fn send(&mut self, packet: &[u8]) -> io::Result<()>;
+
+    /// How long the engine may wait between passes once the tunnel has been
+    /// quiet for a while. `None` keeps the fixed 1 ms pass. Only a device
+    /// whose `wait` returns as soon as a packet is readable may return
+    /// `Some`: a quiet engine must not delay the next outgoing packet.
+    fn idle_wait(&self) -> Option<Duration> {
+        None
+    }
+
+    /// Wait until the device has a packet to read, one of `bridges` (the
+    /// relay side of an open TCP flow) is readable, or `timeout` passes.
+    fn wait(&mut self, timeout: Duration, _bridges: &[&std::net::TcpStream]) {
+        std::thread::sleep(timeout);
+    }
+
     /// Called once per idle engine iteration instead of a fixed sleep. A
     /// device with a readiness event returns as soon as a packet is queued;
     /// the default keeps the fixed sleep. Never called per packet.

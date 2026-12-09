@@ -159,8 +159,8 @@ try {
 
   Push-Location $RepoRoot
   try {
-    if (Test-Path 'C:\ProgramData\builder\.rustup') { $env:RUSTUP_HOME = 'C:\ProgramData\builder\.rustup' }
-    if (Test-Path 'C:\ProgramData\builder\.cargo') { $env:CARGO_HOME = 'C:\ProgramData\builder\.cargo' }
+    if (Test-Path 'C:\Users\builder\.rustup') { $env:RUSTUP_HOME = 'C:\Users\builder\.rustup' }
+    if (Test-Path 'C:\Users\builder\.cargo') { $env:CARGO_HOME = 'C:\Users\builder\.cargo' }
     cargo build -p aegis-client *> (Join-Path $ArtifactRoot 'client-build.log')
     if ($LASTEXITCODE -ne 0) { throw 'cargo build -p aegis-client failed; see client-build.log' }
   }

@@ -23,12 +23,19 @@ pub(crate) mod ring_like;
 /// TLS interface based on rustls
 #[cfg(any(feature = "rustls-aws-lc-rs", feature = "rustls-ring"))]
 pub mod rustls;
+#[cfg(any(feature = "rustls-aws-lc-rs", feature = "rustls-ring"))]
+mod rustls_v2;
 
 /// A cryptographic session (commonly TLS)
 pub trait Session: Send + Sync + 'static {
     /// Opt-in AEGIS fresh Chrome-157 Initial framing. Not a conformance claim.
     /// Other TLS providers and all server-side sessions retain normal QUIC.
     fn chrome_initial_flight(&self) -> bool {
+        false
+    }
+    /// Opt-in AEGIS Firefox (neqo) fresh Initial laws, default off; ignored
+    /// when `chrome_initial_flight` is on. Not a conformance claim.
+    fn firefox_initial_flight(&self) -> bool {
         false
     }
     /// Create the initial set of keys given the client's initial destination ConnectionId
@@ -118,6 +125,11 @@ pub struct Keys {
 pub trait ClientConfig: Send + Sync {
     /// Select the matching fresh-client destination CID recipe, default off.
     fn chrome_initial_flight(&self) -> bool {
+        false
+    }
+    /// Select the Firefox (neqo) destination CID length law, default off;
+    /// ignored when `chrome_initial_flight` is on.
+    fn firefox_initial_flight(&self) -> bool {
         false
     }
     /// Start a client session with this configuration

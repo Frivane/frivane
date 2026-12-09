@@ -1,0 +1,19 @@
+--- a/aws-lc/ssl/handshake_client.cc
++++ b/aws-lc/ssl/handshake_client.cc
+@@ -1,3 +1,5 @@
++// Modified by AEGIS: the TLS 1.2 fallback also clears the third key-share slot
++// of the opt-in Firefox-family list (A4). See ../../AEGIS-PATCH.md.
+ // Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
+ // Copyright (c) 1998-2007 The OpenSSL Project. All rights reserved.
+ // Copyright 2002 Sun Microsystems, Inc. ALL RIGHTS RESERVED.
+@@ -607,6 +609,10 @@
+   // Clear some TLS 1.3 state that no longer needs to be retained.
+   hs->key_shares[0].reset();
+   hs->key_shares[1].reset();
++  // AEGIS (Firefox family, A4): the third slot holds a private key only when
++  // |AEGIS_SSL_set_key_share_groups| listed three groups; clear it here too
++  // instead of keeping it until the handshake object is freed.
++  hs->key_shares[2].reset();
+   ssl_done_writing_client_hello(hs);
+ 
+   // A TLS 1.2 server would not know to skip the early data we offered. Report

@@ -706,13 +706,16 @@ mod tests {
             .expect("invitation handed over");
         let wipe = run.rfind("wipe_json(&mut parsed)").expect("result wiped");
         assert!(handover < wipe);
-        let convert = window
-            .split("fn invite_from_result(")
-            .nth(1)
-            .and_then(|tail| tail.split("\nfn ").next())
-            .expect("invite_from_result");
+        let notice = run
+            .find("install_completion::notice(")
+            .expect("completion warning read");
+        assert!(notice < wipe);
+        let convert = include_str!("bin/host/install_completion.rs");
+        assert!(convert.contains("fn invite_from_result("));
         assert!(convert.contains("InvitePackage::new("));
         assert!(convert.contains("base64_standard_decode("));
+        assert!(window.contains("show_completion_warning("));
+        assert!(window.contains("The server is installed."));
         assert!(window.contains("menu_app::join_own_server("));
         let menu = include_str!("bin/host/menu_app.rs");
         assert!(menu.contains("pub(super) fn join_own_server("));

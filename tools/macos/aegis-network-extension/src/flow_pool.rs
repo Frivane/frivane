@@ -135,7 +135,7 @@ use crate::{
     },
     flow_log::{PoolSnapshot, Refusal},
     held_relay_services::{AbortOnDrop, WorkGate},
-    prepared_crypto::{handshake_refusal, Judged, PreparedCryptoInputs},
+    prepared_crypto::{Judged, PreparedCryptoInputs},
     provider_session_body::EpochPins,
     relay_socket::{connect_bound, interface_lost, RelayInterface},
     stream_window::{ConnWindow, PoolWindow, WindowPolicy},
@@ -162,6 +162,10 @@ use tokio::{
     time::Instant,
 };
 use tokio_rustls::rustls::client::EchStatus;
+
+#[path = "flow_pool_udp.rs"]
+mod udp;
+pub(crate) use udp::TrafficPools;
 
 /// Streams one pooled connection may open before the relay's SETTINGS are
 /// known here (its first 200): under aegis-server's 32
@@ -1441,7 +1445,7 @@ impl PooledConn {
                                 error.kind() == io::ErrorKind::TimedOut,
                             ));
                         }
-                        return Err(refused());
+                        return Err(crypto.dial_refusal(!interface_lost(&error)));
                     }
                 };
                 connected.store(true, Ordering::SeqCst);
@@ -1477,8 +1481,7 @@ impl PooledConn {
                             crypto.forget_ech_rotation();
                             crate::apple::log_code("ech_rotation", "refused");
                         }
-                        crypto.note_outer_failure(error.judged(), true);
-                        return Err(handshake_refusal(&error));
+                        return Err(crypto.outer_dial_refusal(&error));
                     }
                 }
             };
@@ -1496,8 +1499,7 @@ impl PooledConn {
                 .await
                 .map_err(|error| {
                     let error = anyhow::Error::from(error);
-                    crypto.note_outer_failure(error.judged(), true);
-                    handshake_refusal(&error)
+                    crypto.outer_dial_refusal(&error)
                 })?;
             let pings = connection.ping_pong();
             let acks = TcpAcks::new(fd, live.clone());
@@ -1576,7 +1578,7 @@ impl PooledConn {
             } else {
                 aegis_core::brain::carrier_failover::CarrierSignal::DialTimeout
             });
-            Err(refused())
+            Err(crypto.dial_refusal(true))
         });
         if let Err(error) = &dialed {
             limiter.judge(purpose, error);
@@ -2542,11 +2544,20 @@ impl fmt::Display for DialFailed {
 impl std::error::Error for DialFailed {}
 
 fn dial_failed(error: &io::Error) -> io::Error {
-    io::Error::new(error.kind(), DialFailed)
+    let failure = io::Error::new(error.kind(), DialFailed);
+    #[cfg(feature = "udp-quic-datagram")]
+    if PreparedCryptoInputs::udp_retryable_error(error) {
+        return PreparedCryptoInputs::udp_unavailable_error(failure);
+    }
+    failure
 }
 
 /// Whether `error` is the refusal of a flow whose own pool dial failed.
 pub(crate) fn is_dial_failed(error: &io::Error) -> bool {
+    #[cfg(feature = "udp-quic-datagram")]
+    if crate::establish_limit::any_in_chain(error, &mut |inner| inner.is::<DialFailed>()) {
+        return true;
+    }
     error
         .get_ref()
         .is_some_and(|inner| inner.is::<DialFailed>())
@@ -3567,7 +3578,7 @@ impl FlowPool {
         .await
         .unwrap_or_else(|_| {
             Err(if permitted {
-                dial_failed(&timed_out())
+                dial_failed(&self.crypto.udp_dial_error(timed_out(), true))
             } else {
                 permit_wait()
             })

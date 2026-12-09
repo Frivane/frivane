@@ -1290,7 +1290,7 @@ fn direction_any_allows_a_relay_packet_in_either_orientation_only() {
 #[test]
 fn a_raw_ip_packet_whose_source_reads_as_arp_or_eapol_is_judged_as_ip() {
     let s = armed();
-    // Raw IPv4 from 203.0.113.152: bytes 12-15 are 88 8e 01 05, a plausible
+    // Raw IPv4 from 136.142.1.5: bytes 12-15 are 88 8e 01 05, a plausible
     // EAPOL ethertype and header when read as Ethernet.
     let host = [136, 142, 1, 5];
     let eapol_like = v4(host, PEER, PROTO_TCP, &tcp(50000, 443, ACK, &[]));
@@ -1304,7 +1304,7 @@ fn a_raw_ip_packet_whose_source_reads_as_arp_or_eapol_is_judged_as_ip() {
     assert_eq!(judge(&s, ANY, &eapol_like), drop(Reason::TcpOut));
     let inbound = v4(host, LOCAL, PROTO_TCP, &tcp(443, 50000, ACK, &[]));
     assert_eq!(judge(&s, IN, &inbound), drop(Reason::TcpIn));
-    // ARP-like: source 203.0.113.19 and destination 8.0.6.4.
+    // ARP-like: source 8.6.0.1 and destination 8.0.6.4.
     let arp_like = v4([8, 6, 0, 1], [8, 0, 6, 4], PROTO_UDP, &udp(50000, 53, b"x"));
     assert_eq!(frame(&arp_like), Frame::LinkControl);
     assert_eq!(judge(&s, OUT, &arp_like), drop(Reason::Udp));

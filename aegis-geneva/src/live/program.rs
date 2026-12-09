@@ -5,6 +5,8 @@ use crate::{packet::model::Direction, syntax::strategy::Strategy};
 use rand::Rng;
 #[derive(Debug, thiserror::Error)]
 pub enum ProgramError {
+    #[error("TLS record split requires a stream owner; the frame bridge cannot translate TCP sequence/ACK")]
+    TlsRecordSplit,
     #[error("live strategy syntax is unsupported or malformed")]
     Syntax,
     #[error("live strategy resource limit exceeded")]
@@ -92,6 +94,7 @@ pub struct Program {
     out_fragments: Vec<RulePlan>,
     in_fragments: Vec<RulePlan>,
     accounting: Accounting,
+    explanation: super::explain::Forest,
 }
 impl Program {
     pub fn parse(text: &str) -> Result<Self, ProgramError> {
@@ -123,6 +126,13 @@ impl Program {
         }
         let strategy = Strategy::parse(&format!("{out_text} \\/ {in_text}"))
             .map_err(|_| ProgramError::Syntax)?;
+        for rule in strategy.outbound.iter().chain(&strategy.inbound) {
+            if rule.action.subtrees().iter().any(|action| {
+                matches!(action, crate::syntax::action::Action::TlsRecordSplit { .. })
+            }) {
+                return Err(ProgramError::TlsRecordSplit);
+            }
+        }
         let out_bombs = out_gas.iter().map(|g| g.is_some_and(|n| n < 0)).collect();
         let in_bombs = in_gas.iter().map(|g| g.is_some_and(|n| n < 0)).collect();
         Ok(Self {
@@ -134,6 +144,7 @@ impl Program {
             out_fragments,
             in_fragments,
             accounting: Accounting::default(),
+            explanation: super::explain::Forest::default(),
         })
     }
     /// Strict atomic execution: the complete ordered batch, or an error after
@@ -201,7 +212,10 @@ impl Program {
         } else {
             &self.in_fragments
         };
-        wire::execute_forest(&self.strategy, gas, bombs, fragments, frame, direction, rng)
+        let prepared =
+            wire::execute_forest(&self.strategy, gas, bombs, fragments, frame, direction, rng)?;
+        self.explanation.record(&prepared, direction);
+        Ok(prepared.frames)
     }
 }
 type Normalized = (String, Vec<Option<i32>>, Vec<RulePlan>);

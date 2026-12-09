@@ -1,6 +1,7 @@
 """Linux release ELFs: no GLIBC_PRIVATE, and libm only through libm.so.6."""
 
 import importlib.util
+import os
 import shutil
 import struct
 import subprocess
@@ -331,6 +332,50 @@ class LinuxElfImportsTest(unittest.TestCase):
                 capture_output=True, text=True, check=False)
             self.assertEqual(missing.returncode, 1)
             self.assertIn("missing", missing.stderr)
+
+    def test_native_deb_helpers_enforce_ceiling_and_elf_imports(self):
+        # Exercise the Linux shell branch on any host with synthetic ELF bytes.
+        # Only readelf/uname/version sorting are fixtures; the ELF gate is real.
+        shell = r'''source "$1"
+shift
+uname() { printf 'Linux\n'; }
+readelf() {
+  if [[ "$2" == "$ABI_TOO_NEW" ]]; then printf 'GLIBC_2.35\n';
+  else printf 'GLIBC_2.34\n'; fi
+}
+sort() { /usr/bin/sort; }
+python3() { "$ABI_TEST_PYTHON" "$@"; }
+verify_linux_release_abi "$@"
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / name for name in (
+                'server', 'client', 'debian13', 'ownership', 'split-set')]
+            for path in paths:
+                path.write_bytes(x86_64_release())
+            args = [str(paths[0]), str(paths[1]), '', '', '', '',
+                    *(str(path) for path in paths[2:])]
+
+            def run(too_new=''):
+                return subprocess.run(
+                    ['/bin/bash', '-eu', '-c', shell, 'abi-fixture',
+                     str(ROOT / 'scripts/lib/release-abi.sh'), *args],
+                    env=dict(os.environ, ABI_TOO_NEW=too_new,
+                             ABI_TEST_PYTHON=sys.executable, AEGIS_RELEASE_MAX_GLIBC='2.34'),
+                    capture_output=True, text=True, check=False)
+
+            good = run()
+            self.assertEqual(good.returncode, 0, good.stderr)
+            for path in paths[-2:]:
+                with self.subTest(helper=path.name, gate='ceiling'):
+                    bad = run(str(path))
+                    self.assertNotEqual(bad.returncode, 0, bad.stderr)
+                    self.assertIn('requires GLIBC_2.35', bad.stderr)
+                with self.subTest(helper=path.name, gate='imports'):
+                    path.write_bytes(arm64_r1178())
+                    bad = run()
+                    self.assertNotEqual(bad.returncode, 0, bad.stderr)
+                    self.assertIn('errno@GLIBC_PRIVATE', bad.stderr)
+                    path.write_bytes(x86_64_release())
 
     def test_release_builders_run_the_gate(self):
         abi = (ROOT / "scripts/lib/release-abi.sh").read_text()

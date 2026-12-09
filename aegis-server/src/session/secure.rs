@@ -15,7 +15,7 @@ enum Remote {
 
 /// What an authenticated stream became after establishment.
 enum Established<I> {
-    Forward(I, Remote),
+    Forward(I, Remote, bool),
     /// A version-2 PolicyAck: the same authenticated stream answers further
     /// fresh-nonce requests, each checked against the live registry lease.
     PolicyRefresh(I),
@@ -75,6 +75,12 @@ where
     }
 }
 
+fn tls_device_fingerprint<S>(stream: &tokio_rustls::server::TlsStream<S>) -> Option<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    let leaf = stream.get_ref().1.peer_certificates()?.first()?;
+    Some(Sha256::digest(leaf.as_ref()).into())
+}
+
 fn establishment_deadline(deadline: tokio::time::Instant) -> std::io::Result<()> {
     if tokio::time::Instant::now() >= deadline {
         return Err(std::io::Error::new(
@@ -115,6 +121,9 @@ pub(super) async fn handle_with_admission(
         .header("content-type", "application/grpc")
         .body(())?;
     let send = respond.send_response(response, false)?;
+    let _admission_hold = activity
+        .as_ref()
+        .map(super::https_bridge::Activity::begin_admission);
     // SETTINGS stay at 128 KiB. The recv half is wrapped before the device
     // handshake, and the plain tunnel's grant never runs on this path. The
     // extra credit stays armed on the wrapped stream and is sent only after
@@ -154,6 +163,10 @@ pub(super) async fn handle_with_admission(
 }
 
 pub(super) enum PrivacyMode<'a> {
+    Quic(
+        Option<&'a aegis_core::carrier_runtime::PrivacySettings>,
+        Option<secure_channel::quic_datagram::Binding>,
+    ),
     Opaque(Option<&'a aegis_core::carrier_runtime::PrivacySettings>),
     Relay(
         Option<&'a aegis_core::carrier_runtime::PrivacySettings>,
@@ -211,7 +224,7 @@ pub(super) async fn serve_carrier_with_mode<S>(
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {
-    if let PrivacyMode::Opaque(Some(settings)) = &privacy {
+    if let PrivacyMode::Opaque(Some(settings)) | PrivacyMode::Quic(Some(settings), _) = &privacy {
         settings.validate_opaque()?;
     }
     // A capacity rejection is not an authentication failure. Check a known ban
@@ -287,13 +300,32 @@ where
     drop(handshake_permit);
     authenticated()?;
     authentication_deadline()?;
+    let fingerprint = tls_device_fingerprint(&inner);
     let _activity = activity
         .as_ref()
         .map(super::https_bridge::Activity::authenticated);
+    if let (Some(activity), Some(fingerprint)) = (activity.as_ref(), fingerprint) {
+        activity.bind_device(fingerprint);
+    }
     // The remaining establishment work retains the original total deadline,
     // but an authenticated client's target/open/ACK failure is not an auth
     // failure. Keeping this outside the accept timer also avoids two competing
     // timers hiding the typed authentication-timeout outcome.
+    let datagram_binding = match &privacy {
+        PrivacyMode::Quic(_, binding) => binding.clone(),
+        _ => None,
+    };
+    let mut datagram_keys = if datagram_binding.is_some() {
+        let mut material = zeroize::Zeroizing::new([0; 64]);
+        inner.get_ref().1.export_keying_material(
+            &mut *material,
+            secure_channel::quic_datagram::EXPORTER,
+            None,
+        )?;
+        Some(secure_channel::quic_datagram::Keys::new(material, false))
+    } else {
+        None
+    };
     let shaping_owner = if let Some(exporter) = research_export {
         use aegis_core::traffic_privacy::research_export::ExportWork;
         let work = match privacy {
@@ -325,7 +357,7 @@ where
             // live revocation select as Open/ACK. Opaque native carriers retain
             // their existing explicitly configured framing without a hello.
             let (mut inner, liu_context) = match privacy {
-                PrivacyMode::Opaque(settings) => (
+                PrivacyMode::Opaque(settings) | PrivacyMode::Quic(settings, _) => (
                     aegis_core::carrier_runtime::shape_authenticated_owned(
                         inner,
                         settings,
@@ -370,6 +402,18 @@ where
                     authorization.catch_up_watcher().await;
                     let ack = authorization.policy_ack(&request.nonce)?;
                     establishment_deadline(deadline)?;
+                    if request.requests_floor() {
+                        crate::kx_floor::respond(&mut inner, &server, &request.nonce).await?;
+                        establishment_deadline(deadline)?;
+                        return Ok(None);
+                    }
+                    if request.requests_fleet() {
+                        let bytes = crate::own_fleet::document(server.fleet_document())?;
+                        aegis_core::own_fleet::wire::write(&mut inner, &bytes).await?;
+                        inner.shutdown().await?;
+                        establishment_deadline(deadline)?;
+                        return Ok(None);
+                    }
                     secure_channel::policy_ack::write_ack(&mut inner, &ack).await?;
                     if request.refreshes() {
                         return Ok(Some(Established::PolicyRefresh(inner)));
@@ -379,6 +423,12 @@ where
                     return Ok(None);
                 }
             };
+            if open.version == 2 && datagram_binding.is_none() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "udp_quic_datagram_not_negotiated",
+                ));
+            }
             if let Some(context) = &liu_context {
                 context.check_open(&open)?;
             }
@@ -391,6 +441,16 @@ where
                     auto_capture_probe::udp_target(&open.host, open.port)
                 }
             };
+            if capture_probe && open.version == 2 {
+                return super::secure_quic_udp::capture(
+                    inner,
+                    datagram_binding.clone().unwrap(),
+                    datagram_keys.take().unwrap(),
+                    deadline,
+                )
+                .await
+                .map(|_| None);
+            }
             if capture_probe {
                 // This exact numeric tuple is reserved for the installed
                 // client's native capture witness. It is admitted only after
@@ -459,11 +519,11 @@ where
             inner.write_u8(0).await?;
             inner.flush().await?;
             establishment_deadline(deadline)?;
-            std::io::Result::Ok(Some(Established::Forward(inner, remote)))
+            std::io::Result::Ok(Some(Established::Forward(inner, remote, open.version == 2)))
         })
         .await
         .context("authenticated secure channel establishment timed out")??;
-        let (mut inner, mut remote) = match established {
+        let (mut inner, mut remote, unreliable) = match established {
             None => return Ok(()),
             Some(Established::PolicyRefresh(mut inner)) => {
                 serve_policy_refresh(&mut inner, &authorization).await?;
@@ -472,7 +532,7 @@ where
             Some(Established::Refused(error)) => {
                 return Err(anyhow::Error::from(error).context(super::target_refusal::TargetRefused))
             }
-            Some(Established::Forward(inner, remote)) => (inner, remote),
+            Some(Established::Forward(inner, remote, unreliable)) => (inner, remote, unreliable),
         };
         match &mut remote {
             Remote::Tcp(remote) => {
@@ -480,6 +540,17 @@ where
                     .await?;
             }
             Remote::Udp(remote) => {
+                if unreliable {
+                    return super::secure_quic_udp::forward(
+                        inner,
+                        datagram_binding.unwrap(),
+                        datagram_keys.take().unwrap(),
+                        remote,
+                        server.idle_timeout(),
+                    )
+                    .await
+                    .map_err(Into::into);
+                }
                 super::secure_udp::copy(&mut inner, remote, server.idle_timeout()).await?;
                 // A clean datagram input EOF still requires the authenticated
                 // output terminator and TLS close_notify before dropping it.

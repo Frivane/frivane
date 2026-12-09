@@ -509,18 +509,20 @@ pub fn build_plan(args: &OperatorArgs) -> Result<OperatorPlan, String> {
         );
     }
     if matches!(mode, OperatorMode::ClientIpv6TunLab) {
-        if let Some(prefix) = &args.controlled_prefix {
-            if !prefix.contains('/') {
-                return Err(format!(
-                    "operator: --controlled-prefix must be CIDR (got {prefix})"
-                ));
-            }
-            // Controlled labs must use a ULA (fd00::/8), never a global prefix.
-            if !prefix.to_ascii_lowercase().starts_with("fd") {
-                return Err(
-                    "operator: ipv6-tun-lab --controlled-prefix must be a ULA (fd00::/8) — never a global/default prefix".into(),
-                );
-            }
+        let prefix = args
+            .controlled_prefix
+            .as_ref()
+            .ok_or("--controlled-prefix is required for the IPv6 lab")?;
+        if !prefix.contains('/') {
+            return Err(format!(
+                "operator: --controlled-prefix must be CIDR (got {prefix})"
+            ));
+        }
+        // Controlled labs must use a ULA (fd00::/8), never a global prefix.
+        if !prefix.to_ascii_lowercase().starts_with("fd") {
+            return Err(
+                "operator: ipv6-tun-lab --controlled-prefix must be a controlled unique-local prefix beginning with fd".into(),
+            );
         }
     }
 
@@ -529,7 +531,7 @@ pub fn build_plan(args: &OperatorArgs) -> Result<OperatorPlan, String> {
     let ipv6_route_policy = if matches!(mode, OperatorMode::ClientIpv6TunLab) {
         Some(serde_json::json!({
             "kind": "controlled",
-            "controlled_prefix": args.controlled_prefix.clone().unwrap_or_else(|| "fd00:ae61::/64".into()),
+            "controlled_prefix": args.controlled_prefix.clone().unwrap_or_default(),
             "controlled_peer": args.controlled_peer.map(|p| p.to_string()),
             "relay_excluded": args.relay_exclude.map(|p| p.to_string()),
             "default_route": "never (controlled lab)",
@@ -806,21 +808,18 @@ fn do_switch(
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let bak = cfg_path.with_extension(format!("toml.bak.{ts}"));
-    std::fs::copy(cfg_path, &bak).map_err(|e| format!("backup: {e}"))?;
+    crate::socks_credentials::backup(cfg_path, &bak).map_err(|e| format!("backup: {e}"))?;
     steps.push(format!("config_backed_up -> {}", bak.display()));
 
     // 2) Load, transform, write (secrets preserved; perms tightened to 0600).
-    let raw = std::fs::read_to_string(cfg_path).map_err(|e| format!("read config: {e}"))?;
-    let mut settings: aegis_core::Settings =
-        toml::from_str(&raw).map_err(|e| format!("parse config: {e}"))?;
+    let mut settings = crate::socks_credentials::load_settings(cfg_path)?;
     apply_mode_to_settings(&mut settings, to, transport);
-    let new_toml = toml::to_string(&settings).map_err(|e| format!("serialize config: {e}"))?;
-    std::fs::write(cfg_path, new_toml).map_err(|e| format!("write config: {e}"))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(cfg_path, std::fs::Permissions::from_mode(0o600));
-    }
+    crate::socks_credentials::publish_switch(
+        cfg_path,
+        &mut settings,
+        to == OperatorMode::ClientSocks,
+        steps,
+    )?;
     steps.push(format!("config_written mode={}", to.slug()));
 
     // 3) Restart the service if the unit exists (best-effort, never fatal here).
@@ -978,6 +977,7 @@ mod tests {
     #[test]
     fn tun_lab_rejects_global_prefix() {
         let mut a = args(OperatorAction::Plan, Some(OperatorMode::ClientIpv6TunLab));
+        assert!(build_plan(&a).is_err());
         a.controlled_prefix = Some("2001:db8::/64".into());
         assert!(build_plan(&a).is_err());
         a.controlled_prefix = Some("fd00:ae61::/64".into());
@@ -1179,7 +1179,8 @@ mod tests {
         s.ingress.primary = IngressPrimary::Socks5;
         s.relay.server = "relay.example.org:443".into();
         s.relay.auth_token = "tok".into();
-        std::fs::write(&cfg, toml::to_string(&s).unwrap()).unwrap();
+        aegis_core::secret_file::write_private_new(&cfg, toml::to_string(&s).unwrap().as_bytes())
+            .unwrap();
 
         let mut a = args(OperatorAction::Switch, None);
         a.from = Some(OperatorMode::ClientSocks);

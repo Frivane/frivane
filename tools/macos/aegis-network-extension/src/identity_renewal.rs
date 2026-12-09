@@ -1261,7 +1261,7 @@ pub(crate) fn before_capture(
     // v31: the tuple any exchange of this step would dial (none: the
     // exchange refuses before any dial).
     let authority = crate::renewal_exchange::authority_address(&public[0]).ok();
-    // reviewer_a review of 01beb28c (fail-closed): beside the armed guard only a
+    // The reviewer review of 01beb28c (fail-closed): beside the armed guard only a
     // renewal named like the session's carrier may connect.
     let same_name = crate::renewal_exchange::renewal_server_name_matches(&public[0]);
     let bundle = inputs.bundle_path().to_path_buf();

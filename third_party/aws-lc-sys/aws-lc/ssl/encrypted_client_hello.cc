@@ -1,3 +1,5 @@
+// Modified by AEGIS: per-connection ECH GREASE AEAD and payload length.
+// See ../../AEGIS-PATCH.md (AEGIS-PATCH-5) for the local delta.
 // Copyright (c) 2021, Google Inc.
 // SPDX-License-Identifier: ISC
 
@@ -699,6 +701,40 @@ static size_t random_size(size_t min, size_t max) {
   return value % (max - min + 1) + min;
 }
 
+// AEGIS-PATCH-5: optional per-connection ECH GREASE parameters, stored as
+// one integer in SSL ex_data so that no shared header changes. Bit 0 marks
+// the value as set, bits 1..7 hold the AEAD mode, bits 8.. the exact payload
+// length (0 keeps the upstream random length). Unset keeps upstream exactly.
+enum aegis_ech_grease_aead_mode {
+  aegis_ech_grease_aead_upstream = 0,
+  // One uniformly random bit: 1 selects AES-128-GCM, 0 ChaCha20-Poly1305.
+  aegis_ech_grease_aead_random_bit = 1,
+};
+
+// See extensions.cc |aegis_key_share_index|: one index per process via
+// |CRYPTO_once|. Constant-initialized variables, no function-local static,
+// no __cxa_guard. A failed index stays negative and the setter returns 0.
+static CRYPTO_once_t g_aegis_ech_grease_once = CRYPTO_ONCE_INIT;
+static int g_aegis_ech_grease_index = -1;
+
+static void aegis_ech_grease_index_init(void) {
+  g_aegis_ech_grease_index =
+      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, nullptr);
+}
+
+static int aegis_ech_grease_index() {
+  CRYPTO_once(&g_aegis_ech_grease_once, aegis_ech_grease_index_init);
+  return g_aegis_ech_grease_index;
+}
+
+static uintptr_t aegis_ech_grease_params(const SSL *ssl) {
+  const int index = aegis_ech_grease_index();
+  if (index < 0) {
+    return 0;
+  }
+  return reinterpret_cast<uintptr_t>(SSL_get_ex_data(ssl, index));
+}
+
 static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
   assert(!hs->selected_ech_config);
   if (hs->max_version < TLS1_3_VERSION || !hs->config->ech_grease_enabled) {
@@ -706,11 +742,24 @@ static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
   }
 
   const uint16_t kdf_id = EVP_HPKE_HKDF_SHA256;
-  const bool has_aes_hw = hs->ssl->config->aes_hw_override
-                              ? hs->ssl->config->aes_hw_override_value
-                              : EVP_has_aes_hardware();
+  const uintptr_t aegis_params = aegis_ech_grease_params(hs->ssl);
+  const uintptr_t aegis_aead_mode = (aegis_params >> 1) & 0x7f;
+  const size_t aegis_payload_len = static_cast<size_t>(aegis_params >> 8);
+  bool use_aes;
+  if ((aegis_params & 1) &&
+      aegis_aead_mode == aegis_ech_grease_aead_random_bit) {
+    uint8_t bit;
+    if (!RAND_bytes(&bit, 1)) {
+      return false;
+    }
+    use_aes = (bit & 1) != 0;
+  } else {
+    use_aes = hs->ssl->config->aes_hw_override
+                  ? hs->ssl->config->aes_hw_override_value
+                  : EVP_has_aes_hardware();
+  }
   const EVP_HPKE_AEAD *aead =
-      has_aes_hw ? EVP_hpke_aes_128_gcm() : EVP_hpke_chacha20_poly1305();
+      use_aes ? EVP_hpke_aes_128_gcm() : EVP_hpke_chacha20_poly1305();
   static_assert(ssl_grease_ech_config_id < sizeof(hs->grease_seed),
                 "hs->grease_seed is too small");
   uint8_t config_id = hs->grease_seed[ssl_grease_ech_config_id];
@@ -734,8 +783,16 @@ static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
   // The server_name extension has an overhead of 9 bytes. For now, arbitrarily
   // estimate maximum_name_length to be between 32 and 100 bytes. Then round up
   // to a multiple of 32, to match draft-ietf-tls-esni-13, section 6.1.3.
-  const size_t payload_len =
+  size_t payload_len =
       32 * random_size(128 / 32, 224 / 32) + aead_overhead(aead);
+  if ((aegis_params & 1) && aegis_payload_len != 0) {
+    // The setter bounds the length; the AEAD tag must still fit.
+    if (aegis_payload_len <= aead_overhead(aead)) {
+      OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
+      return false;
+    }
+    payload_len = aegis_payload_len;
+  }
   bssl::ScopedCBB cbb;
   CBB enc_cbb, payload_cbb;
   uint8_t *payload;
@@ -881,6 +938,29 @@ bool ssl_encrypt_client_hello(SSL_HANDSHAKE *hs, Span<const uint8_t> enc) {
 #endif // BORINGSSL_UNSAFE_FUZZER_MODE
 
   return true;
+}
+
+// AEGIS-PATCH-5 setter. aead_mode: 0 upstream, 1 random bit. payload_len:
+// 0 keeps the upstream random length, otherwise the exact ECH payload field
+// length on the wire (ciphertext plus tag), 17..16384. Returns 1 on success
+// and 0 on an invalid argument; the connection is then unchanged.
+extern "C" int AEGIS_SSL_set_ech_grease_params(SSL *ssl, int aead_mode,
+                                               size_t payload_len);
+extern "C" int AEGIS_SSL_set_ech_grease_params(SSL *ssl, int aead_mode,
+                                               size_t payload_len) {
+  if (ssl == nullptr ||
+      (aead_mode != aegis_ech_grease_aead_upstream &&
+       aead_mode != aegis_ech_grease_aead_random_bit) ||
+      (payload_len != 0 && (payload_len < 17 || payload_len > 16384))) {
+    return 0;
+  }
+  const int index = aegis_ech_grease_index();
+  if (index < 0) {
+    return 0;
+  }
+  const uintptr_t value = 1 | (static_cast<uintptr_t>(aead_mode) << 1) |
+                          (static_cast<uintptr_t>(payload_len) << 8);
+  return SSL_set_ex_data(ssl, index, reinterpret_cast<void *>(value));
 }
 
 BSSL_NAMESPACE_END

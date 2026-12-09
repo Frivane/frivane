@@ -6,6 +6,9 @@ mod appkit;
 #[path = "host/menu_app.rs"]
 mod menu_app;
 #[cfg(target_os = "macos")]
+#[path = "host/menu_brand.rs"]
+mod menu_brand;
+#[cfg(target_os = "macos")]
 #[path = "host/own_server_window.rs"]
 mod own_server_window;
 

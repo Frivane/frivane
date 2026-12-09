@@ -22,6 +22,8 @@ pub mod egress_kernel;
 pub mod egress_nft;
 pub mod enrollment_service;
 pub mod enrollment_store;
+pub mod floor_distribution;
+mod kx_floor;
 #[cfg(unix)]
 pub mod legal_notices;
 mod lifecycle;
@@ -37,8 +39,11 @@ pub fn log_process_alias_failure(
 ) {
     operational_log::warn_process_alias_failure(logging.policy(), alias, error);
 }
+pub mod first_hop;
 pub mod installer_enrollment;
+pub mod outer_tls;
 pub mod own_enrollment;
+pub mod own_fleet;
 #[cfg(unix)]
 pub mod own_server;
 pub mod own_server_routes;
@@ -69,7 +74,6 @@ use rate_limit::RateLimiter;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
-use tokio_rustls::TlsAcceptor;
 
 #[derive(Clone, Default)]
 pub(crate) struct QuicKeyLog {
@@ -300,8 +304,7 @@ async fn run_server_with_readiness(
         .inner_tls
         .as_ref()
         .and_then(|server| server.start_registry_watcher());
-    let scfg = tls::load_server_config(&cfg.cert, &cfg.key)?;
-    let acceptor = TlsAcceptor::from(scfg);
+    let acceptor = outer_tls::Acceptor::new(&cfg)?;
     let listener = TcpListener::bind(&cfg.listen)
         .await
         .with_context(|| format!("bind {}", cfg.listen))?;
@@ -551,7 +554,12 @@ async fn run_server_with_readiness(
                     continue;
                 }
                 phase_witness::note(witness.as_ref(), phase_witness::ServerPhase::TcpAccepted);
-                let admission = session::AdmissionBudget::new(std::time::Duration::from_millis(limits.read_timeout_ms));
+                let mut admission = session::AdmissionBudget::new(std::time::Duration::from_millis(limits.read_timeout_ms));
+                if transport.https_bridge.is_none() && transport.fronted_origin.is_none() {
+                    admission = admission.with_after_auth(std::time::Duration::from_millis(
+                        limits.effective_post_auth_idle_ms(),
+                    ));
+                }
                 if !matches!(tokio::time::timeout_at(admission.deadline, rate_limiter.is_socket_banned(peer)).await, Ok(false)) { continue; }
                 // Kernel socket identity only. Proxy-origin sockets share this
                 // quota until device/token proof supplies an authorized lease.
@@ -967,6 +975,7 @@ auth_token = ""
             target_policy: Default::default(),
             transport: crate::config::TransportConfig {
                 inner_tls: Some(ServerSettings {
+                    kx_floor: None,
                     cert: dir.path().join("inner-absent.pem"),
                     key: dir.path().join("inner-absent.key"),
                     client_ca: dir.path().join("ca-absent.pem"),

@@ -22,17 +22,37 @@ use crate::ffi::ssl::Ssl;
 use crate::session::handshake_data::HandshakeData;
 use crate::session::state::SessionState;
 
+#[cfg(feature = "browser-family-firefox")]
+#[path = "firefox_session.rs"]
+mod firefox_session;
+
 pub struct BoringSession {
     // All calls into the non-thread-safe C object, including getters and
     // exporters required by shared Session methods, and every access to the
     // session state the callbacks share, hold this lock. `Ssl` owns that state
     // and frees the SSL before it.
     ssl: Mutex<Ssl>,
+    version: crate::crypto::version::Version,
     server_name: Option<String>,
     side: Side,
     /// Set once `handshake_data` has been reported to quinn.
     handshake_data_reported: bool,
     ech_required: bool,
+    hello_reported: bool,
+    finished_reported: bool,
+    #[cfg(feature = "browser-family-firefox")]
+    firefox: bool,
+}
+
+pub(crate) struct ClientSessionParams<'a> {
+    pub version: crate::crypto::version::Version,
+    pub server_name: &'a str,
+    pub alpn: &'a [Vec<u8>],
+    pub transport: &'a TransportParameters,
+    pub send_sni: bool,
+    pub ech_config_list: Option<&'a [u8]>,
+    pub verifier: Option<std::sync::Arc<dyn crate::verify::PeerVerifier>>,
+    pub external: Option<std::sync::Arc<dyn crate::verify::ExternalSigner>>,
 }
 
 impl BoringSession {
@@ -40,17 +60,26 @@ impl BoringSession {
     /// callbacks reach, so it stays valid for as long as they can run.
     pub(crate) fn new_client(
         ctx: &crate::config::ctx::SslCtx,
-        server_name: &str,
-        alpn: &[Vec<u8>],
-        params: &TransportParameters,
-        send_sni: bool,
-        ech_config_list: Option<&[u8]>,
-        verifier: Option<std::sync::Arc<dyn crate::verify::PeerVerifier>>,
+        options: ClientSessionParams<'_>,
     ) -> Result<Self, crate::Error> {
+        let ClientSessionParams {
+            server_name,
+            alpn,
+            transport: params,
+            send_sni,
+            ech_config_list,
+            verifier,
+            external,
+            version,
+        } = options;
         let profile = ctx.profile();
         let mut state = SessionState::new();
+        state.version = version;
         state.peer_verifier = verifier.map(|verifier| (verifier, server_name.to_string()));
         let mut ssl = Ssl::new_client(ctx, state, ech_config_list, profile)?;
+        if let Some(signer) = external {
+            crate::ffi::external_key::attach(ssl.as_ptr(), signer);
+        }
 
         ssl.set_server_name(server_name, send_sni)?;
         // Chrome negotiates ALPS for HTTP/3.
@@ -72,14 +101,22 @@ impl BoringSession {
             &encoded, profile,
         )
         .map_err(crate::Error::Ssl)?;
+        if version == crate::crypto::version::Version::V2 {
+            encoded = crate::session::quic_v2::transport_parameters(&encoded)?;
+        }
         ssl.set_transport_params(&encoded)?;
 
         Ok(BoringSession {
             ssl: Mutex::new(ssl),
+            version,
             server_name: Some(server_name.to_string()),
             side: Side::Client,
             handshake_data_reported: false,
             ech_required: ech_config_list.is_some(),
+            hello_reported: false,
+            finished_reported: false,
+            #[cfg(feature = "browser-family-firefox")]
+            firefox: false,
         })
     }
 
@@ -104,10 +141,18 @@ impl BoringSession {
 
 impl Session for BoringSession {
     fn chrome_initial_flight(&self) -> bool {
+        #[cfg(feature = "browser-family-firefox")]
+        if self.firefox {
+            return false;
+        }
         self.side.is_client()
     }
+    #[cfg(feature = "browser-family-firefox")]
+    fn firefox_initial_flight(&self) -> bool {
+        self.firefox && self.side.is_client()
+    }
     fn initial_keys(&self, dst_cid: &ConnectionId, side: Side) -> Keys {
-        keys::initial_keys(dst_cid, side)
+        keys::initial_keys_for_version(dst_cid, side, self.version)
     }
 
     fn handshake_data(&self) -> Option<Box<dyn Any>> {
@@ -163,9 +208,14 @@ impl Session for BoringSession {
             })?
         };
         if done && self.ech_required && unsafe { aws_lc_sys::SSL_ech_accepted(ssl.as_ptr()) } != 1 {
+            super::explain::finished(true, false);
             return Err(Self::tls_error("required ECH was not accepted"));
         }
 
+        if done && !self.finished_reported {
+            self.finished_reported = true;
+            super::explain::finished(self.ech_required, true);
+        }
         // quinn wants `true` exactly once, when handshake data first becomes
         // available — which for TLS 1.3 is when ALPN/SNI are settled, i.e. as
         // soon as the peer's first flight has been processed.
@@ -206,10 +256,16 @@ impl Session for BoringSession {
         if !ssl.is_handshake_done() {
             let _ = ssl.do_handshake();
         }
-        ssl.with_state(|state| {
+        let start = buf.len();
+        let keys = ssl.with_state(|state| {
             state.take_handshake_data(buf);
             state.take_next_keys()
-        })
+        });
+        if !self.hello_reported && buf.len() > start {
+            self.hello_reported = true;
+            super::explain::hello(&buf[start..], self.ech_required);
+        }
+        keys
     }
 
     fn next_1rtt_keys(&mut self) -> Option<KeyPair<Box<dyn PacketKey>>> {
@@ -220,7 +276,7 @@ impl Session for BoringSession {
     }
 
     fn is_valid_retry(&self, orig_dst_cid: &ConnectionId, header: &[u8], payload: &[u8]) -> bool {
-        retry::is_valid(orig_dst_cid, header, payload)
+        retry::is_valid_for_version(orig_dst_cid, header, payload, self.version)
     }
 
     fn export_keying_material(
@@ -319,12 +375,16 @@ mod tests {
     fn session(ctx: &SslCtx, verifier: Option<Arc<dyn PeerVerifier>>) -> BoringSession {
         BoringSession::new_client(
             ctx,
-            "probe.invalid",
-            &[b"h3".to_vec()],
-            &params(),
-            true,
-            None,
-            verifier,
+            ClientSessionParams {
+                server_name: "probe.invalid",
+                alpn: &[b"h3".to_vec()],
+                transport: &params(),
+                send_sni: true,
+                ech_config_list: None,
+                verifier,
+                external: None,
+                version: crate::crypto::version::Version::V1,
+            },
         )
         .expect("start client session")
     }

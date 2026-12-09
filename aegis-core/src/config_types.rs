@@ -21,6 +21,9 @@ pub enum Mode {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ResearchSettings {
+    /// Выключенный интерфейс лабораторного разбиения TLS; не путь отправки.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_record_split: Option<crate::tls_record_split_research::Config>,
     /// BIT-TRAPS, NetShaper, Network Calculus and Poisson. `[research.export]`.
     #[serde(
         default,
@@ -316,7 +319,14 @@ fn default_dns_preview_fake_ip_ttl_secs() -> u32 {
 }
 
 fn default_dns_relay_upstream() -> SocketAddr {
-    "1.1.1.1:53".parse().expect("valid DNS relay upstream")
+    #[cfg(target_os = "android")]
+    {
+        "127.0.0.1:9".parse().expect("discard resolver")
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        "1.1.1.1:53".parse().expect("valid DNS relay upstream")
+    }
 }
 
 /// Whether the wide UDP capture socket is a best-effort preview or a startup
@@ -877,6 +887,9 @@ impl MasqueTrustMode {
     }
 }
 
+mod carrier_idle;
+pub use carrier_idle::{CARRIER_IDLE_MARGIN_MS, DIRECT_CARRIER_IDLE_MS, POST_AUTH_IDLE_MS};
+
 /// Process-only proof that an explicit browser ID came from the authenticated
 /// public bundle. Implementations own their selected ID; TOML cannot create
 /// or serialize this capability.
@@ -900,6 +913,13 @@ pub trait BrowserProfileAttemptAdmission: std::fmt::Debug + Send + Sync {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelaySettings {
+    #[serde(
+        default,
+        skip_serializing_if = "crate::quic_v2_policy::ClientPolicy::is_default"
+    )]
+    pub quic_v2: crate::quic_v2_policy::ClientPolicy,
+    #[serde(skip)]
+    pub quic_v2_runtime: Option<Arc<crate::quic_v2_policy::Admission>>,
     /// Exact browser-capture identity copied from an enrolled public bundle.
     /// An installed client must compare it with the pinned bundle before dial;
     /// a local-only value never authorizes browser-profile selection.
@@ -1012,6 +1032,11 @@ pub struct RelaySettings {
     pub masque_trust_mode: MasqueTrustMode,
     #[serde(default = "default_tunnel_connect_timeout_ms")]
     pub connect_timeout_ms: u64,
+    /// Explicit direct-relay reuse, milliseconds. Absent: the client retires
+    /// a silent carrier at the fixed 15 s window. Values outside 15 s..120 s
+    /// are ignored. The product bundle does not carry this value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier_idle_ms: Option<u64>,
     /// QUIC keepalive cadence for idle MASQUE TCP/UDP sessions. `0` disables keepalive.
     #[serde(default = "default_masque_keep_alive_interval_ms")]
     pub masque_keep_alive_interval_ms: u64,
@@ -1344,6 +1369,8 @@ impl RelaySettings {
 impl Default for RelaySettings {
     fn default() -> Self {
         Self {
+            quic_v2: Default::default(),
+            quic_v2_runtime: None,
             browser_profile_id: None,
             browser_profile_runtime: None,
             carrier_program: None,
@@ -1375,6 +1402,7 @@ impl Default for RelaySettings {
             masque_ca_cert: None,
             masque_trust_mode: MasqueTrustMode::default(),
             connect_timeout_ms: default_tunnel_connect_timeout_ms(),
+            carrier_idle_ms: None,
             masque_keep_alive_interval_ms: default_masque_keep_alive_interval_ms(),
             masque_max_idle_timeout_ms: default_masque_max_idle_timeout_ms(),
             tls_profile_target_class: None,

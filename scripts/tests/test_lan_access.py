@@ -66,7 +66,7 @@ class LanPrefixSelection(unittest.TestCase):
             {"dst": "169.254.0.0/16", "dev": "eth0", "scope": "link"},
             {"dst": "100.64.0.0/10", "dev": "eth0", "scope": "link"},
             {"dst": "192.0.2.0/24", "dev": "eth0", "scope": "link"},
-            {"dst": "203.0.113.45/8", "dev": "eth0", "scope": "link"},
+            {"dst": "11.0.0.0/8", "dev": "eth0", "scope": "link"},
             {"dst": "0.0.0.0/0", "dev": "eth0", "scope": "link", "gateway": "192.168.5.1"},
             {"dst": "10.9.0.0/16", "dev": "eth0", "scope": "link", "gateway": "10.9.0.1"},
             {"dst": "fe80::/64", "dev": "eth0", "scope": "link"},
@@ -567,8 +567,8 @@ class LanDnsStaysCaptured(unittest.TestCase):
         for factory in (full_binding, safe_binding):
             plain = self._rows(factory())
             opened = self._rows(lan(factory, prefixes=self.PREFIXES))
-            for probe in (packet("tcp", "203.0.113.43", 443),
-                          packet("tcp", "203.0.113.43", 53),
+            for probe in (packet("tcp", "93.184.216.34", 443),
+                          packet("tcp", "93.184.216.34", 53),
                           packet("tcp", "9.9.9.9", 853),
                           packet("udp", "9.9.9.9", 853),
                           packet("udp", "1.1.1.1", 53),

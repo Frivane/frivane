@@ -18,7 +18,7 @@ mod authority;
 
 const SSH: &str = "/usr/bin/ssh";
 const HOST_ALIAS: &str = "aegis-device-policy-authority";
-const REMOTE_COMMAND: &str = "aegis-device-policy-v1";
+pub(crate) const REMOTE_COMMAND: &str = "aegis-device-policy-v1";
 const CONFIG_BYTES: u64 = 16 * 1024;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -467,7 +467,11 @@ impl SyncConfig {
         self.configure_command(Command::new(SSH))
     }
 
-    fn configure_command(&self, mut command: Command) -> Command {
+    fn configure_command(&self, command: Command) -> Command {
+        self.configure_command_named(command, REMOTE_COMMAND)
+    }
+
+    fn configure_command_named(&self, mut command: Command, remote: &'static str) -> Command {
         command
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
@@ -525,7 +529,7 @@ impl SyncConfig {
             .arg(self.authority_port.to_string())
             .arg("--")
             .arg(&self.authority_host)
-            .arg(REMOTE_COMMAND);
+            .arg(remote);
         command
     }
 }
@@ -693,6 +697,18 @@ pub async fn sync(config: &SyncConfig) -> Result<SyncReceipt> {
     let bytes = receive(config.command(), Duration::from_secs(config.timeout_secs)).await?;
     // Observe the clock after the bounded transfer, not before it.
     apply(&config.registry, &bytes, now()?)
+}
+
+/// Reuse exactly the pinned SSH transport and its bounded child ownership.
+pub(crate) async fn receive_floor(config: &SyncConfig) -> Result<Vec<u8>> {
+    config.validate()?;
+    checked_file(Path::new(SSH), 32 * 1024 * 1024, false)?;
+    receive_limit(
+        config.configure_command_named(Command::new(SSH), crate::floor_distribution::SSH_COMMAND),
+        Duration::from_secs(config.timeout_secs),
+        aegis_core::secure_channel::kx_floor_delivery::MAX_DELIVERY_BYTES as u64,
+    )
+    .await
 }
 
 #[cfg(all(test, unix))]

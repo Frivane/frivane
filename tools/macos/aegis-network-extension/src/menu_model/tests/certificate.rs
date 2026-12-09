@@ -132,7 +132,7 @@ fn join_is_prominent_without_an_identity_or_with_a_dead_certificate() {
         ..ready()
     };
     let view = derive(&busy, NOW);
-    assert_eq!(view.title, "Joining: contacting the AEGIS server…");
+    assert_eq!(view.title, "Joining: contacting the Frivane server…");
     assert!(!view.actions.join && !view.actions.connect);
 }
 
@@ -192,9 +192,37 @@ fn certificate_line_names_time_left_and_warns_three_days_ahead() {
             "{soon}"
         );
     });
+    with(Lang::Es, || {
+        let failing = CertFacet::Failing {
+            class: "connect_timeout".into(),
+            not_after: Some(NOW + 9 * day + 5),
+        }
+        .text(NOW);
+        assert!(failing.contains("quedan 9 días"), "{failing}");
+        assert!(failing.contains("no se completa"), "{failing}");
+        let soon = CertFacet::Valid {
+            not_before: None,
+            not_after: Some(NOW + 2 * day + 60),
+        }
+        .text(NOW);
+        assert!(
+            soon.contains("caduca pronto") && soon.contains("quedan 2 días"),
+            "{soon}"
+        );
+        let deferred = CertFacet::Deferred {
+            not_after: Some(NOW + 5 * 3600 + 7),
+        }
+        .text(NOW);
+        assert!(deferred.contains("quedan 5 horas"), "{deferred}");
+        let parked = CertFacet::Parked {
+            not_after: Some(NOW + day),
+        }
+        .text(NOW);
+        assert!(parked.contains("queda 1 día"), "{parked}");
+    });
 }
 
-/// reviewer_a review of 14e76ba1 (NE-RENEWAL-1): the menu, the host line and
+/// reviewer review of 14e76ba1 (NE-RENEWAL-1): the menu, the host line and
 /// the Linux/Windows clients warn from the same instant,
 /// `near_expiry_at` = not_after - min(3 days, lifetime/10). A 7-day
 /// certificate with 2 days left is not yet "expiring soon"; with 10 hours

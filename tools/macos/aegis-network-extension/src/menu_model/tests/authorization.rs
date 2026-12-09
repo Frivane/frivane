@@ -32,8 +32,8 @@ fn no_prompt_cases() -> Vec<(&'static str, &'static str, &'static str)> {
         .map(|code| {
             (
                 *code,
-                "system authorization rule for AEGIS is not in the expected state",
-                "системное правило авторизации для AEGIS на этом Mac не в ожидаемом состоянии",
+                "system authorization rule for Frivane is not in the expected state",
+                "системное правило авторизации для Frivane на этом Mac не в ожидаемом состоянии",
             )
         })
         .collect();

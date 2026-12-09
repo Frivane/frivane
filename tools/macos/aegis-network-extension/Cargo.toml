@@ -8,10 +8,15 @@ publish = false
 [workspace]
 [features]
 default = []
+# Experimental Network.framework transport; never selected by the release catalog.
+apple-native = ["apple", "aegis-client/apple-native", "dep:aegis-family-safari", "aegis-family-safari/apple-native"]
 client-engine = ["dep:aegis-client", "dep:aegis-core", "dep:tokio", "dep:serde_json", "dep:anyhow", "dep:h2", "dep:bytes"]
 apple = ["client-engine", "chrome-like-tls", "dep:libc", "dep:objc2", "dep:block2", "dep:objc2-foundation", "dep:objc2-network-extension", "dep:objc2-system-extensions", "dep:dispatch2", "dep:toml", "dep:zeroize", "dep:subtle", "dep:tokio-rustls", "dep:http", "dep:sha2", "dep:tokio-tungstenite", "dep:aegis-web-carrier"]
 sfu-media-vp8 = ["apple", "dep:aegis-webrtc", "aegis-webrtc/sfu-media-vp8"]
 enrolled-quic = ["apple", "chrome-like-quic"]
+# Opt-in: UDP associations use outer H2 connections separate from TCP flows.
+udp-flow-isolation = ["apple"]
+udp-quic-datagram = ["enrolled-quic", "udp-flow-isolation", "aegis-client/udp-quic-datagram"]
 # The enrolled outer ClientHello of the provider: Chrome-class AWS-LC TCP TLS
 # and aegis-quic-boring QUIC, built from the same held roots, SNI and ECH
 # policy as the rustls stack (see aegis-client prepared_outer_tls). The
@@ -19,13 +24,14 @@ enrolled-quic = ["apple", "chrome-like-quic"]
 chrome-like-tls = ["client-engine", "aegis-client/chrome-like-tls"]
 chrome-like-quic = ["client-engine", "aegis-client/chrome-like-quic"]
 [dependencies]
-aegis-client = { path = "../../../aegis-client", version = "0.3.50", default-features = false, optional = true }
-aegis-core = { path = "../../../aegis-core", version = "0.3.50", default-features = false, optional = true }
+aegis-family-safari = { version = "0.3.51", path = "../../../aegis-family-safari", optional = true }
+aegis-client = { path = "../../../aegis-client", version = "0.3.51", default-features = false, optional = true }
+aegis-core = { path = "../../../aegis-core", version = "0.3.51", default-features = false, optional = true }
 aegis-web-carrier = { path = "../../../aegis-web-carrier", version = "0.1.0", optional = true }
 aegis-webrtc = { path = "../../../aegis-webrtc", version = "0.1.0", default-features = false, optional = true }
 tokio-tungstenite = { version = "=0.24.0", optional = true }
 tokio = { version = "=1.53.3", features = ["rt", "net", "sync", "time", "macros"], optional = true }
-serde_json = { version = "=1.0.149", optional = true }
+serde_json = { version = "=1.0.157", optional = true }
 anyhow = { version = "=1.0.103", optional = true }
 toml = { version = "=0.8.23", optional = true }
 http = { version = "=1.4.0", optional = true }
@@ -37,6 +43,7 @@ tokio-rustls = { version = "=0.26.4", optional = true }
 h2 = { version = "=0.4.16", optional = true }
 bytes = { version = "=1.12.1", optional = true }
 [dev-dependencies]
+quinn = { version = "=0.11.9", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 bytes = "=1.12.1"
 h2 = "=0.4.16"
 proptest = "=1.12.0"

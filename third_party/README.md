@@ -26,3 +26,9 @@ and run `scripts/test-h2-pseudo-header-order-contract.sh` and
 vendored crates and can require
 network advisory data. [The directory index](../docs/PROJECT-MAP.md)
 catalogues all vendored subdirectories without modifying them.
+
+Клиентский Firefox: неизменённые ruzstd 0.9.1 и twox-hash 2.1.5 сохраняются
+в одноимённых каталогах с UPSTREAM.json, всеми upstream-файлами и MIT-текстами.
+Первый является единственной новой прямой зависимостью для zstd, второй — его
+проверкой контрольной суммы. Рецепт сервера их не включает. Опись лицензий:
+packaging/licenses/firefox-client.json; запись о распространении: NOTICE.

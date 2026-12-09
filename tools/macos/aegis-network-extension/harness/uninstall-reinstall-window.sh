@@ -4,14 +4,14 @@
 # the host import below) and, from v26, uninstall-app.sh's filter removal
 # each show the system administrator prompt, which the owner answers;
 # nothing here answers, skips or works around it.
-#   preflight   refuses (exit 3, or 4 for the reviewer_a timing lock) while any
+#   preflight   refuses (exit 3, or 4 for the executor timing lock) while any
 #               timing lock is held, an AEGIS tunnel is not Disconnected, a
 #               utun holds the tunnel address or the default route is on a
 #               utun, or the reinstall inputs are not usable: the stapled ZIP
 #               and its approved SHA-256, its CFBundleVersion (the installed
 #               app's, if any), the install receipt of that ZIP (current ok
 #               staple and assess stages, same bundle_version), no stale
-#               .AEGIS.app.incoming-<version>, the private identity source
+#               .Frivane.app.incoming-<version>, the private identity source
 #               and the relay IP. An installed app must answer host --ping
 #               with its identity present below an admitted container, or
 #               have an uninstall-app.sh resume marker of its version, or a
@@ -54,12 +54,12 @@
 # does not uninstall again; it resumes with install-app.sh
 # --activate-installed (only while the provider is unreachable), the import
 # and the profile.
-# Exit codes: 0 pass, 1 a check failed, 2 usage, 3 refused, 4 reviewer_a timing
+# Exit codes: 0 pass, 1 a check failed, 2 usage, 3 refused, 4 executor timing
 # lock, 7 deactivation completes after a reboot, 8 activation pending
 # approval or a reboot (approve or reboot, then run this again).
 set -u
 umask 077
-APP=${APP:-/Applications/AEGIS.app}
+APP=${APP:-/Applications/Frivane.app}
 OUT=${OUT:?set OUT to a new private directory}
 ZIP=${ZIP:-}
 ZIP_SHA256=${ZIP_SHA256:-}
@@ -162,12 +162,12 @@ print("identity_present=%s container_admitted=%s" % (
 }
 receipt_field() { python3 -I -B -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$1" "$2" 2>/dev/null; }
 install_receipt() { python3 -I -B "$PIPELINE" receipt --receipt "$INSTALL_RECEIPT" "$@" 2>/dev/null; }
-# CFBundleVersion of AEGIS.app inside the stapled ZIP (read in memory).
+# CFBundleVersion of Frivane.app inside the stapled ZIP (read in memory).
 zip_version() {
     python3 -I -B -c '
 import plistlib, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as archive:
-    print(plistlib.loads(archive.read("AEGIS.app/Contents/Info.plist"))["CFBundleVersion"])
+    print(plistlib.loads(archive.read("Frivane.app/Contents/Info.plist"))["CFBundleVersion"])
 ' "$1" 2>/dev/null
 }
 # One key=value line of a marker file ("" when absent).
@@ -191,8 +191,8 @@ for lock in "$LOCKS"/timing-*; do
         *) refuse timing_lock "$(basename "$lock") lock held" ;;
     esac
 done
-case "$APP" in /*/AEGIS.app) ;; *) refuse inputs "APP must be an absolute path ending in /AEGIS.app" ;; esac
-DEST=${APP%/AEGIS.app}
+case "$APP" in /*/Frivane.app) ;; *) refuse inputs "APP must be an absolute path ending in /Frivane.app" ;; esac
+DEST=${APP%/Frivane.app}
 [ -n "$RELAY_IP" ] || RELAY_IP=$(python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1]))["relay"]; print(r.rsplit(":",1)[0].strip("[]"))' "$HANDOFF" 2>/dev/null)
 python3 -I -c 'import ipaddress,sys; ipaddress.ip_address(sys.argv[1])' "$RELAY_IP" 2>/dev/null \
     || refuse inputs "no numeric relay IP (RELAY_IP or the handoff relay field)"
@@ -208,7 +208,7 @@ case "$IDENTITY_SRC" in /*) ;; *) refuse inputs "IDENTITY_SRC must be an absolut
 [ "$(id -u)" != 0 ] || refuse inputs "do not run as root"
 # What install-app.sh checks only after the uninstall, checked before it.
 ZIP_VERSION=$(zip_version "$ZIP")
-[ -n "$ZIP_VERSION" ] || refuse inputs "no AEGIS.app/Contents/Info.plist CFBundleVersion in the stapled ZIP"
+[ -n "$ZIP_VERSION" ] || refuse inputs "no Frivane.app/Contents/Info.plist CFBundleVersion in the stapled ZIP"
 case "$INSTALL_RECEIPT" in /*) ;; *) refuse inputs "INSTALL_RECEIPT must be the absolute run receipt of the stapled ZIP" ;; esac
 [ -f "$INSTALL_RECEIPT" ] && [ ! -L "$INSTALL_RECEIPT" ] || refuse inputs "install receipt not found: $INSTALL_RECEIPT"
 [ "$(install_receipt --get stapled_zip_sha256)" = "$zip_actual" ] \
@@ -218,7 +218,7 @@ for st in staple assess; do
 done
 [ "$(install_receipt --get bundle_version)" = "$ZIP_VERSION" ] \
     || refuse inputs "install receipt bundle_version differs from the ZIP's $ZIP_VERSION"
-incoming="$DEST/.AEGIS.app.incoming-$ZIP_VERSION"
+incoming="$DEST/.Frivane.app.incoming-$ZIP_VERSION"
 [ ! -e "$incoming" ] && [ ! -L "$incoming" ] || refuse inputs "stale $incoming exists; install-app.sh would refuse the reinstall"
 live=$(live_services)
 [ "$live" = 0 ] || refuse tunnel_live "$live AEGIS service(s) not Disconnected"
@@ -228,8 +228,8 @@ VERSION=''
 if [ "$APP_PRESENT" = true ]; then
     VERSION=$(app_version "$APP")
     [ "$VERSION" = "$ZIP_VERSION" ] \
-        || refuse inputs "installed AEGIS.app is ${VERSION:-unreadable}, the stapled ZIP is $ZIP_VERSION: this cycle reinstalls the same build"
-    [ -x "$HOST" ] || refuse inputs "installed AEGIS.app has no executable host"
+        || refuse inputs "installed Frivane.app is ${VERSION:-unreadable}, the stapled ZIP is $ZIP_VERSION: this cycle reinstalls the same build"
+    [ -x "$HOST" ] || refuse inputs "installed Frivane.app has no executable host"
 fi
 # Every saved profile's service, by the id the host reports.
 if [ "$APP_PRESENT" = true ] && [ -x "$HOST" ]; then
@@ -270,7 +270,7 @@ if [ "$APP_PRESENT" = true ]; then
         && [ "$(marker_value "$REINSTALL_MARKER" bundle_version)" = "$VERSION" ]; then
         MODE=resume
     else
-        refuse provider "installed AEGIS.app $VERSION: host --ping exit $PING_RC ($PING), no uninstall-app.sh resume marker of this version and no pending reinstall of this ZIP; uninstall-app.sh could not verify the forget and would stop with the profile removed. Activate it first (install-app.sh --activate-installed --receipt ...), then run this again"
+        refuse provider "installed Frivane.app $VERSION: host --ping exit $PING_RC ($PING), no uninstall-app.sh resume marker of this version and no pending reinstall of this ZIP; uninstall-app.sh could not verify the forget and would stop with the profile removed. Activate it first (install-app.sh --activate-installed --receipt ...), then run this again"
     fi
 fi
 TOKEN=$(uuidgen)
@@ -407,7 +407,7 @@ else
     install_args=()
 fi
 if [ "${#install_args[@]}" = 0 ]; then
-    result install info "resumed: AEGIS.app $VERSION of this ZIP is installed and its provider answers; activation not repeated"
+    result install info "resumed: Frivane.app $VERSION of this ZIP is installed and its provider answers; activation not repeated"
 else
     say "reinstall: $INSTALL_SH ${install_args[0]}"
     step install "$INSTALL_BOUND_S" /bin/bash "$INSTALL_SH" "${install_args[@]}"
@@ -432,7 +432,7 @@ ea=fail
 case ",$states," in *",[activated enabled],"*) ea=pass ;; esac
 result extension_activated "$ea" "states=${states:-none}"
 
-echo "identity import: type an administrator password in the system prompt (v30: password only, no Touch ID) to put the AEGIS identity back"
+echo "identity import: type an administrator password in the system prompt (v30: password only, no Touch ID) to put the Frivane identity back"
 step import "$IMPORT_BOUND_S" "$HOST" --import "$IDENTITY_SRC"
 im=fail
 [ "$RC" = 0 ] && grep -qE '^import_result=committed manifest_match=true .* source=kept$' "$OUT/import.stdout" && im=pass
@@ -457,7 +457,7 @@ result identity_present "$([ "$RC" = 0 ] && [ "$pi" = "identity_present=true con
 # The leak guard the baseline had: enabled again (the owner clicks Allow),
 # then configured, enabled and attached.
 if [ "$FILTER_RESTORE" = true ]; then
-    echo "leak-guard filter: click Allow if macOS asks to allow AEGIS to filter network content"
+    echo "leak-guard filter: click Allow if macOS asks to allow Frivane to filter network content"
     step enable-filter "$FILTER_BOUND_S" "$HOST" --enable-filter
     result filter_enable "$([ "$RC" = 0 ] && echo pass || echo fail)" "rc=$RC $(grep '^filter_result=' "$OUT/enable-filter.stdout" | tail -n 1 | cut -c1-200) $(first_err enable-filter)"
     # v30 installed run: the filter attaches a few seconds after the

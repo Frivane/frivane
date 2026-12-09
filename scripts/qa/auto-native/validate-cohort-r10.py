@@ -249,6 +249,10 @@ def verify():
     actual_names = {p.stem for p in (ROOT / 'aegis-client/src').glob('profile_auto*.rs')}
     assert names == actual_names and len(names) == cohort['module_count'] == composition['module_count'] == 37
     extras = {
+    'aegis-boot-policy/src/debian13/data/libc_editions.json',
+    'aegis-boot-policy/src/debian13/libc_editions.rs',
+    'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
+    'aegis-boot-policy/src/dracut_editions.json',
     'scripts/tests/public_initrd_fixtures.py',
     'aegis-boot-policy/src/cloud_inert/owned_boot.rs',
     'scripts/tests/test_initrd_classic_predecessor.py',
@@ -289,11 +293,12 @@ def verify():
     }
     expected = {'aegis-client/src/' + name + '.rs' for name in names} | extras
     assert set(new['source_pins']) == set(cohort['source_pins']) == set(composition['source_pins']) == expected
-    assert len(expected) == 261
+    assert len(expected) == 265
     assert controller['SERVER_CLOSURE_ROOTS'] == (
         'aegis-server', 'aegis-core', 'aegis-web-carrier', 'aegis-chrome-profile',
+        'aegis-browser-profile', 'aegis-family-chromium', 'aegis-browser-catalog',
         'aegis-geneva', 'third_party/h2', 'third_party/quinn-proto', 'third_party/tungstenite',
-        'aegis-own-server-policy')
+        'aegis-own-server-policy', 'aegis-explain')
     assert controller['SERVER_CLOSURE_FILES'] == (
         'Cargo.toml', 'Cargo.lock', 'LICENSE-MIT', 'LICENSE-APACHE',
         'NOTICE', 'THIRD-PARTY-NOTICES', 'rust-toolchain.toml')
@@ -329,7 +334,7 @@ def verify():
         assert digest(ROOT / name) == expected_hash, name
     assert not any('r9.json' in name or name.endswith('/run-lane.py') for name in custody['frozen_recipe_sha256'])
     verify_native_admission(custody, new, selection_path, controller_path)
-    print('PASS: R10 conditional static custody; 37 AUTO modules, 261 pins (original 96 retained), 38+1 selector, 39 unique, four ignored; zero methods in source receipt')
+    print('PASS: R10 conditional static custody; 37 AUTO modules, 265 pins (original 96 retained), 38+1 selector, 39 unique, four ignored; zero methods in source receipt')
 
 if __name__ == '__main__':
     verify()

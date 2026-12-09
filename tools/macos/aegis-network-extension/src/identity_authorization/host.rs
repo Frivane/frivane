@@ -7,6 +7,7 @@ use super::*;
 /// dialog an unexpected process raised says what it would do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IdentityChange {
+    Fleet,
     Forget,
     Renew,
     /// `--import DIR`: the source directory's own name, when it is short
@@ -56,7 +57,14 @@ impl IdentityChange {
 
     /// `kAuthorizationEnvironmentPrompt` for this change.
     pub(crate) fn prompt(&self) -> CString {
+        if matches!(self, Self::Fleet) {
+            return CString::new(crate::menu_l10n::fleet::text(
+                crate::menu_l10n::fleet::Text::Approval,
+            ))
+            .unwrap_or_default();
+        }
         let what = match self {
+            Self::Fleet => unreachable!("fleet prompt returned above"),
             Self::Forget => {
                 "remove this Mac's VPN device identity (forget-identity)".to_owned()
             }
@@ -82,7 +90,7 @@ impl IdentityChange {
                     format!("установит на этот Mac VPN-удостоверение{named} из вашего приглашения (join)")
                 };
                 return CString::new(format!(
-                    "AEGIS {what}. Вводите пароль администратора, только если вы сами начали это."
+                    "Frivane {what}. Вводите пароль администратора, только если вы сами начали это."
                 ))
                 .unwrap_or_default();
             }
@@ -102,7 +110,7 @@ impl IdentityChange {
             }
         };
         CString::new(format!(
-            "AEGIS will {what}. Type an administrator password only if you started this."
+            "Frivane will {what}. Type an administrator password only if you started this."
         ))
         .unwrap_or_default()
     }
@@ -277,14 +285,14 @@ impl GatewayChange {
                 let named =
                     crate::gateway_scope::sharing_bridge(interface).then_some(interface.as_str());
                 match (named, russian) {
-                    (Some(name), true) => format!("AEGIS откроет VPN-туннель этого Mac для устройств локальной сети ({name}). Пока шлюз включён, Mac больше ничего не пересылает. Вводите пароль администратора, только если вы сами начали это."),
-                    (None, true) => "AEGIS откроет VPN-туннель этого Mac для устройств локальной сети. Пока шлюз включён, Mac больше ничего не пересылает. Вводите пароль администратора, только если вы сами начали это.".to_owned(),
-                    (Some(name), false) => format!("AEGIS will share this Mac's VPN tunnel with devices on its local network ({name}). While the gateway is on, the Mac forwards nothing else. Type an administrator password only if you started this."),
-                    (None, false) => "AEGIS will share this Mac's VPN tunnel with devices on its local network. While the gateway is on, the Mac forwards nothing else. Type an administrator password only if you started this.".to_owned(),
+                    (Some(name), true) => format!("Frivane откроет VPN-туннель этого Mac для устройств локальной сети ({name}). Пока шлюз включён, Mac больше ничего не пересылает. Вводите пароль администратора, только если вы сами начали это."),
+                    (None, true) => "Frivane откроет VPN-туннель этого Mac для устройств локальной сети. Пока шлюз включён, Mac больше ничего не пересылает. Вводите пароль администратора, только если вы сами начали это.".to_owned(),
+                    (Some(name), false) => format!("Frivane will share this Mac's VPN tunnel with devices on its local network ({name}). While the gateway is on, the Mac forwards nothing else. Type an administrator password only if you started this."),
+                    (None, false) => "Frivane will share this Mac's VPN tunnel with devices on its local network. While the gateway is on, the Mac forwards nothing else. Type an administrator password only if you started this.".to_owned(),
                 }
             }
-            Self::Disable { russian: true } => "AEGIS перестанет открывать VPN-туннель для локальной сети и вернёт пересылку Mac в прежнее состояние. Вводите пароль администратора, только если вы сами начали это.".to_owned(),
-            Self::Disable { russian: false } => "AEGIS will stop sharing its VPN tunnel with the local network and restore the Mac's forwarding. Type an administrator password only if you started this.".to_owned(),
+            Self::Disable { russian: true } => "Frivane перестанет открывать VPN-туннель для локальной сети и вернёт пересылку Mac в прежнее состояние. Вводите пароль администратора, только если вы сами начали это.".to_owned(),
+            Self::Disable { russian: false } => "Frivane will stop sharing its VPN tunnel with the local network and restore the Mac's forwarding. Type an administrator password only if you started this.".to_owned(),
         };
         CString::new(text).unwrap_or_default()
     }

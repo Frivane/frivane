@@ -90,6 +90,7 @@ impl Fixture {
         for name in DEVICE_NAMES {
             let (cert, key, fingerprint) = issue(name, ExtendedKeyUsagePurpose::ClientAuth)?;
             devices.push(ClientSettings {
+                kx_floor: None,
                 server_name: "inner.test".into(),
                 server_ca: ca_path.clone(),
                 cert,
@@ -98,6 +99,7 @@ impl Fixture {
             allowed.push(fingerprint);
         }
         let mut server = ServerSettings {
+            kx_floor: None,
             cert: server_cert,
             key: server_key,
             client_ca: ca_path,

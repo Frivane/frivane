@@ -77,6 +77,18 @@ pub fn write_private_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     sync_directory(&parent)
 }
 
+/// Platform directories above an app's private storage. They are not the
+/// operator's to chmod. World-writable ancestors are still refused.
+#[cfg(target_os = "android")]
+fn android_platform_dir(metadata: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    if !metadata.is_dir() {
+        return false;
+    }
+    let uid = metadata.uid();
+    (uid == 0 || uid == 1000) && metadata.mode() & 0o002 == 0
+}
+
 fn checked_parent(path: &Path, operator_owned: bool) -> io::Result<PathBuf> {
     let parent = path
         .parent()
@@ -102,6 +114,13 @@ fn checked_parent(path: &Path, operator_owned: bool) -> io::Result<PathBuf> {
         // by another UID. Symlinks are accepted only from trusted owners.
         for ancestor in absolute.ancestors().chain(canonical.ancestors()) {
             let metadata = std::fs::symlink_metadata(ancestor)?;
+            // Android's /data and /data/user are owned by AID_SYSTEM (1000)
+            // and mode 0771. An app cannot choose that layout. The app's own
+            // directory is still required to be owner-only below.
+            #[cfg(target_os = "android")]
+            if android_platform_dir(&metadata) {
+                continue;
+            }
             if metadata.uid() != 0 && metadata.uid() != uid {
                 return Err(parent_error(
                     "enrollment directory ancestry has an untrusted owner",
@@ -133,19 +152,26 @@ fn checked_parent(path: &Path, operator_owned: bool) -> io::Result<PathBuf> {
 }
 
 pub fn read(path: &Path, max_bytes: u64) -> io::Result<Zeroizing<Vec<u8>>> {
-    read_with_policy(path, max_bytes, false)
+    read_with_policy(path, max_bytes, false, false)
 }
 
 /// A root-owned config may be readable by the service's primary group. The
 /// service cannot modify it; world access and group writes remain forbidden.
 pub fn read_config(path: &Path, max_bytes: u64) -> io::Result<Zeroizing<Vec<u8>>> {
-    read_with_policy(path, max_bytes, true)
+    read_with_policy(path, max_bytes, true, false)
+}
+
+/// Owner-private input with no hard-link aliases, checked on the opened file.
+#[cfg(unix)]
+pub fn read_single_link(path: &Path, max_bytes: u64) -> io::Result<Zeroizing<Vec<u8>>> {
+    read_with_policy(path, max_bytes, false, true)
 }
 
 fn read_with_policy(
     path: &Path,
     max_bytes: u64,
     service_group: bool,
+    single_link: bool,
 ) -> io::Result<Zeroizing<Vec<u8>>> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
@@ -185,7 +211,10 @@ fn read_with_policy(
         let allowed_group =
             service_group && metadata.uid() == 0 && (uid == 0 || metadata.gid() == gid);
         let forbidden = if allowed_group { 0o037 } else { 0o077 };
-        if (metadata.uid() != 0 && metadata.uid() != uid) || metadata.mode() & forbidden != 0 {
+        if (metadata.uid() != 0 && metadata.uid() != uid)
+            || metadata.mode() & forbidden != 0
+            || (single_link && metadata.nlink() != 1)
+        {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "secret requires owner-only access or a root-owned service-group config (0640)",
@@ -193,7 +222,7 @@ fn read_with_policy(
         }
     }
     #[cfg(not(unix))]
-    let _ = service_group;
+    let _ = (service_group, single_link);
     let mut bytes = Zeroizing::new(Vec::new());
     file.take(max_bytes.saturating_add(1))
         .read_to_end(&mut bytes)?;

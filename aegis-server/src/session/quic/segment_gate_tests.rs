@@ -153,9 +153,13 @@ impl Relay {
             )
             .expect("relay socket"),
         );
-        let server =
-            quic_server_endpoint_over(server_config, socket.clone(), Arc::new(quinn::TokioRuntime))
-                .expect("relay endpoint");
+        let server = quic_server_endpoint_over(
+            server_config,
+            false,
+            socket.clone(),
+            Arc::new(quinn::TokioRuntime),
+        )
+        .expect("relay endpoint");
         let addr = server.local_addr().expect("relay address");
         let accepted = tokio::spawn(async move {
             while let Some(incoming) = server.accept().await {

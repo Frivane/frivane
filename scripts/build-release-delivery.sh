@@ -142,6 +142,15 @@ if not stat.S_ISDIR(output_stat.st_mode):
 if output_stat.st_uid != effective_uid or stat.S_IMODE(output_stat.st_mode) & 0o022:
     refuse("release output directory must belong to the operator and deny group/other writes")
 PY_RELEASE_OUTPUT_ANCESTRY
+# Nested builders derive this same provenance. Keep it in their caller too,
+# so the host tool is not rebuilt when the lock digest switches between an
+# unset value in packaging commands and the source digest in their builders.
+if command -v sha256sum >/dev/null 2>&1; then
+  AEGIS_CARGO_LOCK_SHA256="$(sha256sum "${ROOT}/Cargo.lock" | awk '{print $1}')"
+else
+  AEGIS_CARGO_LOCK_SHA256="$(shasum -a 256 "${ROOT}/Cargo.lock" | awk '{print $1}')"
+fi
+export AEGIS_CARGO_LOCK_SHA256
 cp "${ROOT}/bootstrap-install.sh" "${OUTPUT_DIR}/bootstrap-install.sh"
 cp "${ROOT}/install-server.sh" "${OUTPUT_DIR}/install-server.sh"
 if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
@@ -177,7 +186,7 @@ SPLIT_VERSION="${VERSION}"
 if [[ -n "${DEBIAN_REVISION}" ]]; then
   SPLIT_VERSION="${VERSION}-${DEBIAN_REVISION}"
 fi
-python3 -I -B "${ROOT}/scripts/verify-split-deb-package-set.py" "${OUTPUT_DIR}" \
+"${ROOT}/scripts/verify-split-deb-package-set" "${OUTPUT_DIR}" \
   --arch "${DEB_ARCH}" --version "${SPLIT_VERSION}" >/dev/null
 bundle_revision_args=()
 if [[ -n "${DEBIAN_REVISION}" ]]; then
@@ -241,7 +250,9 @@ fi
 
 # The public client is a separate artifact; operator tarballs and package roots
 # stay available to authenticated builders/operators, outside public mirrors.
-cargo run --locked -q -p aegis-measure -- build-public-client-delivery \
+# The canonical bundle already contains this source's optimized build tool.
+# Reuse it for compression and complete archive validation on the build host.
+"${BUNDLE_BIN_DIR}/aegis-measure" build-public-client-delivery \
   --root "${ROOT}" \
   --operator-bundle "${OUTPUT_DIR}/aegis-${VERSION}-linux-${ARCH}" \
   --output-dir "${OUTPUT_DIR}" \
@@ -255,7 +266,7 @@ if ! verify_release_host_paths "${OUTPUT_DIR}/aegis-client-${VERSION}-linux-${AR
   exit 1
 fi
 
-cargo run --locked -q -p aegis-measure -- build-release-delivery-manifest \
+"${BUNDLE_BIN_DIR}/aegis-measure" build-release-delivery-manifest \
   --root "${ROOT}" \
   --output-dir "${OUTPUT_DIR}" \
   --channel "${CHANNEL}" \

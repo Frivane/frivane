@@ -245,3 +245,7 @@ fn ensure_same_provider(installed: &CryptoProvider, relay: &CryptoProvider) -> a
 #[cfg(test)]
 #[path = "tls/hybrid_kx_tests.rs"]
 pub(crate) mod hybrid_kx_tests;
+
+#[cfg(all(test, feature = "webrtc-carrier"))]
+#[path = "tls/pq_audit_tests.rs"]
+mod pq_audit_tests;

@@ -44,6 +44,8 @@ struct Config {
     connect_timeout_ms: u64,
     idle_timeout_ms: u64,
     max_sessions: usize,
+    #[serde(default)]
+    tcp_rotation: aegis_core::tcp_rotation::TcpRotationSettings,
 }
 
 #[cfg(test)]
@@ -64,6 +66,7 @@ fn load(path: &std::path::Path) -> anyhow::Result<(Config, Credential)> {
     let mut cfg: Config = toml::from_str(std::str::from_utf8(&raw)?)
         .map_err(|_| anyhow::anyhow!("carrier config rejected"))?;
     cfg.web.validate()?;
+    cfg.tcp_rotation.validate().map_err(anyhow::Error::msg)?;
     anyhow::ensure!(
         cfg.listen.ip().is_loopback()
             && cfg.bootstrap.port() != 0
@@ -143,7 +146,13 @@ async fn session(
                 return anyhow::Ok(None);
             }
         };
-        let limits = Limits::default();
+        let limits = Limits {
+            tcp_rotation: aegis_client::tcp_rotation::effective(
+                &cfg.web.authority,
+                &cfg.tcp_rotation,
+            ),
+            ..Limits::default()
+        };
         let descriptor = Client::discover(
             connector.clone(),
             cfg.bootstrap,

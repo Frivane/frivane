@@ -1,8 +1,53 @@
-//! Pure SOCKS credential update for captured AUTO configuration proposals.
+//! Captured SOCKS endpoint selection and pure AUTO credential updates.
 use crate::profile_auto_render::{fresh_token, Options};
 use aegis_core::Settings;
 use toml_edit::{value, DocumentMut, Item, Table};
 use zeroize::Zeroizing;
+
+pub(crate) fn reserve(
+    settings: &Settings,
+    mode: &crate::profile_auto_render::SelectedMode,
+) -> Result<Option<std::net::TcpListener>, &'static str> {
+    if *mode != crate::profile_auto_render::SelectedMode::SocksOnly {
+        return Ok(None);
+    }
+    aegis_core::local_socks_endpoint::reserve(&settings.socks)
+        .map_err(|_| "auto_socks_port_unavailable")
+}
+
+pub(crate) fn apply_listener(
+    doc: &mut DocumentMut,
+    original: &Settings,
+    options: &Options,
+) -> Result<(), &'static str> {
+    if options.mode != crate::profile_auto_render::SelectedMode::SocksOnly
+        || original.socks.listen.port() != 0
+    {
+        return Ok(());
+    }
+    let listen = options
+        .local_socks_listen
+        .ok_or("auto_socks_port_missing")?;
+    if listen.port() == 0 || listen.ip() != original.socks.listen.ip() || !listen.ip().is_loopback()
+    {
+        return Err("auto_socks_port_invalid");
+    }
+    if !doc.as_table().contains_key("socks") {
+        doc.insert("socks", Item::Table(Table::new()));
+    }
+    let socks = doc["socks"]
+        .as_table_mut()
+        .ok_or("auto_render_table_invalid")?;
+    let mut item = value(listen.to_string());
+    if let (Some(old), Some(new)) = (
+        socks.get("listen").and_then(Item::as_value),
+        item.as_value_mut(),
+    ) {
+        *new.decor_mut() = old.decor().clone();
+    }
+    socks.insert("listen", item);
+    Ok(())
+}
 
 pub(crate) fn token_for_upgrade(existing: bool, settings: &Settings) -> Option<Zeroizing<String>> {
     if settings.socks.auth_file.is_some() || (existing && settings.socks.auth_token.is_some()) {
@@ -61,13 +106,14 @@ mod tests {
             token.as_str(),
             token_for_upgrade(true, &cfg).unwrap().as_str()
         );
-        let options = Options {
+        let mut options = Options {
             mode: SelectedMode::SocksOnly,
             input: InputKind::ExistingUpgrade,
             final_ca: "/srv/ca.pem".into(),
             final_state: "/srv/state.json".into(),
             logical_original_base: "/srv".into(),
             logical_final_base: "/srv".into(),
+            local_socks_listen: Some("127.0.0.1:19081".parse().unwrap()),
             fresh_local_token: Some(token),
             masque_server: None,
             final_masque_ca: None,
@@ -86,6 +132,24 @@ mod tests {
             options.fresh_local_token.as_deref().map(|s| s.as_str())
         );
         assert!(token_for_upgrade(true, &updated).is_none());
+        apply_listener(&mut document, &cfg, &options).unwrap();
+        assert_eq!(document["socks"]["listen"].as_str(), Some("127.0.0.1:1080"));
+        cfg.socks.listen.set_port(0);
+        apply_listener(&mut document, &cfg, &options).unwrap();
+        assert_eq!(
+            document["socks"]["listen"].as_str(),
+            Some("127.0.0.1:19081")
+        );
+        options.local_socks_listen = None;
+        assert_eq!(
+            apply_listener(&mut document, &cfg, &options),
+            Err("auto_socks_port_missing")
+        );
+        options.local_socks_listen = Some("0.0.0.0:19081".parse().unwrap());
+        assert_eq!(
+            apply_listener(&mut document, &cfg, &options),
+            Err("auto_socks_port_invalid")
+        );
         cfg.socks.auth_file = Some("/private/identity/socks-auth.json".into());
         assert!(token_for_upgrade(true, &cfg).is_none());
         assert!(

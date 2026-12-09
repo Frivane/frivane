@@ -1181,7 +1181,7 @@ mod boundary_tests {
         );
     }
 
-    /// Audit 32 review (reviewer_a): on an injected clock the in-session owner
+    /// Audit 32 review (reviewer): on an injected clock the in-session owner
     /// reports the certificate's end at not_after itself, not at the next
     /// 5 s protected-store tick.
     #[tokio::test(start_paused = true)]

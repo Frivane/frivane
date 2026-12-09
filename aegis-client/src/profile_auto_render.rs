@@ -30,6 +30,7 @@ pub(crate) struct Options {
     pub final_state: PathBuf,
     pub logical_original_base: PathBuf,
     pub logical_final_base: PathBuf,
+    pub local_socks_listen: Option<SocketAddr>,
     pub fresh_local_token: Option<Zeroizing<String>>,
     pub masque_server: Option<String>,
     pub final_masque_ca: Option<PathBuf>,
@@ -253,6 +254,7 @@ pub(crate) fn render(captured: &[u8], options: &Options) -> Result<Rendered, &'s
     } else {
         crate::profile_auto_socks::apply(&mut doc, &original, options)?;
     }
+    crate::profile_auto_socks::apply_listener(&mut doc, &original, options)?;
     let direct = table(&mut doc, &["direct"])?;
     let previous_state_reference = direct
         .get("state_path")
@@ -408,8 +410,13 @@ pub(crate) fn render(captured: &[u8], options: &Options) -> Result<Rendered, &'s
 }
 
 #[cfg(test)]
+#[path = "profile_auto_render/tests/socks_listener.rs"]
+mod socks_listener_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
     fn device_fixture() -> String {
         "mode = 'relay'\n[relay]\nserver = '10.231.80.2:443'\nserver_name = 'relay.aegis.test'\nauth_token = ''\nca_cert = '/srv/bundle/ca.pem'\ntls_backend = 'rustls'\ntransport_priority = ['grpc_stream']\nudp_transport_priority = ['grpc_datagram']\n[relay.inner_tls]\nserver_name = 'origin.aegis.test'\nserver_ca = '/srv/bundle/inner-ca.pem'\ncert = '/srv/bundle/device.pem'\nkey = '/srv/bundle/device.key'\n[ingress]\nprimary = 'socks5'\n[socks]\nlisten = '127.0.0.1:0'\n[direct]\npersist_state = false\n".into()
     }
@@ -445,10 +452,10 @@ mod tests {
             assert!(render(legacy.as_bytes(), &opts).is_err());
         }
     }
-    fn fixture() -> String {
+    pub(super) fn fixture() -> String {
         format!("# preserved document comment\nmode = \"relay\"\nprocess_alias = 'untouched'\n[relay]\nserver = \"192.0.2.4:443\"\nserver_name = \"fixture.invalid\"\nauth_token = \"{}\"\nca_cert = \"__CLIENT_CA_CERT_PATH__\" # CA comment\ntransport_priority = ['grpc_stream']\n[direct]\nstate_path = \"/srv/custom-state.json\"\npersist_state = true # retained direct policy\n", "0123456789abcdef".repeat(4))
     }
-    fn options(mode: SelectedMode, input: InputKind) -> Options {
+    pub(super) fn options(mode: SelectedMode, input: InputKind) -> Options {
         let fresh = matches!(input, InputKind::FreshBundle);
         Options {
             mode,
@@ -457,6 +464,7 @@ mod tests {
             final_state: "/var/lib/aegis/state.json".into(),
             logical_original_base: "/srv/bundle".into(),
             logical_final_base: "/etc/aegis/client".into(),
+            local_socks_listen: Some("127.0.0.1:19081".parse().unwrap()),
             fresh_local_token: fresh.then(|| Zeroizing::new("b".repeat(64))),
             masque_server: None,
             final_masque_ca: None,
@@ -521,27 +529,6 @@ mod tests {
         );
         assert_eq!(value["ingress"]["primary"].as_str(), Some("socks5"));
         assert!(out.previous_state_reference.is_none());
-    }
-    #[test]
-    fn fresh_missing_socks_materializes_the_parsed_whole_table_default() {
-        let source = fixture();
-        let original: Settings = toml::from_str(&source).unwrap();
-        let out = render(
-            source.as_bytes(),
-            &options(SelectedMode::SocksOnly, InputKind::FreshBundle),
-        )
-        .unwrap();
-        let parsed: Settings = toml::from_str(&out.bytes).unwrap();
-        let value: toml::Value = toml::from_str(&out.bytes).unwrap();
-        assert_eq!(parsed.socks.listen, original.socks.listen);
-        assert_eq!(
-            value["socks"]["listen"].as_str(),
-            Some(original.socks.listen.to_string().as_str())
-        );
-        assert_eq!(
-            parsed.socks.auth_token.as_deref(),
-            Some("b".repeat(64).as_str())
-        );
     }
     #[test]
     fn fresh_explicit_socks_listener_and_comment_are_preserved() {
@@ -1361,6 +1348,7 @@ mod transaction_render_tests {
             final_state: "/var/lib/aegis/state.json".into(),
             logical_original_base: "/srv/bundle".into(),
             logical_final_base: "/etc/aegis/client".into(),
+            local_socks_listen: Some("127.0.0.1:19081".parse().unwrap()),
             fresh_local_token: Some(Zeroizing::new("b".repeat(64))),
             masque_server: None,
             final_masque_ca: None,
@@ -2206,6 +2194,7 @@ mod reference_scope_regression_tests {
             final_state: "/var/lib/aegis/state.json".into(),
             logical_original_base: "/srv/bundle".into(),
             logical_final_base: "/etc/aegis/client".into(),
+            local_socks_listen: Some("127.0.0.1:19081".parse().unwrap()),
             fresh_local_token: None,
             masque_server: None,
             final_masque_ca: None,
@@ -2266,6 +2255,7 @@ mod reference_scope_regression_tests {
     fn inner_key_generic_admission_is_not_a_private_credential_capability() {
         let mut original: Settings = toml::from_str("mode = 'relay'\n").unwrap();
         original.relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "fixture.invalid".into(),
             server_ca: "inner-ca.pem".into(),
             cert: "device.pem".into(),

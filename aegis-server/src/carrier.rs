@@ -25,6 +25,8 @@ struct Config {
     web: ServerSettings,
     privacy: Option<PrivacySettings>,
     max_sessions: usize,
+    #[serde(default)]
+    tcp_rotation: aegis_core::tcp_rotation::TcpRotationSettings,
     /// POSTs one web-response session may keep in flight, 2..=16. Omitted
     /// configs keep the default of four. One is refused: a held empty POST
     /// would leave no request for the upload that wakes it.
@@ -320,6 +322,7 @@ pub async fn run(args: &CarrierArgs) -> anyhow::Result<()> {
         .map_err(|_| anyhow::anyhow!("carrier config rejected"))?;
     validate_web_config(&cfg)?;
     validate_ledger_config(&cfg)?;
+    cfg.tcp_rotation.validate().map_err(anyhow::Error::msg)?;
     anyhow::ensure!(
         cfg.relay_config.is_absolute()
             && (1..=64).contains(&cfg.max_sessions)
@@ -390,6 +393,7 @@ pub async fn run(args: &CarrierArgs) -> anyhow::Result<()> {
     let tls =
         tokio_rustls::TlsAcceptor::from(crate::tls::load_server_config(&relay.cert, &relay.key)?);
     let limits = Limits {
+        tcp_rotation: cfg.tcp_rotation.clone(),
         max_sessions: cfg.max_sessions,
         in_flight: cfg.in_flight,
         ..Limits::default()

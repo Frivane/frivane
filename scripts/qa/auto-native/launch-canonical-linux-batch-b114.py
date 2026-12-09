@@ -59,7 +59,7 @@ if (not re.fullmatch(r'[0-9a-f]{64}', ARGS.review_manifest_sha256) or
                  ARGS.a4_client_elf_sha256))):
     raise SystemExit('review_component_predecessor_hashes_required')
 os.umask(0o077)
-# reviewer_a B-02 union artifact producer reads only its own clean source checkout.
+# The executor B-02 union artifact producer reads only its own clean source checkout.
 REPO = Path('/private/tmp/aegis-b02-reload-runner-delivery-20261103')
 SHA = ARGS.source_commit
 REV = ARGS.debian_revision
@@ -689,7 +689,7 @@ locks=Path(_aegis_fleet('${AEGIS_OWNER_HOME}/.aegis-lab/locks'))
 lock=locks/'timing-reviewer_a'
 lock_owned=False;guard_armed=False;cid=None
 deadline=int(time.time())+6000
-token=datetime.datetime.now(datetime.timezone.utc).isoformat()+' reviewer_a B-02 exact-union B114 artifact '+SHA+' '+ARGS.attempt+' deadline_epoch='+str(deadline)
+token=datetime.datetime.now(datetime.timezone.utc).isoformat()+' Reviewer_a B-02 exact-union B114 artifact '+SHA+' '+ARGS.attempt+' deadline_epoch='+str(deadline)
 label='org.aegis.reviewer_a.b02.union-release-'+TAG
 domain='gui/'+str(os.getuid())
 guard_source='''from pathlib import Path

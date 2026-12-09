@@ -29,13 +29,13 @@ command path:
 
 This is not DPI bypass proof by itself. A live claim requires the measured
 command to run in a real gateway topology with packet capture, runtime events,
-and an artifact under private archive (not included).
+and an artifact under `evidence-archive/live/`.
 
 ## Historical release transport evidence (May 2026)
 
 The then-selected `v0.3.7-windows-mvp-20260508` release had release-binary
 Cloudflare HTTP-like proof in
-private archive (not included):
+`evidence-archive/live/2026-05-03/release-latest-cloudflare-fronted-live/`:
 `https_ws` PASS and `grpc_stream` PASS. This does not claim MASQUE/UDP through
 normal Cloudflare proxying, and it does not count `legacy_tls` as HTTP-like
 camouflage. These May receipts do not certify the current RFC 8441 `https_ws`
@@ -177,7 +177,7 @@ wrapper keeps the original pcap for Suricata and derives a raw-IP copy for
 > Suricata availability (corrected 2026-06-02): Suricata ships in **Ubuntu
 > 24.04 universe** (`apt install suricata` → 7.0.3); an earlier note that it
 > was "not in the default repo" was wrong. Latest witness pass
-> (private archive (not included)): Suricata
+> (`evidence-archive/live/2026-05-31/phase5-witness-adversarial-matrix/`): Suricata
 > 7.0.3 with the `suricata-update` ET-open ruleset (66269 rules) over the two
 > CF-fronted TCP witness pcaps (`https_ws`, `grpc_stream`) produced **0 alerts
 > and 0 anomaly events**; all flows parsed as TLS 1.3 with the correct SNI, and
@@ -608,7 +608,7 @@ They are illustrative replacements, not literal transcripts or measurements
 of example addresses/domains. Original private artifacts remain unchanged:
 
 - Artifact:
-  private archive (not included).
+  `evidence-archive/live/2026-05-03/phase-c-cloudflare-https-ws-fronted-live/`.
 - `https_ws`: PASS through Cloudflare HTTP proxy. Runtime events show
   `relay_server = <PRIVATE_FRONTED_AUTHORITY>:443`, selected transport `HttpsWs`, and
   `relay_session_succeeded`.
@@ -616,7 +616,7 @@ of example addresses/domains. Original private artifacts remain unchanged:
   returned the private relay egress address (`<PRIVATE_RELAY_EGRESS>` here).
 - Cloudflare Full strict: PASS; no `526` after Origin CA restore.
 - `grpc_stream`: PASS through Cloudflare HTTP proxy. Runtime events in
-  private archive (not included)
+  `evidence-archive/live/2026-05-03/phase-c-cloudflare-grpc-stream-fronted-live/`
   show planned transports `["GrpcStream"]`, selected transport `GrpcStream`,
   and `relay_session_succeeded`; SOCKS egress returned the private relay egress address (`<PRIVATE_RELAY_EGRESS>` here).
 - MASQUE/UDP through normal Cloudflare orange-cloud proxy, Cloudflare Spectrum,
@@ -736,9 +736,9 @@ relay IP exclusion, cleanup, and no default-route claim. These are not
 NetworkExtension replacements,
 not product-ready macOS wide, not default-route capture, and not broad
 DNS/UDP/IPv6 capture claims. The current accepted W4 lab artifact is
-private archive (not included).
+`evidence-archive/live/2026-05-03/macos-utun-w4-policy-cleanup-matrix-lab/`.
 The current accepted W5 lab artifact is
-private archive (not included).
+`evidence-archive/live/2026-05-03/macos-utun-w5-controlled-external-relay-path-lab/`.
 NetworkExtension must have signed runtime system-wide proof before macOS can
 be counted as Phase D exit-ready. The accepted NetworkExtension artifact must
 identify `feature=macos_networkextension_system_wide_proof`,
@@ -830,7 +830,7 @@ compare against the baseline artifact rather than prose-only claims.
 ## 2026-05-31 — nDPI scoped witness (critical-beta-hardening)
 
 Live scoped nDPI pass over CF-fronted `https_ws` and `grpc_stream`
-(private test record, not included):
+(evidence-archive/live/2026-05-31/phase5-witness-adversarial-matrix/):
 
 - Both transports classified by nDPI as plain `TLS` (confidence DPI), ALPN
   differentiates correctly (`http/1.1` vs `h2`). No protocol-shape anomaly,
@@ -847,4 +847,4 @@ Suricata-based adversarial_evasion_pass_rate is **BLOCKED**: Suricata is not
 in the default Debian/Ubuntu repo on the origin host (only `fever` /
 rule-parser); needs a PPA or manual build before the adversarial runner can
 score. Full 5×5 netem witness matrix not rebuilt this session (prior matrix
-at the private test record (not included)).
+at evidence-archive/live/2026-05-03/mimicry-http-like-witness-matrix/).

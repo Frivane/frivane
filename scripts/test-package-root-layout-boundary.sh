@@ -127,6 +127,16 @@ case " $* " in
       mkdir -p "$AEGIS_PACKAGE_TEST_ROOT/target/${AEGIS_BUILD_TARGET}/release"
       printf '#!/bin/sh\nexit 0\n' > "$AEGIS_PACKAGE_TEST_ROOT/target/${AEGIS_BUILD_TARGET}/release/aegis-debian13"
     fi
+    if [[ " $* " == *' --bin aegis-deb-ownership '* ]]; then
+      [[ " $* " == *" --target ${AEGIS_BUILD_TARGET} "* ]] || exit 96
+      mkdir -p "$AEGIS_PACKAGE_TEST_ROOT/target/${AEGIS_BUILD_TARGET}/release"
+      printf '#!/bin/sh\n# inert native gate fixture\nexit 0\n' > "$AEGIS_PACKAGE_TEST_ROOT/target/${AEGIS_BUILD_TARGET}/release/aegis-deb-ownership"
+    fi
+    if [[ " $* " == *' --bin aegis-split-deb-package-set '* ]]; then
+      [[ " $* " == *" --target ${AEGIS_BUILD_TARGET} "* ]] || exit 96
+      mkdir -p "$AEGIS_PACKAGE_TEST_ROOT/target/${AEGIS_BUILD_TARGET}/release"
+      printf '#!/bin/sh\n# inert native gate fixture\nexit 0\n' > "$AEGIS_PACKAGE_TEST_ROOT/target/${AEGIS_BUILD_TARGET}/release/aegis-split-deb-package-set"
+    fi
     if [[ " $* " == *' -p aegis-geneva '* ]]; then
       printf '#!/bin/sh\nexit 0\n' > "$AEGIS_PACKAGE_TEST_ROOT/target/release/aegis-geneva-bridge"
     fi

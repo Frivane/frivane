@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=AEGIS
+Name=Frivane
 Comment=Join with an invitation and manage your protected connection
 Comment[ru]=Подключение по приглашению и управление защищённой сетью
 Exec=/usr/bin/aegis-desktop

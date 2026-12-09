@@ -52,13 +52,11 @@ fn roots_from(ca: &[u8]) -> io::Result<rustls::RootCertStore> {
 
 fn connector(ca: &[u8]) -> io::Result<TlsConnector> {
     let roots = roots_from(ca)?;
-    let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])
-    .map_err(|_| refused())?
-    .with_root_certificates(roots)
-    .with_no_client_auth();
+    let mut config = rustls::ClientConfig::builder_with_provider(aegis_core::tls_provider::relay())
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|_| refused())?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     config.resumption = rustls::client::Resumption::disabled();
     config.enable_early_data = false;
     config.key_log = Arc::new(rustls::NoKeyLog);
@@ -449,3 +447,7 @@ mod tests {
         assert!(gate.drained());
     }
 }
+
+#[cfg(test)]
+#[path = "sfu_broker_tls_tests.rs"]
+mod broker_tls_tests;

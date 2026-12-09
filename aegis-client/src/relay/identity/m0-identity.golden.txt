@@ -1,0 +1,85 @@
+signed Windows user-agent Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+signed Windows post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?0
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "Windows"
+  origin: https://relay.example.invalid
+signed Macos user-agent Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+signed Macos post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?0
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "macOS"
+  origin: https://relay.example.invalid
+signed Linux user-agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+signed Linux post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?0
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "Linux"
+  origin: https://relay.example.invalid
+signed Android user-agent Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36
+signed Android post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?1
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "Android"
+  origin: https://relay.example.invalid
+signed Ios user-agent refused: Chrome browser TLS is not admitted on iOS
+signed Ios post-headers
+  refused: Chrome browser TLS is not admitted on iOS
+signed Unsupported user-agent refused: Chrome identity platform is not admitted
+signed Unsupported post-headers
+  refused: Chrome identity platform is not admitted
+unsigned Windows user-agent Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+unsigned Windows post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?0
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "Windows"
+  origin: https://relay.example.invalid
+unsigned Macos user-agent Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+unsigned Macos post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?0
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "macOS"
+  origin: https://relay.example.invalid
+unsigned Linux user-agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+unsigned Linux post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?0
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "Linux"
+  origin: https://relay.example.invalid
+unsigned Android user-agent Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36
+unsigned Android post-headers
+  sec-ch-ua: "Chromium";v="157", "Not-A.Brand";v="99"
+  sec-ch-ua-mobile: ?1
+  sec-fetch-site: same-origin
+  sec-fetch-mode: cors
+  sec-fetch-dest: empty
+  sec-ch-ua-platform: "Android"
+  origin: https://relay.example.invalid
+unsigned Ios user-agent refused: Chrome browser TLS is not admitted on iOS
+unsigned Ios post-headers
+  refused: Chrome browser TLS is not admitted on iOS
+unsigned Unsupported user-agent refused: Chrome identity platform is not admitted
+unsigned Unsupported post-headers
+  refused: Chrome identity platform is not admitted
+host accept=*/* accept-language=Some("en-US,en;q=0.9") cache-control=None ua-is-host=true

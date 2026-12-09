@@ -1,6 +1,6 @@
-use crate::anyhow_error_kind_code;
 use crate::runtime_event_stream as runtime_jsonl;
 use crate::runtime_events::RuntimeEventCode;
+use aegis_client::runtime_errors::anyhow_error_kind_code;
 use aegis_core::{RelaySettings, TunnelTransportFamily};
 use serde_json::json;
 
@@ -105,6 +105,12 @@ pub(super) fn emit_relay_transport_failed(
         );
         return;
     }
+    super::explain::failed(
+        family,
+        context.attempt_index,
+        context.attempts_total,
+        super::secure::pre_auth_signal(err),
+    );
     tracing::warn!(
         event_code = RuntimeEventCode::RelayTransportFailed.as_str(),
         relay_session_kind = context.session_kind,
@@ -230,6 +236,7 @@ pub(super) fn emit_relay_transport_selected(
     profile: Option<&policy::RelaySessionProfile>,
     mimicry_context: Option<RelayMimicryContext>,
 ) {
+    super::explain::transport(family, attempt_index, attempts_total);
     tracing::info!(
         event_code = RuntimeEventCode::RelayTransportSelected.as_str(),
         relay_session_kind = session_kind,

@@ -519,3 +519,151 @@ fn signed_ca_transition_with(successor_algorithm: &'static rcgen::SignatureAlgor
         sha(successor.as_bytes())
     );
 }
+
+#[test]
+fn keystore_prepare_without_a_signer_names_the_refusal() {
+    struct Clear;
+    impl Drop for Clear {
+        fn drop(&mut self) {
+            aegis_client::device_key_ops::clear();
+        }
+    }
+    let _clear = Clear;
+    aegis_client::device_key_ops::clear();
+    let fixture = Fixture::new();
+    let error = match aegis_client::device_key_ops::with_external_key(|| prepare(&fixture.args)) {
+        Err(error) => error,
+        Ok(_) => panic!("prepare without a signer must fail"),
+    };
+    let text = format!("{error:#}");
+    assert!(
+        text.contains(aegis_client::device_key_ops::SIGNER_UNAVAILABLE),
+        "{text}"
+    );
+    assert!(!fixture.args.identity_dir.join("device.key").exists());
+}
+
+#[test]
+fn keystore_prepare_writes_no_private_key_and_proves_possession() {
+    struct Clear;
+    impl Drop for Clear {
+        fn drop(&mut self) {
+            aegis_client::device_key_ops::clear();
+        }
+    }
+    let _clear = Clear;
+    let fixture = Fixture::new();
+    let software = SoftwareKey::generate();
+    let point = software.point;
+    aegis_client::device_key_ops::install(std::sync::Arc::new(software));
+    let status =
+        aegis_client::device_key_ops::with_external_key(|| prepare(&fixture.args)).unwrap();
+    assert_eq!(status.phase, "prepared");
+    assert!(!fixture.args.identity_dir.join("device.key").exists());
+    assert_eq!(
+        fs::read(fixture.args.identity_dir.join("keystore.alias")).unwrap(),
+        b"aegis.device\n"
+    );
+    let csr = fs::read_to_string(fixture.args.identity_dir.join("device.csr")).unwrap();
+    let proof = enrollment::protocol::csr_public_key(&csr).unwrap();
+    assert_eq!(proof, enrollment::DevicePublicKey::EcdsaP256(point));
+    let pin = "ab".repeat(32);
+    enrollment::write_private_new(
+        &fixture.args.identity_dir.join("bundle-profile.sha256"),
+        pin.as_bytes(),
+    )
+    .unwrap();
+    let token = "cd".repeat(32);
+    let now = registry::unix_now().unwrap();
+    let material = begin_online_request_token(
+        &fixture.args.identity_dir,
+        enrollment::protocol::Operation::Redeem,
+        &pin,
+        &token,
+        now,
+    )
+    .unwrap();
+    assert!(!fixture._directory.path().join("invitation").exists());
+    let mut challenge = enrollment::protocol::ConnectionChallenge::new(now).unwrap();
+    let signature = sign_online_request(
+        &fixture.args.identity_dir,
+        &material.binding,
+        &challenge.message(),
+        enrollment::protocol::ProofPurpose::Authorize,
+        now,
+    )
+    .unwrap();
+    let public_key = enrollment::DevicePublicKey::EcdsaP256(point);
+    let transcript = enrollment::protocol::proof_transcript(
+        &challenge.message(),
+        &material.binding,
+        enrollment::protocol::ProofPurpose::Authorize,
+        &public_key,
+        now,
+    )
+    .unwrap();
+    assert!(transcript.starts_with(b"AEGIS-ENROLLMENT-ECDSA-P256-PROOF-V1\0"));
+    assert_eq!(signature.first(), Some(&0x30));
+    assert!((8..=72).contains(&signature.len()));
+    challenge
+        .verify(
+            &material.binding,
+            enrollment::protocol::ProofPurpose::Authorize,
+            &public_key,
+            &signature,
+            now,
+        )
+        .unwrap();
+    fs::remove_file(fixture.args.identity_dir.join("online-request.json")).unwrap();
+    let args = CompleteArgs {
+        identity_dir: fixture.args.identity_dir.clone(),
+        certificate: fixture.certificate(),
+        device_ca: fixture.args.device_ca.clone(),
+    };
+    assert_eq!(complete(&args).unwrap().phase, "ready");
+    assert!(!fixture.args.identity_dir.join("device.key").exists());
+    assert_eq!(prepare(&fixture.args).unwrap().phase, "ready");
+    assert!(!fixture.args.identity_dir.join("device.key").exists());
+}
+
+struct SoftwareKey {
+    der: zeroize::Zeroizing<Vec<u8>>,
+    point: [u8; 65],
+}
+
+impl SoftwareKey {
+    fn generate() -> Self {
+        let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut point = [0u8; 65];
+        point.copy_from_slice(key.public_key_raw());
+        Self {
+            der: zeroize::Zeroizing::new(key.serialize_der()),
+            point,
+        }
+    }
+}
+
+impl aegis_client::device_key_ops::DeviceKey for SoftwareKey {
+    fn public_point(&self) -> std::io::Result<[u8; 65]> {
+        Ok(self.point)
+    }
+
+    fn sign(&self, message: &[u8]) -> std::io::Result<Vec<u8>> {
+        let provider = aegis_core::tls_provider::inner();
+        let loaded = provider
+            .key_provider
+            .load_private_key(rustls::pki_types::PrivateKeyDer::Pkcs8(
+                rustls::pki_types::PrivatePkcs8KeyDer::from(self.der.to_vec()),
+            ))
+            .map_err(|_| std::io::Error::other("p256 key refused"))?;
+        loaded
+            .choose_scheme(&[rustls::SignatureScheme::ECDSA_NISTP256_SHA256])
+            .ok_or_else(|| std::io::Error::other("p256 scheme refused"))?
+            .sign(message)
+            .map_err(|_| std::io::Error::other("p256 sign failed"))
+    }
+
+    fn delete(&self) -> std::io::Result<()> {
+        Ok(())
+    }
+}

@@ -34,6 +34,44 @@ pub mod config;
 pub(crate) mod ffi;
 
 pub use error::Error;
+pub use verify::{ExternalSigner, ExternalSignerError, ECDSA_SECP256R1_SHA256};
+
+#[cfg(feature = "boring")]
+pub fn bind_handshake_waker(waker: Option<&std::task::Waker>) {
+    ffi::external_key::bind_handshake_waker(waker);
+}
+
+/// Install `chain` and `signer` on `ctx`. The private key is not read.
+///
+/// # Safety
+/// `ctx` must be a live context exclusively owned by the caller.
+#[cfg(feature = "boring")]
+pub unsafe fn install_external_identity(
+    ctx: *mut aws_lc_sys::SSL_CTX,
+    chain: &[Vec<u8>],
+    signer: &std::sync::Arc<dyn ExternalSigner>,
+) -> Result<(), Error> {
+    ffi::external_key::install(ctx, chain, signer)
+}
+
+/// Remember `signer` for this `SSL`. BoringSSL's method table is static;
+/// the callback looks the signer up by the `SSL` pointer.
+///
+/// # Safety
+/// `ssl` must be live. Call [`detach_signer`] before `SSL_free`.
+#[cfg(feature = "boring")]
+pub unsafe fn attach_signer(ssl: *mut aws_lc_sys::SSL, signer: std::sync::Arc<dyn ExternalSigner>) {
+    ffi::external_key::attach(ssl, signer);
+}
+
+/// Drop the signer recorded for `ssl`. Safe if none was attached.
+///
+/// # Safety
+/// `ssl` must still be allocated.
+#[cfg(feature = "boring")]
+pub unsafe fn detach_signer(ssl: *mut aws_lc_sys::SSL) {
+    ffi::external_key::detach(ssl);
+}
 
 #[cfg(test)]
 mod datagram_limit_tests {

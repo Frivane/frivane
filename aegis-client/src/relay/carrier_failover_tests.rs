@@ -468,12 +468,14 @@ impl Stack {
             format!("{}{}", relay_ca.cert.pem(), edge_ca.cert.pem()).as_bytes(),
         );
         let device = secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: INNER_NAME.into(),
             server_ca: inner_ca_path.clone(),
             cert: private(&d.join("device.pem"), device_pem.as_bytes()),
             key: private(&d.join("device.key"), device_key.as_bytes()),
         };
         let rogue = secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: INNER_NAME.into(),
             server_ca: inner_ca_path,
             cert: private(&d.join("rogue.pem"), rogue_pem.as_bytes()),

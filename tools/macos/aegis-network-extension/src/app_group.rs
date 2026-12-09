@@ -1468,6 +1468,7 @@ pub struct CapturedAppGroupInputs {
     sfu_media: CapturedSfuState,
     /// The held completion receipt's issuance (S22), checked at capture.
     issuance: HeldIssuance,
+    fleet: Option<crate::own_fleet::capture::Capture>,
     bundle: PathBuf,
     identity_path: PathBuf,
     /// The provider tree lease (S14): while any provider capture exists, an
@@ -1476,6 +1477,30 @@ pub struct CapturedAppGroupInputs {
     _lease: Option<TreeLease>,
 }
 impl CapturedAppGroupInputs {
+    pub(crate) fn check_fleet_time(&self, now: u64) -> io::Result<()> {
+        if let Some(fleet) = &self.fleet {
+            fleet.check_time(now)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn remember_fleet(&self, id: &str, now: u64) -> io::Result<()> {
+        self.fleet.as_ref().ok_or_else(refused)?.remember(id, now)
+    }
+
+    pub(crate) fn fleet_state(&self) -> Option<&aegis_client::own_fleet::State> {
+        self.fleet.as_ref().and_then(|fleet| fleet.state())
+    }
+
+    pub(crate) fn capture_fleet_update(
+        _exclusive: &crate::identity_import::ExclusiveTree<'_>,
+    ) -> io::Result<Self> {
+        Self::capture_from_authority(
+            CaptureAuthority::Signed(CurrentCodeAppGroupClaim::capture(PROVIDER_APP_GROUP)?),
+            None,
+        )
+    }
+
     /// Provider capture. The tree lease is taken first, so an import or
     /// forget in progress finishes (or is refused) before any descriptor of
     /// the tree is opened, and none can start while this capture exists.
@@ -1578,6 +1603,7 @@ impl CapturedAppGroupInputs {
         let web_response = CapturedWebResponseState::capture(&identity, &identity_path, uid)?;
         let sfu_media = CapturedSfuState::capture(&identity, &identity_path, uid)?;
         let issuance = identity_files.issuance(&public.digest()?)?;
+        let fleet = crate::own_fleet::capture::Capture::open(container.path(), uid)?;
         let owner = Self {
             authority,
             container,
@@ -1590,6 +1616,7 @@ impl CapturedAppGroupInputs {
             web_response,
             sfu_media,
             issuance,
+            fleet,
             bundle,
             identity_path,
             _lease: lease,
@@ -1605,6 +1632,9 @@ impl CapturedAppGroupInputs {
         self.bundle_directory.revalidate()?;
         self.public.revalidate()?;
         self.identity_files.revalidate()?;
+        if let Some(fleet) = &self.fleet {
+            fleet.revalidate()?;
+        }
         self.bridge.revalidate(&self.identity)?;
         self.web_response.revalidate(&self.identity)?;
         self.sfu_media.revalidate(&self.identity)?;
@@ -1837,6 +1867,11 @@ impl CapturedRenewalInputs {
 /// tree is opened here.
 pub(crate) fn signed_provider_container() -> io::Result<(PathBuf, u32)> {
     let claim = CurrentCodeAppGroupClaim::capture(PROVIDER_APP_GROUP)?;
+    Ok((claim.container, claim.uid))
+}
+
+pub(crate) fn signed_host_container() -> io::Result<(PathBuf, u32)> {
+    let claim = CurrentCodeAppGroupClaim::capture_host(PROVIDER_APP_GROUP)?;
     Ok((claim.container, claim.uid))
 }
 
@@ -2221,6 +2256,7 @@ mod tests {
         let absent = CapturedWebResponseState::capture(&identity, &identity_path, uid).unwrap();
         absent.revalidate(&identity).unwrap();
         let settings = WebResponseSettings {
+            tcp_rotation: Default::default(),
             authority: "web.test".into(),
             descriptor_path: "/descriptor".into(),
             allowed_ingress_ips: vec!["192.0.2.4".parse().unwrap()],

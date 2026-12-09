@@ -2,7 +2,7 @@
   "meta.title": "AEGIS — tráfico que parece un navegador común",
   "meta.description": "AEGIS es un cliente y un servidor en Rust para acceder a internet desde redes donde se filtra el tráfico. Su propio servidor en su propio VPS y una conexión con la apariencia de un navegador común.",
   "skip": "Saltar al contenido",
-  "brand.alt": "Símbolo de AEGIS: un hexágono con la letra A",
+  "brand.alt": "Frivane",
   "lang.label": "Idioma",
   "nav.label": "Secciones de la página",
   "nav.menu": "Menú",

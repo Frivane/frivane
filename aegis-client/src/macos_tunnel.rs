@@ -484,6 +484,7 @@ mod tests {
             server_name: "relay.test".into(),
             ca_cert: Some("unused-outer-ca.pem".into()),
             inner_tls: Some(aegis_core::secure_channel::ClientSettings {
+                kx_floor: None,
                 server_name: "relay.test".into(),
                 server_ca: "unused-device-ca.pem".into(),
                 cert: "unused-device.pem".into(),

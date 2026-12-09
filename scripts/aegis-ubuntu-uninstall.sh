@@ -87,6 +87,13 @@ if [[ -n "${ROOT_PREFIX}" ]]; then
     fi
 fi
 
+# The native EL package database owns removal even if dpkg tools were added
+# for packaging. Debian/Ubuntu retain their existing route and commands.
+native_rpm_system() {
+    [[ -z "${ROOT_PREFIX}" && -f /etc/redhat-release &&
+       -x /usr/bin/rpm && -x /usr/bin/dnf ]]
+}
+
 # Empty only when bash reads this wrapper from standard input (the documented
 # recovery). Every script-relative lookup below is then skipped, never taken
 # from the working directory.
@@ -591,7 +598,7 @@ apt_cache_release_dir() {
 deb_matches_signed_apt_index() {
     local deb="$1" version="$2" arch="$3" verdict
     [[ -f "${deb}" && ! -L "${deb}" ]] || return 1
-    verdict="$(python3 -I -B - "${deb}" "${version}" "${arch}" <<'PY'
+    verdict=$(python3 -I -B - "${deb}" "${version}" "${arch}" <<'PY'
 import hashlib, os, re, sys
 from pathlib import Path
 deb, version, arch = sys.argv[1:]
@@ -637,7 +644,7 @@ for path in sorted(lists.iterdir()):
         stanza[key] = value.strip()
 print("match" if found else "absent")
 PY
-)" || return 1
+) || return 1
     case "${verdict}" in
         absent|match) return 0 ;;
     esac
@@ -1198,7 +1205,7 @@ if [[ "${ACTION}" == purge ]]; then
     v2_owned=0
     # A damaged DEB may have lost every unit while dpkg still owns its helper
     # sources. It must reach typed admission before any legacy sweep.
-    if [[ -z "${ROOT_PREFIX}" && -x /usr/bin/dpkg-query ]]; then
+    if [[ -z "${ROOT_PREFIX}" && -x /usr/bin/dpkg-query ]] && ! native_rpm_system; then
         if package_state="$(/usr/bin/dpkg-query --show --showformat='${db:Status-Status}' aegis-client 2>/dev/null)"; then
             [[ "$package_state" == not-installed ]] || v2_owned=1
         fi
@@ -1298,6 +1305,25 @@ if [[ "${ACTION}" == purge ]]; then
         v2_owned=0
         EXPLICIT_DEVICE_ROLE=1
         echo 'route=explicit-device-role guard=recover'
+    fi
+    # RPM ships passive AUTO units too; their presence does not establish a
+    # DEB handoff. Run before the B-14 guard: that guard must stay the last
+    # assignment. Gateway ownership still refuses here, because RPM cannot
+    # consume the coordinator's dpkg journal.
+    if { [[ "${v2_owned}" == 1 ]] || [[ "${B14_GATEWAY_OWNED}" == 1 ]]; } && native_rpm_system; then
+        for selected in /var/lib/aegis-auto /var/lib/aegis-install/client \
+            /var/lib/aegis-auto-uninstall /run/aegis-gateway-view \
+            /etc/aegis-auto-terminal-source.json /etc/aegis-auto-terminal-store.json \
+            /usr/lib/systemd/system-shutdown/aegis-auto-terminal-hook \
+            /etc/aegis/gateway.json /etc/aegis/gateway-capability.json \
+            /etc/aegis/client-gateway.toml /etc/aegis/gateway-bundle; do
+            if [[ -e "${selected}" || -L "${selected}" ]]; then
+                echo 'FATAL: active RPM ownership requires typed recovery; native removal refused.' >&2
+                exit 1
+            fi
+        done
+        [[ "${B14_GATEWAY_OWNED}" == 0 ]] || exit 1
+        v2_owned=0
     fi
     # B-14 kernel ownership always takes the typed coordinator (its gateway
     # preflight runs the owned opt-out). Keep this the last assignment before
@@ -1437,7 +1463,7 @@ RECOVERY_PATHS=("/etc/resolv.conf.aegis-wide-bak" "/var/lib/aegis-install/client
 # takes the first present fixed copy (the packaged helper, the active journal's
 # retained lib/, the passive journal's retained helper tree) after the same
 # owner and mode walk, and only with this commit's exact module bytes.
-MANUAL_PURGE_MODULE_SHA256=6d032c5520fb3f33416afedc9877d0a2d4fdb996d86b799547147da1b5bbc1ec
+MANUAL_PURGE_MODULE_SHA256=fe5d2e0f7da9cd73c904d7870d9e1f680190869ddb265051a5f8371956ea95e9
 load_ubuntu_manual_purge() {
     local source_path="${WRAPPER_SOURCE}" module held digest
     if [[ -z "${source_path}" ]]; then
@@ -1535,7 +1561,7 @@ fs_purge() {
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re
@@ -2220,7 +2246,7 @@ erase_client_secrets() {
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re
@@ -2987,6 +3013,10 @@ verify_clean() {
             leftovers=$((leftovers + 1))
         fi
     done
+    if native_rpm_system && ! residue_rpm_client_absent; then
+        echo 'verify=leftover package=aegis-client manager=rpm'
+        leftovers=$((leftovers + 1))
+    fi
     report_retained_state
     if [[ ${leftovers} -eq 0 ]]; then
         echo "verify=PASS leftovers=0 scope=client-installation full_erasure=not-claimed"
@@ -3093,7 +3123,7 @@ if [[ "${ACTION}" == "purge" ]]; then
     # CHG-2026-11-14-32: the final secret erase (identity, retained copies,
     # enrollment archives) is checked, and every sweep target preflighted,
     # before any method deletes anything (each method deletes the AUTO runtime
-    # logs first; reviewer_a P1-b).
+    # logs first; Reviewer_a P1-b).
     erase_client_secrets "${ROOT_PREFIX:-/}" "$(fs_table)" check || purge_rc=$?
     if [[ ${purge_rc} -eq 0 ]]; then
         preflight_purge_fs_targets || purge_rc=$?

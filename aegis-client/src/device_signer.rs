@@ -574,6 +574,7 @@ mod tests {
         // The inherited descriptor keeps the exclusive lock until that child
         // exits; startup load retries only that transient refusal.
         let server = Server::load_for_startup(&ServerSettings {
+            kx_floor: None,
             cert: cert_path,
             key: key_path,
             client_ca: {

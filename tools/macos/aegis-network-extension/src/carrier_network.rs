@@ -8,12 +8,12 @@
 //! interface types only: the tunnel's `other` and loopback are prohibited,
 //! as the S18 path watch's are) reports the path's preferred eligible
 //! interface (its type and BSD name) and the path's gateways
-//! (`nw_path_enumerate_gateways`). They are hashed with a random salt of
-//! this process into a 16-byte key ([`derive`]); nothing reversible is
+//! (`nw_path_enumerate_gateways`). They are hashed with the App Group salt installed at boot
+//! (a random process salt after a storage refusal) into a 16-byte key ([`derive`]); nothing reversible is
 //! kept and nothing is logged but the key's four-byte label. The salt is
-//! never written; since v46 the salted key is, in the carrier memory file
-//! (`carrier_memory`), so a restarted provider (a new salt) matches only
-//! the `UNKNOWN` key of that file. Before the first report, and on a path
+//! persisted before the monitor starts, so a restarted provider can reuse
+//! the same network's memory. The shared store rotates it after 30 days and
+//! removes the old memory records. Before the first report, and on a path
 //! with no eligible interface, the key is `NetworkKey::UNKNOWN`, which
 //! every such session shares.
 use crate::path_watch::{eligible, InterfaceKind, PathInterface};
@@ -26,15 +26,9 @@ use std::{
 /// The latest key the process's path monitor derived.
 static CURRENT: Mutex<Option<NetworkKey>> = Mutex::new(None);
 
-/// This process's salt: 32 random bytes, never stored.
+/// The boot-installed App Group salt, or a process salt after refusal.
 fn salt() -> &'static [u8; 32] {
-    static SALT: OnceLock<[u8; 32]> = OnceLock::new();
-    SALT.get_or_init(|| {
-        let mut salt = [0u8; 32];
-        // SAFETY: writes exactly `salt.len()` bytes into the owned buffer.
-        unsafe { libc::arc4random_buf(salt.as_mut_ptr().cast(), salt.len()) };
-        salt
-    })
+    crate::network_salt::process()
 }
 
 fn kind_code(kind: InterfaceKind) -> u8 {

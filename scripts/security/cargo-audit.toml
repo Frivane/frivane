@@ -11,9 +11,10 @@
 # PKCS#1 v1.5 implicit rejection are not in it. AEGIS reaches rsa only through
 # russh in aegis-provision: RSA is used for the user's SSH public-key signature
 # and host-key verification, never for decryption, at most once per installer
-# connection on the user's own device. The Windows own-server UI calls the
-# same aegis-provision SSH implementation; it is the only admitted dependent
-# and has no dependents of its own.
+# connection on the user's own device. The Windows own-server UI and the
+# Android own-server install (aegis-android-jni) call the same
+# aegis-provision SSH implementation; they are the only admitted dependents
+# and neither has dependents of its own.
 # test-cargo-audit-policy-contract.sh fails if rsa leaves rc.18, russh changes
 # version, another package reaches this branch (in any lockfile), or code
 # outside aegis-provision names rsa/russh/ssh-key - each forces re-review.

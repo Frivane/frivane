@@ -16,16 +16,16 @@ packaging/entitlements files, so no review entitlement files are written.
 import argparse, pathlib, plistlib, re, hashlib, json, runpy
 qa_composition = runpy.run_path(str(pathlib.Path(__file__).resolve().parents[3] / 'scripts/lib/qa_wire_inventory.py'))
 LEGAL_PINS = {
-    'THIRD-PARTY-NOTICES': 'bf81deea2ec79914d5bd3fdb2556e1a42bf2cea1fa9c0be87715260d140ae8cd',
-    'NOTICE': '35f7648feec9544ba7d3e45704b02da4a7b67a3bd2076050b29203cfc2b425cc',
+    'THIRD-PARTY-NOTICES': '1a251fea56834236e75d16f4ee30213dff5195287fc79663fb4c68f17669acbc',
+    'NOTICE': '03a9d7c168f37715ad619379775dee0919c7f0c1766e2ac14d70253df8dafa79',
     'LICENSE-MIT': 'bdb914c4ba714c6509046bf116dddb9b2ec0073db5b1db68ef1588baf7a3294b',
     'LICENSE-APACHE': 'a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2',
     'LICENSE-LIBVPX': '8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615',
     'PATENTS-LIBVPX': 'cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c',
 }
 # The product app icon (resources/AppIcon.icns, built from
-# assets/branding/aegis-mark.png with sips + iconutil) at its reviewed bytes.
-APP_ICON_SHA256 = 'c755ed804cc3fa44ea1fb7ad20f3cc7e7013c132bf4ff4e1540ed66b275ff202'
+# assets/branding/frivane-mark.svg with sips + iconutil) at its reviewed bytes.
+APP_ICON_SHA256 = '3e4acbd7425b0cc5782e76d7e597f672d0d32456e7f4f8a99dd8b305685137d7'
 p=argparse.ArgumentParser()
 for n in ('output','host_binary','provider_binary','app_id','provider_id','app_group','team_id'):
     p.add_argument('--'+n.replace('_','-'),required=True)
@@ -183,27 +183,27 @@ if a.product:
 out=pathlib.Path(a.output)
 if not out.is_absolute():raise SystemExit('absolute fresh output required')
 out.mkdir(mode=0o700,exist_ok=False)
-app=out/'AEGIS.app';ext=app/'Contents/Library/SystemExtensions'/f'{a.provider_id}.systemextension'
+app=out/'Frivane.app';ext=app/'Contents/Library/SystemExtensions'/f'{a.provider_id}.systemextension'
 for bundle,binary,exe,ident,kind in ((app,inputs[0][1],'aegis-ne-host',a.app_id,'APPL'),(ext,inputs[1][1],'aegis-ne-provider',a.provider_id,'SYSX')):
     (bundle/'Contents/MacOS').mkdir(parents=True,exist_ok=False)
     target=bundle/'Contents/MacOS'/exe;target.write_bytes(binary);target.chmod(0o755)
-    info={'CFBundleExecutable':exe,'CFBundleIdentifier':ident,'CFBundleName':'AEGIS','CFBundleVersion':bundle_version,'CFBundleShortVersionString':short_version,'CFBundlePackageType':kind,'LSMinimumSystemVersion':'14.4'}
+    info={'CFBundleExecutable':exe,'CFBundleIdentifier':ident,'CFBundleName':'Frivane','CFBundleDisplayName':'Frivane','CFBundleVersion':bundle_version,'CFBundleShortVersionString':short_version,'CFBundlePackageType':kind,'LSMinimumSystemVersion':'14.4'}
     # S20b: the same system extension also serves the packet filter (one
     # process for both providers; NEFilterManager names this bundle id).
     if kind=='SYSX':info['NetworkExtension']={'NEMachServiceName':a.app_group+'.packet-tunnel','NEProviderClasses':{
         'com.apple.networkextension.packet-tunnel':'AegisPacketTunnelProvider',
         'com.apple.networkextension.filter-packet':'AegisFilterPacketProvider'}}
     # sysextd refuses a network_extension-category system extension without it.
-    if kind=='SYSX':info['NSSystemExtensionUsageDescription']='AEGIS uses this network extension to send your traffic through your AEGIS relay and, while the tunnel runs, to stop traffic from leaving outside it.'
+    if kind=='SYSX':info['NSSystemExtensionUsageDescription']='Frivane uses this network extension to send your traffic through your Frivane relay and, while the tunnel runs, to stop traffic from leaving outside it.'
     # v39: the containing app opened from Finder is a menu-bar app (no Dock
     # icon, no app menu); its CLI verbs are unchanged.
     if kind=='APPL':info['LSUIElement']=True
-    # v45: the menu is English (base) or Russian, chosen in code from the
-    # system language; declaring both lets macOS show its own panels (the
-    # invitation file picker, alert buttons it adds) in Russian as well.
-    if kind=='APPL':info['CFBundleDevelopmentRegion']='en';info['CFBundleLocalizations']=['en','ru']
+    # v45: the menu is English (base), Spanish or Russian, chosen in code from
+    # the system language; declaring them lets macOS show its own panels (the
+    # invitation file picker, alert buttons it adds) in those languages too.
+    if kind=='APPL':info['CFBundleDevelopmentRegion']='en';info['CFBundleLocalizations']=['en','es','ru']
     # Finder, Launchpad, Login Items and the system extension approval panels
-    # show this icon; the menu-bar item keeps its SF Symbol.
+    # show this icon; the menu-bar item uses the embedded Frivane template.
     if kind=='APPL' and app_icon is not None:info['CFBundleIconFile']='AppIcon'
     (bundle/'Contents/Info.plist').write_bytes(plistlib.dumps(info,sort_keys=True))
     if kind=='SYSX':review_mach_service(plistlib.loads((bundle/'Contents/Info.plist').read_bytes()))
@@ -276,10 +276,10 @@ if staged:
            'com.apple.security.application-groups':[a.app_group]}
         (out/name).write_bytes(plistlib.dumps(d,sort_keys=True))
     profile_paths={
-        a.app_id:'AEGIS.app/Contents/embedded.provisionprofile',
-        a.provider_id:f'AEGIS.app/Contents/Library/SystemExtensions/{a.provider_id}.systemextension/Contents/embedded.provisionprofile',
-        helper_id:f'AEGIS.app/Contents/Library/Helpers/{helper_id}.app/Contents/embedded.provisionprofile',
-        child_id:f'AEGIS.app/Contents/Library/Helpers/{child_id}.app/Contents/embedded.provisionprofile',
+        a.app_id:'Frivane.app/Contents/embedded.provisionprofile',
+        a.provider_id:f'Frivane.app/Contents/Library/SystemExtensions/{a.provider_id}.systemextension/Contents/embedded.provisionprofile',
+        helper_id:f'Frivane.app/Contents/Library/Helpers/{helper_id}.app/Contents/embedded.provisionprofile',
+        child_id:f'Frivane.app/Contents/Library/Helpers/{child_id}.app/Contents/embedded.provisionprofile',
     }
     (out/'profiles-expected.json').write_text(json.dumps({
         'schema':1,'profiles_included':False,'expected_embedded_paths':profile_paths,

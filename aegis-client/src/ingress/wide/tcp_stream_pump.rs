@@ -58,21 +58,37 @@ impl TcpStreamPump {
         }
 
         if !self.relay_read_closed && socket.can_send() {
-            // Read directly into actual available transmit capacity. Reading
-            // first and then calling send_slice loses a suffix on partial send,
-            // or the whole chunk when the TCP window is full.
-            let (written, eof) = socket
-                .send(|bytes| {
-                    let capacity = bytes.len().min(8192);
-                    match relay.read(&mut bytes[..capacity]) {
-                        Ok(n) => (n, Ok((n, n == 0))),
-                        Err(e) if retry_later(&e) => (0, Ok((0, false))),
-                        Err(e) => (0, Err(e)),
-                    }
-                })
-                .map_err(|e| io::Error::other(format!("smoltcp send: {e}")))??;
-            progress.to_client = written;
-            if eof {
+            // Fill every free byte of the send buffer. One 8 KiB read left
+            // the rest of a 32 KiB window idle until the next engine pass.
+            // A zero-length read is WouldBlock or EOF; EOF closes the socket
+            // only when this pass queued nothing, so a suffix stays with the
+            // bytes that preceded it and the next pass sees the sticky EOF.
+            let mut filled = 0usize;
+            let mut eof = false;
+            while socket.can_send() {
+                let (written, end) = socket
+                    .send(|bytes| {
+                        if bytes.is_empty() {
+                            return (0, Ok((0, false)));
+                        }
+                        match relay.read(bytes) {
+                            Ok(n) => (n, Ok((n, n == 0))),
+                            Err(e) if retry_later(&e) => (0, Ok((0, false))),
+                            Err(e) => (0, Err(e)),
+                        }
+                    })
+                    .map_err(|e| io::Error::other(format!("smoltcp send: {e}")))??;
+                filled += written;
+                if end {
+                    eof = true;
+                    break;
+                }
+                if written == 0 {
+                    break;
+                }
+            }
+            progress.to_client = filled;
+            if eof && filled == 0 {
                 self.relay_read_closed = true;
                 // smoltcp queues FIN after buffered data. Keep the socket in
                 // the poll loop until the close handshake has progressed.
@@ -372,5 +388,20 @@ mod tests {
             "close must preserve buffered request bytes"
         );
         assert_eq!(shutdowns, 1);
+    }
+
+    #[test]
+    fn one_pump_fills_the_whole_free_send_space() {
+        let mut pair = Pair::new(32 * 1024);
+        let offered = 24 * 1024;
+        let mut relay = Relay::new(vec![0x77; offered]);
+        let moved = TcpStreamPump::default()
+            .pump(pair.server(), &mut relay)
+            .unwrap()
+            .to_client;
+        assert!(
+            moved > 8192,
+            "one pump moved {moved} bytes; the 8 KiB cap is still there"
+        );
     }
 }

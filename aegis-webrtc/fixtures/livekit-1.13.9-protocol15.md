@@ -2,7 +2,7 @@
 
 `livekit-1.13.9-protocol15.json` contains **synthetic protobuf**, not a live
 capture. Schema provenance is the repository's
-private notes (not included): LiveKit 1.13.9,
+`docs/operations/sfu-livekit-signal-response-audit.md`: LiveKit 1.13.9,
 `livekit/protocol` a935cd67c29a. Upstream Go/proto sources are not vendored;
 no sources or captures were downloaded for these tests.
 

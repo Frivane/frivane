@@ -1,0 +1,59 @@
+--- a/src/config/transport.rs
++++ b/src/config/transport.rs
+@@ -25,6 +25,10 @@
+ /// performance at lower bandwidths and latencies. The default configuration is tuned for a 100Mbps
+ /// link with a 100ms round trip time.
+ pub struct TransportConfig {
++    #[cfg(feature = "browser-family-firefox")]
++    pub(crate) firefox_active_connection_id_limit: bool,
++    #[cfg(feature = "browser-family-firefox")]
++    pub(crate) firefox_receive_limits: Option<(VarInt, [VarInt; 3])>,
+     pub(crate) max_concurrent_bidi_streams: VarInt,
+     pub(crate) max_concurrent_uni_streams: VarInt,
+     pub(crate) max_idle_timeout: Option<VarInt>,
+@@ -59,6 +63,15 @@
+ }
+ 
+ impl TransportConfig {
++    /// Enable the Firefox client's eight active remote CIDs instead of five.
++    /// Ignored on servers, including when a client transport is reused there.
++    /// The default is false and keeps the original inline queue, without allocation.
++    #[cfg(feature = "browser-family-firefox")]
++    pub fn firefox_active_connection_id_limit(&mut self, enabled: bool) -> &mut Self {
++        self.firefox_active_connection_id_limit = enabled;
++        self
++    }
++
+     /// Maximum number of incoming bidirectional streams that may be open concurrently
+     ///
+     /// Must be nonzero for the peer to open any bidirectional streams.
+@@ -370,6 +383,10 @@
+         const STREAM_RWND: u32 = MAX_STREAM_BANDWIDTH / 1000 * EXPECTED_RTT;
+ 
+         Self {
++            #[cfg(feature = "browser-family-firefox")]
++            firefox_active_connection_id_limit: false,
++            #[cfg(feature = "browser-family-firefox")]
++            firefox_receive_limits: None,
+             max_concurrent_bidi_streams: 100u32.into(),
+             max_concurrent_uni_streams: 100u32.into(),
+             // 30 second default recommended by RFC 9308 § 3.2
+@@ -409,6 +426,10 @@
+ impl fmt::Debug for TransportConfig {
+     fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
+         let Self {
++            #[cfg(feature = "browser-family-firefox")]
++                firefox_active_connection_id_limit: _,
++            #[cfg(feature = "browser-family-firefox")]
++                firefox_receive_limits: _,
+             max_concurrent_bidi_streams,
+             max_concurrent_uni_streams,
+             max_idle_timeout,
+@@ -794,3 +815,7 @@
+         self.0.fmt(f)
+     }
+ }
++
++#[cfg(feature = "browser-family-firefox")]
++#[path = "firefox_transport.rs"]
++mod firefox_transport;

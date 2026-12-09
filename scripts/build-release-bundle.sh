@@ -433,8 +433,8 @@ verify_lockfile_unchanged
 # Desktop is a separate companion artifact: never add it to the established
 # two-role DEB manifest or recursively into its administrative source bundle.
 if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
-  [[ "${DEBIAN_REVISION}" == 16410 && -n "${CLIENT_DEB}" ]] || {
-    echo "Desktop requires the exact revision 16410 administrative client DEB" >&2; exit 1;
+  [[ "${DEBIAN_REVISION}" == 16411 && -n "${CLIENT_DEB}" ]] || {
+    echo "Desktop requires the exact revision 16411 administrative client DEB" >&2; exit 1;
   }
   AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-desktop --bins --target "${TARGET_TRIPLE}"
   for desktop_distro in ubuntu2404 ubuntu2604 debian13; do

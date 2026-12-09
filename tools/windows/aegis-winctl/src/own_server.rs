@@ -230,7 +230,7 @@ pub(crate) fn failure_body(error: &ProvisionError) -> Value {
 fn failure_line(error: &ProvisionError) -> String {
     match error.lang {
         Lang::Ru => format!("Ошибка ({}): {error}", error.code.as_str()),
-        Lang::En => format!("Error ({}): {error}", error.code.as_str()),
+        Lang::En | Lang::Es => format!("Error ({}): {error}", error.code.as_str()),
     }
 }
 
@@ -241,7 +241,7 @@ fn failed(code: ErrorCode, detail: &str, lang: Lang) -> ProvisionError {
 fn tr(lang: Lang, ru: &str, en: &str) -> String {
     match lang {
         Lang::Ru => ru.to_owned(),
-        Lang::En => en.to_owned(),
+        Lang::En | Lang::Es => en.to_owned(),
     }
 }
 
@@ -811,6 +811,7 @@ fn build_request(
         lab_fault: None,
         invite_only: plan.invite_only,
         carriers: plan.carriers,
+        cancel: None,
     }
 }
 

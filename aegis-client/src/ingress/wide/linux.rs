@@ -1310,7 +1310,7 @@ mod tests {
 
     #[test]
     fn preserved_local_destination_prefers_real_target_over_wildcard_listener() {
-        let local = "203.0.113.43:443".parse::<SocketAddrV4>().unwrap();
+        let local = "93.184.216.34:443".parse::<SocketAddrV4>().unwrap();
         let listener = "0.0.0.0:15080".parse::<SocketAddrV4>().unwrap();
         assert!(prefers_preserved_local_destination(&local, &listener));
     }

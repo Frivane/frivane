@@ -3,17 +3,25 @@
 //! This is not Huma wire compatibility or a browser-unobservability claim.
 mod client;
 mod fetch;
+#[cfg(feature = "browser-family-firefox")]
+mod firefox;
 mod ledger;
 mod postgres_ledger;
 mod protocol;
+mod rotation_io;
+mod rotation_reply;
 mod server;
 mod settings;
+pub use aegis_core::tcp_rotation::{TcpRotationAccounting, TcpRotationSettings};
+pub use rotation_io::RotationIo;
 
 pub use aegis_core::fetch_post::FetchPostContract;
 pub use client::{
     chrome_profile_h2_builder, chrome_profile_h2_builder_for, Client, Connector, OuterConnect,
     OuterIo, OuterStream, OuterTls, SessionTasks, WebStream,
 };
+#[cfg(feature = "browser-family-firefox")]
+pub use client::{firefox_h2_handshake, firefox_profile_h2_builder};
 pub use ledger::{InMemorySessionLedger, LedgerFuture, SessionLedger};
 pub use postgres_ledger::PostgresSessionLedger;
 pub use server::{AcceptedSession, ApplicationStream, AuthenticationHandle, Server, ServerStats};
@@ -81,7 +89,8 @@ impl Cancellation {
     pub fn is_cancelled(&self) -> bool {
         *self.0.borrow()
     }
-    pub(crate) async fn cancelled(&self) {
+    /// Wait until cancellation, including when it happened before this call.
+    pub async fn cancelled(&self) {
         let mut receiver = self.0.subscribe();
         if *receiver.borrow_and_update() {
             return;

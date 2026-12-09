@@ -1,16 +1,21 @@
 [package]
 name = "aegis-core"
-version = "0.3.50"
+version = "0.3.51"
 edition.workspace = true
 license.workspace = true
 description = "AEGIS-NDR shared library: relay protocol, TLS helpers, brain, strategies"
 
 [dependencies]
-aegis-own-server-policy = { version = "0.1.0", path = "../aegis-own-server-policy" }
+aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile", optional = true }
+aegis-family-firefox = { version = "0.3.51", path = "../aegis-family-firefox", optional = true, features = ["browser-family-firefox"] }
+aegis-explain = { version = "0.1.0", path = "../aegis-explain" }
+aegis-own-server-policy = { path = "../aegis-own-server-policy" }
 x509-parser = { version = "0.16", optional = true, features = ["verify"] }
 anyhow = { version = "1.0", optional = true }
-aegis-chrome-profile = { version = "0.3.50", path = "../aegis-chrome-profile", optional = true }
+aegis-chrome-profile = { version = "0.3.51", path = "../aegis-chrome-profile", optional = true }
 aws-lc-sys = { workspace = true, optional = true }
+aws-lc-rs = { version = "=1.18.1", default-features = false, features = ["non-fips"] }
+aegis-quic-boring = { version = "0.3.51", path = "../aegis-quic-boring", features = ["boring"], optional = true }
 brotli = { version = "8", optional = true }
 h2.workspace = true
 http.workspace = true
@@ -29,7 +34,7 @@ md5.workspace = true
 rand.workspace = true
 # Evolved packet-manipulation strategies. Pure/offline crate (no I/O of its own);
 # strategies/geneva.rs is the bridge that executes one on the wire.
-aegis-geneva = { version = "0.3.50", path = "../aegis-geneva" }
+aegis-geneva = { version = "0.3.51", path = "../aegis-geneva" }
 hex.workspace = true
 chacha20poly1305.workspace = true
 hkdf.workspace = true
@@ -53,10 +58,14 @@ keyring = { version = "3.6.3", features = ["windows-native"] }
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_IO", "Win32_System_Memory", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Enumeration_Pnp", "Win32_Devices_Properties", "Win32_System_Registry", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WindowsFilteringPlatform", "Win32_Networking_WinSock", "Win32_System_Rpc"] }
 
 [features]
+browser-family-firefox = ["chrome-like-tls", "dep:aegis-family-firefox", "dep:aegis-browser-profile"]
 default = []
 research-export = []
 # Shared Chrome-class outer TLS; no client/server dependency edge.
 chrome-like-tls = ["dep:anyhow", "dep:aegis-chrome-profile", "dep:aws-lc-sys", "dep:brotli"]
+# Client certificate signed outside the process (Android Keystore) on the
+# shared Chrome-class outer TLS.
+external-identity = ["chrome-like-tls", "dep:aegis-quic-boring"]
 # Explicit, debug-only hosted scheduler diagnostic for core and dependent test binaries.
 diagnostic-mach-time-constraint = []
 # Explicit raw legacy freshness mode; both peers must use this feature.
@@ -78,6 +87,7 @@ raw-socket = []
 macos-bpf = []
 
 [dev-dependencies]
+tracing-subscriber.workspace = true
 rcgen.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 toml.workspace = true

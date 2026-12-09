@@ -31,6 +31,10 @@ CUSTODY = QA + 'recipe-source-custody-r10.json'
 WORKFLOW = '.github/workflows/installer-auto-native-qa.yml'
 VALIDATOR = QA + 'validate-cohort-r10.py'
 EXTRAS = {
+    'aegis-boot-policy/src/debian13/data/libc_editions.json',
+    'aegis-boot-policy/src/debian13/libc_editions.rs',
+    'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
+    'aegis-boot-policy/src/dracut_editions.json',
     'scripts/tests/public_initrd_fixtures.py',
              'aegis-boot-policy/src/cloud_inert/owned_boot.rs',
              'scripts/tests/test_initrd_classic_predecessor.py',
@@ -69,6 +73,12 @@ EXTRAS = {
     'scripts/test-device-dracut-assessment-contract.sh',
     'scripts/test-installer-auto-first-arm-contract.py',
 }
+LIBC_EDITIONS_ADDED = frozenset({
+    'aegis-boot-policy/src/debian13/data/libc_editions.json',
+    'aegis-boot-policy/src/debian13/libc_editions.rs',
+    'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
+    'aegis-boot-policy/src/dracut_editions.json',
+})
 CLASSIC_EDITIONS_ADDED = frozenset({
     'aegis-boot-policy/src/classic_editions.rs',
     'scripts/lib/aegis_initrd_classic_editions.json',
@@ -150,7 +160,7 @@ FROZEN_EXACT = {
     QA + 'test_local_preadmission_r10.py': 'fc99ab41a364c105ca5ef0f33684cdfd4cae8772d08d5cdc87d8b07174491290',
     QA + 'test-trusted-installer-source-r10.py': '23d5752e83280d1cdaaf5b85ac09ec6259911f0796c2b004e5617880365ed541',
     QA + 'test-safe-native-failure-location.py': 'f67db9b36ab3b9c7493e3f90f47fed7be383f1ae7bb2e2c71f06e736afec27df',
-    VALIDATOR: 'cbda2b5748e3a9d54a9120c32764a5d97a34904e9a3c58d873abc4b563a78b8f',
+    VALIDATOR: 'c3d0398c73fdb4ad3c394e59ce8aa623c03a23fe1e9b24268e73447b584b4521',
     QA + 'run-local-host-stage-r10.py': '1eb5592cfaf9f6c5b9ac0dc1b5047c62544a3bf010a45d57beeefcedd912c72b',
     QA + 'run-local-transport-r10.py': '80627c81677eb2389a0031c9ee4f0d90baedc9a6749311472d48904617e08567',
     QA + 'test_local_host_stage_r10.py': 'de3670a8083a4fc681a0c814a9a90a95e79ac377092da97088091988d02c4ba4',
@@ -236,15 +246,15 @@ FROZEN_EXACT = {
     QA + 'test-initrd-normal-boot-profile-r44.py': '882441a612867aa835aa4e90314c3f56bcd989b50131e283484d2ec33b95728a',
     QA + 'test-rebind-operator-r44.py': '578b9ea89380bb7df5f7ed83184a9f634a17bda2c4763c89150dd572d9a41652',
     QA + 'test-run-initrd-normal-boot-r44.py': 'a220c5d16a4b2f19a64602890eab6b3b8ec2584c4c9348660d57ab399871e66b',
-    QA + 'test-product-cardinality-r44.py': 'eba562991738ddfe2c9badd32d777cbf725c5138a37e17aedf02c904c33bc087',
+    QA + 'test-product-cardinality-r44.py': 'ec29148591ddaebdbc491ebb5ac844b34d4dcd821034ac660721845534ebfc90',
 }
 FROZEN_TEMPLATE = {
     COMPOSITION: '9a7a05e83762b4b1b6f42b4d2cbf73aa53c0f223f81e43339c6bcd7fbfcf825f',
     COHORT: 'f4d5fb644980672d5973787beffe8a7fde613cf96583d8352837fe9a3776e3be',
     SELECTION: 'e874fc9863371bd0814b694f10475d47f679a7d77961e5b10d4575e8ecbd6ab1',
-    CONTROLLER: '141a010ec543c1ec86584e30546807ebbf7e6fdbb64f726f9c03671ef78f220a',
+    CONTROLLER: '8858b5f308284d18f0fa0ad8a8e3f46dc61349db88c9df802d235b9c7fe300d4',
     LISTING: 'a247f7040dc8a3ad2cd3bf83dc95a845a5c88bf56efb891e01ad006619634330',
-    CUSTODY: 'bacc8bff5343bbc46d5a52e6ccbfea0254a6a11d7ea0fd8965d3b339db9699de',
+    CUSTODY: '0da71ffe3b1a29fa2b20d2c782aea354bb4b050752ccf959045ce528b5ff1a66',
 }
 FROZEN_WORKFLOW = '19a22d0cbdd133739f8d633053d875193fdf3a2f254572735919f227bbb2544b'
 
@@ -362,7 +372,9 @@ def historical_product_rosters(expected):
     """Finite exact predecessor identities, including both reviewed generic profiles."""
     require(CLOUD_INERT_ADDED <= expected, "cloud_inert_roster_required")
     require(CLASSIC_EDITIONS_ADDED <= expected, "classic_editions_roster_required")
-    current_predecessor = expected - CLOUD_INERT_ADDED - CLASSIC_EDITIONS_ADDED
+    require(LIBC_EDITIONS_ADDED <= expected, "libc_editions_roster_required")
+    libc_predecessor = expected - LIBC_EDITIONS_ADDED
+    current_predecessor = libc_predecessor - CLOUD_INERT_ADDED - CLASSIC_EDITIONS_ADDED
     expected = current_predecessor
     socks_added={'aegis-client/src/profile_auto_socks.rs'}
     require(socks_added<=expected, 'socks_module_member_required')
@@ -387,11 +399,12 @@ def historical_product_rosters(expected):
     debian_added = {'aegis-boot-policy/src/runtime/tests/debian_tests.rs'}
     boot_prior = {name for name in EXTRAS if name.startswith('aegis-boot-policy/')
                   and '/debian13' not in name and not name.endswith('/aegis-debian13.rs')
-                  and name not in CLOUD_INERT_ADDED and name not in CLASSIC_EDITIONS_ADDED} - dracut_added - debian_added
+                  and name not in CLOUD_INERT_ADDED and name not in CLASSIC_EDITIONS_ADDED
+                  and name not in LIBC_EDITIONS_ADDED} - dracut_added - debian_added
     require(len(boot_prior) == 40, 'historical_boot_policy_roster_changed')
     return (pre_refresh-A10_ADDED,
             pre_refresh-{'scripts/aegis-ubuntu-uninstall.sh'},
-            pre_refresh-R19_ADDED,pre_refresh,pre_classic,prior,legacy,legacy|boot_prior,legacy|boot_prior|dracut_added,previous,settled_predecessor,before_socks,current_predecessor)
+            pre_refresh-R19_ADDED,pre_refresh,pre_classic,prior,legacy,legacy|boot_prior,legacy|boot_prior|dracut_added,previous,settled_predecessor,before_socks,current_predecessor,libc_predecessor)
 
 
 def main():
@@ -561,7 +574,7 @@ def main():
     require(len(declarations) == 1, 'module_declaration_changed')
     modules = ast.literal_eval(declarations[0].value)
     expected = {'aegis-client/src/' + name + '.rs' for name in modules} | EXTRAS
-    require(len(modules) == 37 and len(expected) == 261 and A10_ADDED <= EXTRAS
+    require(len(modules) == 37 and len(expected) == 265 and A10_ADDED <= EXTRAS
             and TERMINAL_ADDED <= EXTRAS
             and 'packaging/systemd/aegis-auto-clean-shutdown.service' in EXTRAS,
             'source_roster_count_changed')
@@ -594,9 +607,10 @@ def main():
 
     pins = {name: digest(name) for name in sorted(expected)}
     server_roots = ('aegis-server', 'aegis-core', 'aegis-web-carrier',
-                    'aegis-chrome-profile', 'aegis-geneva', 'third_party/h2',
+                    'aegis-chrome-profile', 'aegis-browser-profile',
+                    'aegis-family-chromium', 'aegis-browser-catalog', 'aegis-geneva', 'third_party/h2',
                     'third_party/quinn-proto', 'third_party/tungstenite',
-                    'aegis-own-server-policy')
+                    'aegis-own-server-policy', 'aegis-explain')
     server_files = ('Cargo.toml', 'Cargo.lock', 'LICENSE-MIT', 'LICENSE-APACHE',
                     'NOTICE', 'THIRD-PARTY-NOTICES', 'rust-toolchain.toml')
     require(len(set(server_roots)) == len(server_roots)

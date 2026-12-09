@@ -10,6 +10,7 @@ pub mod carrier_failover;
 mod context;
 mod estimation;
 mod event_data;
+mod explain;
 mod explanation;
 mod health;
 mod hybrid_route_learning;
@@ -222,6 +223,7 @@ impl Brain {
         bytes_sent: usize,
         observation: Option<KeyObservation>,
     ) {
+        explain::observed(&signal, latency_ms, bytes_sent);
         if let Some(recent) = &self.recent_routes {
             // Preserve this compatibility API's historical numeric reward law.
             // Live owners suppress idle/cancelled outcomes before this call;

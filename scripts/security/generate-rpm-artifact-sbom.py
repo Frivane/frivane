@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CDX, SPDX and binding for one ready split RPM file.
+"""CDX, SPDX and binding for one ready split or Desktop companion RPM file.
 
   python3 -I -B scripts/security/generate-rpm-artifact-sbom.py \\
       --rpm /path/aegis-client-VERSION-1.ARCH.rpm \\
@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import artifact_sbom_facts as facts
+import desktop_rpm_inventory as desktop
 import rpm_payload as rpm
 
 
@@ -50,11 +51,14 @@ def generate(rpm_path, source_root, commit, output):
                   'RPM path and source root must be absolute')
     raw = facts.read_regular(rpm_path, MAX_RPM, linked=True)
     source = facts.clean_commit(source_root, commit, ('Cargo.lock',))
-    script = facts.committed(source_root, commit, 'scripts/build-rpm-packages.sh', 2 << 20)
-    rpm.require_build_script(script.decode())
-    parsed = rpm.parse_rpm(raw)
-    rows = facts.committed(source_root, commit, 'packaging/rpm/client-payload.tsv', 1 << 20)
-    rpm.check_inventory(parsed, rpm.client_payload(rows.decode('utf-8')))
+    parsed = rpm.parse_rpm(raw, allow_desktop=True)
+    if parsed['name'] == 'aegis-desktop':
+        desktop.check(parsed, source_root, source['commit'])
+    else:
+        script = facts.committed(source_root, commit, 'scripts/build-rpm-packages.sh', 2 << 20)
+        rpm.require_build_script(script.decode())
+        rows = facts.committed(source_root, commit, 'packaging/rpm/client-payload.tsv', 1 << 20)
+        rpm.check_inventory(parsed, rpm.client_payload(rows.decode('utf-8')))
     stem = _names(parsed, rpm_path.name)
     properties = [{'name': 'aegis:rpm-release', 'value': parsed['release']},
                   {'name': 'aegis:rpm-arch', 'value': parsed['arch']},
@@ -74,7 +78,11 @@ def generate(rpm_path, source_root, commit, output):
         'epoch': source['epoch'], 'locks': source['locks'],
         'artifact_sha256': facts.sha256(raw), 'artifact_size': len(raw),
         'artifact_name': rpm_path.name, 'files': parsed['files'], 'components': [],
-        'properties': properties, 'limitations': LIMITATIONS,
+        'properties': properties, 'limitations': LIMITATIONS + ((
+            'The Desktop administrative release archive is inventoried as one opaque file; '
+            'its published provenance and embedded contents require separate verification.',
+            'Desktop build-id symlinks are hashed as link target text and never followed.',
+        ) if parsed['name'] == 'aegis-desktop' else ()),
     }
     cdx_raw, spdx_raw, binding_raw = facts.render_twice(bound)
     facts.publish(output, {stem + '.cdx.json': cdx_raw, stem + '.spdx.json': spdx_raw,

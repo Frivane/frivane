@@ -99,7 +99,7 @@ bundle endpoint, QUIC disabled, explicit trusted proxy ranges, origin keys on
 clean absolute paths separate from both TLS private keys, distinct rotation
 keys, a lowercase DNS authority and a non-wildcard forward address.
 
-Runtime behaviour (aegis-server `aegis-server/src/session/fronted.rs`, `aegis-server/src/session/grpc.rs`):
+Runtime behaviour (aegis-server `session/fronted.rs`, `session/grpc.rs`):
 
 1. **Gate before anything (A1).** Requests failing any gate check receive the
    same per-process decoy as unknown paths. Client-supplied origin-key
@@ -201,9 +201,9 @@ edge CA set requires an explicit profile migration (G2); current
 | Fronted gate type, origin-key custody, ECH-independent enrollment path constant | `aegis-core/src/fronted_origin.rs`, `aegis-core/src/https_bridge.rs` |
 | gRPC OK trailers on half-close | `aegis-core/src/h2_stream.rs` |
 | Config table and validation | `aegis-server/src/config.rs` |
-| Gate dispatch, no RFC 8441, per-stream admission, GOAWAY drain, trailers, HTTP/1.1 decoy, no QUIC | `aegis-server/src/session/{grpc,secure,quic}.rs`, `session.rs`, `lib.rs`, `aegis-server/src/session/fronted.rs` |
+| Gate dispatch, no RFC 8441, per-stream admission, GOAWAY drain, trailers, HTTP/1.1 decoy, no QUIC | `aegis-server/src/session/{grpc,secure,quic}.rs`, `session.rs`, `lib.rs`, `session/fronted.rs` |
 | Variant B forwarder | `aegis-server/src/session/fronted_forward.rs` |
-| ECH rotation, ECHConfigList and HTTPS RR parsers | `aegis-client/src/ech_policy.rs`, `aegis-client/src/relay/secure.rs`, `prepared_outer_tls.rs` |
+| ECH rotation, ECHConfigList and HTTPS RR parsers | `aegis-client/src/ech_policy.rs`, `relay/secure.rs`, `prepared_outer_tls.rs` |
 | Operator command `device ech-from-https-record` | `aegis-client/src/device_identity.rs` |
 | CDN-like gRPC edge fixture | `tests/support/cdn_grpc_proxy.rs` |
 | Prepared zone tool (snapshot, plan, apply with owner approval, verify, rollback, Origin CA) | `tools/cloudflare/fronted_zone.py` |
@@ -260,7 +260,7 @@ the public-name check removed, the public-name test connects and fails.
 
 | ID | Item | Owner/dependency |
 | --- | --- | --- |
-| G1 | Real deployment and acceptance: zone changes, origin with fronted relay and authority, European vantage; per owner instruction no Cloudflare probing from the owner vantage | Owner approval; relay origin (relay-host replacement) |
+| G1 | Real deployment and acceptance: zone changes, origin with fronted relay and authority, European vantage; per owner instruction no Cloudflare probing from Kaliningrad | Owner approval; relay origin (relay-host replacement) |
 | G2 | Trust-anchor and ECH public-name migration for v3/v4 profiles (CA set or public name change) | Source design needed; today a new profile and re-enrollment |
 | G3 | Fronted full-wide profile with anycast pins; macOS NE held-dial ECH redial after a learned rotation. 2 November, B-06 v40 source (`degree/b06-carriers-20261102`): the NE admits the full pool (every pin numeric), its pooled dials redial once after an admitted rotation and forget it after a refused redial, and the renewal runs through an edge pin's 443 (variant B) beside the armed guard; no real edge or installed run yet | B-06 lane |
 | G4 | Installed Linux DEB and notarized macOS NE windows with a fronted profile; leak captures (owner sudo window on macOS) | After G1 |

@@ -117,6 +117,7 @@ fn lab(listen: SocketAddr) -> Lab {
     )
     .unwrap();
     let config = aegis_server::enrollment_service::AuthorityConfig {
+        kx_floor: None,
         https_bridge: None,
         listen,
         outer_cert: cert.clone(),
@@ -133,6 +134,7 @@ fn lab(listen: SocketAddr) -> Lab {
         authority_ca: authority_ca.cert.pem(),
         config,
         enroll_client: enrollment_tls::ClientSettings {
+            kx_floor: None,
             server_name: AUTHORITY.into(),
             server_ca: authority_ca_path,
         },

@@ -12,6 +12,10 @@ use aegis_core::brain::carrier_failover::CarrierState;
 /// Longer than the spread of one batch, so no second trial starts inside it.
 const BASE: Duration = Duration::from_secs(3);
 
+fn network() -> NetworkKey {
+    NetworkKey::derive(&[7; 32], &[b"carrier-batch"])
+}
+
 async fn burst(relay: &RelaySettings, sessions: usize) {
     let mut open = tokio::task::JoinSet::new();
     for index in 0..sessions {
@@ -39,9 +43,7 @@ fn level(relay: &RelaySettings) -> u64 {
 async fn rest_is_over(relay: &RelaySettings) {
     loop {
         let now = tokio::time::Instant::now().into_std();
-        match inspect(relay, |controller| {
-            controller.state(NetworkKey::UNKNOWN, 0, now)
-        }) {
+        match inspect(relay, |controller| controller.state(network(), 0, now)) {
             CarrierState::Cooling { remaining } => {
                 assert!(remaining <= BASE, "{remaining:?}");
                 tokio::time::sleep(remaining).await;
@@ -69,6 +71,7 @@ async fn a_batch_on_a_blocked_carrier_rests_it_once_and_a_failed_trial_doubles_t
         }),
     );
     quic_then_h2(&mut relay, udp.address, direct.address());
+    set_test_network(&relay, network());
 
     burst(&relay, 8).await;
     assert!(udp.packets() >= 8, "every session tried QUIC first");

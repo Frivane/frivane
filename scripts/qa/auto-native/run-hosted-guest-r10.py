@@ -688,10 +688,10 @@ def git(root,*args,input_data=None):
     need(p.returncode==0,'guest_source_git_refused')
     return p.stdout
 need(len(sys.argv)==4,'guest_source_arguments_refused')
-root=Path('/srv/ubuntu/aegis')
+root=Path('/home/ubuntu/aegis')
 manifest_path=Path(sys.argv[1])
 expected_manifest_sha,head=sys.argv[2:]
-need(manifest_path==Path('/srv/ubuntu/source-manifest.json')
+need(manifest_path==Path('/home/ubuntu/source-manifest.json')
      and re.fullmatch(r'[0-9a-f]{64}',expected_manifest_sha)
      and re.fullmatch(r'[0-9a-f]{40}',head)
      and digest(manifest_path)==expected_manifest_sha,
@@ -852,15 +852,15 @@ if ! command -v git >/dev/null; then
   apt-get update -qq
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git
 fi
-echo '{checkout_sha}  /srv/ubuntu/checkout.tar' | sha256sum -c - >/dev/null
-echo '{manifest_sha}  /srv/ubuntu/source-manifest.json' | sha256sum -c - >/dev/null
-test ! -e /srv/ubuntu/aegis
-test ! -L /srv/ubuntu/aegis
-mkdir -m 0755 /srv/ubuntu/aegis
-tar -C /srv/ubuntu/aegis -xf /srv/ubuntu/checkout.tar
-chown -R ubuntu:ubuntu /srv/ubuntu/aegis
-cd /srv/ubuntu/aegis
-sudo -u ubuntu /usr/bin/python3 -I /srv/ubuntu/source-verify.py /srv/ubuntu/source-manifest.json {manifest_sha} {head} > {GUEST_ROOT}/profile-source-custody.json
+echo '{checkout_sha}  /home/ubuntu/checkout.tar' | sha256sum -c - >/dev/null
+echo '{manifest_sha}  /home/ubuntu/source-manifest.json' | sha256sum -c - >/dev/null
+test ! -e /home/ubuntu/aegis
+test ! -L /home/ubuntu/aegis
+mkdir -m 0755 /home/ubuntu/aegis
+tar -C /home/ubuntu/aegis -xf /home/ubuntu/checkout.tar
+chown -R ubuntu:ubuntu /home/ubuntu/aegis
+cd /home/ubuntu/aegis
+sudo -u ubuntu /usr/bin/python3 -I /home/ubuntu/source-verify.py /home/ubuntu/source-manifest.json {manifest_sha} {head} > {GUEST_ROOT}/profile-source-custody.json
 test "$(sudo -u ubuntu git rev-parse HEAD)" = {head}
 test -z "$(sudo -u ubuntu git status --porcelain)"
 '''.encode()
@@ -892,9 +892,9 @@ need(data['schema']=='aegis_hosted_cloud_profile_v1' and data['head']=='{head}' 
      data['status']=='attested_disabled_by_marker' and data['release_acceptance'] is False)
 need(Path('/proc/sys/kernel/random/boot_id').read_text().strip()==data['after_boot_id'])
 args=data['arguments']
-need(args['checkout']=='/srv/ubuntu/aegis' and args['expected_files']=={expected!r} and
+need(args['checkout']=='/home/ubuntu/aegis' and args['expected_files']=={expected!r} and
      args['before_boot_id']==data['before_boot_id'] and args['marker_ino']==data['marker_ino'])
-raw=Path('/srv/ubuntu/aegis/scripts/qa/auto-native/cloud-init-marker-guest-r21.py').read_bytes()
+raw=Path('/home/ubuntu/aegis/scripts/qa/auto-native/cloud-init-marker-guest-r21.py').read_bytes()
 need(hashlib.sha256(raw).hexdigest()=='{sha(step)}'==data['guest_step_sha256'])
 scope={{'__name__':'hosted_cloud_guard','STEP_SHA256':'{sha(step)}'}}
 exec(compile(raw,'cloud-init-marker-guest-r21.py','exec'),scope)
@@ -908,7 +908,7 @@ def run_cloud_profile(work, ssh, process, deadline, head, host_public):
     step = module.GUEST_STEP.read_bytes()
     step_sha = hashlib.sha256(step).hexdigest()
     expected = {p: sha(ROOT / p) for p in module.BOUND_FILES}
-    args = {'checkout': '/srv/ubuntu/aegis', 'expected_files': expected}
+    args = {'checkout': '/home/ubuntu/aegis', 'expected_files': expected}
 
     def session(phase, arguments, timeout):
         if process.poll() is not None or deadline - time.monotonic() < timeout:
@@ -1001,10 +1001,10 @@ finish() {{
   rc=$?
   trap - EXIT
   if [ "$rc" -eq 0 ]; then
-    /usr/bin/python3 -I /srv/ubuntu/aegis/scripts/qa/auto-native/retain-success-summary-r10.py --run-id {run_id} --attempt {attempt} --destination {GUEST_ROOT}/success || rc=1
+    /usr/bin/python3 -I /home/ubuntu/aegis/scripts/qa/auto-native/retain-success-summary-r10.py --run-id {run_id} --attempt {attempt} --destination {GUEST_ROOT}/success || rc=1
   fi
   if [ "$rc" -ne 0 ]; then
-    /usr/bin/python3 -I /srv/ubuntu/aegis/scripts/qa/auto-native/retain-failed-diagnostics.py --run-id {run_id} --attempt {attempt} --runner-uid "$(id -u ubuntu)" --destination {GUEST_ROOT}/failed || true
+    /usr/bin/python3 -I /home/ubuntu/aegis/scripts/qa/auto-native/retain-failed-diagnostics.py --run-id {run_id} --attempt {attempt} --runner-uid "$(id -u ubuntu)" --destination {GUEST_ROOT}/failed || true
   fi
   /usr/bin/python3 -I -c 'import json,os,sys; p=sys.argv[1]; f=open(p,"x"); json.dump({{"schema":1,"exit_code":int(sys.argv[2]),"head":sys.argv[3]}},f,sort_keys=True); f.write("\\n"); f.flush(); os.fsync(f.fileno()); f.close()' {GUEST_ROOT}/status.json "$rc" {head}
   sync
@@ -1012,34 +1012,34 @@ finish() {{
   exit "$rc"
 }}
 trap finish EXIT
-echo '{hashlib.sha256(cloud_profile_guard(head).encode()).hexdigest()}  /srv/ubuntu/cloud-profile-guard.py' | sha256sum -c - >/dev/null
-/usr/bin/python3 -I -B /srv/ubuntu/cloud-profile-guard.py > {GUEST_ROOT}/cloud-profile-before-setup.log 2>&1
+echo '{hashlib.sha256(cloud_profile_guard(head).encode()).hexdigest()}  /home/ubuntu/cloud-profile-guard.py' | sha256sum -c - >/dev/null
+/usr/bin/python3 -I -B /home/ubuntu/cloud-profile-guard.py > {GUEST_ROOT}/cloud-profile-before-setup.log 2>&1
 apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git sudo iproute2 iptables nftables kmod curl openssl ca-certificates build-essential pkg-config libssl-dev clang libclang-dev cmake ninja-build perl
 modprobe tun
 test -c /dev/net/tun
-echo '{toolchain_sha}  /srv/ubuntu/toolchain.tar' | sha256sum -c - >/dev/null
+echo '{toolchain_sha}  /home/ubuntu/toolchain.tar' | sha256sum -c - >/dev/null
 mkdir -m 0755 /opt/aegis-ci-toolchain
-tar -C /opt/aegis-ci-toolchain --strip-components=1 -xf /srv/ubuntu/toolchain.tar
+tar -C /opt/aegis-ci-toolchain --strip-components=1 -xf /home/ubuntu/toolchain.tar
 rustc --version | grep -Eq '^rustc 1[.]97[.]1 '
-echo '{checkout_sha}  /srv/ubuntu/checkout.tar' | sha256sum -c - >/dev/null
-test -d /srv/ubuntu/aegis
-test ! -L /srv/ubuntu/aegis
-cd /srv/ubuntu/aegis
-echo '{manifest_sha}  /srv/ubuntu/source-manifest.json' | sha256sum -c - >/dev/null
-sudo -u ubuntu /usr/bin/python3 -I /srv/ubuntu/source-verify.py /srv/ubuntu/source-manifest.json {manifest_sha} {head} > {GUEST_ROOT}/source-custody.json
+echo '{checkout_sha}  /home/ubuntu/checkout.tar' | sha256sum -c - >/dev/null
+test -d /home/ubuntu/aegis
+test ! -L /home/ubuntu/aegis
+cd /home/ubuntu/aegis
+echo '{manifest_sha}  /home/ubuntu/source-manifest.json' | sha256sum -c - >/dev/null
+sudo -u ubuntu /usr/bin/python3 -I /home/ubuntu/source-verify.py /home/ubuntu/source-manifest.json {manifest_sha} {head} > {GUEST_ROOT}/source-custody.json
 test "$(sudo -u ubuntu git rev-parse HEAD)" = {head}
 test -z "$(sudo -u ubuntu git status --porcelain)"
-/usr/bin/python3 -I /srv/ubuntu/nss-normalize.py
+/usr/bin/python3 -I /home/ubuntu/nss-normalize.py
 # Test VMs only: no unattended package or kernel change during the run.
 systemctl mask --now apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service
-/usr/bin/python3 -I -B /srv/ubuntu/cloud-profile-guard.py > {GUEST_ROOT}/cloud-profile-before-qa.log 2>&1
+/usr/bin/python3 -I -B /home/ubuntu/cloud-profile-guard.py > {GUEST_ROOT}/cloud-profile-before-qa.log 2>&1
 mkdir -m 0700 -p {GUEST_ROOT}/stages
-sudo -u ubuntu env HOME=/srv/ubuntu PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I scripts/qa/auto-native/test-real-fd-admission.py > {GUEST_ROOT}/stages/real-fd.log 2>&1
+sudo -u ubuntu env HOME=/home/ubuntu PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I scripts/qa/auto-native/test-real-fd-admission.py > {GUEST_ROOT}/stages/real-fd.log 2>&1
 /usr/bin/python3 -B scripts/qa/auto-native/validate-cohort-r10.py > {GUEST_ROOT}/stages/custody.log 2>&1
 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py preflight --directory {prefix}-preflight > {GUEST_ROOT}/stages/preflight.log 2>&1
-sudo -u ubuntu env HOME=/srv/ubuntu PATH="$PATH" AEGIS_AUTO_DISPOSABLE_CI=github-hosted PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py supervisors --directory {prefix}-supervisors > {GUEST_ROOT}/stages/supervisors.log 2>&1
-sudo -u ubuntu env HOME=/srv/ubuntu PATH="$PATH" AEGIS_AUTO_DISPOSABLE_CI=github-hosted PYTHONDONTWRITEBYTECODE=1 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py build --directory {prefix}-build-receipts --build-directory {prefix}-build > {GUEST_ROOT}/stages/build.log 2>&1
+sudo -u ubuntu env HOME=/home/ubuntu PATH="$PATH" AEGIS_AUTO_DISPOSABLE_CI=github-hosted PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py supervisors --directory {prefix}-supervisors > {GUEST_ROOT}/stages/supervisors.log 2>&1
+sudo -u ubuntu env HOME=/home/ubuntu PATH="$PATH" AEGIS_AUTO_DISPOSABLE_CI=github-hosted PYTHONDONTWRITEBYTECODE=1 CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py build --directory {prefix}-build-receipts --build-directory {prefix}-build > {GUEST_ROOT}/stages/build.log 2>&1
 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py lists --directory {prefix}-lists --build-directory {prefix}-build > {GUEST_ROOT}/stages/lists.log 2>&1
 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py provision --directory {prefix}-provision --build-directory {prefix}-build > {GUEST_ROOT}/stages/provision.log 2>&1
 /usr/bin/python3 -I scripts/qa/auto-native/run-lane-r10.py native --directory {prefix}-native --build-directory {prefix}-build > {GUEST_ROOT}/stages/native.log 2>&1
@@ -1453,15 +1453,15 @@ def main():
         for source in (checkout, source_manifest, archive, work / "nss-normalize.py",
                        work / "source-verify.py", work / "source-bootstrap.sh",
                        work / "cloud-profile-guard.py", work / "worker.sh"):
-            run(scp + [str(source), "ubuntu@127.0.0.1:/srv/ubuntu/"], timeout=300)
+            run(scp + [str(source), "ubuntu@127.0.0.1:/home/ubuntu/"], timeout=300)
         phase = "guest_source_bootstrap"
         run(ssh + ["echo '" + sha(work / 'source-bootstrap.sh') +
-                   "  /srv/ubuntu/source-bootstrap.sh' | sha256sum -c - >/dev/null && "
-                   "sudo -n /bin/bash /srv/ubuntu/source-bootstrap.sh"], timeout=300)
+                   "  /home/ubuntu/source-bootstrap.sh' | sha256sum -c - >/dev/null && "
+                   "sudo -n /bin/bash /home/ubuntu/source-bootstrap.sh"], timeout=300)
         phase = "guest_cloud_profile"
         run_cloud_profile(work, ssh, process, deadline, head, host_public)
         run(ssh + ["sudo systemd-run --no-block --unit=aegis-auto-ci-r10.service "
-                   "--property=Type=oneshot /bin/bash /srv/ubuntu/worker.sh"], timeout=20)
+                   "--property=Type=oneshot /bin/bash /home/ubuntu/worker.sh"], timeout=20)
         phase = "guest_execution"
         remaining = max(0, deadline - time.monotonic())
         process.wait(timeout=remaining)

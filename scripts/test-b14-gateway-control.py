@@ -422,7 +422,7 @@ listen = "0.0.0.0:15080"
                 SIGNED_ADMISSION(cfg)
 
     def test_loopback_link_local_and_public_scopes_refuse(self):
-        for cidr in ("127.0.0.0/8", "169.254.0.0/16", "203.0.113.60/24"):
+        for cidr in ("127.0.0.0/8", "169.254.0.0/16", "8.8.8.0/24"):
             self.data["lan"][0]["client_cidrs"] = [cidr]
             with self.subTest(cidr=cidr), self.assertRaises(gw.Refused):
                 self.load()

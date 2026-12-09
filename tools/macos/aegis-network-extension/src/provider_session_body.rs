@@ -97,6 +97,9 @@ use tokio::{
     time::MissedTickBehavior,
 };
 
+#[path = "provider_fleet_session.rs"]
+mod fleet_session;
+
 const CONNECT_BUDGET: Duration = Duration::from_secs(2);
 const ENGINE_BUDGET: Duration = Duration::from_secs(2);
 // The engine wait drives the session runtime, so a pre-warm progresses.
@@ -651,6 +654,8 @@ struct Steps {
     // which production resolution refuses. None resolves as production does.
     #[cfg(test)]
     relay_interface: Option<RelayInterface>,
+    #[cfg(test)]
+    route_resolver: Option<RouteResolver>,
     // S16l, test-only: whether the ACK path keeps its persistent ACK
     // connection, as production always does. The first-stream-only test
     // relay (`TestRelay::spawn_each`) serves one ACK per connection, so the
@@ -675,6 +680,10 @@ struct Steps {
     fresh_connect_delay: Option<Duration>,
 }
 
+#[cfg(test)]
+pub(crate) type RouteResolver =
+    Arc<dyn Fn(std::net::SocketAddr) -> Result<RelayInterface, &'static str> + Send + Sync>;
+
 /// Test-only: a session's ACK connection, once made.
 #[cfg(test)]
 pub(crate) type LinkSlot = Arc<Mutex<Option<Arc<AckLink>>>>;
@@ -693,6 +702,8 @@ impl Steps {
             prewarm_max_age: None,
             #[cfg(test)]
             relay_interface: Some(RelayInterface::loopback_for_test()),
+            #[cfg(test)]
+            route_resolver: None,
             #[cfg(test)]
             ack_link: false,
             #[cfg(test)]
@@ -797,6 +808,10 @@ impl Steps {
     }
 
     fn relay_interface(&self, peer: std::net::SocketAddr) -> Result<RelayInterface, &'static str> {
+        #[cfg(test)]
+        if let Some(resolve) = &self.route_resolver {
+            return resolve(peer);
+        }
         #[cfg(test)]
         if let Some(interface) = &self.relay_interface {
             return Ok(interface.clone());
@@ -1012,6 +1027,22 @@ pub(crate) fn spawn_on_bridge(
     spawn_steps(saved, claim, notifier, Steps::traced(trace), bridge)
 }
 
+/// A lib-test route owner that can refuse a removed bundle destination.
+#[cfg(test)]
+pub(crate) fn spawn_on_route(
+    saved: SavedProviderIntent,
+    claim: CapturedAppGroupInputs,
+    notifier: impl FnOnce(SessionPhase) + Send + 'static,
+    bridge: LeasedPacketBridge,
+    route_resolver: RouteResolver,
+) -> io::Result<SessionHandle> {
+    let steps = Steps {
+        route_resolver: Some(route_resolver),
+        ..Steps::traced(None)
+    };
+    spawn_steps(saved, claim, notifier, steps, bridge)
+}
+
 /// `spawn_on_bridge`, also handing the armed services and gate to `armed`.
 #[cfg(test)]
 pub(crate) fn spawn_armed(
@@ -1219,6 +1250,9 @@ fn run_prepared(
     halt: &Halt<'_>,
     steps: &Steps,
 ) -> Step<()> {
+    if prepared.fleet.is_some() {
+        return fleet_session::run(prepared, saved, halt, steps);
+    }
     // 2. Only the saved relay may be dialed. v40 (CP-D3 M1): the saved
     // intent names the signed pool's primary pin; a session dials one pin of
     // that pool (`run_on_runtime`), the primary until it selects another.

@@ -13,8 +13,8 @@ pub fn text(status: &Status) -> String {
 
 fn base_text(status: &Status) -> String {
     if status.step == Step::Removing {
-        return tr("Removal is pending. Choose Uninstall AEGIS to retry. The original refusal must be resolved first.",
-            "Удаление не завершено. Выберите «Удалить AEGIS» для повтора. Сначала устраните причину исходного отказа.").to_owned();
+        return tr("Removal is pending. Choose Uninstall Frivane to retry. The original refusal must be resolved first.",
+            "Удаление не завершено. Выберите «Удалить Frivane» для повтора. Сначала устраните причину исходного отказа.").to_owned();
     }
     if status.step == Step::Welcome {
         return super::welcome::text().to_owned();
@@ -32,7 +32,7 @@ fn base_text(status: &Status) -> String {
         ),
     };
     format!("{}\n{}\n{}", title,
-        tr("Disconnect keeps network protection enabled. Uninstall AEGIS to restore ordinary networking.",
-            "При отключении защита сети сохраняется. Для возврата обычной сети удалите AEGIS."),
+        tr("Disconnect keeps network protection enabled. Uninstall Frivane to restore ordinary networking.",
+            "При отключении защита сети сохраняется. Для возврата обычной сети удалите Frivane."),
         if status.step == Step::Installed { "" } else { tr("Setup is pending. Choose Continue setup.", "Настройка не завершена. Выберите «Продолжить настройку».") })
 }

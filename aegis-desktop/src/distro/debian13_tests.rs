@@ -60,7 +60,7 @@ fn selects_only_the_qualified_set11_architecture() {
     for arch in ["amd64", "x86_64"] {
         assert_eq!(
             Debian13.client_package_file(arch),
-            "aegis-client_0.3.50-16410_amd64.deb"
+            "aegis-client_0.3.51-16411_amd64.deb"
         );
     }
     for arch in ["", "i386", "x86_64;id"] {
@@ -120,7 +120,7 @@ fn boot_verification_is_a_separate_post_reboot_phase() {
 
 #[test]
 fn client_install_is_passive_dpkg_without_network_or_enrollment() {
-    let package = "/trusted/aegis-release/packages/aegis-client_0.3.50-16410_amd64.deb";
+    let package = "/trusted/aegis-release/packages/aegis-client_0.3.51-16411_amd64.deb";
     let steps = Debian13.install_client("/trusted/aegis-release", package);
     assert_eq!(steps.len(), 1);
     assert_eq!(steps[0].argv, ["/usr/bin/dpkg", "--install", "--", package]);

@@ -1118,7 +1118,7 @@ fn invitation_package_is_admitted_only_in_canonical_form() {
     let oversized = vec![b' '; invite::MAX_PACKAGE_BYTES + 1];
     assert_eq!(invite::parse(&oversized).unwrap_err(), "invite_oversized");
     assert!(invite::has_extension(Path::new(
-        "C:/srv/x/Downloads/Друг.AEGIS-INVITE"
+        "C:/Users/x/Downloads/Друг.AEGIS-INVITE"
     )));
     assert!(!invite::has_extension(Path::new("invite.json")));
     for code in [
@@ -1295,7 +1295,7 @@ fn elevated_arguments_survive_windows_command_line_parsing() {
     let samples = [
         "plain",
         r"C:\ProgramData\AEGIS-v1",
-        r"C:\ProgramData\Иван Петров\AppData\Local\AEGIS-OwnServer\own-1",
+        r"C:\Users\Иван Петров\AppData\Local\AEGIS-OwnServer\own-1",
         r"C:\dir with space\",
         r#"quote"inside"#,
         r#"trailing\\"#,
@@ -1479,7 +1479,7 @@ fn autostart_value_starts_this_executable_quoted() {
 // ------------------------------------------------------------------ icon
 
 #[test]
-fn tray_icon_has_five_sizes_and_tints_without_touching_alpha() {
+fn tray_icon_is_the_owl_in_five_sizes_and_tints_without_touching_alpha() {
     let entries = icon::parse(icon::TRAY_ICO).unwrap();
     let sizes: Vec<u32> = entries.iter().map(|entry| entry.size).collect();
     assert_eq!(sizes, [16, 20, 24, 32, 48]);
@@ -1523,7 +1523,7 @@ fn shared_log_holds_codes_and_numbers_only() {
     let mut history = History::default();
     history.push(1, "connect", "ok");
     history.push(2, "own_server_install", "auth_failed");
-    history.push(3, "join", r"C:\ProgramData\Bob\Downloads\x.aegis-invite");
+    history.push(3, "join", r"C:\Users\Bob\Downloads\x.aegis-invite");
     history.push(4, "connect", "203.0.113.10");
     for n in 0..30 {
         history.push(10 + n, "disconnect", "exit_1");

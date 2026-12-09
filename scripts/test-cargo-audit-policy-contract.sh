@@ -40,7 +40,8 @@ set -euo pipefail
 [[ "$6" == --no-fetch ]]
 [[ "$5" == "${AUDIT_EXPECTED_ROOT}/Cargo.lock" || \
    "$5" == "${AUDIT_EXPECTED_ROOT}/tools/macos/aegis-network-extension/Cargo.lock" || \
-   "$5" == "${AUDIT_EXPECTED_ROOT}/third_party/h2/Cargo.lock" ]]
+   "$5" == "${AUDIT_EXPECTED_ROOT}/third_party/h2/Cargo.lock" || \
+   "$5" == "${AUDIT_EXPECTED_ROOT}/third_party/quinn-proto/Cargo.lock" ]]
 cmp .cargo/audit.toml "${AUDIT_EXPECTED_ROOT}/scripts/security/cargo-audit.toml"
 pwd >"${AUDIT_OBSERVED_CWD}"
 printf '%s\n' "$5" >>"${AUDIT_OBSERVED_FILES}"
@@ -49,11 +50,12 @@ if [[ "$5" == "${AUDIT_FIXTURE_FAIL_LOCK}" ]]; then
 fi
 EOF
 chmod +x "${TMP}/bin/cargo"
-for failing_lock in none root macos h2; do
+for failing_lock in none root macos h2 quinn; do
   case "${failing_lock}" in
     none) fail_path=""; expected_exit=0 ;;
     root) fail_path="${ROOT}/Cargo.lock"; expected_exit=37 ;;
     macos) fail_path="${ROOT}/tools/macos/aegis-network-extension/Cargo.lock"; expected_exit=37 ;;
+    quinn) fail_path="${ROOT}/third_party/quinn-proto/Cargo.lock"; expected_exit=37 ;;
     h2) fail_path="${ROOT}/third_party/h2/Cargo.lock"; expected_exit=37 ;;
   esac
   : >"${TMP}/audit-files"
@@ -68,12 +70,53 @@ for failing_lock in none root macos h2; do
     root) printf '%s\n' "${ROOT}/Cargo.lock" >"${TMP}/expected-files" ;;
     macos) printf '%s\n' "${ROOT}/Cargo.lock" \
          "${ROOT}/tools/macos/aegis-network-extension/Cargo.lock" >"${TMP}/expected-files" ;;
-    *) printf '%s\n' "${ROOT}/Cargo.lock" \
+    h2) printf '%s\n' "${ROOT}/Cargo.lock" \
          "${ROOT}/tools/macos/aegis-network-extension/Cargo.lock" \
          "${ROOT}/third_party/h2/Cargo.lock" >"${TMP}/expected-files" ;;
+    *) printf '%s\n' "${ROOT}/Cargo.lock" \
+         "${ROOT}/tools/macos/aegis-network-extension/Cargo.lock" \
+         "${ROOT}/third_party/h2/Cargo.lock" \
+         "${ROOT}/third_party/quinn-proto/Cargo.lock" >"${TMP}/expected-files" ;;
   esac
   cmp "${TMP}/audit-files" "${TMP}/expected-files"
 done
+
+
+# Удаление активного lock и появление нового CI-потребителя должны отказать.
+python3 -I -B - "${ROOT}" "${TMP}" <<'PY_COVERAGE'
+from pathlib import Path
+import runpy
+import sys
+
+root, temporary = map(Path, sys.argv[1:])
+check = runpy.run_path(str(root / 'scripts/security/check-audit-lock-coverage.py'))['check']
+locks = ['third_party/h2/Cargo.lock', 'third_party/quinn-proto/Cargo.lock']
+check(root, locks)
+for omitted in locks:
+    try:
+        check(root, [lock for lock in locks if lock != omitted])
+    except ValueError as error:
+        assert omitted in str(error)
+    else:
+        raise AssertionError('Пропущенный активный lock не отклонён: ' + omitted)
+fixture = temporary / 'coverage'
+(fixture / '.github/workflows').mkdir(parents=True)
+(fixture / 'scripts').mkdir()
+(fixture / 'third_party/new-protocol').mkdir(parents=True)
+(fixture / 'third_party/new-protocol/Cargo.lock').touch()
+(fixture / '.github/workflows/ci.yml').write_text('run: bash scripts/entry.sh\n')
+(fixture / 'scripts/entry.sh').write_text('bash scripts/protocol.sh\n')
+(fixture / 'scripts/protocol.sh').write_text(
+    'cp -R "$root/third_party/new-protocol" "$work/proto"\n'
+    'cargo test --locked --manifest-path "$work/proto/Cargo.toml"\n')
+try:
+    check(fixture, locks)
+except ValueError as error:
+    assert 'third_party/new-protocol/Cargo.lock' in str(error)
+else:
+    raise AssertionError('Новый косвенный CI-потребитель не отклонён')
+check(fixture, locks + ['third_party/new-protocol/Cargo.lock'])
+PY_COVERAGE
 
 # RUSTSEC-2026-0543 (chrono unmaintained): lockfile, manifest, policy and
 # review-date binding with negative fixtures; needs no Cargo.
@@ -112,8 +155,9 @@ if grep -Eq '^proc-macro-error2 v' "${TMP}/macos-tree.txt"; then
 fi
 
 # RUSTSEC-2023-0071 is admitted only for the exact russh-pinned rsa prerelease.
-# aegis-provision owns the SSH implementation; aegis-winctl is its sole UI
-# caller. No other crate may reach this branch or use RSA/russh directly.
+# aegis-provision owns the SSH implementation; aegis-winctl (Windows UI) and
+# aegis-android-jni (Android own-server install) are its only callers. No
+# other crate may reach this branch or use RSA/russh directly.
 python3 -I - "${ROOT}" <<'PY'
 from pathlib import Path
 import subprocess
@@ -121,8 +165,9 @@ import sys
 import tomllib
 
 EXPOSURE = {"rsa": ["russh", "ssh-key"], "russh": ["aegis-provision"],
-            "ssh-key": ["russh"], "aegis-provision": ["aegis-winctl"],
-            "aegis-winctl": []}
+            "ssh-key": ["russh"],
+            "aegis-provision": ["aegis-android-jni", "aegis-winctl"],
+            "aegis-android-jni": [], "aegis-winctl": []}
 
 
 def violation(packages, other_locks):
@@ -149,7 +194,8 @@ def violation(packages, other_locks):
 root = Path(sys.argv[1])
 packages = tomllib.loads((root / "Cargo.lock").read_text())["package"]
 other = {lock: tomllib.loads((root / lock).read_text())["package"]
-         for lock in ("tools/macos/aegis-network-extension/Cargo.lock", "third_party/h2/Cargo.lock")}
+         for lock in ("tools/macos/aegis-network-extension/Cargo.lock", "third_party/h2/Cargo.lock",
+                      "third_party/quinn-proto/Cargo.lock")}
 error = violation(packages, other)
 if error:
     sys.exit(error)
@@ -177,6 +223,8 @@ fixtures = {
     "server reaches aegis-provision": lambda r: add_dependency(r, "aegis-server", "aegis-provision"),
     "downstream reaches Windows caller": lambda r: add_dependency(r, "aegis-server", "aegis-winctl"),
     "Windows caller no longer owns provision": lambda r: next(p for p in r if p["name"] == "aegis-winctl")["dependencies"].remove("aegis-provision"),
+    "downstream reaches Android caller": lambda r: add_dependency(r, "aegis-server", "aegis-android-jni"),
+    "Android caller no longer owns provision": lambda r: next(p for p in r if p["name"] == "aegis-android-jni")["dependencies"].remove("aegis-provision"),
     "fixed rsa selected": lambda r: set_version(r, "rsa", "0.10.0"),
     "russh upgraded": lambda r: set_version(r, "russh", "0.66.0"),
     "rsa removed": lambda r: r.remove(next(p for p in r if p["name"] == "rsa")),

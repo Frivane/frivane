@@ -676,7 +676,7 @@ mod tests {
         for admitted in [
             "198.19.254.255",
             "198.19.0.1",
-            "203.0.113.195",
+            "198.17.255.255",
             "fd00:ae60::1",
             "fd00:ae62::1",
         ] {
@@ -806,7 +806,7 @@ mod tests {
         assert!(native_packet_admitted(&v4_packet(DNS_ANCHOR_V4)));
         // Fake IPs, global and neighbouring destinations still reach the engine,
         // on any port and protocol.
-        for passed in ["198.18.0.9", "198.19.254.3", "203.0.113.223", "192.0.2.7"] {
+        for passed in ["198.18.0.9", "198.19.254.3", "198.20.255.3", "192.0.2.7"] {
             let ip: Ipv4Addr = passed.parse().unwrap();
             assert!(native_packet_admitted(&v4_packet(ip)), "{passed}");
             assert!(

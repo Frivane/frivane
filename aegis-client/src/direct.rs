@@ -2,13 +2,13 @@
 
 mod auto_resolution;
 mod executor;
+mod explain;
 mod planner;
 
 pub(crate) use aegis_client::mimicry_runtime_surface::{
-    add_runtime_baseline_mimicry_fields_compact, mimicry_userspace_nodelay_hint,
-    mimicry_userspace_recv_buffer_hint, mimicry_userspace_reuseaddr_hint,
-    mimicry_userspace_send_buffer_hint, mimicry_userspace_wiring_mode, mimicry_wire_runtime_plan,
-    MimicryCapabilitySignalOrigin,
+    mimicry_userspace_nodelay_hint, mimicry_userspace_recv_buffer_hint,
+    mimicry_userspace_reuseaddr_hint, mimicry_userspace_send_buffer_hint,
+    mimicry_userspace_wiring_mode, mimicry_wire_runtime_plan, MimicryCapabilitySignalOrigin,
 };
 
 pub use auto_resolution::handle_auto;

@@ -53,14 +53,7 @@ impl SocksAuthCfg {
 }
 
 fn ct_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff: u8 = 0;
-    for (x, y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
+    aegis_core::credential_digest::matches(a, b)
 }
 
 pub use aegis_client::relay_runtime_types::{ConnectTarget, UdpPacket};
@@ -204,8 +197,7 @@ pub async fn handshake(stream: &mut TcpStream, cfg: Option<&SocksAuthCfg>) -> st
     stream.read_exact(&mut methods).await?;
 
     if !methods.contains(&0x02) {
-        // Method 0xFF = no acceptable methods. Closes connection.
-        let _ = stream.write_all(&[5, 0xFF]).await;
+        // Deliberately close without a SOCKS error response.
         return Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
             ERR_AUTH_NOT_OFFERED,
@@ -242,8 +234,7 @@ pub async fn handshake(stream: &mut TcpStream, cfg: Option<&SocksAuthCfg>) -> st
         stream.write_all(&[0x01, 0x00]).await?;
         Ok(())
     } else {
-        // Status != 0 = auth rejected. Per RFC, server must close.
-        let _ = stream.write_all(&[0x01, 0x01]).await;
+        // Close silently; never send an authentication failure banner.
         Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
             ERR_AUTH_REJECTED,
@@ -553,9 +544,6 @@ mod tests {
                     .write_all(&credentials(user, password))
                     .await
                     .unwrap();
-                let mut status = [0; 2];
-                client.read_exact(&mut status).await.unwrap();
-                assert_eq!(status, [1, 1]);
                 let err = server.await.unwrap().unwrap_err();
                 assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
                 assert_eq!(err.to_string(), ERR_AUTH_REJECTED);
@@ -564,7 +552,7 @@ mod tests {
             }
         })
         .await
-        .expect("invalid credentials must receive rejection and close");
+        .expect("invalid credentials must close without a failure response");
     }
 
     #[tokio::test]
@@ -573,9 +561,8 @@ mod tests {
             for greeting in [&[5, 1, 0][..], &[5, 0][..]] {
                 let (mut client, server) = auth_pair().await;
                 client.write_all(greeting).await.unwrap();
-                let mut selected = [0; 2];
-                client.read_exact(&mut selected).await.unwrap();
-                assert_eq!(selected, [5, 255]);
+                let mut closed = [0; 1];
+                assert_eq!(client.read(&mut closed).await.unwrap(), 0);
                 let err = server.await.unwrap().unwrap_err();
                 assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
                 assert_eq!(err.to_string(), ERR_AUTH_NOT_OFFERED);
@@ -749,3 +736,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "socks5_wire_privacy_tests.rs"]
+mod wire_privacy_tests;

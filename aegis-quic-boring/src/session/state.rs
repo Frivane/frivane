@@ -9,13 +9,14 @@
 use quinn_proto::crypto::{KeyPair, Keys};
 use zeroize::Zeroizing;
 
-use crate::crypto::keys::{keys_from_secret, packet_key_from_secret};
-use crate::crypto::secrets::next_secret;
+use crate::crypto::keys::{keys_from_secret_for_version, packet_key_from_secret_for_version};
+use crate::crypto::secrets::next_secret_for_version;
 use crate::crypto::suite::Suite;
 use crate::level::{Level, LEVELS};
 
 #[derive(Default)]
 pub struct SessionState {
+    pub version: crate::crypto::version::Version,
     /// Negotiated TLS 1.3 suite, once BoringSSL reports one.
     pub suite: Option<Suite>,
     /// Traffic secrets, indexed by [`Level`].
@@ -100,8 +101,9 @@ impl SessionState {
         let read = self.read_secrets[i].as_ref()?;
         let write = self.write_secrets[i].as_ref()?;
 
-        let (local_packet, local_header) = keys_from_secret(suite, write);
-        let (remote_packet, remote_header) = keys_from_secret(suite, read);
+        let (local_packet, local_header) = keys_from_secret_for_version(suite, write, self.version);
+        let (remote_packet, remote_header) =
+            keys_from_secret_for_version(suite, read, self.version);
         // Quinn owns the derived keys now. Retain only the current application
         // traffic secrets needed for a subsequent key update, not old levels.
         self.read_secrets[i] = None;
@@ -129,7 +131,7 @@ impl SessionState {
     )> {
         let suite = self.suite?;
         let secret = self.write_secrets[Level::EarlyData.index()].as_ref()?;
-        let (packet, header) = keys_from_secret(suite, secret);
+        let (packet, header) = keys_from_secret_for_version(suite, secret, self.version);
         Some((Box::new(header), Box::new(packet)))
     }
 
@@ -137,13 +139,19 @@ impl SessionState {
     /// return the resulting packet keys.
     pub fn next_1rtt_keys(&mut self) -> Option<KeyPair<Box<dyn quinn_proto::crypto::PacketKey>>> {
         let suite = self.suite?;
-        let write = next_secret(suite, self.app_write_secret.as_ref()?);
-        let read = next_secret(suite, self.app_read_secret.as_ref()?);
+        let write = next_secret_for_version(suite, self.app_write_secret.as_ref()?, self.version);
+        let read = next_secret_for_version(suite, self.app_read_secret.as_ref()?, self.version);
         let pair = KeyPair {
-            local: Box::new(packet_key_from_secret(suite, &write))
-                as Box<dyn quinn_proto::crypto::PacketKey>,
-            remote: Box::new(packet_key_from_secret(suite, &read))
-                as Box<dyn quinn_proto::crypto::PacketKey>,
+            local: Box::new(packet_key_from_secret_for_version(
+                suite,
+                &write,
+                self.version,
+            )) as Box<dyn quinn_proto::crypto::PacketKey>,
+            remote: Box::new(packet_key_from_secret_for_version(
+                suite,
+                &read,
+                self.version,
+            )) as Box<dyn quinn_proto::crypto::PacketKey>,
         };
         self.app_write_secret = Some(write);
         self.app_read_secret = Some(read);

@@ -88,6 +88,7 @@ pub(crate) fn prepare_directory(container: &Path, uid: u32) -> io::Result<PathBu
 /// refused). Stable refusal codes only: no path.
 pub(crate) fn install(container: &Path, uid: u32) -> Result<(), &'static str> {
     let path = prepare_directory(container, uid).map_err(|_| "carrier_memory_directory_refused")?;
+    crate::network_salt::install(&path).map_err(|_| "carrier_memory_salt_refused")?;
     if !aegis_client::carrier_session::install_carrier_memory_directory(&path) {
         return Err("carrier_memory_already_installed");
     }

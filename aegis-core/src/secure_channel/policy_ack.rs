@@ -24,6 +24,8 @@ pub const REFRESH_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_
 #[serde(rename_all = "snake_case")]
 enum Operation {
     PolicyAck,
+    FleetServers,
+    InnerKxFloor,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -45,6 +47,27 @@ impl PolicyAckRequest {
         Self::with_version(REFRESH_STREAM_VERSION)
     }
 
+    /// A one-shot signed fleet document, on an authenticated device channel.
+    pub fn fleet() -> Self {
+        let mut request = Self::new();
+        request.operation = Operation::FleetServers;
+        request
+    }
+
+    pub fn requests_fleet(&self) -> bool {
+        matches!(self.operation, Operation::FleetServers)
+    }
+
+    pub fn floor() -> Self {
+        let mut request = Self::new();
+        request.operation = Operation::InnerKxFloor;
+        request
+    }
+
+    pub fn requests_floor(&self) -> bool {
+        matches!(self.operation, Operation::InnerKxFloor)
+    }
+
     fn with_version(version: u8) -> Self {
         use rand::RngCore;
         let mut bytes = [0; 32];
@@ -58,11 +81,14 @@ impl PolicyAckRequest {
 
     /// Whether the peer asked to keep this authenticated stream for refreshes.
     pub fn refreshes(&self) -> bool {
-        self.version == REFRESH_STREAM_VERSION
+        self.version == REFRESH_STREAM_VERSION && !self.requests_fleet() && !self.requests_floor()
     }
 
     fn validate(&self) -> io::Result<()> {
-        if !matches!(self.version, 1 | REFRESH_STREAM_VERSION) || !digest(&self.nonce) {
+        if !matches!(self.version, 1 | REFRESH_STREAM_VERSION)
+            || ((self.requests_fleet() || self.requests_floor()) && self.version != 1)
+            || !digest(&self.nonce)
+        {
             return Err(invalid("invalid policy acknowledgement request"));
         }
         Ok(())

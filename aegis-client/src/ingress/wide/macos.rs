@@ -974,7 +974,7 @@ mod tests {
 
     #[test]
     fn default_helper_state_basename_is_no_longer_legacy_static_name() {
-        let helper_dir = Path::new("/srv/example/Library/Application Support/.aegis/macos-pf");
+        let helper_dir = Path::new("/Users/example/Library/Application Support/.aegis/macos-pf");
         let basename = default_helper_state_basename(helper_dir);
         assert!(basename.starts_with(".pf-state-"));
         assert!(basename.ends_with(".json"));

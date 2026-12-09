@@ -28,23 +28,27 @@ pub struct InitialKeyMaterial {
     pub hp: [u8; 16],
 }
 
-/// `initial_secret = HKDF-Extract(initial_salt, client_dst_connection_id)`.
-fn initial_prk(dcid: &[u8]) -> Prk {
-    Salt::new(HKDF_SHA256, &INITIAL_SALT_V1).extract(dcid)
-}
-
 /// Derive one direction's Initial key material.
 ///
 /// `side_label` is `"client in"` or `"server in"` (RFC 9001 §5.2).
 fn derive(side_label: &[u8], dcid: &[u8]) -> InitialKeyMaterial {
-    let iprk = initial_prk(dcid);
+    derive_for_version(side_label, dcid, super::version::Version::V1)
+}
+
+pub fn derive_for_version(
+    side_label: &[u8],
+    dcid: &[u8],
+    version: super::version::Version,
+) -> InitialKeyMaterial {
+    let iprk = Salt::new(HKDF_SHA256, version.salt()).extract(dcid);
+    let [key, iv, hp, _] = version.labels();
     // <side>_initial_secret = HKDF-Expand-Label(initial_secret, side_label, "", 32)
     let secret: [u8; 32] = expand_label_n(&iprk, side_label, b"");
     let sprk = Prk::new_less_safe(HKDF_SHA256, &secret);
     InitialKeyMaterial {
-        key: expand_label_n(&sprk, b"quic key", b""),
-        iv: expand_label_n(&sprk, b"quic iv", b""),
-        hp: expand_label_n(&sprk, b"quic hp", b""),
+        key: expand_label_n(&sprk, key, b""),
+        iv: expand_label_n(&sprk, iv, b""),
+        hp: expand_label_n(&sprk, hp, b""),
     }
 }
 

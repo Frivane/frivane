@@ -162,8 +162,8 @@ class DebSbom(unittest.TestCase):
 ROOT = HERE.parents[1]
 CLIENT = 'usr/local/bin/aegis-client'
 DEBIAN13 = 'usr/local/bin/aegis-debian13'
-RUNTIME_TREE = '0aegis-client v0.3.50 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
-INVENTORY_TREE = ('0aegis-client v0.3.50 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
+RUNTIME_TREE = '0aegis-client v0.3.51 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
+INVENTORY_TREE = ('0aegis-client v0.3.51 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
                   '1derive v1.0.0 (proc-macro)\n2parser v1.0.0\n2shared v1.0.0 (*)\n'
                   '1cc v1.0.0\n')
 
@@ -296,6 +296,30 @@ class Collect(unittest.TestCase):
         self.assertEqual(labels, {'dep': 'runtime', 'shared': 'runtime', 'derive': 'build-only',
                                   'parser': 'build-only', 'cc': 'build-only'})
 
+    def test_desktop_two_elf_package_keeps_distinct_graph_logs(self):
+        # aegis-desktop carries two ELFs built from one Cargo package. The real
+        # Commands.run opens each kept log with 'xb'; a shared name refuses.
+        class Recording(FakeCommands):
+            def run(self, argv, timeout, *, text=True, keep=None, **kw):
+                if keep is not None:
+                    if keep in self.kept:
+                        raise FileExistsError(keep)
+                    self.kept.append(keep)
+                return super().run(argv, timeout, text=text, keep=keep, **kw)
+        files = {'usr/share/doc/aegis-desktop/THIRD-PARTY-NOTICES':
+                 (tarfile.REGTYPE, (ROOT / 'THIRD-PARTY-NOTICES').read_bytes(), ''),
+                 'usr/bin/aegis-desktop': (tarfile.REGTYPE, tiny_elf(), ''),
+                 'usr/libexec/aegis-desktop-helper': (tarfile.REGTYPE, tiny_elf(), '')}
+        tree = '0aegis-desktop v0.3.51 (/src/aegis-desktop)\n1dep v1.0.0\n'
+        commands = Recording(files, package='aegis-desktop', runtime=tree, inventory=tree)
+        commands.kept = []
+        facts = self.collect(commands)
+        paths = [binary['path'] for binary in facts['debs'][0]['binaries']]
+        self.assertEqual(paths, ['usr/bin/aegis-desktop', 'usr/libexec/aegis-desktop-helper'])
+        graph_logs = [name for name in commands.kept if '-pass' in name]
+        self.assertEqual(len(graph_logs), 8)
+        self.assertEqual(len(set(graph_logs)), 8)
+
     def test_a_proc_macro_inside_the_runtime_graph_refuses(self):
         commands = FakeCommands(payload(), runtime=RUNTIME_TREE + '1derive v1.0.0 (proc-macro)\n')
         with self.assertRaises(sbom.Refusal):
@@ -342,10 +366,10 @@ class Collect(unittest.TestCase):
 
 class Reachability(unittest.TestCase):
     def test_first_path_follows_the_first_inverted_chain(self):
-        tree = ('rsa v0.10.0-rc.18\n├── russh v0.65.1\n│   └── aegis-provision v0.3.50 (/src/p)\n'
+        tree = ('rsa v0.10.0-rc.18\n├── russh v0.65.1\n│   └── aegis-provision v0.3.51 (/src/p)\n'
                 '└── ssh-key v0.7.0-rc.11\n    └── russh v0.65.1 (*)\n')
         self.assertEqual(reach.first_path(tree),
-                         'rsa v0.10.0-rc.18 <- russh v0.65.1 <- aegis-provision v0.3.50')
+                         'rsa v0.10.0-rc.18 <- russh v0.65.1 <- aegis-provision v0.3.51')
 
     def test_query_classification_and_locked_offline_argv(self):
         cases = ((0, 'rsa v0.10.0-rc.18\n└── russh v0.65.1\n', '', 'reachable'),

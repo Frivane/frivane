@@ -26,6 +26,7 @@ impl Fixture {
             fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
         }
         let server = Server::load(&ServerSettings {
+            kx_floor: None,
             cert,
             key,
             client_ca: ca,
@@ -42,6 +43,7 @@ impl Fixture {
         .unwrap();
         let client = Client::from_captured_pem(
             &ClientSettings {
+                kx_floor: None,
                 server_name: "inner.test".into(),
                 server_ca: PathBuf::new(),
                 cert: PathBuf::new(),

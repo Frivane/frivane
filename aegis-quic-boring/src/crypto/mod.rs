@@ -21,3 +21,7 @@ pub mod packet;
 pub mod retry;
 pub mod secrets;
 pub mod suite;
+pub mod version;
+
+#[cfg(test)]
+mod version_tests;

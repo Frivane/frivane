@@ -16,10 +16,10 @@ from unittest import mock
 
 # Inert operator-site parameters for these fixtures (public export D-09).
 os.environ['AEGIS_QA_GUEST_USER'] = 'qa-guest'
-os.environ['AEGIS_QA_OPERATOR_HOME'] = '/srv/qa-operator'
+os.environ['AEGIS_QA_OPERATOR_HOME'] = '/home/qa-operator'
 QA_GUEST_USER = 'qa-guest'
-QA_GUEST_HOME = '/srv/qa-guest.guest'
-QA_HOME = '/srv/qa-operator'
+QA_GUEST_HOME = '/home/qa-guest.guest'
+QA_HOME = '/home/qa-operator'
 
 path = Path(__file__).with_name('initrd-normal-boot-guest-r44.py')
 spec = importlib.util.spec_from_file_location('third_boot_component', path)

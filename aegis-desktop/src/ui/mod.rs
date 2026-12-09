@@ -21,7 +21,7 @@ pub fn error(text: &str) {
 pub fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args == ["--help"] || args == ["-h"] || args == ["--no-gui", "--help"] {
-        println!("AEGIS Linux desktop\n\nUsage: aegis-desktop [--join | --resume]\n       aegis-desktop --no-gui <ACTION>\n\nActions: join [FILE], resume, status, connect, disconnect, reboot, diagnostics FILE, uninstall\n\nWithout options, opens the desktop menu. join without FILE reads its path from stdin.\n--help, -h  Show this help without opening the GUI or contacting the helper.");
+        println!("Frivane Linux desktop\n\nUsage: aegis-desktop [--join | --resume]\n       aegis-desktop --no-gui <ACTION>\n\nActions: join [FILE], resume, status, connect, disconnect, reboot, diagnostics FILE, uninstall\n\nWithout options, opens the desktop menu. join without FILE reads its path from stdin.\n--help, -h  Show this help without opening the GUI or contacting the helper.");
         return Ok(());
     }
     let _lock = local::lock()?;

@@ -77,6 +77,12 @@ if name == "cargo":
             executable = root / "target" / target / "release/aegis-debian13"
             executable.parent.mkdir(parents=True, exist_ok=True)
             executable.write_bytes(source.read_bytes()); executable.chmod(source.stat().st_mode & 0o777)
+        elif "--bin" in args and option("--bin") in ("aegis-deb-ownership", "aegis-split-deb-package-set"):
+            target = option("--target")
+            executable = root / "target" / target / "release" / option("--bin")
+            executable.parent.mkdir(parents=True, exist_ok=True)
+            executable.write_bytes(b"#!/bin/sh\n# inert native gate fixture\nexit 0\n")
+            executable.chmod(0o755)
         elif "-p" in args and args[args.index("-p") + 1] == "aegis-rpm-policy":
             if "--bin" not in args or option("--bin") != "alma-carrier" or "--target" in args:
                 raise SystemExit(2)
@@ -276,10 +282,10 @@ def fixture(directory):
     for name in VENDORED_MIT_APACHE_LICENSES:
         source = name.replace('third-party/', 'third_party/', 1)
         write(root / source, (ROOT / source).read_bytes())
-    write(root / "scripts/verify-deb-archive-ownership.py",
-          (ROOT / "scripts/verify-deb-archive-ownership.py").read_bytes(), 0o755)
-    write(root / "scripts/verify-split-deb-package-set.py",
-          (ROOT / "scripts/verify-split-deb-package-set.py").read_bytes(), 0o755)
+    write(root / "scripts/verify-deb-archive-ownership",
+          (ROOT / "scripts/verify-deb-archive-ownership").read_bytes(), 0o755)
+    write(root / "scripts/verify-split-deb-package-set",
+          (ROOT / "scripts/verify-split-deb-package-set").read_bytes(), 0o755)
     write(root / "scripts/verify-rpm-package-set.py",
           (ROOT / "scripts/verify-rpm-package-set.py").read_bytes(), 0o755)
     copy_license_helper(root, texts)
@@ -320,6 +326,17 @@ def fixture(directory):
     # so explicit fixture shell functions prevent host-tool substitution.
     # Use a non-system variable for fixture-local temporary files.
     env["TMPDIR"] = str(scratch)
+    if "AEGIS_DEB_OWNERSHIP_BINARY" not in env:
+        # Только инертный fixture лицензий до сборки Rust. Native-корпус
+        # отдельно требует настоящий бинарник через Cargo integration test.
+        oracle = directory / "deb-ownership-oracle"
+        write(oracle, (ROOT / "scripts/tests/fixtures/deb_ownership_legacy.py").read_bytes(), 0o755)
+        env["AEGIS_DEB_OWNERSHIP_BINARY"] = str(oracle)
+    if "AEGIS_SPLIT_DEB_BINARY" not in env:
+        oracle = directory / "verify-split-deb-package-set.py"
+        write(oracle, (ROOT / "scripts/tests/fixtures/split_deb_package_set_legacy.py").read_bytes(), 0o755)
+        write(directory / "verify-deb-archive-ownership", (ROOT / "scripts/verify-deb-archive-ownership").read_bytes(), 0o755)
+        env["AEGIS_SPLIT_DEB_BINARY"] = str(oracle)
     return root, output, env
 
 
@@ -480,6 +497,14 @@ class Packaging(unittest.TestCase):
                 self.assertTrue(license_paths <= members)
                 self.assertFalse({"usr/share/doc/aegis/" + name for name in LICENSES} & members)
                 role_license_paths.append(license_paths)
+                if suffix == ".deb" and role == "aegis-server":
+                    for name in ("verify-deb-archive-ownership", "verify-split-deb-package-set"):
+                        helper = "usr/share/aegis/scripts/" + name
+                        self.assertIn(helper, members)
+                        self.assertNotIn(helper + ".py", members)
+                        member = next(m for m in tar.getmembers() if m.name.lstrip("./") == helper)
+                        self.assertEqual(tar.extractfile(member).read(),
+                                         b"#!/bin/sh\n# inert native gate fixture\nexit 0\n")
             if suffix == ".deb":
                 self.assertEqual(manifest["packages"][role]["deb_file"], archive.name)
                 self.assertEqual((self.output / (archive.name + ".sha256")).read_text(),
@@ -516,15 +541,15 @@ class Packaging(unittest.TestCase):
 
     def test_split_deb_consumer_refuses_incomplete_or_changed_set(self):
         result = self.run_packager(PACKAGERS[2]); self.assertEqual(result.returncode, 0, result.stderr.decode())
-        verifier = ROOT / "scripts/verify-split-deb-package-set.py"
+        verifier = ROOT / "scripts/verify-split-deb-package-set"
         def check(directory, expected, release=False, source_sha="fixture-source", selected=None):
-            args = [sys.executable, "-I", "-B", str(verifier), str(directory), "--arch", "amd64"]
+            args = [str(verifier), str(directory), "--arch", "amd64"]
             if release:
                 args += ["--release-manifest", str(directory / "release.manifest.json"),
                          "--source-sha", source_sha]
             if selected is not None:
                 args += ["--server-deb", str(selected[0]), "--client-deb", str(selected[1])]
-            actual = subprocess.run(args, capture_output=True, text=True, timeout=10, check=False)
+            actual = subprocess.run(args, env=self.env, capture_output=True, text=True, timeout=10, check=False)
             self.assertEqual(actual.returncode, expected, actual.stderr)
         check(self.output, 0)
         roles = ("server", "client")

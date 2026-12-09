@@ -103,6 +103,8 @@ pub(crate) mod carrier_network;
 pub(crate) mod carrier_memory;
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub(crate) mod carrier_pool;
+#[cfg(all(target_os = "macos", feature = "apple"))]
+pub(crate) mod network_salt;
 
 // B-06 S16i-1 per-flow outcome instrumentation.
 #[cfg(all(target_os = "macos", feature = "apple"))]
@@ -168,7 +170,9 @@ pub mod host_enroll;
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub mod invite_package;
 
-// v45 menu language: English base, Russian from the system language.
+// Menu language: English base; Spanish and Russian from the system language.
+#[cfg(all(target_os = "macos", feature = "apple"))]
+mod menu_es;
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub mod menu_l10n;
 
@@ -216,6 +220,8 @@ pub(crate) mod host_runtime_publication;
 // Unsigned lib-test App Group tree; absent from every non-test build.
 #[cfg(all(test, target_os = "macos", feature = "apple"))]
 pub(crate) mod test_fixture;
+#[cfg(all(test, target_os = "macos", feature = "apple"))]
+pub(crate) mod test_fleet_fixture;
 
 // Loopback outer-H2/inner-TLS/PolicyAck relay for lib tests only.
 #[cfg(all(test, target_os = "macos", feature = "apple"))]
@@ -237,8 +243,14 @@ pub(crate) mod fixture_relay;
 #[cfg(all(test, target_os = "macos", feature = "apple"))]
 pub(crate) mod test_enrollment;
 
+#[cfg(all(test, target_os = "macos", feature = "apple"))]
+mod pq_audit_tests;
+
 #[cfg(feature = "client-engine")]
 pub mod packet_engine;
+
+#[cfg(feature = "client-engine")]
+pub mod own_fleet;
 
 // B-06 macOS LAN gateway (docs/design/macos-lan-gateway.md). G1: the
 // administrator scope, its B-14 digest and the signed capability; G4: the
@@ -314,3 +326,6 @@ pub(crate) mod test_alloc {
         ALLOCATIONS.with(Cell::get)
     }
 }
+
+#[cfg(all(target_os = "macos", feature = "apple-native"))]
+pub mod apple_native;

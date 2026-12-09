@@ -80,8 +80,8 @@ pub fn view(line: Option<&GatewayLine>) -> GatewayView {
     let detail = match (line.registration.as_str(), line.state.as_deref()) {
         ("requires_approval", _) => Some(
             tr(
-                "Network sharing: allow AEGIS in Login Items",
-                "Доступ для сети: разрешите AEGIS в «Объектах входа»",
+                "Network sharing: allow Frivane in Login Items",
+                "Доступ для сети: разрешите Frivane в «Объектах входа»",
             )
             .to_owned(),
         ),
@@ -150,8 +150,8 @@ pub fn operands(text: &str) -> Option<(String, String)> {
 /// The share dialog's title.
 pub fn share_title() -> &'static str {
     tr(
-        "Share AEGIS with this Mac's network",
-        "Открыть AEGIS для сети этого Mac",
+        "Share Frivane with this Mac's network",
+        "Открыть Frivane для сети этого Mac",
     )
 }
 
@@ -159,20 +159,20 @@ pub fn share_title() -> &'static str {
 pub fn share_text() -> String {
     [
         tr(
-            "Devices on this Mac's shared network will reach the Internet only through AEGIS.",
-            "Устройства в общей сети этого Mac будут выходить в интернет только через AEGIS.",
+            "Devices on this Mac's shared network will reach the Internet only through Frivane.",
+            "Устройства в общей сети этого Mac будут выходить в интернет только через Frivane.",
         ),
         tr(
-            "First turn on Internet Sharing yourself in System Settings > General > Sharing; AEGIS cannot turn it on.",
-            "Сначала сами включите «Общий интернет» в Системных настройках > Основные > Общий доступ: AEGIS не может включить его.",
+            "First turn on Internet Sharing yourself in System Settings > General > Sharing; Frivane cannot turn it on.",
+            "Сначала сами включите «Общий интернет» в Системных настройках > Основные > Общий доступ: Frivane не может включить его.",
         ),
         tr(
             "While sharing is on, this Mac forwards nothing else: other virtual machines' shared networking stops.",
             "Пока доступ открыт, Mac больше ничего не пересылает: общая сеть других виртуальных машин перестаёт работать.",
         ),
         tr(
-            "Devices have no Internet while AEGIS is disconnected. IPv6 and ping are not carried. Keep this Mac awake.",
-            "Пока AEGIS отключён, у устройств нет интернета. IPv6 и ping не передаются. Не давайте Mac засыпать.",
+            "Devices have no Internet while Frivane is disconnected. IPv6 and ping are not carried. Keep this Mac awake.",
+            "Пока Frivane отключён, у устройств нет интернета. IPv6 и ping не передаются. Не давайте Mac засыпать.",
         ),
         tr(
             "Limits by device address (MAC) are not enforced on this bridge.",
@@ -200,16 +200,16 @@ pub fn stop_title() -> &'static str {
 
 pub fn stop_text() -> &'static str {
     tr(
-        "Devices on the shared network lose the Internet through AEGIS, and this Mac's forwarding returns to what it was. An administrator password is needed.",
-        "Устройства общей сети потеряют интернет через AEGIS, а пересылка на Mac вернётся в прежнее состояние. Нужен пароль администратора.",
+        "Devices on the shared network lose the Internet through Frivane, and this Mac's forwarding returns to what it was. An administrator password is needed.",
+        "Устройства общей сети потеряют интернет через Frivane, а пересылка на Mac вернётся в прежнее состояние. Нужен пароль администратора.",
     )
 }
 
 /// The menu items' titles.
 pub fn share_item() -> &'static str {
     tr(
-        "Share AEGIS with This Mac's Network…",
-        "Открыть AEGIS для сети этого Mac…",
+        "Share Frivane with This Mac's Network…",
+        "Открыть Frivane для сети этого Mac…",
     )
 }
 pub fn stop_item() -> &'static str {
@@ -222,21 +222,21 @@ pub fn outcome(exit: Option<i32>, enable: bool) -> &'static str {
     use crate::gateway_host::*;
     match exit {
         Some(0) if enable => tr(
-            "Network sharing is on. Devices get the Internet while AEGIS is connected.",
-            "Доступ для сети открыт. Устройства выходят в интернет, пока AEGIS подключён.",
+            "Network sharing is on. Devices get the Internet while Frivane is connected.",
+            "Доступ для сети открыт. Устройства выходят в интернет, пока Frivane подключён.",
         ),
         Some(0) => tr("Network sharing is off.", "Доступ для сети закрыт."),
         Some(EXIT_GATEWAY_APPROVAL_REQUIRED) => tr(
-            "Allow AEGIS in System Settings > General > Login Items & Extensions, then try again.",
-            "Разрешите AEGIS в Системных настройках > Основные > Объекты входа и расширения, затем попробуйте снова.",
+            "Allow Frivane in System Settings > General > Login Items & Extensions, then try again.",
+            "Разрешите Frivane в Системных настройках > Основные > Объекты входа и расширения, затем попробуйте снова.",
         ),
         Some(EXIT_GATEWAY_REFUSED) => tr(
-            "AEGIS refused this network or Mac (see the code below); nothing was changed.",
-            "AEGIS отказался работать с этой сетью или этим Mac (код ниже); ничего не изменено.",
+            "Frivane refused this network or Mac. Nothing was changed. Copy the diagnostics and send them to the person who invited you.",
+            "Frivane отказался работать с этой сетью или этим Mac. Ничего не изменено. Скопируйте диагностику и отправьте её тому, кто вас пригласил.",
         ),
         Some(EXIT_GATEWAY_HELPER_UNAVAILABLE) => tr(
-            "The AEGIS network helper is not available; reinstall AEGIS or try again.",
-            "Сетевой помощник AEGIS недоступен; переустановите AEGIS или попробуйте снова.",
+            "The Frivane network helper is not available; reinstall Frivane or try again.",
+            "Сетевой помощник Frivane недоступен; переустановите Frivane или попробуйте снова.",
         ),
         Some(EXIT_GATEWAY_LOCKED) => tr(
             "Network sharing is locked; turn it off, then on again.",

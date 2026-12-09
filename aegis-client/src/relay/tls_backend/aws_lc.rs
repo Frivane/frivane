@@ -207,8 +207,13 @@ impl AwsLcTlsStream {
             configure_chrome_like_groups_for(ctx.0, tls)?;
             configure_chrome_like_extensions_for(ctx.0, tls)?;
             parity::configure(ctx.as_ptr(), profile)?;
+            #[cfg(not(target_os = "android"))]
             if aws_lc_sys::SSL_CTX_set_default_verify_paths(ctx.as_ptr()) != 1 {
                 bail!("aws-lc default verify paths unavailable");
+            }
+            #[cfg(target_os = "android")]
+            if ca_cert.is_none() {
+                bail!("explicit CA is required");
             }
             if let Some(ca_cert) = ca_cert {
                 let ca = cstring_path(ca_cert)?;

@@ -62,7 +62,7 @@ sudo /private/operator/aegis-kit/install-server.sh \
 `aegis-vEXACT` denotes one approved distribution directory, not a moving release
 alias. This installer creates a legacy server; it does not configure device
 enrollment. Configure exclusive inner TLS and device enrollment through
-inner TLS and
+[inner TLS](operations/inner-tls-v1.md) and
 device enrollment for the enrolled profile.
 Fresh installation generates a certificate signed by a local private CA. It
 does not provision a Cloudflare-trusted origin certificate or configure the
@@ -232,9 +232,9 @@ The current RFC 8441 `https_ws` path is not accepted by the audited edge, and
 MASQUE-through-orange-cloud is outside the claim. Historical receipts retain
 their original build/date/profile scope:
 
-- Provider constraints (archived: private archive (not included))
-- Historical status (archived: private archive (not included))
-- Historical work log (archived: private archive (not included))
+- Provider constraints (archived: `docs/archive/checkpoints/fronted-provider-constraints-cloudflare.md`)
+- Historical status (archived: `docs/archive/pre-0.3.49/STATUS.md`)
+- Historical work log (archived: `docs/archive/checkpoints/WORKLOG.md`)
 
 This reconciliation checks documentation, installer arguments and configuration
 metadata. Protected gRPC implementation/native tests and real CDN acceptance

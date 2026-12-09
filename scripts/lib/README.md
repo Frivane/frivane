@@ -17,7 +17,7 @@ These helpers are dependencies of selected scripts, not a single command suite. 
 | `aegis-measure-run.sh`, `guarded-smoke-status.sh`, `smoke-preflight-exit-codes.sh` | Bounded evidence-tool invocation and stable orchestration status reporting. |
 | `research_build_target.rs` | Structural validation of Cargo target strings used by research-tool build hooks. |
 
-Prerequisites depend on the caller: Bash/Python 3, Cargo, platform commands, capture permissions, or a specifically authorized disposable Linux host. Do not source this whole directory. For example, the [candidate wrapper](../run-device-candidate-acceptance.sh) forwards arguments to its documented controller; the acceptance runbook defines its trust inputs. Companion `test_*.py` files use controlled fixtures; they do not establish guest or release acceptance.
+Prerequisites depend on the caller: Bash/Python 3, Cargo, platform commands, capture permissions, or a specifically authorized disposable Linux host. Do not source this whole directory. For example, the [candidate wrapper](../run-device-candidate-acceptance.sh) forwards arguments to its documented controller; the [acceptance runbook](../../docs/operations/device-candidate-acceptance.md) defines its trust inputs. Companion `test_*.py` files use controlled fixtures; they do not establish guest or release acceptance.
 
 Preserve owned resource identities, original deadlines and failed receipts. Never put protected configuration, tokens or keys into shell arguments or public output as a convenience. Full-wide acceptance and the [script guide](../README.md) distinguish production networking from test orchestration.
 

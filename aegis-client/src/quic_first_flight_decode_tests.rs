@@ -48,7 +48,13 @@ fn var(raw: &[u8], at: &mut usize) -> u64 {
     value
 }
 
+#[cfg(feature = "chrome-like-quic")]
 pub fn decode(raw: &[u8]) -> Packet {
+    decode_inner(raw, false)
+}
+
+pub(super) fn decode_inner(raw: &[u8], trailing_zeros: bool) -> Packet {
+    let datagram = raw.len();
     assert!(raw.len() >= 40 && raw[0] & 0xf0 == 0xc0, "not an Initial");
     assert_eq!(&raw[1..5], &[0, 0, 0, 1]);
     let mut at = 6;
@@ -65,7 +71,12 @@ pub fn decode(raw: &[u8]) -> Packet {
     let length_at = at;
     let length = var(raw, &mut at) as usize;
     assert_eq!(at - length_at, 2);
-    assert_eq!(at + length, raw.len(), "coalesced/trailing bytes");
+    if trailing_zeros {
+        assert!(raw[at + length..].iter().all(|byte| *byte == 0));
+    } else {
+        assert_eq!(at + length, raw.len(), "coalesced/trailing bytes");
+    }
+    let raw = &raw[..at + length];
     let keys = client_initial(&dcid);
     let mut packet = raw.to_vec();
     QuicHeaderKey::new(Suite::Aes128Gcm, &keys.hp).decrypt(at, &mut packet);
@@ -108,7 +119,7 @@ pub fn decode(raw: &[u8]) -> Packet {
         }
     }
     Packet {
-        datagram: raw.len(),
+        datagram,
         dcid,
         scid,
         number,

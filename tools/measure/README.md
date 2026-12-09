@@ -110,6 +110,6 @@ reviewed directory causes refusal.
 
 Dependency traversal and third-party crate-local license discovery remain
 unchanged. Eight measure notice/delivery checks passed in the retained
-the private test receipt (not included) receipt. This scoped verification
+`project-licenses-rust-qa-r2/complete-r2.json` receipt. This scoped verification
 does not establish complete third-party attribution for every payload or SBOM
 completeness.

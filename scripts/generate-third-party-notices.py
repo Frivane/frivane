@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
+import runpy
 import re
 import stat
 import subprocess
@@ -534,6 +535,8 @@ def collect_scope_entries(*, private_linux_sfu: bool = False) -> dict:
                       metadata_superset=True, host_cache=host_cache)
         add_scope(entries, f"linux-{arch}-provision", ROOT / "Cargo.toml", target,
                   "aegis-provision", "", host_cache=host_cache)
+        add_scope(entries, f"linux-{arch}-desktop", ROOT / "Cargo.toml", target,
+                  "aegis-desktop", "", host_cache=host_cache)
         for suffix, package, features in (("measure", "aegis-measure", ""),
                                           ("transport-lab", "aegis-transport-lab", ""),
                                           ("geneva-bridge", "aegis-geneva", "aegis-geneva/live-linux")):
@@ -577,10 +580,35 @@ def collect_scope_entries(*, private_linux_sfu: bool = False) -> dict:
     return entries
 
 
-def render(*, private_linux_sfu: bool = False, live_scopes: bool = False) -> str:
+def _desktop_scope_lines(entries, private_linux_sfu, live_scopes) -> list[str]:
+    return [
+        "Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;",
+        ("macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl"
+         + ("; Android arm64 JNI chrome." if any('android-arm64-jni-chrome' in e['scopes'] for e in entries.values()) else ".")),
+        (("Android chrome scope is the current mobile JNI normal/build graph; identities are pinned in packaging/notices/scope-inventory.json."
+          if "chrome" in tomllib.loads((ROOT / "aegis-android-jni/Cargo.toml").read_text()).get("features", {}) else
+          "Android chrome scope is the audited f6ac8df1 mobile branch, not the current RC JNI stub.")
+         if not (private_linux_sfu or live_scopes) else
+         "Live scope discovery covers only features actually present in this workspace; no external Android scope is inferred."),
+        ("Scopes are pinned in packaging/notices/scope-inventory.json; changed manifests/locks refuse stale scopes."
+         if not (private_linux_sfu or live_scopes) else "Diagnostic live Cargo scope discovery; not the canonical pinned inventory."),
+    ]
+
+
+def android_receipt_entries(metadata_path=None, tree_path=None) -> dict:
+    loader = runpy.run_path(str(Path(__file__).with_name('android_notice_graph.py')))
+    return loader['receipt_entries'](ROOT, digest, metadata_path=metadata_path, tree_path=tree_path)
+
+
+def render(*, private_linux_sfu: bool = False, live_scopes: bool = False, android: bool = False,
+           android_metadata=None, android_tree=None) -> str:
     global _CACHE_CHECK
     scope_document = None
-    if private_linux_sfu or live_scopes:
+    if android:
+        # APK notice: only the pinned Android JNI chrome graph; no Cargo call.
+        _CACHE_CHECK = None
+        entries = android_receipt_entries(android_metadata, android_tree)
+    elif private_linux_sfu or live_scopes:
         _CACHE_CHECK = None
         entries = collect_scope_entries(private_linux_sfu=private_linux_sfu)
     else:
@@ -628,15 +656,12 @@ def render(*, private_linux_sfu: bool = False, live_scopes: bool = False) -> str
     lines = [
         "AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory",
         f"Cargo.lock SHA-256: {lock}",
-        f"macOS extension Cargo.lock SHA-256: {extension_lock}",
-        "Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;",
-        ("macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl"
-         + ("; Android arm64 JNI chrome." if any('android-arm64-jni-chrome' in e['scopes'] for e in entries.values()) else ".")),
-        ("Android chrome scope is the audited f6ac8df1 mobile branch, not the current RC JNI stub."
-         if not (private_linux_sfu or live_scopes) else
-         "Live scope discovery covers only features actually present in this workspace; no external Android scope is inferred."),
-        ("Scopes are pinned in packaging/notices/scope-inventory.json; changed manifests/locks refuse stale scopes."
-         if not (private_linux_sfu or live_scopes) else "Diagnostic live Cargo scope discovery; not the canonical pinned inventory."),
+        *([] if android else [f"macOS extension Cargo.lock SHA-256: {extension_lock}"]),
+        *(["Target: aarch64-linux-android, aegis-android-jni feature chrome. Pinned normal/build graph receipt.",
+           "Graph provenance and source bindings: android/rust-notice-graph.json; no Cargo invocation during this generation."]
+          if android else _desktop_scope_lines(entries, private_linux_sfu, live_scopes)),
+    ]
+    lines += [
         "Includes normal and build dependencies under the release feature sets;",
         "this is an intentional superset of code linked into each binary.",
         "Optional VP8 scopes retain resolved metadata feature-unification edges too.",
@@ -717,13 +742,27 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=ROOT / "THIRD-PARTY-NOTICES")
     parser.add_argument("--private-linux-sfu", action="store_true",
                         help="diagnostic VP8 notice superset; never the canonical release notice")
+    parser.add_argument("--android", action="store_true",
+                        help="Android JNI chrome from pinned auditor graph; never invokes Cargo")
+    parser.add_argument("--android-metadata", type=Path, help="auditor cargo metadata JSON (no Cargo invocation)")
+    parser.add_argument("--android-tree", type=Path, help="matching auditor normal/build cargo tree text")
     args = parser.parse_args()
     if args.check and args.write:
         parser.error('--check and --write are mutually exclusive')
+    if args.android and (args.private_linux_sfu or args.live_scopes):
+        parser.error('choose one notice scope')
+    if args.android_metadata or args.android_tree:
+        if not args.android or not (args.android_metadata and args.android_tree):
+            parser.error('--android-metadata/--android-tree require --android and both receipt paths')
+    if args.android and args.output.resolve() == (ROOT / 'THIRD-PARTY-NOTICES').resolve():
+        parser.error('the Android notice requires a separate --output')
     if (args.private_linux_sfu or args.live_scopes) and args.output.resolve() == (ROOT / 'THIRD-PARTY-NOTICES').resolve():
         parser.error('live/private diagnostic scopes require a separate --output')
-    expected = render(private_linux_sfu=args.private_linux_sfu, live_scopes=args.live_scopes)
-    if args.output.resolve() == (ROOT / 'THIRD-PARTY-NOTICES').resolve() and not args.private_linux_sfu:
+    expected = render(private_linux_sfu=args.private_linux_sfu, live_scopes=args.live_scopes,
+                      android=args.android, android_metadata=args.android_metadata,
+                      android_tree=args.android_tree)
+    if (args.output.resolve() == (ROOT / 'THIRD-PARTY-NOTICES').resolve()
+            and not (args.private_linux_sfu or args.android)):
         spec = importlib.util.spec_from_file_location('own_legal_payload', ROOT / 'scripts/lib/own_legal_payload.py')
         derived = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(derived)

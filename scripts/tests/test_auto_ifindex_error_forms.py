@@ -98,7 +98,7 @@ ENUMERATION_FAILURE = OSError(errno.ENOBUFS, 'No buffer space available')
 
 
 class AbsenceNeedsTheKernelList(unittest.TestCase):
-    """reviewer_a review (14 Nov 11:01Z): errno alone never proves absence. ENODEV or
+    """reviewer review (14 Nov 11:01Z): errno alone never proves absence. ENODEV or
     ENXIO from if_nametoindex while if_nameindex still lists aegis-tun0, or a
     failed enumeration, is a refusal and never a stale capture receipt."""
 

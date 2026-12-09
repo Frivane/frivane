@@ -144,7 +144,7 @@ configured private root, exact configured DNS name, handshake deadline and
 token-after-authentication ordering. It now requires TLS 1.3, like the client
 backend, while advertising Chrome's TLS 1.2/1.3 version list. There is no rustls
 fallback for this hop. The default server without SFU does not enable the
-backend. Other server TLS listeners and the legacy client `aegis-client/src/relay/tls_backend`
+backend. Other server TLS listeners and the legacy client `relay/tls_backend`
 seam are unchanged.
 
 `aegis-server/src/sfu_bootstrap_tls_tests.rs` compares the production LiveKit
@@ -198,7 +198,8 @@ terminal, with no rustls retry; enrolled QUIC keeps only the second, because an
 alert before the certificate is not authenticated there and only moves the session
 to the next carrier. Runtime events carry `relay_error_kind =
 relay_outer_key_not_chrome_compatible`; web-response keeps that reason too.
-`scripts/generate-relay-materials.sh` issues ECDSA P-256 outer leaves.
+`scripts/generate-relay-materials.sh` and `tools/macos/relay-ops`
+`make_credentials` issue ECDSA P-256 outer leaves.
 
 The test `enrolled_outer_clienthello_is_the_live_chrome_157_family` compares
 the first flight of the production seam with two live captures of Chrome for

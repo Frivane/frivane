@@ -173,8 +173,8 @@ impl Activity {
                 "Присоединение: создание ключа этого Mac…",
             ),
             Activity::Joining(JoinStep::Contacting) => tr(
-                "Joining: contacting the AEGIS server…",
-                "Присоединение: связь с сервером AEGIS…",
+                "Joining: contacting the Frivane server…",
+                "Присоединение: связь с сервером Frivane…",
             ),
             Activity::Joining(JoinStep::Approving) => tr(
                 "Joining: waiting for the administrator password…",
@@ -399,8 +399,8 @@ impl Primary {
         let text = match self {
             Primary::Checking => tr("Checking…", "Проверка…"),
             Primary::MoveToApplications => tr(
-                "Move AEGIS to the Applications folder",
-                "Переместите AEGIS в папку «Программы»",
+                "Move Frivane to the Applications folder",
+                "Переместите Frivane в папку «Программы»",
             ),
             Primary::NeedsApproval => tr(
                 "Needs approval in System Settings",
@@ -436,7 +436,7 @@ impl Primary {
                 "Заблокировано защитой от утечек (переподключение)",
             ),
             Primary::Blocked(BlockReason::StillConnecting) => tr(
-                "Blocked by leak guard (still connecting)",
+                "Blocked by leak guard (connection is taking too long)",
                 "Заблокировано защитой от утечек (подключение затянулось)",
             ),
             Primary::CertificateExpired { blocked: true } => tr(
@@ -564,8 +564,8 @@ fn guard_text(guard: GuardState) -> String {
         ),
         GuardState::On { guarding: false } => tr("Leak guard: on", "Защита от утечек: включена"),
         GuardState::Off => tr(
-            "Leak guard: off (AEGIS turns it on before it connects)",
-            "Защита от утечек: выключена (AEGIS включит её перед подключением)",
+            "Leak guard: off (Frivane turns it on before it connects)",
+            "Защита от утечек: выключена (Frivane включит её перед подключением)",
         ),
         GuardState::NotRunning => tr(
             "Leak guard: on, but not running",

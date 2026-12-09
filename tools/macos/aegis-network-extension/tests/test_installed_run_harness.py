@@ -219,7 +219,7 @@ class HarnessFixture(unittest.TestCase):
         self.bin = self.root / "bin"
         self.bin.mkdir()
         (self.root / "fake.py").write_text("SID = %r\nGEN = %r\n%s" % (SID, GEN, FAKE))
-        self.app = self.root / "AEGIS.app"
+        self.app = self.root / "Frivane.app"
         (self.app / "Contents" / "MacOS").mkdir(parents=True)
         for path, tool in [(self.bin / t, t) for t in TOOLS] + [
                 (self.app / "Contents" / "MacOS" / "aegis-ne-host", "aegis-ne-host")]:
@@ -569,7 +569,7 @@ class WindowTests(HarnessFixture):
         self.assert_released(receipt)
 
     def test_anchor_or_out_of_pool_fake_ip_fails(self):
-        for answer in ("198.19.255.2", "203.0.113.215", "198.18.0.256"):
+        for answer in ("198.19.255.2", "198.20.0.1", "198.18.0.256"):
             with self.subTest(answer=answer):
                 (self.root / "state.json").unlink(missing_ok=True)
                 result, receipt = self.run_harness({"dns_a": answer})

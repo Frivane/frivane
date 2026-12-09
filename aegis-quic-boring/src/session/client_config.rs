@@ -20,6 +20,7 @@ pub struct ChromeQuicClientConfig {
     send_sni: bool,
     ech_config_list: Option<Vec<u8>>,
     verifier: Option<Arc<dyn crate::verify::PeerVerifier>>,
+    external: Option<Arc<dyn crate::verify::ExternalSigner>>,
 }
 
 impl ChromeQuicClientConfig {
@@ -120,6 +121,7 @@ impl ChromeQuicClientConfig {
             send_sni,
             ech_config_list,
             verifier,
+            external: None,
         })
     }
 
@@ -158,6 +160,7 @@ impl ChromeQuicClientConfig {
             send_sni,
             ech_config_list: None,
             verifier: Some(verifier),
+            external: identity.external.clone(),
         })
     }
 
@@ -178,18 +181,30 @@ impl ClientConfig for ChromeQuicClientConfig {
     }
     fn start_session(
         self: Arc<Self>,
-        _version: u32,
+        version: u32,
         server_name: &str,
         params: &TransportParameters,
     ) -> Result<Box<dyn Session>, ConnectError> {
+        let version = crate::crypto::version::Version::try_from(version)?;
+        super::explain::started(
+            match version {
+                crate::crypto::version::Version::V1 => 1,
+                crate::crypto::version::Version::V2 => quinn_proto::version::V2,
+            },
+            self.ech_config_list.is_some(),
+        );
         BoringSession::new_client(
             &self.ctx,
-            server_name,
-            &self.alpn,
-            params,
-            self.send_sni,
-            self.ech_config_list.as_deref(),
-            self.verifier.clone(),
+            super::tls_session::ClientSessionParams {
+                server_name,
+                alpn: &self.alpn,
+                transport: params,
+                send_sni: self.send_sni,
+                ech_config_list: self.ech_config_list.as_deref(),
+                verifier: self.verifier.clone(),
+                external: self.external.clone(),
+                version,
+            },
         )
         .map(|s| Box::new(s) as Box<dyn Session>)
         .map_err(|_| ConnectError::InvalidServerName(server_name.to_string()))

@@ -572,6 +572,10 @@ pub(crate) mod tests {
             ]
         );
         let expected: std::collections::BTreeMap<String, usize> = [
+            // Fixed first-hop endpoints are signed SocketAddr values.
+            ("first_hop.rs tcp_nodelay::connect(", 1),
+            ("first_hop.rs UdpSocket::bind(", 2),
+            ("first_hop.rs .send_to(", 1),
             (
                 "session.rs target_policy::connect_tcp_target_with_logging(",
                 1,

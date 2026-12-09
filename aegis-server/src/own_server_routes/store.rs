@@ -12,6 +12,17 @@ pub(super) struct Store {
     _lock: File,
 }
 
+impl Drop for Store {
+    fn drop(&mut self) {
+        // flock is one lock with a reference per dup or fork. close releases
+        // it only with the last reference, so a child that has not exec'd
+        // keeps the owner after this file is closed (FD_CLOEXEC runs at exec).
+        // Unlocking here drops that shared lock as this owner goes away.
+        // A live store still takes the lock with try_lock and refuses a second.
+        let _ = self._lock.unlock();
+    }
+}
+
 pub(super) fn committed_package_state() -> io::Result<()> {
     let bytes = read(Path::new("/var/lib/aegis-own/state.json"), 0, false)?.ok_or_else(refused)?;
     let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| refused())?;
@@ -50,14 +61,15 @@ impl Store {
         check(&lock.metadata()?, unsafe { libc::geteuid() }, true, 0)?;
         lock.try_lock()
             .map_err(|_| io::Error::other("route state owner already active"))?;
-        let journal = read(&settings.state_file, unsafe { libc::geteuid() }, true)?
+        let mut opened = Self {
+            settings: settings.clone(),
+            journal: None,
+            _lock: lock,
+        };
+        opened.journal = read(&settings.state_file, unsafe { libc::geteuid() }, true)?
             .map(|bytes| serde_json::from_slice::<Journal>(&bytes).map_err(|_| refused()))
             .transpose()?;
-        Ok(Self {
-            settings: settings.clone(),
-            journal,
-            _lock: lock,
-        })
+        Ok(opened)
     }
 
     pub(super) fn tick(&mut self, monotonic: Instant) -> io::Result<View> {

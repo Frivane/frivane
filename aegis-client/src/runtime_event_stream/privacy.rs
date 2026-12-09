@@ -62,8 +62,9 @@ fn known_error_kind(value: &str) -> Option<&'static str> {
     CODES.iter().copied().find(|code| *code == value)
 }
 
-/// The one number private diagnostics keep: whole days of device
-/// certificate validity left (audit 32: "renewal failed, N days left"). It
+/// Ordinary private events keep whole days of device certificate validity
+/// (audit 32: "renewal failed, N days left"). The explicitly requested explain
+/// target has a separate bounded numeric schema below. This field
 /// names no destination, peer or identity; values outside the possible
 /// certificate range are dropped.
 pub const CERTIFICATE_DAYS_LEFT: &str = "certificate_days_left";
@@ -125,10 +126,15 @@ pub fn error_chain(error: &anyhow::Error) -> Vec<String> {
 #[derive(Default)]
 struct PrivateVisitor {
     fields: Map<String, Value>,
+    explain: bool,
 }
 
 impl Visit for PrivateVisitor {
     fn record_str(&mut self, field: &Field, value: &str) {
+        if self.explain && aegis_explain::known_code(field.name(), value) {
+            self.fields.insert(field.name().into(), json!(value));
+            return;
+        }
         let code = if field.name() == "event_code" {
             known_event_code(value)
         } else if error_kind_field(field.name()) {
@@ -142,6 +148,10 @@ impl Visit for PrivateVisitor {
     }
 
     fn record_u64(&mut self, field: &Field, value: u64) {
+        if self.explain && aegis_explain::bounded_counter(field.name(), value) {
+            self.fields.insert(field.name().into(), json!(value));
+            return;
+        }
         if let Some(days) = certificate_days_left(field.name(), value) {
             self.fields.insert(field.name().into(), json!(days));
         }
@@ -150,6 +160,12 @@ impl Visit for PrivateVisitor {
     fn record_i64(&mut self, field: &Field, value: i64) {
         if let Ok(value) = u64::try_from(value) {
             self.record_u64(field, value);
+        }
+    }
+
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        if self.explain && matches!(field.name(), "grease" | "ech" | "outbound") {
+            self.fields.insert(field.name().into(), json!(value));
         }
     }
 
@@ -173,8 +189,14 @@ where
         mut writer: Writer<'_>,
         event: &Event<'_>,
     ) -> fmt::Result {
-        let mut visitor = PrivateVisitor::default();
+        let mut visitor = PrivateVisitor {
+            explain: event.metadata().target() == "aegis::explain",
+            ..PrivateVisitor::default()
+        };
         event.record(&mut visitor);
+        if visitor.explain {
+            super::explain_format::stamp(&mut visitor.fields);
+        }
         visitor
             .fields
             .entry("event_code")
@@ -190,7 +212,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::io::Write;
     use std::sync::{Arc, Mutex};

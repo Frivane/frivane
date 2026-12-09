@@ -76,6 +76,7 @@ fn fixture() -> Fixture {
     }
     let load_client = |index: usize| {
         Client::load(&ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: dir.path().join("ca.pem"),
             cert: identities[index].0.clone(),
@@ -85,6 +86,7 @@ fn fixture() -> Fixture {
     };
     Fixture {
         server: ServerSettings {
+            kx_floor: None,
             cert: identities[0].0.clone(),
             key: identities[0].1.clone(),
             client_ca: dir.path().join("ca.pem"),

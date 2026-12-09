@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 SOURCE = Path(__file__).resolve().parents[1] / "qa/release-delivery-contract-batch-r1.py"
 SPEC = importlib.util.spec_from_file_location("delivery_batch", SOURCE)
@@ -15,6 +16,44 @@ SPEC.loader.exec_module(M)
 
 
 class DeliveryBatchTests(unittest.TestCase):
+    def test_source_provenance_replaces_stale_caller_values_without_mutating_them(self):
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            (root / "Cargo.lock").write_text("version = 4\n")
+            git_environment = {key: value for key, value in os.environ.items()
+                               if not key.startswith("GIT_")}
+            git_environment.update({"GIT_CONFIG_NOSYSTEM": "1",
+                                    "GIT_CONFIG_GLOBAL": os.devnull,
+                                    "GIT_AUTHOR_NAME": "degree team",
+                                    "GIT_COMMITTER_NAME": "degree team",
+                                    "GIT_AUTHOR_EMAIL": "degree-team@users.noreply.github.com",
+                                    "GIT_COMMITTER_EMAIL": "degree-team@users.noreply.github.com"})
+            for args in (["init", "-q"], ["add", "Cargo.lock"],
+                         ["-c", "user.name=degree team", "-c",
+                          "user.email=degree-team@users.noreply.github.com",
+                          "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"]):
+                subprocess.run(["git", "-C", str(root), *args], check=True,
+                               env=git_environment, capture_output=True, timeout=10)
+            stale = {"AEGIS_BUILD_GIT_SHA": "stale", "AEGIS_BUILD_TIMESTAMP": "stale",
+                     "AEGIS_CARGO_LOCK_SHA256": "stale", "AEGIS_TEST_PRESERVED": "yes"}
+            with mock.patch.dict(os.environ, {**git_environment, **stale}, clear=True):
+                environment = M.delivery_environment(root)
+                for key, value in stale.items():
+                    self.assertEqual(os.environ[key], value)
+                code = (
+                    "import hashlib,os,subprocess; from pathlib import Path; "
+                    "source=subprocess.check_output(['git','show','-s','--format=%H%n%cI','HEAD'],"
+                    "text=True).splitlines(); "
+                    "assert os.environ['AEGIS_BUILD_GIT_SHA']==source[0]; "
+                    "assert os.environ['AEGIS_BUILD_TIMESTAMP']==source[1]; "
+                    "assert os.environ['AEGIS_CARGO_LOCK_SHA256']=="
+                    "hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(); "
+                    "assert os.environ['AEGIS_TEST_PRESERVED']=='yes'"
+                )
+                self.assertEqual(M.run_batch(
+                    [("provenance", [sys.executable, "-c", code])], root,
+                    root / "logs", timeout=10, environment=environment), 0)
+
     def test_import_keeps_public_and_private_caller_umasks(self):
         for mode in (0o022, 0o077):
             code = (

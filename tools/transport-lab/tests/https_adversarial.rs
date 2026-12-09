@@ -65,6 +65,7 @@ fn fixture() -> Fixture {
     drop(private);
     // No carrier is created by this test, so no device certificate is needed.
     let inner_server = Server::load(&ServerSettings {
+        kx_floor: None,
         cert: dir.path().join("inner.pem"),
         key: dir.path().join("inner.key"),
         client_ca: dir.path().join("ca.pem"),

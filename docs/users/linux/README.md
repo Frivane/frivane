@@ -1,5 +1,9 @@
 # AEGIS on Linux
 
+Start with the short [client guide](../client-guide.en.md)
+([RU](../client-guide.ru.md)) and [server guide](../server-guide.en.md)
+([RU](../server-guide.ru.md)); the pages below are detailed references.
+
 AEGIS is your client plus the server on **your VPS**, not a central service.
 Project relays are a temporary beta test stand, not an availability commitment.
 Start with [your server → your device invitation → client](../self-hosted.md).
@@ -25,7 +29,7 @@ operator's authenticated channel before installing.
 
 The installer receipt for a standard root client is
 `/var/lib/aegis-install/client/install-manifest.json`. Keep it private. It
-identifies the installed version and selected profile; a successful command
+identifies the installed version; the selected mode is in `wide-profile.json`; a successful command
 without a matching receipt is not an accepted installation.
 
 For a relay/server installation, use the separately supplied server facade and

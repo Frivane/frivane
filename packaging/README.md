@@ -54,7 +54,7 @@ data. PowerShell runtime and native Authenticode signing remain unaccepted by
 these local checks. The three project files and NOTICE attribution index do not
 establish complete third-party notices or redistribution clearance for a release.
 The vendored h2 LICENSE is copied byte for byte into the release bundle and
-package-root `third_party/h2/` documentation, then into both role-specific
+package-root `third-party/h2/` documentation, then into both role-specific
 DEB and RPM documentation trees. The modified MIT/Apache crates tungstenite
 and quinn-proto ship their `LICENSE-MIT` and `LICENSE-APACHE` the same way,
 under `third-party/<crate>/`. The inert functional fixture checks archive

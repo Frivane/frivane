@@ -409,16 +409,7 @@ fn loose_script_is_not_admitted_by_the_compiled_list() {
 #[test]
 fn compiled_list_matches_workspace_scripts() {
     let list = super::builtin().unwrap();
-    assert_eq!(list.machine.len(), 1);
-    let machine = &list.machine[0];
-    assert_eq!(machine.path, "bin/aegis-client");
-    assert_eq!(machine.class, "gfw");
-    assert_eq!(machine.count, 1);
-    assert_eq!(
-        machine.architectures.as_deref(),
-        Some(["x86_64".to_owned()].as_slice())
-    );
-    assert_eq!(&machine.bytes[8..12], b"\x67\x46\x77\x01");
+    assert!(list.machine.is_empty());
     let mut pairs = std::collections::BTreeSet::new();
     for item in &list.files {
         pairs.insert((item.path.clone(), item.class.clone()));

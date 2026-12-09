@@ -52,6 +52,7 @@ fn inner_fixture() -> InnerFixture {
     }
     let client = |index: usize| {
         InnerClient::load(&InnerClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: directory.path().join("ca.pem"),
             cert: identities[index].0.clone(),
@@ -61,6 +62,7 @@ fn inner_fixture() -> InnerFixture {
     };
     InnerFixture {
         server: InnerServerSettings {
+            kx_floor: None,
             admission: Default::default(),
             cert: identities[0].0.clone(),
             key: identities[0].1.clone(),

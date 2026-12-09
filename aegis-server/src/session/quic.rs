@@ -294,25 +294,8 @@ fn benign_h3_close(err: &anyhow::Error) -> bool {
     })
 }
 
-/// The relay's QUIC endpoint over its wrapped listening socket, as
-/// `quinn::Endpoint::new` builds it from the standard UDP socket. The relay's
-/// handshake flight spans several datagrams, so every handshake flight on
-/// this shared socket leaves unsegmented (F20 stage 4; see
-/// `aegis_core::quic_segment_gate`). Its 1-RTT batches stay segmented: on an
-/// egress without checksum offload the first one is lost once, recovered
-/// with the measured RTT, and quinn-udp stops segmenting for the socket.
-fn quic_server_endpoint_over(
-    server_config: quinn::ServerConfig,
-    udp: Arc<dyn quinn::AsyncUdpSocket>,
-    runtime: Arc<dyn quinn::Runtime>,
-) -> std::io::Result<quinn::Endpoint> {
-    quinn::Endpoint::new_with_abstract_socket(
-        quinn::EndpointConfig::default(),
-        Some(server_config),
-        aegis_core::quic_segment_gate::HandshakeSegmentGate::wrap(udp),
-        runtime,
-    )
-}
+mod endpoint;
+use endpoint::quic_server_endpoint_over;
 
 fn masque_transport_config(cfg: &ServerConfig) -> anyhow::Result<Arc<quinn::TransportConfig>> {
     let keep_alive = (cfg.transport.quic_keep_alive_interval_ms > 0)
@@ -477,7 +460,14 @@ pub(crate) async fn run_quic_server_with_ready_and_controls(
     let endpoint = ready.check(
         runtime
             .wrap_udp_socket(socket)
-            .and_then(|udp| quic_server_endpoint_over(server_config, udp, runtime))
+            .and_then(|udp| {
+                quic_server_endpoint_over(
+                    server_config,
+                    cfg.transport.quic_v2_fallback,
+                    udp,
+                    runtime,
+                )
+            })
             .map_err(anyhow::Error::from),
         startup::Phase::Endpoint,
     )?;
@@ -747,8 +737,15 @@ async fn handle_h3_connection(
                     .peer_identity()
                     .and_then(|identity| identity.downcast::<Vec<CertificateDer<'static>>>().ok())
                     .and_then(|chain| chain.first().cloned());
-                let result =
-                    handle_enrolled_quic_request(req, stream, request_context, outer_leaf).await;
+                let result = handle_enrolled_quic_request(
+                    req,
+                    stream,
+                    request_context,
+                    outer_leaf,
+                    conn.clone(),
+                    h3::ConnectionState::settings(&h3_conn).enable_datagram(),
+                )
+                .await;
                 // The authenticated refusal is response data like any other:
                 // the owner stays until the peer has it, then the error ends
                 // the session as before. Every other error still drops at once.
@@ -869,116 +866,6 @@ async fn drain_h3_response(
             anyhow::bail!("timed out draining h3 CONNECT response before peer close");
         }
     }
-}
-
-/// Dedicated H3 carrier for enrolled devices. The outer request contains no
-/// token or target; the common secure handler authenticates the device before
-/// granting a session or interpreting the inner target request.
-async fn handle_enrolled_quic_request(
-    req: http::Request<()>,
-    mut stream: h3::server::RequestStream<h3_quinn::BidiStream<Bytes>, Bytes>,
-    context: H3RequestContext<'_>,
-    outer_leaf: Option<CertificateDer<'static>>,
-) -> anyhow::Result<()> {
-    let H3RequestContext {
-        cfg,
-        auth_keyring,
-        rate_limiter,
-        peer,
-        admission,
-        decoy_seed,
-    } = context;
-    if req.uri().query().is_some() || req.headers().contains_key(http::header::AUTHORIZATION) {
-        rate_limiter.record_failure(peer.ip()).await;
-        send_h3_decoy(stream, decoy_seed).await;
-        anyhow::bail!("enrolled QUIC request carried forbidden outer fields");
-    }
-    let server = auth_keyring
-        .inner_tls
-        .clone()
-        .context("enrolled QUIC identity absent")?;
-    let current = outer_leaf.as_ref().is_some_and(|leaf| {
-        server
-            .check_current_device_certificate(leaf.as_ref())
-            .is_ok()
-    });
-    if !current {
-        rate_limiter.record_failure(peer.ip()).await;
-        send_h3_decoy(stream, decoy_seed).await;
-        anyhow::bail!("enrolled QUIC outer device authorization refused");
-    }
-    let response = http::Response::builder().status(200).body(())?;
-    // A test can pause before the 200, while the client is still inside the
-    // outer dial. Production never arms this hold.
-    if let Some(leaf) = outer_leaf.as_ref() {
-        let hold_ms = ENROLLED_RESPONSE_HOLDS.take(leaf.as_ref());
-        if hold_ms > 0 {
-            tokio::time::sleep(Duration::from_millis(hold_ms)).await;
-        }
-    }
-    stream.send_response(response).await?;
-    // The H3 200 is already queued, so the client can leave the outer dial and
-    // start inner TLS. A test hold pauses only that next phase. The Quinn
-    // driver is a separate task and flushes the 200 while this task waits.
-    if let Some(leaf) = outer_leaf.as_ref() {
-        let hold_ms = ENROLLED_INNER_HOLDS.take(leaf.as_ref());
-        if hold_ms > 0 {
-            tokio::task::yield_now().await;
-            tokio::time::sleep(Duration::from_millis(hold_ms)).await;
-        }
-    }
-    let (app, wire) = tokio::io::duplex(64 * 1024);
-    let (mut send, mut recv) = stream.split();
-    let (mut local_read, mut local_write) = tokio::io::split(wire);
-    let (delivery, pump) = super::target_refusal::channel();
-    let (uplink_stopped, delivered) = (pump.uplink_stopped, pump.delivered);
-    let uplink = async {
-        let uplink = async {
-            while let Some(mut frame) = recv.recv_data().await? {
-                let body = frame.copy_to_bytes(frame.remaining());
-                local_write.write_all(&body).await?;
-            }
-            local_write.shutdown().await?;
-            anyhow::Ok(())
-        };
-        tokio::select! {
-            biased;
-            Ok(()) = uplink_stopped => Ok(()),
-            result = uplink => result,
-        }
-    };
-    let downlink = async {
-        let mut bytes = [0u8; 16 * 1024];
-        loop {
-            let n = local_read.read(&mut bytes).await?;
-            if n == 0 {
-                send.finish().await?;
-                let _ = delivered.send(());
-                break;
-            }
-            send.send_data(Bytes::copy_from_slice(&bytes[..n])).await?;
-        }
-        anyhow::Ok(())
-    };
-    let pump = async { tokio::try_join!(uplink, downlink).map(|_| ()) };
-    let serve = super::secure::serve_carrier(
-        app,
-        server,
-        &cfg.target_policy,
-        rate_limiter,
-        Some(peer.ip()),
-        None,
-        || {
-            admission
-                .promote()
-                .map_err(|_| std::io::Error::other("enrolled QUIC admission refused"))
-        },
-        cfg.transport.authenticated_shaping.as_ref(),
-        cfg.logging.policy(),
-    );
-    let write_timeout = Duration::from_millis(cfg.limits.write_timeout_ms);
-    tokio::try_join!(pump, delivery.serve(write_timeout, serve))?;
-    Ok(())
 }
 
 /// Emit a generic web-server decoy over an h3 request stream (best-effort — the
@@ -2008,3 +1895,6 @@ mod admission_tests;
 #[cfg(test)]
 #[path = "quic/segment_gate_tests.rs"]
 mod segment_gate_tests;
+
+mod enrolled;
+use enrolled::handle_enrolled_quic_request;

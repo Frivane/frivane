@@ -57,7 +57,7 @@ consent and a false runtime forensic flag.
 
 The 2026-10-10 audit register
 tracks acceptance. Workspace-local evidence at
-private archive (not included)
+`evidence-archive/testing/2026-10-10/audit18-calibration-live-ram-r1/compiled-forensic-measurement-r1/receipt.json`
 records a successful production check, **1 sink test + 5 privacy tests passed**,
 and 72.279 seconds for the cold build and checks. This is scoped local evidence;
 full Darwin, native and exact final-commit CI acceptance remain separate. The

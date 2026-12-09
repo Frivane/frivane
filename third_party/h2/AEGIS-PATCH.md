@@ -222,3 +222,120 @@ in those files is unchanged. The new single-file diffs are:
 | `src/proto/streams/mod.rs` | `AEGIS-SEND-QUEUE-STREAMS.diff` |
 | `src/proto/streams/prioritize.rs` | `AEGIS-SEND-QUEUE-PRIORITIZE.diff` |
 | `src/proto/streams/counts.rs` | `AEGIS-SEND-QUEUE-COUNTS.diff` |
+
+## Обновление lock-файла, 03.12.2026
+
+Версия pin-project-lite 0.2.17 отозвана в crates.io. Lock-файл выбирает
+0.2.19; исходный хеш upstream сохранён, а отдельная разница записана
+в AEGIS-LOCK-PATCH.diff. Исходный код библиотеки не меняется.
+
+## Browser-family request shape, 2026-11-17
+
+Opt-in client options for the browser-mimicry families (Firefox now; the
+pseudo-header order is shared with Safari). Each is off by default, and a
+builder that never sets one writes exactly the bytes it wrote before: Chrome's
+`:method :authority :scheme :path`, the first request on stream 1, the
+connection-wide `headers_priority`, no stream WINDOW_UPDATE.
+
+* `client::Builder::aegis_pseudo_header_order(PseudoHeaderOrder)`: the four
+  request pseudo-headers in the given order (Firefox `:method :path
+  :authority :scheme`, Safari `:method :scheme :path :authority`).
+  `frame::headers::Iter` writes them first when the order is set; the
+  existing Chrome drain below it, which
+  `scripts/test-h2-pseudo-header-order-contract.sh` reads, is unchanged.
+* `client::Builder::aegis_first_stream_id(u32) -> bool`: the first request
+  stream; Firefox starts at 3 (RFC 9113 §5.1.1 allows skipping ids). An even
+  id or one of 2^31 or more is refused (`false`, builder unchanged), unlike
+  the unstable `initial_stream_id`, which panics.
+* `client::RequestPriority` request extension: HEADERS PRIORITY for one
+  request (Firefox: weight octet 41 for a navigation, 21 for a fetch POST,
+  non-exclusive on stream 0). It overrides `headers_priority` for that
+  request only and is removed with the other extensions before sending.
+* `client::Builder::aegis_stream_window_update(u32) -> bool`: right behind
+  each request's HEADERS a stream WINDOW_UPDATE of that increment (Firefox
+  +12451840) is queued on the stream itself, so it leaves before any DATA of
+  that request; the stream's receive window and capacity grow by the same
+  amount, so flow-control accounting stays exact. With several requests in
+  flight another stream's frame can still come between the HEADERS and its
+  WINDOW_UPDATE, as the send scheduler interleaves streams.
+
+Files: `src/frame/headers.rs` (cumulative `AEGIS-PATCH.diff`),
+`src/client.rs` (cumulative `AEGIS-PRIORITY-CLIENT.diff`),
+`src/proto/streams/streams.rs` (cumulative `AEGIS-WINDOW-PATCH-2.diff`),
+`src/proto/streams/send.rs` (new `AEGIS-FAMILY-SEND.diff`), and two local
+additions: `src/aegis_request_shape.rs` (types) and
+`src/aegis_request_shape_tests.rs` (unit tests, compiled only for tests).
+SETTINGS order and identifiers outside 1-6 are the Safari family's
+`aegis_settings_wire_order` (separate patch of `src/frame/settings.rs`);
+Firefox uses it for `1, 2, 4, 5`.
+
+Tests (`cargo test -p h2 --lib aegis_request_shape_tests`, not run on the
+author's machine): `default_forms_change_no_byte`,
+`firefox_shape_is_written`, `invalid_options_are_refused`. The Chrome
+preface and HEADERS priority stay pinned by the `aegis-web-carrier`
+`chrome_preface_tests`. `third_party/h2` is inside the R10 server closure:
+`--check` of the R10 pins on this branch goes stale until the pins are
+re-derived at integration.
+
+## Проверка stream ID до преобразования, 04.12.2026
+
+Опция `aegis_first_stream_id` проверяет старший бит до вызова
+`StreamId::from`, который паникует при недопустимом значении. Отказ
+возвращает `false` и сохраняет начальный stream ID builder. Граничные
+значения 0, 2, 2^31, 2^31+1 и u32::MAX закреплены в тесте опции.
+
+## Унаследованные замечания clippy, 05.12.2026
+
+Закрыты семь замечаний standalone clippy на Rust 1.97.1. Два вызова
+`mem::replace` для `Option` заменены на `Option::replace` в
+`src/hpack/table.rs`; выход при отсутствии stream записан через `?` в
+`src/proto/streams/prioritize.rs` и `store.rs`. Проверка длины HEAD
+перенесена в guard ветви `match` в `stream.rs`, а ошибка добавления
+заголовка проверяется через `is_err()` в `src/frame/headers.rs`.
+
+Внутренняя ошибка `RecvHeaderBlockError` возвращает ответ 431 как
+`Option<Box<frame::Headers>>`. Выделение памяти происходит только при
+создании этого ответа на слишком большие начальные заголовки сервера.
+В `src/proto/streams/streams.rs` ответ извлекается из Box перед прежним
+вызовом `send_headers`. Публичный API, содержимое ответа и переходы
+состояния не меняются; успешный путь не получает нового выделения памяти.
+
+Существующие разницы для headers, prioritize, recv и streams обновлены
+накопительно относительно прежних upstream-байтов. Для table, store и
+stream добавлены `AEGIS-CLIPPY-TABLE.diff`, `AEGIS-CLIPPY-STORE.diff` и
+`AEGIS-CLIPPY-STREAM.diff`. Исходные upstream-хеши сохранены. Изменение
+отступов в `pop_frame` следует из удаления внешнего `match`; переноса кода
+между файлами нет. При обновлении h2 нужно повторить standalone clippy,
+noncorpus-тесты и проверки Chrome TCP TLS и web-preface.
+
+## Порядок тестовых модулей, 05.12.2026
+
+Модули `tests` в `src/proto/streams/recv.rs` и `src/frame/data.rs`
+перенесены в конец тех же файлов после остальных реализаций. Содержимое
+тестов и реализаций сохранено побайтно. Это закрывает два замечания
+`items_after_test_module` в standalone clippy с `--all-targets`.
+
+Накопительная разница recv обновлена относительно прежних upstream-байтов.
+Для data добавлена `AEGIS-CLIPPY-DATA.diff`. Исходные upstream-хеши,
+идентичность архива и локальные добавления сохранены.
+
+## Замечания clippy в тестовых выражениях, 05.12.2026
+
+В `src/proto/streams/state.rs` сравнение с `false` заменено на `assert!`
+с отрицанием того же выражения. В `src/frame/headers.rs` пять начальных
+байтов тестового HPACK-блока задаются через `vec!` в прежнем порядке.
+Проверяемое условие, входные байты, число и имена тестов не меняются.
+
+Для state добавлена `AEGIS-CLIPPY-STATE.diff`; разница headers обновлена
+накопительно. Вместе с перестановкой тестовых модулей это закрывает четыре
+замечания тестовой цели. При обновлении h2 нужны standalone clippy с
+`--all-targets -- -D warnings`, noncorpus-тесты, Chrome TCP TLS,
+web-preface и проверка описи vendored. Исходные upstream-хеши сохранены.
+
+## serde_json 1.0.157 в standalone lock, 08.12.2026
+
+Коммит от 07.12 обновил serde_json с 1.0.151 до 1.0.157 в
+`third_party/h2/Cargo.lock` (версия и контрольная сумма пакета) и не
+обновил опись целостности. `AEGIS-LOCK-PATCH.diff` собран заново от тех же
+записанных upstream-байтов `Cargo.lock`. Исходный upstream-хеш, исходники
+h2 и провод не менялись.

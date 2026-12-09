@@ -1,0 +1,144 @@
+# Firefox 160.0 mimicry profile, schema 2 (interface v1.1/v1.1a/v1.1b of the browser line,
+# key names = BrowserProfile field names, enums in snake_case). Every value is
+# measured in the 2026-11-16 phase-0 survey (macOS 26.3.1, headless); see
+# ../fixtures/firefox-160.0-observation.json and
+# docs/design/firefox-fingerprint-spec.md. Keys marked "v1.1" use a variant
+# that interface v1.1 added at the Firefox family's request.
+# Unqualified source data: not a catalog entry until qualification.
+schema = 2
+family = "firefox"
+version = "160.0"
+measured_on = "2026-11-16"
+qualified = false
+not_captured = ["h3", "tls_hello_retry_request", "real_ech", "windows_build", "linux_build", "android_build", "installed_profile_experiments", "server_rare_option_responses", "accept_language_other_locales", "ech_grease_length_law", "headed_user_agent", "image_request_shape"]
+
+[identity]
+major = 160
+brands = []
+# v1.1b: measured on every captured request of this version (en-US machine).
+accept_language = "en-US,en;q=0.9"
+accept_encoding = "gzip, deflate, br, zstd"
+
+[[identity.user_agents]]
+os = "macos"
+# v1.1b: captured from a headless run; no headed capture yet.
+form = "headless"
+value = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+
+[tls]
+carrier_alpn_http11 = ["http/1.1"]
+carrier_alpn_h2 = ["h2"]
+
+[tls.hello]
+tls13_ciphers = ["TLS_AES_128_GCM_SHA256", "TLS_CHACHA20_POLY1305_SHA256", "TLS_AES_256_GCM_SHA384"]
+tls12_ciphers = [
+  { name = "ECDHE-ECDSA-AES128-GCM-SHA256", support = "negotiable" },
+  { name = "ECDHE-RSA-AES128-GCM-SHA256", support = "negotiable" },
+  { name = "ECDHE-ECDSA-CHACHA20-POLY1305", support = "negotiable" },
+  { name = "ECDHE-RSA-CHACHA20-POLY1305", support = "negotiable" },
+  { name = "ECDHE-ECDSA-AES256-GCM-SHA384", support = "negotiable" },
+  { name = "ECDHE-RSA-AES256-GCM-SHA384", support = "negotiable" },
+  { name = "ECDHE-RSA-AES128-SHA", support = "negotiable" },
+  { name = "ECDHE-RSA-AES256-SHA", support = "negotiable" },
+  { name = "AES128-GCM-SHA256", support = "negotiable" },
+  { name = "AES256-GCM-SHA384", support = "negotiable" },
+  { name = "AES128-SHA", support = "negotiable" },
+  { name = "AES256-SHA", support = "negotiable" }
+]
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384", "P-521"]
+key_shares = ["X25519MLKEM768", "X25519", "P-256"]
+# v1.1: the X25519 share and the X25519 half of the hybrid share
+# use one private key (26 of 26 hellos per version; Chrome 0 of 22).
+x25519_shared_with_hybrid = true
+advertise_only_groups = []
+signature_algorithms = [0x0403, 0x0503, 0x0603, 0x0804, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601, 0x0203, 0x0201]
+grease = { cipher = false, extensions = 0, group = false, version = false, key_share = false, signature_algorithm = false, quic_transport_param = false }
+# Constant in 22 of 22 fresh hellos; without SNI 0x0000 is simply absent.
+extension_order = { fixed = [{ id = 0x0000 }, { id = 0x0017 }, { id = 0xff01 }, { id = 0x000a }, { id = 0x000b }, { id = 0x0023 }, { id = 0x0010 }, { id = 0x0005 }, { id = 0x0022 }, { id = 0x0012 }, { id = 0x0033 }, { id = 0x002b }, { id = 0x000d }, { id = 0x002d }, { id = 0x001c }, { id = 0x001b }, { id = 0xfe0d }] }
+# NSS: AEAD from one random bit; payload follows the padded inner hello.
+# TCP measured 240 with and without SNI for a 23-byte name only.
+ech_grease = { explicit = { aead = "random_per_connection", payload_len = { fixed = 240 } } }
+alpn = ["h2", "http/1.1"]
+cert_compression = ["zlib", "brotli", "zstd"]
+ocsp_stapling = true
+signed_cert_timestamps = true
+session_ticket = true
+record_size_limit = 16385
+delegated_credentials = [0x0403, 0x0503, 0x0603, 0x0203]
+opaque_extensions = []
+
+[quic.hello]
+tls13_ciphers = ["TLS_AES_128_GCM_SHA256", "TLS_CHACHA20_POLY1305_SHA256", "TLS_AES_256_GCM_SHA384"]
+tls12_ciphers = []
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384", "P-521"]
+key_shares = ["X25519MLKEM768", "X25519", "P-256"]
+x25519_shared_with_hybrid = true
+advertise_only_groups = []
+signature_algorithms = [0x0403, 0x0503, 0x0603, 0x0203, 0x0804, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601, 0x0201]
+grease = { cipher = false, extensions = 0, group = false, version = false, key_share = false, signature_algorithm = false, quic_transport_param = false }
+# v1.1: 13 extensions shuffled per connection (22 of 22 distinct),
+# quic_transport_parameters then encrypted_client_hello always last.
+extension_order = { permute_with_fixed_tail = [0x0039, 0xfe0d] }
+# v1.1: QUIC payload 240 with SNI, 208 without (one IP hello).
+ech_grease = { explicit = { aead = "random_per_connection", payload_len = { by_sni = { with_sni = 240, without_sni = 208 } } } }
+alpn = ["h3"]
+cert_compression = ["zlib", "zstd", "brotli"]
+ocsp_stapling = true
+signed_cert_timestamps = false
+session_ticket = false
+record_size_limit = 16385
+delegated_credentials = [0x0403, 0x0503, 0x0603, 0x0203]
+opaque_extensions = []
+
+[quic.transport]
+apply = true
+max_idle_timeout_ms = { value = 30000 }
+max_udp_payload_size = "absent"
+initial_max_data = 25165824
+initial_max_stream_data_bidi_local = 12582912
+initial_max_stream_data_bidi_remote = 1048576
+initial_max_stream_data_uni = 1048576
+initial_max_streams_bidi = { value = 100 }
+initial_max_streams_uni = { value = 100 }
+max_ack_delay_ms = { value = 20 }
+active_connection_id_limit = { value = 8 }
+min_ack_delay = { value = { codepoint = 0xff02de1a, micros = 1000 } }
+grease_quic_bit = false
+google_initial_rtt = "absent"
+max_datagram_frame_size = 65535
+version_information = { chosen = 0x00000001, available = ["grease", "v2", "v1"], shuffle_available = false }
+grease_params = "absent"
+extra = [{ id = 0x1d, body = "" }]
+# v1.1: always-last private parameters; none in neqo.
+extra_tail = []
+order = "fixed"
+
+[quic.initial]
+# v1.1: neqo ConnectionId::generate_initial, len = max(8, 5 + (v & (v >> 4))).
+dcid_len = { neqo_biased = { min = 8, max = 20 } }
+scid_len = 3
+# v1.1: neqo randomize_first_pn, 1 + (r0 & 31) + 32 * max(0, r1 - 224).
+first_packet_number = { neqo_randomized = { min = 1, max = 1024 } }
+datagram_size = 1252
+padding = "zeros_after_packet"
+crypto_layout = "gecko_tail_head_middle"
+
+[http2]
+settings = [[1, 65536], [2, 0], [4, 131072], [5, 16384]]
+connection_window_increment = 12517377
+stream_window_increment = 12451840
+pseudo_header_order = ["method", "path", "authority", "scheme"]
+# v1.1: requests open on stream 3, 5, 7 (stream 1 unused), 12 of 12.
+first_stream_id = 3
+
+[[http2.requests]]
+kind = "navigation"
+accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+header_order = ["user-agent", "accept", "accept-language", "accept-encoding", "upgrade-insecure-requests", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "priority", "te"]
+priority = { exclusive = false, dependency = 0, weight = 41 }
+
+[[http2.requests]]
+kind = "fetch_post"
+accept = "*/*"
+header_order = ["user-agent", "accept", "accept-language", "accept-encoding", "referer", "content-type", "content-length", "origin", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "priority", "te"]
+priority = { exclusive = false, dependency = 0, weight = 21 }

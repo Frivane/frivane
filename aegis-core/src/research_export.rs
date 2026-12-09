@@ -354,22 +354,19 @@ impl Exporter {
         config.validate()?;
         // create_new refuses existing paths (including symlinks). Never truncate.
         // Non-Unix lacks an equivalent 0600 guarantee: refuse rather than weaken it.
-        #[cfg(all(not(unix), not(test)))]
+        #[cfg(not(unix))]
         return Err(ExportError::Open.into());
-        #[cfg(any(unix, test))]
+        #[cfg(unix)]
         {
             use std::fs::OpenOptions;
-            #[cfg(unix)]
             use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
             let works: BTreeSet<_> = config.works.iter().copied().collect();
-            let mut options = OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            options.mode(0o600);
-            let file = options
+            let file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
                 .open(&config.path)
                 .map_err(|_| io::Error::from(ExportError::Open))?;
-            #[cfg(unix)]
             file.set_permissions(std::fs::Permissions::from_mode(0o600))
                 .map_err(|_| io::Error::from(ExportError::Open))?;
             Ok(Self(Arc::new(Mutex::new(Sink {

@@ -174,8 +174,38 @@ impl<'a> ProtectedOnlineExpectation<'a> {
         );
         Ok(ca.to_vec())
     }
+    fn keystore(&self) -> Result<bool> {
+        match self.read(aegis_client::device_key_ops::MARKER) {
+            Ok(bytes) => {
+                ensure!(
+                    bytes.as_slice() == aegis_client::device_key_ops::ALIAS_FILE,
+                    "device keystore alias mismatch"
+                );
+                Ok(true)
+            }
+            Err(error)
+                if error
+                    .downcast_ref::<io::Error>()
+                    .is_some_and(|error| error.kind() == io::ErrorKind::NotFound) =>
+            {
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
+    }
     fn validate_prepared(&self, record: &Record) -> Result<()> {
         self.pinned_ca(record)?;
+        if self.keystore()? {
+            let csr_bytes = self.read("device.csr")?;
+            let csr = std::str::from_utf8(&csr_bytes).context("device CSR encoding invalid")?;
+            let proof = enrollment::protocol::csr_public_key(csr)?;
+            let point = aegis_client::device_key_ops::public_point()?;
+            ensure!(
+                aegis_client::device_key_ops::same_point(&proof, &point),
+                "device CSR does not match the local key"
+            );
+            return Ok(());
+        }
         let key = self.read("device.key")?;
         let expected = enrollment::csr_for_key(
             &record.device_id,
@@ -194,6 +224,15 @@ impl<'a> ProtectedOnlineExpectation<'a> {
     ) -> Result<enrollment::ValidatedDeviceCertificate> {
         let ca = self.pinned_ca(record)?;
         let facts = enrollment::device_certificate_metadata(&record.device_id, certificate, &ca)?;
+        if self.keystore()? {
+            let point = aegis_client::device_key_ops::public_point()?;
+            ensure!(
+                aegis_client::device_key_ops::same_point(&facts.public_key, &point),
+                "device certificate does not match the keystore key"
+            );
+            aegis_client::device_key_ops::prove_possession(&point)?;
+            return Ok(facts);
+        }
         enrollment::validate_device_certificate(
             &record.device_id,
             certificate,

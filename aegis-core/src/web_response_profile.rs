@@ -9,6 +9,8 @@ use std::{
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct WebResponseSettings {
+    #[serde(default)]
+    pub tcp_rotation: crate::tcp_rotation::TcpRotationSettings,
     pub authority: String,
     pub descriptor_path: String,
     pub allowed_ingress_ips: Vec<IpAddr>,
@@ -17,6 +19,7 @@ pub struct WebResponseSettings {
 
 impl WebResponseSettings {
     pub fn validate(&self) -> Result<(), &'static str> {
+        self.tcp_rotation.validate()?;
         if !crate::https_bridge::valid_authority(&self.authority)
             || !crate::https_bridge::valid_path(&self.descriptor_path)
             || self.allowed_ingress_ips.is_empty()

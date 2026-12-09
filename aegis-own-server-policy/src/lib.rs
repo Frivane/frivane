@@ -3,6 +3,9 @@
 pub mod build_floor;
 pub mod certificate_time;
 pub mod manifest;
+// Один исходник помощника шага 1, без обратной зависимости policy -> core.
+#[path = "../../aegis-core/src/mldsa65.rs"]
+pub mod mldsa65;
 mod release_authority;
 mod release_keys;
 pub mod route_grace;

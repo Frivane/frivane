@@ -1,6 +1,24 @@
 --- a/src/proto/streams/recv.rs
 +++ b/src/proto/streams/recv.rs
-@@ -490,8 +490,75 @@
+@@ -158,7 +158,7 @@
+         frame: frame::Headers,
+         stream: &mut store::Ptr,
+         counts: &mut Counts,
+-    ) -> Result<(), RecvHeaderBlockError<Option<frame::Headers>>> {
++    ) -> Result<(), RecvHeaderBlockError<Option<Box<frame::Headers>>>> {
+         tracing::trace!("opening stream; init_window={}", self.init_window_sz);
+         let is_initial = stream.state.recv_open(&frame)?;
+ 
+@@ -228,7 +228,7 @@
+                     HeaderMap::new(),
+                 );
+                 res.set_end_stream();
+-                Err(RecvHeaderBlockError::Oversize(Some(res)))
++                Err(RecvHeaderBlockError::Oversize(Some(Box::new(res))))
+             } else {
+                 Err(RecvHeaderBlockError::Oversize(None))
+             };
+@@ -490,6 +490,73 @@
          }
  
          Ok(())
@@ -14,8 +32,8 @@
 +    /// released: the credit the peer is, or will be, told.
 +    fn recv_window_target(stream: &store::Ptr) -> i64 {
 +        isize::from(stream.recv_flow.available()) as i64 + i64::from(stream.in_flight_recv_data)
-     }
- 
++    }
++
 +    /// Grows one stream's receive window by `capacity` without releasing
 +    /// connection capacity: the stream WINDOW_UPDATE is queued and the
 +    /// connection task woken exactly as `release_capacity` does.
@@ -71,12 +89,33 @@
 +        }
 +
 +        stream.recv_flow.claim_capacity(capacity)
-+    }
-+
+     }
+ 
      /// Release any unclaimed capacity for a closed stream.
-     pub fn release_closed_capacity(&mut self, stream: &mut store::Ptr, task: &mut Option<Waker>) {
-         debug_assert_eq!(stream.ref_count, 0);
-@@ -1286,6 +1353,7 @@
+@@ -1274,6 +1341,22 @@
+     }
+ }
+ 
++// ===== impl Open =====
++
++impl Open {
++    pub fn is_push_promise(&self) -> bool {
++        matches!(*self, Self::PushPromise)
++    }
++}
++
++// ===== impl RecvHeaderBlockError =====
++
++impl<T> From<Error> for RecvHeaderBlockError<T> {
++    fn from(err: Error) -> Self {
++        RecvHeaderBlockError::State(err)
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -1286,6 +1369,7 @@
          let config = Config {
              initial_max_send_streams: 0,
              local_max_buffer_size: 0,
@@ -84,11 +123,10 @@
              local_next_stream_id: 2.into(),
              local_push_enabled: false,
              extended_connect_protocol_enabled: false,
-@@ -1317,7 +1385,288 @@
-         assert!(stream.pending_recv.is_empty());
+@@ -1318,20 +1402,285 @@
          assert_eq!(stream.in_flight_recv_data, 0);
          assert_eq!(recv.in_flight_data, 0);
-+    }
+     }
 +
 +    // AEGIS PATCH (receive window): Recv::grow_window and shrink_window.
 +
@@ -122,7 +160,7 @@
 +            local_max_error_reset_streams: None,
 +        };
 +        Recv::new(peer::Dyn::Server, &config)
-     }
++    }
 +
 +    /// A stream the peer opened with a request, receiving body data.
 +    fn aegis_open(store: &mut Store) -> store::Ptr<'_> {
@@ -371,5 +409,19 @@
 +        assert!(stream.recv_flow.window_size() <= AEGIS_WINDOW);
 +    }
  }
- 
- // ===== impl Open =====
+-
+-// ===== impl Open =====
+-
+-impl Open {
+-    pub fn is_push_promise(&self) -> bool {
+-        matches!(*self, Self::PushPromise)
+-    }
+-}
+-
+-// ===== impl RecvHeaderBlockError =====
+-
+-impl<T> From<Error> for RecvHeaderBlockError<T> {
+-    fn from(err: Error) -> Self {
+-        RecvHeaderBlockError::State(err)
+-    }
+-}

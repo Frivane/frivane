@@ -719,6 +719,7 @@ fn managed_render_keeps_identity_outside_version_directories() {
     cfg.relay.udp_transport_priority = Some(vec![TunnelTransportFamily::GrpcDatagram]);
     cfg.relay.tls_backend = aegis_core::RelayTlsBackend::Rustls;
     cfg.relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: "fixture.test".into(),
         server_ca: identity.join("ca.pem"),
         cert: identity.join("device.pem"),

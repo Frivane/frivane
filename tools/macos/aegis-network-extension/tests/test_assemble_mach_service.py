@@ -50,7 +50,7 @@ class MachServiceAssembly(unittest.TestCase):
             with self.subTest(product=product):
                 result, out = self.assemble(product)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                ext = out / "AEGIS.app/Contents/Library/SystemExtensions/dev.aegis.macos.PacketTunnel.systemextension"
+                ext = out / "Frivane.app/Contents/Library/SystemExtensions/dev.aegis.macos.PacketTunnel.systemextension"
                 info = plistlib.loads((ext / "Contents/Info.plist").read_bytes())
                 service = info["NetworkExtension"]["NEMachServiceName"]
                 self.assertEqual(service, self.group + ".packet-tunnel")

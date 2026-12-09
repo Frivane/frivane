@@ -10,3 +10,14 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 serde_json.workspace = true
+aegis-client = { path = "../aegis-client", version = "0.3.51" }
+aegis-provision = { path = "../aegis-provision", version = "0.3.51" }
+
+[dev-dependencies]
+rcgen.workspace = true
+tempfile.workspace = true
+
+[features]
+chrome = ["aegis-client/chrome-like-tls", "aegis-client/chrome-like-quic"]
+# Same explicit opt-in as NetworkExtension; ordinary APKs keep H2 UDP.
+udp-quic-datagram = ["aegis-client/udp-quic-datagram"]

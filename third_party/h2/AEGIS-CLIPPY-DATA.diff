@@ -1,0 +1,183 @@
+--- a/src/frame/data.rs
++++ b/src/frame/data.rs
+@@ -150,6 +150,91 @@
+     }
+ }
+ 
++impl<T: Buf> Data<T> {
++    /// Encode the data frame into the `dst` buffer.
++    ///
++    /// # Panics
++    ///
++    /// Panics if `dst` cannot contain the data frame.
++    pub(crate) fn encode_chunk<U: BufMut>(&mut self, dst: &mut U) {
++        let len = self.data.remaining();
++
++        assert!(dst.remaining_mut() >= len);
++
++        self.head().encode(len, dst);
++        dst.put(&mut self.data);
++    }
++}
++
++impl<T> From<Data<T>> for Frame<T> {
++    fn from(src: Data<T>) -> Self {
++        Frame::Data(src)
++    }
++}
++
++impl<T> fmt::Debug for Data<T> {
++    fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
++        let mut f = fmt.debug_struct("Data");
++        f.field("stream_id", &self.stream_id);
++        if !self.flags.is_empty() {
++            f.field("flags", &self.flags);
++        }
++        if let Some(ref pad_len) = self.pad_len {
++            f.field("pad_len", pad_len);
++        }
++        // `data` bytes purposefully excluded
++        f.finish()
++    }
++}
++
++// ===== impl DataFlags =====
++
++impl DataFlags {
++    fn load(bits: u8) -> DataFlags {
++        DataFlags(bits & ALL)
++    }
++
++    fn is_empty(&self) -> bool {
++        self.0 == 0
++    }
++
++    fn is_end_stream(&self) -> bool {
++        self.0 & END_STREAM == END_STREAM
++    }
++
++    fn set_end_stream(&mut self) {
++        self.0 |= END_STREAM
++    }
++
++    fn unset_end_stream(&mut self) {
++        self.0 &= !END_STREAM
++    }
++
++    fn is_padded(&self) -> bool {
++        self.0 & PADDED == PADDED
++    }
++
++    #[cfg(feature = "unstable")]
++    fn set_padded(&mut self) {
++        self.0 |= PADDED
++    }
++}
++
++impl From<DataFlags> for u8 {
++    fn from(src: DataFlags) -> u8 {
++        src.0
++    }
++}
++
++impl fmt::Debug for DataFlags {
++    fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
++        util::debug_flags(fmt, self.0)
++            .flag_if(self.is_end_stream(), "END_STREAM")
++            .flag_if(self.is_padded(), "PADDED")
++            .finish()
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -191,88 +276,3 @@
+         assert_eq!(frame.flow_controlled_len(), 261);
+     }
+ }
+-
+-impl<T: Buf> Data<T> {
+-    /// Encode the data frame into the `dst` buffer.
+-    ///
+-    /// # Panics
+-    ///
+-    /// Panics if `dst` cannot contain the data frame.
+-    pub(crate) fn encode_chunk<U: BufMut>(&mut self, dst: &mut U) {
+-        let len = self.data.remaining();
+-
+-        assert!(dst.remaining_mut() >= len);
+-
+-        self.head().encode(len, dst);
+-        dst.put(&mut self.data);
+-    }
+-}
+-
+-impl<T> From<Data<T>> for Frame<T> {
+-    fn from(src: Data<T>) -> Self {
+-        Frame::Data(src)
+-    }
+-}
+-
+-impl<T> fmt::Debug for Data<T> {
+-    fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+-        let mut f = fmt.debug_struct("Data");
+-        f.field("stream_id", &self.stream_id);
+-        if !self.flags.is_empty() {
+-            f.field("flags", &self.flags);
+-        }
+-        if let Some(ref pad_len) = self.pad_len {
+-            f.field("pad_len", pad_len);
+-        }
+-        // `data` bytes purposefully excluded
+-        f.finish()
+-    }
+-}
+-
+-// ===== impl DataFlags =====
+-
+-impl DataFlags {
+-    fn load(bits: u8) -> DataFlags {
+-        DataFlags(bits & ALL)
+-    }
+-
+-    fn is_empty(&self) -> bool {
+-        self.0 == 0
+-    }
+-
+-    fn is_end_stream(&self) -> bool {
+-        self.0 & END_STREAM == END_STREAM
+-    }
+-
+-    fn set_end_stream(&mut self) {
+-        self.0 |= END_STREAM
+-    }
+-
+-    fn unset_end_stream(&mut self) {
+-        self.0 &= !END_STREAM
+-    }
+-
+-    fn is_padded(&self) -> bool {
+-        self.0 & PADDED == PADDED
+-    }
+-
+-    #[cfg(feature = "unstable")]
+-    fn set_padded(&mut self) {
+-        self.0 |= PADDED
+-    }
+-}
+-
+-impl From<DataFlags> for u8 {
+-    fn from(src: DataFlags) -> u8 {
+-        src.0
+-    }
+-}
+-
+-impl fmt::Debug for DataFlags {
+-    fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
+-        util::debug_flags(fmt, self.0)
+-            .flag_if(self.is_end_stream(), "END_STREAM")
+-            .flag_if(self.is_padded(), "PADDED")
+-            .finish()
+-    }
+-}

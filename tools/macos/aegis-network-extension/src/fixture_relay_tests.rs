@@ -379,6 +379,7 @@ fn fixture_relay_device_gate_pins_the_first_fixture_device_and_refuses_others() 
     let renamed = issue(&device_ca, &device_ca_key, "fixture-device-2");
     let foreign = issue(&other_ca, &other_ca_key, test_fixture::DEVICE_ID);
     let settings = ClientSettings {
+        kx_floor: None,
         server_name: "inner.test".into(),
         server_ca: PathBuf::new(),
         cert: PathBuf::new(),

@@ -772,7 +772,7 @@ impl TreeGate {
             reader: true,
         }
     }
-    fn exclusive(&self) -> Result<ExclusiveTree<'_>, &'static str> {
+    pub(crate) fn exclusive(&self) -> Result<ExclusiveTree<'_>, &'static str> {
         self.exclusive_within(READER_DRAIN)
     }
     fn exclusive_within(&self, drain: Duration) -> Result<ExclusiveTree<'_>, &'static str> {

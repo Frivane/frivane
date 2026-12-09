@@ -8,7 +8,7 @@
 **Status:** IPv6 capture path is wired end-to-end through the existing
 TPROXY helper.
 **Closes:** the long-standing "IPv6 capture: not implemented; only BLOCK
-PASS" gap on historical roadmap (archived: private archive (not included)).
+PASS" gap on historical roadmap (archived: `docs/archive/pre-0.3.49/08-active-roadmap.md`).
 **Scope:** Linux/Ubuntu hosts running `--mode=tproxy`. The IPv4 REDIRECT
 path is unchanged.
 
@@ -148,7 +148,7 @@ $ sudo bash scripts/aegis-wide-disable.sh
   operator deployment is currently single-family. Cross-family DNS
   (operator runs v4-capture but apps use AAAA) is handled by the
   resolver-based fake-IP DNS path documented in
-  private archive (not included) —
+  `evidence-archive/live/2026-05-19/final-linux-wide-closure/summary.md` —
   fake IPs in `198.18.0.0/15` synthesize v4 substitutes for v6
   hostnames at the resolver layer.
 
@@ -161,5 +161,5 @@ $ sudo bash scripts/aegis-wide-disable.sh
   `enable_recv_original_dst_v6` (existing v6 listener bind path)
 - `docs/operator-guides/tproxy-gateway-topology-warning.md` — mixed-role
   warning, applies equally to v6 capture
-- private archive (not included) — historical
+- `evidence-archive/live/2026-04-30/linux-wide-ipv6-policy-live/` — historical
   IPv6 BLOCK PASS evidence

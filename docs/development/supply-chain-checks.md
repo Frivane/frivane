@@ -13,7 +13,6 @@ cargo install cargo-deny --version '=0.20.2' --locked
 cargo install cargo-audit --version '=0.22.2' --locked
 cargo install cargo-cyclonedx --version '=0.5.9' --locked
 cargo fetch --locked
-bash scripts/security/unpack-locked-crates.sh
 bash scripts/security/check-supply-chain.sh
 mkdir -p target
 bash scripts/security/generate-sbom.sh target/sbom-new-attempt x86_64-unknown-linux-gnu

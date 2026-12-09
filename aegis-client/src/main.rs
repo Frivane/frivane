@@ -1,5 +1,9 @@
 //! AEGIS-Client: SOCKS5, режимы Direct и Relay.
 
+#[cfg(all(test, unix))]
+#[path = "android_session/authorization.rs"]
+mod android_authorization;
+
 pub(crate) use aegis_client::brain_state;
 mod carrier;
 mod config;
@@ -18,6 +22,8 @@ mod gateway_socket_broker;
 mod ingress;
 #[cfg(test)]
 mod ingress_accept_tests;
+mod kx_floor_invite;
+mod kx_floor_sync;
 #[cfg(target_os = "macos")]
 mod macos_tunnel;
 mod operator;
@@ -59,6 +65,8 @@ mod profile_auto_transaction_cli;
 mod profile_auto_unit_namespace;
 #[cfg(target_os = "linux")]
 mod profile_auto_unit_policy;
+#[cfg(all(test, feature = "chrome-like-quic"))]
+mod quic_first_flight_decode_tests;
 // Local CDN-like gRPC edge shared by fronted-carrier tests (one instance).
 #[cfg(test)]
 #[path = "../../tests/support/cdn_grpc_proxy.rs"]
@@ -88,6 +96,7 @@ mod relay_ipv6_excludes_tests;
 mod relay_learning_latency_tests;
 #[cfg(test)]
 mod relay_learning_tests;
+mod relay_order_explain;
 mod runtime_calibration;
 #[cfg(all(test, target_os = "linux"))]
 mod tun_worker_fault_tests;
@@ -368,6 +377,13 @@ fn configured_udp_capture_accept_reason_code(
 
 #[derive(clap::Subcommand, Clone, Debug)]
 enum TopCommand {
+    /// Explicit local import of owner-authenticated fleet trust.
+    #[cfg(unix)]
+    Fleet(aegis_client::own_fleet::cli::FleetArgs),
+    /// Fetch and install an explicitly authorized signed floor successor.
+    KxFloorSync(kx_floor_sync::FloorArgs),
+    /// Explicit new-device invitation v2 with a separate signed floor file.
+    KxFloorInvite(kx_floor_invite::InviteArgs),
     /// Offline VM, adapter, NAT-risk and tunnel-MTU assessment (JSON).
     VmAssess,
     /// Explicitly print an existing private local SOCKS username/password record.
@@ -383,6 +399,8 @@ enum TopCommand {
     DeviceCsr(crate::device_identity::DeviceCsrArgs),
     /// Inspect or migrate the key protecting local persisted state.
     StateKey(crate::state_key::StateKeyArgs),
+    /// Reset private per-network carrier history.
+    NetworkMemory(aegis_client::carrier_session::reset_command::Args),
     /// Linux operator mode selector: plan/apply/status/rollback a runtime mode.
     Operator(crate::operator::OperatorArgs),
     /// Show / list / resolve / switch the user-facing wide product profile.
@@ -599,7 +617,7 @@ struct Args {
     #[cfg(target_os = "linux")]
     #[arg(long, hide = true)]
     tun_relay_config: Option<PathBuf>,
-    /// Relay target host:port for the bridge lab (e.g. 1.1.1.1:80).
+    /// Relay target host:port for the bridge lab.
     #[cfg(target_os = "linux")]
     #[arg(long, hide = true)]
     tun_relay_target: Option<String>,
@@ -611,12 +629,12 @@ struct Args {
     /// device route, prove peer1 relay egress + observe peer2 (multi-peer). Needs
     /// --tun-relay-config + --tun-relay-target + this prefix peer1 addr.
     #[cfg(target_os = "linux")]
-    #[arg(long, hide = true)]
+    #[arg(long, hide = true, requires = "tun_controlled_prefix")]
     tun_ipv6_prefix_relay_lab: Option<std::net::Ipv6Addr>,
-    /// Controlled ULA prefix (CIDR) for the prefix relay lab, e.g. fd00:ae61::/64.
+    /// Explicit controlled ULA prefix (CIDR) for the prefix relay lab.
     #[cfg(target_os = "linux")]
-    #[arg(long, hide = true, default_value = "fd00:ae61::/64")]
-    tun_controlled_prefix: String,
+    #[arg(long, hide = true)]
+    tun_controlled_prefix: Option<String>,
     /// Second controlled peer inside the prefix (observed handshake).
     #[cfg(target_os = "linux")]
     #[arg(long, hide = true)]
@@ -803,6 +821,7 @@ async fn calibrated_relay_settings_for_session(
     // and cold-start rules. With none of these, use the configured order verbatim.
     let adaptive = settings.policy.adaptive_transport;
     if !have_calibration && !adaptive && !brain.recent_routes_enabled() {
+        relay_order_explain::retained(settings, false);
         return settings.clone();
     }
 
@@ -828,6 +847,7 @@ async fn calibrated_relay_settings_for_session(
             .map(|candidate| candidate.total_trials)
             .fold(0.0f64, f64::max);
         if max_trials < MIN_ADAPTIVE_TRIALS {
+            relay_order_explain::retained(settings, true);
             return settings.clone();
         }
     }
@@ -905,6 +925,7 @@ async fn calibrated_relay_settings_for_session(
 
     let mut adjusted = settings.clone();
     adjusted.transport_priority = calibrated_order;
+    relay_order_explain::applied(&original_order, &adjusted.transport_priority);
     adjusted
 }
 
@@ -2143,7 +2164,7 @@ mod tests {
         let mut relay = Settings::default().relay;
 
         // IPv4-only primary, no endpoints → nothing to exclude (mapped range covers it).
-        relay.server = "203.0.113.59:443".to_string();
+        relay.server = "1.2.3.4:443".to_string();
         relay.endpoints = Vec::new();
         assert!(relay_ipv6_excludes(&relay).is_empty());
 
@@ -2155,7 +2176,7 @@ mod tests {
         );
 
         // IPv4 primary + IPv6 fronting endpoint → only the v6 endpoint.
-        relay.server = "203.0.113.59:443".to_string();
+        relay.server = "1.2.3.4:443".to_string();
         relay.endpoints = vec![RelayEndpointSettings {
             server: "[2001:db8::2]:8443".to_string(),
             server_name: "example.invalid".to_string(),
@@ -5866,6 +5887,7 @@ async fn maybe_spawn_ipv6_tun_engine(
         relay_ipv6_excludes(&cfg.relay)
     };
     engine_cfg.exclude_ledger = Some(exclude_owner.ledger());
+    crate::ingress::wide::tun_smoltcp_engine::fleet_routes::configure(&mut engine_cfg)?;
     workers
         .start(
             "aegis-tun-engine",
@@ -7194,6 +7216,7 @@ fn main() -> std::process::ExitCode {
     match start_client() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
+            socks_credentials::report_failure(&error);
             // Rust's default Result termination prints the complete Debug
             // chain outside tracing, so protect that final boundary too.
             if runtime_jsonl::private_logs_enabled() {
@@ -7332,18 +7355,9 @@ async fn run_client(
     }
 }
 
-/// Build `make()`'s future in this short frame and move it to the heap.
-///
-/// `run_client` is polled on the process main thread, which Windows gives
-/// 1 MiB (Linux and macOS 8 MiB). An unoptimized async fn keeps each future
-/// it awaits inline in its own state and copies of it in its poll frame, so
-/// nested startup futures multiplied into roughly 1 MiB of debug main stack.
-/// Only the box pointer stays with the caller; the future runs unchanged.
-/// `main_thread_startup_futures_stay_small` keeps this bounded.
-#[inline(never)]
-fn boxed_startup<F: std::future::Future>(make: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
-    Box::pin(make())
-}
+#[path = "startup_frame.rs"]
+mod startup_frame;
+use startup_frame::boxed_startup;
 
 #[cfg(test)]
 mod main_thread_stack_tests {
@@ -7642,6 +7656,12 @@ async fn run_client_inner(
             );
             return Ok(());
         }
+        #[cfg(unix)]
+        Some(TopCommand::Fleet(command)) => {
+            return aegis_client::own_fleet::cli::run_async(command).await
+        }
+        Some(TopCommand::KxFloorInvite(command)) => return kx_floor_invite::run(command),
+        Some(TopCommand::KxFloorSync(command)) => return kx_floor_sync::run(command).await,
         Some(TopCommand::SocksCredentials(command)) => return socks_credentials::show(command),
         Some(TopCommand::Carrier(command)) => return boxed_startup(|| carrier::run(command)).await,
         #[cfg(feature = "webrtc-carrier")]
@@ -7652,6 +7672,10 @@ async fn run_client_inner(
         }
         Some(TopCommand::StateKey(command)) => {
             return state_key::run(command);
+        }
+        Some(TopCommand::NetworkMemory(command)) => {
+            runtime_jsonl::init_explain_only();
+            return aegis_client::carrier_session::reset_command::run(command);
         }
         Some(TopCommand::Profile(p)) => {
             return profile::run_profile(p).map_err(|message| {
@@ -7965,9 +7989,9 @@ async fn run_client_inner(
         };
         eprintln!(
             "aegis-client: tun ipv6 prefix relay lab prefix={} peer1={addr} peer2={peer2} -> relay -> {target}",
-            args.tun_controlled_prefix
+            args.tun_controlled_prefix.as_deref().unwrap_or_default()
         );
-        let prefix = args.tun_controlled_prefix.clone();
+        let prefix = args.tun_controlled_prefix.clone().unwrap_or_default();
         let peer2 = smoltcp::wire::Ipv6Address::from(peer2.octets());
         let th = th.to_string();
         let tp: u16 = tp.parse().context("target port")?;
@@ -8019,6 +8043,8 @@ async fn run_client_inner(
     // A locally edited config cannot claim a Chrome capture. Bind any
     // explicit ID to the installed public bundle and the real backend before
     // owned control, broker, listeners or relay dials can run.
+    cfg.relay.quic_v2_runtime =
+        aegis_client::quic_v2_admission::for_runtime(args.device_online_bundle.as_deref(), &cfg)?;
     let browser_profile_session =
         device_renewal::browser_profile_session(args.device_online_bundle.as_deref(), &cfg)?;
     if let Some(session) = &browser_profile_session {

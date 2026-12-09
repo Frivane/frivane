@@ -7,9 +7,12 @@ publish = false
 description = "Owned bounded HTTPS request/reply carrier preserving inner device authentication"
 
 [features]
+browser-family-firefox = ["dep:aegis-family-firefox", "dep:aegis-browser-profile", "aegis-core/browser-family-firefox"]
 postgres-integration = []
 
 [dependencies]
+aegis-family-firefox = { version = "0.3.51", path = "../aegis-family-firefox", optional = true, features = ["browser-family-firefox"] }
+aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile", optional = true }
 tokio.workspace = true
 bytes.workspace = true
 http.workspace = true
@@ -24,8 +27,8 @@ rand.workspace = true
 zeroize.workspace = true
 subtle = "2"
 tokio-postgres = "0.7"
-aegis-core = { version = "0.3.50", path = "../aegis-core" }
-aegis-chrome-profile = { version = "0.3.50", path = "../aegis-chrome-profile" }
+aegis-core = { version = "0.3.51", path = "../aegis-core" }
+aegis-chrome-profile = { version = "0.3.51", path = "../aegis-chrome-profile" }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

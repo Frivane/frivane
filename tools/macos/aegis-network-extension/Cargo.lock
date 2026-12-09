@@ -29,17 +29,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "aegis-capture-privsep"
-version = "0.3.50"
+name = "aegis-browser-catalog"
+version = "0.3.51"
 dependencies = [
- "aegis-vm-detect",
- "libc",
-]
-
-[[package]]
-name = "aegis-chrome-profile"
-version = "0.3.50"
-dependencies = [
+ "aegis-browser-profile",
+ "aegis-family-chromium",
  "ring",
  "serde",
  "serde_json",
@@ -48,13 +42,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "aegis-browser-profile"
+version = "0.3.51"
+dependencies = [
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "aegis-capture-privsep"
+version = "0.3.51"
+dependencies = [
+ "aegis-vm-detect",
+ "libc",
+]
+
+[[package]]
+name = "aegis-chrome-profile"
+version = "0.3.51"
+dependencies = [
+ "aegis-browser-catalog",
+ "aegis-browser-profile",
+ "aegis-explain",
+ "aegis-family-chromium",
+]
+
+[[package]]
 name = "aegis-client"
-version = "0.3.50"
+version = "0.3.51"
 dependencies = [
  "aegis-boot-policy",
  "aegis-capture-privsep",
  "aegis-chrome-profile",
  "aegis-core",
+ "aegis-explain",
  "aegis-quic-boring",
  "aegis-vm-detect",
  "aegis-web-carrier",
@@ -76,6 +97,7 @@ dependencies = [
  "libc",
  "quinn",
  "rand 0.8.6",
+ "rcgen 0.13.2",
  "rustls",
  "rustls-native-certs",
  "serde",
@@ -98,13 +120,16 @@ dependencies = [
 
 [[package]]
 name = "aegis-core"
-version = "0.3.50"
+version = "0.3.51"
 dependencies = [
  "aegis-chrome-profile",
+ "aegis-explain",
  "aegis-geneva",
  "aegis-own-server-policy",
+ "aegis-quic-boring",
  "anyhow",
  "async-trait",
+ "aws-lc-rs",
  "aws-lc-sys 0.44.0",
  "brotli",
  "bytes",
@@ -140,9 +165,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "aegis-geneva"
-version = "0.3.50"
+name = "aegis-explain"
+version = "0.1.0"
 dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "aegis-family-chromium"
+version = "0.3.51"
+dependencies = [
+ "aegis-browser-profile",
+ "aws-lc-sys 0.44.0",
+ "serde",
+ "sha2 0.10.9",
+ "toml",
+]
+
+[[package]]
+name = "aegis-family-safari"
+version = "0.3.51"
+dependencies = [
+ "aegis-browser-profile",
+ "flate2",
+]
+
+[[package]]
+name = "aegis-geneva"
+version = "0.3.51"
+dependencies = [
+ "aegis-explain",
  "rand 0.8.6",
  "thiserror 2.0.18",
 ]
@@ -153,6 +205,7 @@ version = "0.1.0"
 dependencies = [
  "aegis-client",
  "aegis-core",
+ "aegis-family-safari",
  "aegis-web-carrier",
  "aegis-webrtc",
  "anyhow",
@@ -167,6 +220,7 @@ dependencies = [
  "objc2-network-extension",
  "objc2-system-extensions",
  "proptest",
+ "quinn",
  "rcgen 0.13.2",
  "serde_json",
  "sha2 0.10.9",
@@ -182,18 +236,23 @@ dependencies = [
 name = "aegis-own-server-policy"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "hex",
  "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "thiserror 1.0.69",
+ "zeroize",
 ]
 
 [[package]]
 name = "aegis-quic-boring"
-version = "0.3.50"
+version = "0.3.51"
 dependencies = [
  "aegis-chrome-profile",
+ "aegis-explain",
+ "aegis-family-chromium",
  "aes",
  "aws-lc-sys 0.44.0",
  "brotli",
@@ -3171,9 +3230,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.149"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83fc039473c5595ace860d8c4fafa220ff474b3fc6bfdb4293327f1a37e94d86"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",

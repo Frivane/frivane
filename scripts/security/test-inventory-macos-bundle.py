@@ -29,14 +29,14 @@ def apple_double(payload=bytes(32)):
             struct.pack('>III', 2, 50 + len(payload), 0) + payload)
 
 
-def product_zip(metadata=apple_double(), metadata_name='__MACOSX/AEGIS.app/Contents/._file'):
+def product_zip(metadata=apple_double(), metadata_name='__MACOSX/Frivane.app/Contents/._file'):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w') as z:
-        for name in ('AEGIS.app/', 'AEGIS.app/Contents/', '__MACOSX/',
-                     '__MACOSX/AEGIS.app/', '__MACOSX/AEGIS.app/Contents/'):
+        for name in ('Frivane.app/', 'Frivane.app/Contents/', '__MACOSX/',
+                     '__MACOSX/Frivane.app/', '__MACOSX/Frivane.app/Contents/'):
             info = zipfile.ZipInfo(name);info.external_attr = (stat.S_IFDIR | 0o775) << 16
             z.writestr(info, b'')
-        info = zipfile.ZipInfo('AEGIS.app/Contents/file')
+        info = zipfile.ZipInfo('Frivane.app/Contents/file')
         info.external_attr = (stat.S_IFREG | 0o644) << 16
         z.writestr(info, b'payload')
         info = zipfile.ZipInfo(metadata_name)
@@ -69,43 +69,43 @@ class Boundaries(unittest.TestCase):
             with self.assertRaises(ValueError): m.parse_macho(magic + bytes(60))
 
     def test_zip_traversal_duplicate_and_symlink_refuse(self):
-        for names, mode in ((['AEGIS.app/../escape'], stat.S_IFREG | 0o644),
-                            (['AEGIS.app/file', 'AEGIS.app/file'], stat.S_IFREG | 0o644),
-                            (['AEGIS.app/file', '__MACOSX/hidden'], stat.S_IFREG | 0o644),
-                            (['AEGIS.app/link'], stat.S_IFLNK | 0o777)):
+        for names, mode in ((['Frivane.app/../escape'], stat.S_IFREG | 0o644),
+                            (['Frivane.app/file', 'Frivane.app/file'], stat.S_IFREG | 0o644),
+                            (['Frivane.app/file', '__MACOSX/hidden'], stat.S_IFREG | 0o644),
+                            (['Frivane.app/link'], stat.S_IFLNK | 0o777)):
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, 'w') as z:
                 for name in names:
                     info = zipfile.ZipInfo(name);info.external_attr = mode << 16
                     z.writestr(info, b'payload')
             buffer.seek(0)
-            with zipfile.ZipFile(buffer) as z, self.assertRaises(ValueError): m.zip_inventory(z, 'AEGIS.app')
+            with zipfile.ZipFile(buffer) as z, self.assertRaises(ValueError): m.zip_inventory(z, 'Frivane.app')
 
     def test_appledouble_archive_metadata_is_explicit_and_paired(self):
         with zipfile.ZipFile(product_zip()) as z:
-            files, metadata, directories, product_dirs = m.zip_inventory(z, 'AEGIS.app')
+            files, metadata, directories, product_dirs = m.zip_inventory(z, 'Frivane.app')
         self.assertEqual(set(files), {'Contents/file'})
-        self.assertEqual(metadata['__MACOSX/AEGIS.app/Contents/._file']['paired_with'],
-                         'AEGIS.app/Contents/file')
-        self.assertEqual(metadata['__MACOSX/AEGIS.app/Contents/._file']['entries'][1]['id'], 2)
-        self.assertIn('__MACOSX/AEGIS.app/Contents/', directories)
-        self.assertIn('AEGIS.app/Contents/', directories)
-        self.assertEqual(product_dirs['AEGIS.app/Contents'], 0o775)
+        self.assertEqual(metadata['__MACOSX/Frivane.app/Contents/._file']['paired_with'],
+                         'Frivane.app/Contents/file')
+        self.assertEqual(metadata['__MACOSX/Frivane.app/Contents/._file']['entries'][1]['id'], 2)
+        self.assertIn('__MACOSX/Frivane.app/Contents/', directories)
+        self.assertIn('Frivane.app/Contents/', directories)
+        self.assertEqual(product_dirs['Frivane.app/Contents'], 0o775)
 
     def test_appledouble_unpaired_bad_header_and_nonempty_fork_refuse(self):
         wrong = bytearray(apple_double());wrong[0] = 1
         fork = bytearray(apple_double());struct.pack_into('>I', fork, 46, 1)
         overlap = bytearray(apple_double());struct.pack_into('>I', overlap, 42, 49)
-        for raw, name in ((bytes(wrong), '__MACOSX/AEGIS.app/Contents/._file'),
-                          (bytes(fork), '__MACOSX/AEGIS.app/Contents/._file'),
-                          (bytes(overlap), '__MACOSX/AEGIS.app/Contents/._file'),
-                          (apple_double(), '__MACOSX/AEGIS.app/Contents/._ghost')):
+        for raw, name in ((bytes(wrong), '__MACOSX/Frivane.app/Contents/._file'),
+                          (bytes(fork), '__MACOSX/Frivane.app/Contents/._file'),
+                          (bytes(overlap), '__MACOSX/Frivane.app/Contents/._file'),
+                          (apple_double(), '__MACOSX/Frivane.app/Contents/._ghost')):
             with zipfile.ZipFile(product_zip(raw, name)) as z, self.assertRaises(ValueError):
-                m.zip_inventory(z, 'AEGIS.app')
+                m.zip_inventory(z, 'Frivane.app')
 
     def test_directory_alias_and_file_directory_conflict_refuse(self):
-        for extra in ('AEGIS.app/Contents', 'AEGIS.app/Contents/file/',
-                      '__MACOSX/AEGIS.app/Contents'):
+        for extra in ('Frivane.app/Contents', 'Frivane.app/Contents/file/',
+                      '__MACOSX/Frivane.app/Contents'):
             buffer = product_zip()
             with zipfile.ZipFile(buffer, 'a') as z:
                 info = zipfile.ZipInfo(extra)
@@ -113,12 +113,12 @@ class Boundaries(unittest.TestCase):
                 z.writestr(info, b'')
             buffer.seek(0)
             with zipfile.ZipFile(buffer) as z, self.assertRaises(ValueError):
-                m.zip_inventory(z, 'AEGIS.app')
+                m.zip_inventory(z, 'Frivane.app')
 
     def test_native_files_must_be_declared_host_and_provider_executables(self):
         from contextlib import ExitStack
         with tempfile.TemporaryDirectory() as temp:
-            bundle = Path(temp).resolve() / 'AEGIS.app'
+            bundle = Path(temp).resolve() / 'Frivane.app'
             roots = [('Contents', 'dev.aegis.macos', 'APPL', 'host'),
                      ('Contents/Library/SystemExtensions/dev.aegis.macos.PacketTunnel.systemextension/Contents',
                       'dev.aegis.macos.PacketTunnel', 'SYSX', 'provider')]
@@ -149,7 +149,7 @@ class Boundaries(unittest.TestCase):
     def test_held_tree_detects_added_file_and_same_size_mutation(self):
         from contextlib import ExitStack
         with tempfile.TemporaryDirectory() as temp:
-            bundle = Path(temp).resolve() / 'AEGIS.app';bundle.mkdir()
+            bundle = Path(temp).resolve() / 'Frivane.app';bundle.mkdir()
             (bundle / 'file').write_bytes(b'one')
             with ExitStack() as stack:
                 _, _, recheck = m.held_tree(bundle, stack)
@@ -163,7 +163,7 @@ class Boundaries(unittest.TestCase):
     def test_held_tree_rejects_external_symlink(self):
         from contextlib import ExitStack
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp).resolve();bundle = root / 'AEGIS.app';bundle.mkdir()
+            root = Path(temp).resolve();bundle = root / 'Frivane.app';bundle.mkdir()
             (root / 'outside').write_bytes(b'not shipped')
             (bundle / 'link').symlink_to(root / 'outside')
             with ExitStack() as stack, self.assertRaises(ValueError): m.held_tree(bundle, stack)

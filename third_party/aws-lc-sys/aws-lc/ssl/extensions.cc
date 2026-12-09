@@ -1,4 +1,6 @@
-// Modified by AEGIS: Chrome-compatible signature GREASE and outer extension order.
+// Modified by AEGIS: Chrome-compatible signature GREASE and outer extension order;
+// opt-in client delegated_credentials, explicit extension order and key-share
+// list (Firefox family).
 // See ../../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
 // Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
 // Copyright (c) 1998-2007 The OpenSSL Project.  All rights reserved.
@@ -35,6 +37,9 @@ BSSL_NAMESPACE_BEGIN
 
 static bool ssl_check_clienthello_tlsext(SSL_HANDSHAKE *hs);
 static bool ssl_check_serverhello_tlsext(SSL_HANDSHAKE *hs);
+#if defined(AEGIS_FIREFOX_CLIENT)
+static bool aegis_firefox_quic_legacy_extensions(const SSL *ssl);
+#endif
 
 static int compare_uint16_t(const void *p1, const void *p2) {
   uint16_t u1 = *((const uint16_t *)p1);
@@ -644,8 +649,11 @@ static bool ext_ri_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
                                    ssl_client_hello_type_t type) {
   const SSL *const ssl = hs->ssl;
   // Renegotiation indication is not necessary in TLS 1.3.
-  if (hs->min_version >= TLS1_3_VERSION ||
-     type == ssl_client_hello_inner) {
+  if ((hs->min_version >= TLS1_3_VERSION
+#if defined(AEGIS_FIREFOX_CLIENT)
+       && !aegis_firefox_quic_legacy_extensions(ssl)
+#endif
+       ) || type == ssl_client_hello_inner) {
     return true;
   }
 
@@ -811,7 +819,11 @@ static bool ext_ems_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
                                     CBB *out_compressible,
                                     ssl_client_hello_type_t type) {
   // Extended master secret is not necessary in TLS 1.3.
-  if (hs->min_version >= TLS1_3_VERSION || type == ssl_client_hello_inner) {
+  if ((hs->min_version >= TLS1_3_VERSION
+#if defined(AEGIS_FIREFOX_CLIENT)
+       && !aegis_firefox_quic_legacy_extensions(hs->ssl)
+#endif
+       ) || type == ssl_client_hello_inner) {
     return true;
   }
 
@@ -2179,10 +2191,96 @@ static bool ext_early_data_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
 //
 // https://tools.ietf.org/html/rfc8446#section-4.2.8
 
+// AEGIS (Firefox family, A4): an opt-in list of 1..3 initial key-share
+// groups in wire order, kept in SSL ex_data. With |share_x25519| the X25519
+// share and the X25519 half of X25519MLKEM768 use one private key, as NSS
+// sends them. Without |AEGIS_SSL_set_key_share_groups| the list is absent and
+// the upstream prediction below runs unchanged. A HelloRetryRequest always
+// takes the upstream single share of the group the server named.
+struct AegisKeyShareGroups {
+  size_t count;
+  uint16_t groups[3];
+  int share_x25519;
+};
+
+static void aegis_key_share_free(void *parent, void *ptr, CRYPTO_EX_DATA *ad,
+                                 int index, long argl, void *argp) {
+  OPENSSL_free(ptr);
+}
+
+// One index per process. |CRYPTO_once| is how this tree already publishes an
+// ex_data index (ssl/test/test_state.cc): concurrent callers block until
+// |init| returns, and |init| runs once. Both variables are
+// constant-initialized, so this is not a function-local static and does not
+// reference __cxa_guard. A failed |SSL_get_ex_new_index| stays negative and
+// the feature stays off; unlike the test helper, this does not abort.
+static CRYPTO_once_t g_aegis_key_share_once = CRYPTO_ONCE_INIT;
+static int g_aegis_key_share_index = -1;
+
+static void aegis_key_share_index_init(void) {
+  g_aegis_key_share_index =
+      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, aegis_key_share_free);
+}
+
+static int aegis_key_share_index() {
+  CRYPTO_once(&g_aegis_key_share_once, aegis_key_share_index_init);
+  return g_aegis_key_share_index;
+}
+
+static const AegisKeyShareGroups *aegis_key_share_groups(
+    const SSL_HANDSHAKE *hs) {
+  const int index = aegis_key_share_index();
+  if (index < 0) {
+    return nullptr;
+  }
+  return static_cast<const AegisKeyShareGroups *>(
+      SSL_get_ex_data(hs->ssl, index));
+}
+
+// Offers every listed group into |cbb| and |hs->key_shares|. A group missing
+// from the supported_groups list fails the handshake (SSL_R_WRONG_CURVE): a
+// share for a group the hello does not announce is never sent.
+static bool aegis_offer_key_shares(SSL_HANDSHAKE *hs,
+                                   const AegisKeyShareGroups *list, CBB *cbb) {
+  Span<const uint16_t> supported = tls1_get_grouplist(hs);
+  uint8_t x25519_public[32] = {0}, x25519_private[32] = {0};
+  if (list->share_x25519) {
+    X25519_keypair(x25519_public, x25519_private);
+  }
+  bool ok = true;
+  for (size_t i = 0; ok && i < list->count && i < 3; i++) {
+    const uint16_t group_id = list->groups[i];
+    if (std::find(supported.begin(), supported.end(), group_id) ==
+        supported.end()) {
+      OPENSSL_PUT_ERROR(SSL, SSL_R_WRONG_CURVE);
+      ok = false;
+      break;
+    }
+    UniquePtr<SSLKeyShare> share;
+    if (list->share_x25519 && group_id == SSL_GROUP_X25519) {
+      share = AegisCreateX25519KeyShareWithPrivate(x25519_private);
+    } else if (list->share_x25519 && group_id == SSL_GROUP_X25519_MLKEM768) {
+      share = AegisCreateHybridKeyShareWithX25519Private(group_id,
+                                                         x25519_private);
+    } else {
+      share = SSLKeyShare::Create(group_id);
+    }
+    CBB key_exchange;
+    ok = share != nullptr &&  //
+         CBB_add_u16(cbb, group_id) &&
+         CBB_add_u16_length_prefixed(cbb, &key_exchange) &&
+         share->Offer(&key_exchange) && CBB_flush(cbb);
+    hs->key_shares[i] = std::move(share);
+  }
+  OPENSSL_cleanse(x25519_private, sizeof(x25519_private));
+  return ok;
+}
+
 bool ssl_setup_key_shares(SSL_HANDSHAKE *hs, uint16_t override_group_id) {
   SSL *const ssl = hs->ssl;
   hs->key_shares[0].reset();
   hs->key_shares[1].reset();
+  hs->key_shares[2].reset();  // AEGIS (A4)
   hs->key_share_bytes.Reset();
 
   if (hs->max_version < TLS1_3_VERSION) {
@@ -2200,6 +2298,15 @@ bool ssl_setup_key_shares(SSL_HANDSHAKE *hs, uint16_t override_group_id) {
         !CBB_add_u16(cbb.get(), 1 /* length */) ||
         !CBB_add_u8(cbb.get(), 0 /* one byte key share */)) {
       return false;
+    }
+  }
+
+  // AEGIS (A4): the opt-in key-share list replaces the prediction below.
+  if (override_group_id == 0) {
+    const AegisKeyShareGroups *aegis_list = aegis_key_share_groups(hs);
+    if (aegis_list != nullptr) {
+      return aegis_offer_key_shares(hs, aegis_list, cbb.get()) &&
+             CBBFinishArray(cbb.get(), &hs->key_share_bytes);
     }
   }
 
@@ -2284,12 +2391,16 @@ bool ssl_ext_key_share_parse_serverhello(SSL_HANDSHAKE *hs,
 
   SSLKeyShare *key_share = hs->key_shares[0].get();
   if (key_share->GroupID() != group_id) {
-    if (!hs->key_shares[1] || hs->key_shares[1]->GroupID() != group_id) {
+    if (hs->key_shares[1] && hs->key_shares[1]->GroupID() == group_id) {
+      key_share = hs->key_shares[1].get();
+    } else if (hs->key_shares[2] && hs->key_shares[2]->GroupID() == group_id) {
+      // AEGIS (A4): the third share of the opt-in key-share list.
+      key_share = hs->key_shares[2].get();
+    } else {
       *out_alert = SSL_AD_ILLEGAL_PARAMETER;
       OPENSSL_PUT_ERROR(SSL, SSL_R_WRONG_CURVE);
       return false;
     }
-    key_share = hs->key_shares[1].get();
   }
 
   if (!key_share->Finish(out_secret, out_alert, peer_key) ||
@@ -2302,6 +2413,7 @@ bool ssl_ext_key_share_parse_serverhello(SSL_HANDSHAKE *hs,
   hs->new_session->group_id = group_id;
   hs->key_shares[0].reset();
   hs->key_shares[1].reset();
+  hs->key_shares[2].reset();  // AEGIS (A4)
   return true;
 }
 
@@ -2718,10 +2830,71 @@ static bool ext_quic_transport_params_add_serverhello_legacy(SSL_HANDSHAKE *hs,
 //
 // https://www.rfc-editor.org/rfc/rfc9345.html
 
+// AEGIS (Firefox family): an opt-in client delegated_credentials extension.
+// The schemes live in SSL ex_data, so the struct layout does not change.
+// Without the setter nothing is written, exactly as upstream. A server that
+// answers with a delegated credential is still refused: a CertificateEntry
+// extension the client cannot use fails `ssl_parse_extensions` (unknown not
+// ignored) and the extension in ServerHello or EncryptedExtensions is
+// `forbid_parse_serverhello`.
+struct AegisDelegatedCredentialSchemes {
+  size_t count;
+  uint16_t schemes[16];
+};
+
+static void aegis_dc_free(void *parent, void *ptr, CRYPTO_EX_DATA *ad,
+                          int index, long argl, void *argp) {
+  OPENSSL_free(ptr);
+}
+
+// See |aegis_key_share_index|: one index per process, no function-local static.
+static CRYPTO_once_t g_aegis_dc_once = CRYPTO_ONCE_INIT;
+static int g_aegis_dc_index = -1;
+
+static void aegis_dc_index_init(void) {
+  g_aegis_dc_index =
+      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, aegis_dc_free);
+}
+
+static int aegis_dc_index() {
+  CRYPTO_once(&g_aegis_dc_once, aegis_dc_index_init);
+  return g_aegis_dc_index;
+}
+
 static bool ext_delegated_credential_add_clienthello(
     const SSL_HANDSHAKE *hs, CBB *out, CBB *out_compressible,
     ssl_client_hello_type_t type) {
-  return true;
+  const int index = aegis_dc_index();
+  if (index < 0 || hs->max_version < TLS1_3_VERSION) {
+    return true;
+  }
+  const auto *dc = static_cast<const AegisDelegatedCredentialSchemes *>(
+      SSL_get_ex_data(hs->ssl, index));
+  if (dc == nullptr || dc->count == 0) {
+    return true;
+  }
+  // The setter never stores more than the array holds; a reader that trusted
+  // the count alone would read past it, so refuse instead.
+  if (dc->count > OPENSSL_ARRAY_SIZE(dc->schemes)) {
+    OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
+    return false;
+  }
+  // The same bytes in ClientHelloOuter and ClientHelloInner, so the inner
+  // hello may compress the extension like supported_groups and
+  // signature_algorithms (`out_compressible`); the outer hello passes the
+  // same buffer twice.
+  CBB contents, schemes;
+  if (!CBB_add_u16(out_compressible, TLSEXT_TYPE_delegated_credential) ||
+      !CBB_add_u16_length_prefixed(out_compressible, &contents) ||
+      !CBB_add_u16_length_prefixed(&contents, &schemes)) {
+    return false;
+  }
+  for (size_t i = 0; i < dc->count; i++) {
+    if (!CBB_add_u16(&schemes, dc->schemes[i])) {
+      return false;
+    }
+  }
+  return CBB_flush(out_compressible);
 }
 
 static bool ext_delegated_credential_parse_clienthello(SSL_HANDSHAKE *hs,
@@ -3071,8 +3244,16 @@ bool ssl_negotiate_alps(SSL_HANDSHAKE *hs, uint8_t *out_alert,
   return true;
 }
 
+#if defined(AEGIS_FIREFOX_CLIENT)
+#include "aegis_record_size_limit.h"
+#endif
+
 // kExtensions contains all the supported extensions.
 static const struct tls_extension kExtensions[] = {
+#if defined(AEGIS_FIREFOX_CLIENT)
+  {28, aegis_rsl_add_clienthello, aegis_rsl_parse_serverhello,
+   ignore_parse_clienthello, dont_add_serverhello},
+#endif
   {
     TLSEXT_TYPE_server_name,
     ext_sni_add_clienthello,
@@ -3308,7 +3489,163 @@ static bool aegis_fill_outer_extension_order(SSL_HANDSHAKE *hs) {
   return true;
 }
 
+// AEGIS (Firefox family): an opt-in explicit outer extension order, kept in
+// SSL ex_data so the struct layout does not change. Mode 1 ("fixed") sorts
+// every extension the hello may carry by its position in |types|; unlisted
+// ones follow in upstream order. Mode 2 ("permute with fixed tail") shuffles
+// every extension not in |types| uniformly, then appends |types| in order.
+// |extension_permutation| is derived from the same order, so a real ECH
+// inner hello still lists its compressed extensions in the outer relative
+// order. Without the setter the upstream path below runs unchanged.
+enum aegis_extension_order_mode {
+  aegis_extension_order_fixed = 1,
+  aegis_extension_order_permute_with_fixed_tail = 2,
+};
+
+struct AegisExtensionOrder {
+  int mode;
+  size_t count;
+  uint16_t types[32];
+};
+
+static void aegis_order_free(void *parent, void *ptr, CRYPTO_EX_DATA *ad,
+                             int index, long argl, void *argp) {
+  OPENSSL_free(ptr);
+}
+
+// See |aegis_key_share_index|: one index per process, no function-local static.
+static CRYPTO_once_t g_aegis_order_once = CRYPTO_ONCE_INIT;
+static int g_aegis_order_index = -1;
+
+static void aegis_order_index_init(void) {
+  g_aegis_order_index =
+      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, aegis_order_free);
+}
+
+static int aegis_order_index() {
+  CRYPTO_once(&g_aegis_order_once, aegis_order_index_init);
+  return g_aegis_order_index;
+}
+
+#if defined(AEGIS_FIREFOX_CLIENT)
+// NSS keeps these inert legacy announcements in its TLS-1.3-only QUIC
+// hello. Only the explicit Firefox fixed-tail setting opts into this shape;
+// neither the protocol range nor any server extension handler is changed.
+static bool aegis_firefox_quic_legacy_extensions(const SSL *ssl) {
+  if (ssl->server || ssl->quic_method == nullptr) {
+    return false;
+  }
+  const int index = aegis_order_index();
+  const auto *order = index < 0 ? nullptr : static_cast<const AegisExtensionOrder *>(
+      SSL_get_ex_data(ssl, index));
+  return order != nullptr && order->mode == aegis_extension_order_permute_with_fixed_tail &&
+         order->count == 2 && order->types[0] == 0x0039 && order->types[1] == 0xfe0d;
+}
+#endif
+
+static uint16_t aegis_slot_type(const SSL_HANDSHAKE *hs, size_t slot) {
+  if (slot < kNumExtensions) {
+    return kExtensions[slot].value;
+  }
+  return sk_SSL_CUSTOM_EXTENSION_value(hs->ssl->ctx->client_custom_extensions,
+                                       slot - kNumExtensions)
+      ->value;
+}
+
+// Position of |type| in the template, or |count| when it is not listed.
+static size_t aegis_template_rank(const AegisExtensionOrder *order,
+                                  uint16_t type) {
+  for (size_t i = 0; i < order->count; i++) {
+    if (order->types[i] == type) {
+      return i;
+    }
+  }
+  return order->count;
+}
+
+// Stable sort of |count| slots with no temporary buffer. |std::stable_sort|
+// allocates through |get_temporary_buffer| and pulls libstdc++. A slot moves
+// left only while it compares strictly less, so equal keys keep the order
+// the array was filled in (the same order |std::stable_sort| kept). An empty
+// or one-element range is unchanged. The offline model of this loop and of
+// both keys below is scripts/qa/aws-lc-libstdcxx-guard/check.py --order.
+template <typename Less>
+static void aegis_stable_sort(uint16_t *slots, size_t count, Less less) {
+  for (size_t i = 1; i < count; i++) {
+    const uint16_t value = slots[i];
+    size_t j = i;
+    while (j > 0 && less(value, slots[j - 1])) {
+      slots[j] = slots[j - 1];
+      j--;
+    }
+    slots[j] = value;
+  }
+}
+
+static bool aegis_explicit_extension_order(SSL_HANDSHAKE *hs,
+                                           const AegisExtensionOrder *order) {
+  const size_t total = kNumExtensions + aegis_num_client_custom_extensions(hs);
+  Array<uint16_t> outer;
+  Array<uint8_t> permutation;
+  if (!outer.Init(total) || !permutation.Init(kNumExtensions)) {
+    return false;
+  }
+  for (size_t i = 0; i < total; i++) {
+    outer[i] = static_cast<uint16_t>(i);
+  }
+  size_t head = total;
+  if (order->mode == aegis_extension_order_fixed) {
+    aegis_stable_sort(outer.data(), total, [&](uint16_t a, uint16_t b) {
+      return aegis_template_rank(order, aegis_slot_type(hs, a)) <
+             aegis_template_rank(order, aegis_slot_type(hs, b));
+    });
+  } else {
+    // Unlisted slots first (to be shuffled), then the tail in template order.
+    aegis_stable_sort(outer.data(), total, [&](uint16_t a, uint16_t b) {
+      const size_t ra = aegis_template_rank(order, aegis_slot_type(hs, a));
+      const size_t rb = aegis_template_rank(order, aegis_slot_type(hs, b));
+      const size_t ka = ra == order->count ? 0 : ra + 1;
+      const size_t kb = rb == order->count ? 0 : rb + 1;
+      return ka < kb;
+    });
+    head = 0;
+    while (head < total && aegis_template_rank(order, aegis_slot_type(
+                                                          hs, outer[head])) ==
+                               order->count) {
+      head++;
+    }
+    for (size_t i = head; i > 1; i--) {
+      uint32_t seed;
+      if (!RAND_bytes(reinterpret_cast<uint8_t *>(&seed), sizeof(seed))) {
+        return false;
+      }
+      std::swap(outer[i - 1], outer[seed % i]);
+    }
+  }
+  size_t built_in = 0;
+  for (uint16_t slot : outer) {
+    if (slot < kNumExtensions) {
+      permutation[built_in++] = static_cast<uint8_t>(slot);
+    }
+  }
+  if (built_in != kNumExtensions) {
+    OPENSSL_PUT_ERROR(SSL, ERR_R_INTERNAL_ERROR);
+    return false;
+  }
+  hs->extension_permutation = std::move(permutation);
+  hs->aegis_outer_extension_order = std::move(outer);
+  return true;
+}
+
 bool ssl_setup_extension_permutation(SSL_HANDSHAKE *hs) {
+  const int aegis_index = aegis_order_index();
+  const auto *aegis_order =
+      aegis_index < 0 ? nullptr
+                      : static_cast<const AegisExtensionOrder *>(
+                            SSL_get_ex_data(hs->ssl, aegis_index));
+  if (aegis_order != nullptr) {
+    return aegis_explicit_extension_order(hs, aegis_order);
+  }
   if (!hs->config->permute_extensions) {
     return aegis_fill_outer_extension_order(hs);
   }
@@ -4439,6 +4776,137 @@ int SSL_extension_supported(unsigned extension_value) {
   uint32_t index;
   return extension_value == TLSEXT_TYPE_padding ||
          tls_extension_find(&index, extension_value) != NULL;
+}
+
+// AEGIS (Firefox family): set the delegated_credentials schemes a client
+// announces, in wire order, 1..16 entries; count 0 removes them. Returns 1 on
+// success, 0 on an invalid argument (the connection is then unchanged).
+extern "C" int AEGIS_SSL_set_delegated_credential_schemes(
+    SSL *ssl, const uint16_t *schemes, size_t count);
+extern "C" int AEGIS_SSL_set_delegated_credential_schemes(
+    SSL *ssl, const uint16_t *schemes, size_t count) {
+  const int index = bssl::aegis_dc_index();
+  if (ssl == nullptr || index < 0 || count > 16 ||
+      (count != 0 && schemes == nullptr)) {
+    return 0;
+  }
+  bssl::AegisDelegatedCredentialSchemes *value = nullptr;
+  if (count != 0) {
+    value = static_cast<bssl::AegisDelegatedCredentialSchemes *>(
+        OPENSSL_zalloc(sizeof(bssl::AegisDelegatedCredentialSchemes)));
+    if (value == nullptr) {
+      return 0;
+    }
+    value->count = count;
+    OPENSSL_memcpy(value->schemes, schemes, count * sizeof(uint16_t));
+  }
+  void *old = SSL_get_ex_data(ssl, index);
+  if (!SSL_set_ex_data(ssl, index, value)) {
+    OPENSSL_free(value);
+    return 0;
+  }
+  OPENSSL_free(old);
+  return 1;
+}
+
+// AEGIS (Firefox family): set the explicit outer extension order. mode 1:
+// fixed template; mode 2: shuffle all but the |types| tail; mode 0 with
+// count 0 removes it. 1..32 distinct types. Returns 1 on success, 0 on an
+// invalid argument (the connection is then unchanged). Takes effect when the
+// next ClientHello is built.
+extern "C" int AEGIS_SSL_set_extension_order(SSL *ssl, int mode,
+                                             const uint16_t *types,
+                                             size_t count);
+extern "C" int AEGIS_SSL_set_extension_order(SSL *ssl, int mode,
+                                             const uint16_t *types,
+                                             size_t count) {
+  const int index = bssl::aegis_order_index();
+  const bool remove = mode == 0 && count == 0;
+  if (ssl == nullptr || index < 0 ||
+      (!remove && ((mode != bssl::aegis_extension_order_fixed &&
+                    mode != bssl::aegis_extension_order_permute_with_fixed_tail) ||
+                   count == 0 || count > 32 || types == nullptr))) {
+    return 0;
+  }
+  for (size_t i = 0; !remove && i < count; i++) {
+    for (size_t j = 0; j < i; j++) {
+      if (types[i] == types[j]) {
+        return 0;
+      }
+    }
+  }
+  bssl::AegisExtensionOrder *value = nullptr;
+  if (!remove) {
+    value = static_cast<bssl::AegisExtensionOrder *>(
+        OPENSSL_zalloc(sizeof(bssl::AegisExtensionOrder)));
+    if (value == nullptr) {
+      return 0;
+    }
+    value->mode = mode;
+    value->count = count;
+    OPENSSL_memcpy(value->types, types, count * sizeof(uint16_t));
+  }
+  void *old = SSL_get_ex_data(ssl, index);
+  if (!SSL_set_ex_data(ssl, index, value)) {
+    OPENSSL_free(value);
+    return 0;
+  }
+  OPENSSL_free(old);
+  return 1;
+}
+
+// AEGIS (Firefox family, A4): set the initial key-share groups a client
+// offers, in wire order: 1..3 distinct groups AWS-LC can create; count 0
+// (with share_x25519 0) removes the list. share_x25519 1 needs X25519 and
+// X25519MLKEM768 in the list and builds both on one X25519 private key. Each
+// group must also be in the supported_groups list when the ClientHello is
+// built, or the handshake fails with SSL_R_WRONG_CURVE. Returns 1 on success,
+// 0 on an invalid argument (the connection is then unchanged).
+extern "C" int AEGIS_SSL_set_key_share_groups(SSL *ssl, const uint16_t *groups,
+                                              size_t count, int share_x25519);
+extern "C" int AEGIS_SSL_set_key_share_groups(SSL *ssl, const uint16_t *groups,
+                                              size_t count, int share_x25519) {
+  const int index = bssl::aegis_key_share_index();
+  const bool remove = count == 0;
+  if (ssl == nullptr || index < 0 || count > 3 ||
+      (share_x25519 != 0 && share_x25519 != 1) ||
+      (remove && share_x25519 != 0) || (!remove && groups == nullptr)) {
+    return 0;
+  }
+  bool has_x25519 = false, has_hybrid = false;
+  for (size_t i = 0; i < count; i++) {
+    if (bssl::SSLKeyShare::Create(groups[i]) == nullptr) {
+      return 0;
+    }
+    for (size_t j = 0; j < i; j++) {
+      if (groups[i] == groups[j]) {
+        return 0;
+      }
+    }
+    has_x25519 = has_x25519 || groups[i] == SSL_GROUP_X25519;
+    has_hybrid = has_hybrid || groups[i] == SSL_GROUP_X25519_MLKEM768;
+  }
+  if (share_x25519 && !(has_x25519 && has_hybrid)) {
+    return 0;
+  }
+  bssl::AegisKeyShareGroups *value = nullptr;
+  if (!remove) {
+    value = static_cast<bssl::AegisKeyShareGroups *>(
+        OPENSSL_zalloc(sizeof(bssl::AegisKeyShareGroups)));
+    if (value == nullptr) {
+      return 0;
+    }
+    value->count = count;
+    OPENSSL_memcpy(value->groups, groups, count * sizeof(uint16_t));
+    value->share_x25519 = share_x25519;
+  }
+  void *old = SSL_get_ex_data(ssl, index);
+  if (!SSL_set_ex_data(ssl, index, value)) {
+    OPENSSL_free(value);
+    return 0;
+  }
+  OPENSSL_free(old);
+  return 1;
 }
 
 // AEGIS: link-time marker of the vendored patch (third_party/aws-lc-sys/

@@ -17,3 +17,11 @@ pub mod client_config;
 pub mod handshake_data;
 #[cfg(feature = "boring")]
 pub mod tls_session;
+
+#[cfg(feature = "boring")]
+mod explain;
+
+#[cfg(feature = "browser-family-firefox")]
+pub mod firefox_config;
+#[cfg(feature = "boring")]
+mod quic_v2;

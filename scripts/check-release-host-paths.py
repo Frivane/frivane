@@ -7,7 +7,7 @@ host. Two sources are checked:
   * this host: its home, CARGO_HOME, RUSTUP_HOME, account name and host name
     (plus --home/--user of another host that took part in the build);
   * any host: a cargo registry, cargo git or rustup toolchain path below a home,
-    and any Unix or macOS home path that is not a documentation
+    and any /home/NAME/ or /Users/NAME/ path that is not a documentation
     placeholder.
 
 Every file is read through its containers: tar, gzip, xz, bzip2, zstd, zip,
@@ -50,7 +50,7 @@ MAX_FINDINGS = 40
 SHOWN_PER_RULE = 3
 # Account names that say nothing about a person and are ordinary words of the
 # product, of its documents or of every Linux system. They are still refused
-# as a home directory, never as a bare word.
+# as a home directory (/home/NAME/...), never as a bare word.
 GENERIC_NAMES = frozenset((
     "admin", "administrator", "aegis", "builder", "build", "debian", "daemon", "docker",
     "fedora", "github", "guest", "home", "host", "linux", "localhost", "macos", "nobody",

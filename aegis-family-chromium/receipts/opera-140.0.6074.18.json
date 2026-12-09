@@ -1,0 +1,512 @@
+{
+ "arch": "arm64",
+ "bundle_chromium_version": "157.0.8103.39",
+ "captured_on": "2026-11-16",
+ "chromium_major": 157,
+ "executable_sha256": "8fe69b13ecf73efe446f819679974ba0147b6cda136a4c29a75dbbd79f1eba3d",
+ "executable_sha256_source": "transcribed from the 2026-11-16 app verification; the binary is not in the raw tree and was not re-hashed here",
+ "family": "opera",
+ "files": [
+  {
+   "name": "opera-140.0.6074.18-h2-preface.hex",
+   "records": 1,
+   "sha256": "60c3a506e4d245eb099ed8c3eb6fd44868af685b9b0e187b3beaf581e1d0155b"
+  },
+  {
+   "name": "opera-140.0.6074.18-quic-initial.hex",
+   "records": 60,
+   "sha256": "be00cc83fed84a0f16edfe8d59360dc5945ee25b6e1f7976ff75afafbc98a2b2"
+  },
+  {
+   "name": "opera-140.0.6074.18-tcp-ip.hex",
+   "records": 4,
+   "sha256": "3099a165a70ffd17d7fb157fcb93fc2f75bb1fdb2b59d8245298e4a2dc68bc5b"
+  },
+  {
+   "name": "opera-140.0.6074.18-tcp-sni.hex",
+   "records": 20,
+   "sha256": "ffe8b2ab18dfe553081a26c95859004120e2aed54ea29d4b8a0fb20ac9a8955c"
+  }
+ ],
+ "not_captured": [
+  "h3",
+  "d6_webrtc",
+  "android",
+  "ios",
+  "windows_clienthello",
+  "linux_clienthello",
+  "non_headless_user_agent",
+  "windows_user_agent",
+  "linux_user_agent",
+  "headed_sec_ch_ua",
+  "field_experiments",
+  "accept_language_other_locales",
+  "session_resumption",
+  "wire_chromium_full_version"
+ ],
+ "os": "macOS 26.3.1",
+ "product_major": 140,
+ "product_token": "OPR",
+ "product_version": "140.0.6074.18",
+ "samples": {
+  "h2": 6,
+  "quic_flows": 10,
+  "tcp_ip_fresh": 4,
+  "tcp_resume": 0,
+  "tcp_sni_fresh": 20
+ },
+ "schema": "aegis.browser.fixture-receipt.v1",
+ "source_label": "opera-140.0.6074.18",
+ "sources": [
+  {
+   "kind": "tcp-sni",
+   "sha256": "5df2c505b28ee5be70dec3e5cdfe4036664b3069fedef70294a20cac99826401",
+   "source": "tcp-name-run-1/tcp-01-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "288761fa48ae0e527a36bc7f9c6e2ed509b380c317bf43c2f3edb3e006497abf",
+   "source": "tcp-name-run-1/tcp-02-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "f9f38d9e8f0bc523ae135371b69364ffe33f005857badef5a3dc1830085a552c",
+   "source": "tcp-name-run-1/tcp-03-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "4a9ee842d36188b21333caac1a6a3346b80ac56009764ec56ef7d8c8afe44dce",
+   "source": "tcp-name-run-1/tcp-04-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "aa2987dfc6f77630db4d886aab90def7be59398d869737547a9f36a0d580e0b9",
+   "source": "tcp-name-run-2/tcp-01-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "849ce2c68b3f2bfd1cd2c68b300bd6ecfc4d88b61952290ab9c4dcb66d1baf54",
+   "source": "tcp-name-run-2/tcp-02-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "fe9d30ad1709501903733c4f0ee59c8e0d859e19fe81088002f741b6d461ee19",
+   "source": "tcp-name-run-2/tcp-03-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "483f20ff40f17515ce6e1af94012dff96f71b8bea9fbb687f4011bce62b8d2c4",
+   "source": "tcp-name-run-2/tcp-04-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "c3d4c3b25e63a691fb2466cf36c1aaeb87fd048d009ba848ef674660a1449e28",
+   "source": "tcp-name-run-3/tcp-01-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "e2f914d3b9efde04bc40fdeabeb5a91fa4235a62ea78d80c9a30000475e97d37",
+   "source": "tcp-name-run-3/tcp-02-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "98ec6024afe41f5c9261584cbf8762ff1c94bbc010fc1c29171bbee0c21dc439",
+   "source": "tcp-name-run-3/tcp-03-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "97e1f452064e49e8c5dd81d4b4a628b10a013d89a1ef8bafa69f5ac6d3ab7e69",
+   "source": "tcp-name-run-3/tcp-04-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "483fefa82e6782d3201713c62e19fd5afb53ea5579848bd8eabafd4d37e8b2e9",
+   "source": "tcp-name-run-4/tcp-01-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "862c8a43276b2ac1d294772b0ec99a140d1708bbbce9a5f7055a9fdc20f784ed",
+   "source": "tcp-name-run-4/tcp-02-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "ae78ca7c19b1318a5bca0fb0ca97f1dd86237c9d0e27d661462f6361dbf97dfb",
+   "source": "tcp-name-run-4/tcp-03-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "774b4080a0b58689d29e47a3026a362fc35e8fbf1fc29f2782b62ac1d4a49c57",
+   "source": "tcp-name-run-4/tcp-04-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "97a7dc8b2b24c8f5741d4da533a20732f4282bad9853337fa12de12be482bffd",
+   "source": "tcp-name-run-5/tcp-01-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "ffea8750720974053889e0d9003d10f0bd227162d66b49dbe1ba89fa52727bc2",
+   "source": "tcp-name-run-5/tcp-02-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "17a51c7bbbe6641ad9e5c44c770bfefecd2de25986f8468c9cbb294d7571edeb",
+   "source": "tcp-name-run-5/tcp-03-clienthello.bin"
+  },
+  {
+   "kind": "tcp-sni",
+   "sha256": "768ff267716ef152c86df1e447ccc486bdfdef58f4d9e02e9fb9c6ea5efc2405",
+   "source": "tcp-name-run-5/tcp-04-clienthello.bin"
+  },
+  {
+   "kind": "tcp-ip",
+   "sha256": "76c9ae5cde384916dd895e246c127e72420469e51af291fe19be2a471594314f",
+   "source": "tcp-ip-run-1/tcp-01-clienthello.bin"
+  },
+  {
+   "kind": "tcp-ip",
+   "sha256": "787c710c25415dae973f8617c42892179e2928b3e917734286e38fbc5c219f58",
+   "source": "tcp-ip-run-1/tcp-02-clienthello.bin"
+  },
+  {
+   "kind": "tcp-ip",
+   "sha256": "078ace71b9c6439de0ebc4bcb413b5476b8ce85dd4b11227fc39a7d16906c899",
+   "source": "tcp-ip-run-1/tcp-03-clienthello.bin"
+  },
+  {
+   "kind": "tcp-ip",
+   "sha256": "8c3df0522245c7fabe92b6cb531db09cab441cb08a1b0c54c62c89835fff4e03",
+   "source": "tcp-ip-run-1/tcp-04-clienthello.bin"
+  },
+  {
+   "kind": "h2",
+   "sha256": "05c5d969229a96a398d90976706183ae48cb63744a5cc063f635d7f7b8ea95ad",
+   "source": "tcp-ip-run-1/tcp-04-h2.bin"
+  },
+  {
+   "kind": "h2",
+   "sha256": "1c10d1a64a5c6d8a2036b4cd3a6fe07570d1ce3624f48c52b8605e6958cb7d8e",
+   "source": "tcp-name-run-1/tcp-04-h2.bin"
+  },
+  {
+   "kind": "h2",
+   "sha256": "a4691b904af063381e381bb9d5df71e17460665aa91bf0fa71945432038e9f8d",
+   "source": "tcp-name-run-2/tcp-04-h2.bin"
+  },
+  {
+   "kind": "h2",
+   "sha256": "cf60baad6bf7b751df3c656bbfbc8c1d6c271c97945fc19de2959a5f17737bc3",
+   "source": "tcp-name-run-3/tcp-04-h2.bin"
+  },
+  {
+   "kind": "h2",
+   "sha256": "c990ffc36b584a289ac91da21e8f7e914e7c8d2214919634a730aca85307bc0d",
+   "source": "tcp-name-run-4/tcp-04-h2.bin"
+  },
+  {
+   "kind": "h2",
+   "sha256": "8b3a994363769521e6512d2c8eac084f363de6300b72d0c8edda754f9fd11419",
+   "source": "tcp-name-run-5/tcp-04-h2.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "d200ef03876e9a91fe0d7f838a30fa969e2974b12b7895108e41aa9f42864fe2",
+   "source": "quic-name-run-1/udp-01.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "ff79a3f97f5f4b9437006e937bca1d1ff9967e48c0f810cbb361f6efb5896d0c",
+   "source": "quic-name-run-1/udp-02.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "fc2770721ee18b92b95af14613a66b7a09e442431409a760bfa916b87e6dd4d4",
+   "source": "quic-name-run-1/udp-03.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "34894aa3d4a08a15f306b7637cdca9e105b71c2e2cd733f9a34d5590e9db9bc4",
+   "source": "quic-name-run-1/udp-04.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "96876794a523cb5dbbb09419db6341a731bc6cf054dca290df68070f5f8bdb17",
+   "source": "quic-name-run-1/udp-05.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "9b8d36f3aab1da31570a6dcb93cd0e7d18529ffa99203e3e69ea74094bef5c0c",
+   "source": "quic-name-run-1/udp-06.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "c531f832123954ccc64f74acaf835d35637d602989b8a90cd936785e9d2b09fd",
+   "source": "quic-name-run-1/udp-07.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "3cfeefd6fca2013ada38de39f509f8bfc9ba86be2ed52cff4138916fe8387d5e",
+   "source": "quic-name-run-1/udp-08.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "3ad986e63264a116e89b50dc6a0e6ab25f19f28a5b0b8d4da073000f1fc320a3",
+   "source": "quic-name-run-1/udp-09.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "41d09e3276466b6201bcb5a6f338d33820f7687e9179198732e0773bf02b9234",
+   "source": "quic-name-run-1/udp-10.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "4271c27eac22e06f017a942a8a777695745fa0f183378edffa23f70b6536bebe",
+   "source": "quic-name-run-1/udp-11.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "bb6db47bd1c4b272d0e30c19dc06b747c9b62b99dc52ada982398bb691a70d6c",
+   "source": "quic-name-run-1/udp-12.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "e266a1fc6411f498548a98620e51fe8fa20327b9c64da569cf9e4ebcfe22ecf2",
+   "source": "quic-name-run-2/udp-01.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "78a3d998f5b90c622ac56b394965b411e8fbd8fe0e2cf10bee2a07f2b9066bfd",
+   "source": "quic-name-run-2/udp-02.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "8f27ba90b4a7a321687e2f4d7f645318f5897a8fa2bdb55b0fbd1c82d2ff5f75",
+   "source": "quic-name-run-2/udp-03.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "f592467769dfea71b8261f4ddb07cad5e5a6b8841bd079256b60ed6f6b4e4266",
+   "source": "quic-name-run-2/udp-04.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "ef252aaa91b0b6adaf221f1e8557be8762429d7ca9c3f5abe27c5009e8578535",
+   "source": "quic-name-run-2/udp-05.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "96cb0cd9f74e284896abb56f4c560c770774cb0858e669ee20ab5bcf18079dd0",
+   "source": "quic-name-run-2/udp-06.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "0228d79a1cf93bd149f30ebfd5bb0c2424b4caf669fe45ebe21fbe3e22e396be",
+   "source": "quic-name-run-2/udp-07.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "1660217f4dabac62bec687be838e296424e98f50ca34933627a92acf10b38c4c",
+   "source": "quic-name-run-2/udp-08.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "3c0be27e1ceb1ed77fe418b61da7d417bd3cb242b2905ee96125fc7ca23ae3e8",
+   "source": "quic-name-run-2/udp-09.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "c2356b88c185278388709bd00577fd452e4a0917dd449b101457b88307b6f280",
+   "source": "quic-name-run-2/udp-10.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "93910bf6f6407c0351d9a326e923060ed693b0032cfa30558e22b6c869448f11",
+   "source": "quic-name-run-2/udp-11.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "33ac282ff848485fd86f54275feed02d27ae47ab1adeaf4bc611c262add4cfc9",
+   "source": "quic-name-run-2/udp-12.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "5396acbaf5c22fd6edc5920c03d45ec7ac4c17881b26c87f661f3091ab16e881",
+   "source": "quic-name-run-3/udp-01.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "1733e4b253a936144e8fd0502be85b70b190422f7a7c59e44143dfa2b6dd50e8",
+   "source": "quic-name-run-3/udp-02.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "c6b3600578588ce33acedab3201abe8dd8646750f03f567eaa520b7c18aeebcf",
+   "source": "quic-name-run-3/udp-03.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "974f9a11f240b1dacf503d9f87932376ac26bc27b569fbdd996ce53742cf7e1e",
+   "source": "quic-name-run-3/udp-04.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "f2ddf70d4bd2fa41ffb7ee1f26613570945d520ea3d32a003ae8933f3829fb4c",
+   "source": "quic-name-run-3/udp-05.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "626e4acd3b60ec361d99663a668589bbcca2ba577ca8853aa741f5e95c63f1c7",
+   "source": "quic-name-run-3/udp-06.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "1cb65d443a4a0cf7d6b91519addd167afc98e0ee31daa0c04603c5aaee1a7204",
+   "source": "quic-name-run-3/udp-07.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "9ec20b96f17b76c54c789d25dd651cfaa4496d050b882b6508a5747fb8424237",
+   "source": "quic-name-run-3/udp-08.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "27f949f5f3567899086669afe15891b8f2f4c5befbad1965e06a5b9bc45f4c94",
+   "source": "quic-name-run-3/udp-09.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "b1134f5cbbf708b6ed62253fc96e9ecf515c4ffb37ab6c1b36f3a1c93d1af20a",
+   "source": "quic-name-run-3/udp-10.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "470c7da1df9ddb6ceb4c33b9470a53cfacfc84ffa08eceb79c15dd5baa3526fb",
+   "source": "quic-name-run-3/udp-11.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "f4aadfedecdf43a7a4081c65509b5c81e59d01b75f74603debefa0cd83baf958",
+   "source": "quic-name-run-3/udp-12.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "0df098f45f3bde96c82bea58f54d265971d36fe786bbc2f395270d77f16f3ef1",
+   "source": "quic-name-run-4/udp-01.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "e02600f234744cbc6424e67ab0654a6df47ad0f8dd6b7936524149497b71c82e",
+   "source": "quic-name-run-4/udp-02.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "b26be3856ce380002dc85f7628e5cb2f14a27ad8ad7e29c91b5969ebda3535f9",
+   "source": "quic-name-run-4/udp-03.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "bad9fb59ec230a79ebe2124ca702799f539b3a665a59ffda778ef4bfa18ea201",
+   "source": "quic-name-run-4/udp-04.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "2fddf7aa3e5f7b6c16ab1710b580c80fe8e25a0982ebfe5480cd35be0d570d9a",
+   "source": "quic-name-run-4/udp-05.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "ccec5a73717c9e2205e53552fa346fca5466602dd05a9eca3e7f985d89960b41",
+   "source": "quic-name-run-4/udp-06.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "816c086b9fc88ee2103cda59b179dab4179fd43d1bd4f65675b4a1a3455c12b5",
+   "source": "quic-name-run-4/udp-07.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "fffe82ba1952d0a7c87cde16a3e6941e7857e9490f274c478368daf540e689d2",
+   "source": "quic-name-run-4/udp-08.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "743a207f2615c25bdf5a7ad8d1ca480263b783feccb9836ac5937f0f2760e057",
+   "source": "quic-name-run-4/udp-09.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "9698377d50c6a9908297b5605ccc8f9c1b38c57aea97717f863265579ab7e860",
+   "source": "quic-name-run-4/udp-10.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "b9e37ac960caa76b3eb332e33f323a1a20b2f68f23afb9324e010e48637ac831",
+   "source": "quic-name-run-4/udp-11.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "e3bfd5e1998f44aadec383c13082a0d474de783d5e8d9bb06bc972a2695a0f57",
+   "source": "quic-name-run-4/udp-12.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "5a46de001a680751a3623ce2b5a80d28fdb35407eb56907e03753a271d6b5dba",
+   "source": "quic-name-run-5/udp-01.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "2869110efab9a6b08422fc26acd92473424beb7097d439b23630e1440a5aac65",
+   "source": "quic-name-run-5/udp-02.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "be5c4aae6ed0ab45c7b163561eec4a00d8ddca33b45df66da71a59828b2932a9",
+   "source": "quic-name-run-5/udp-03.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "0306c1b15abb78d46233bc061950f4f1b50e6212c90b792ec861d1356ece9d91",
+   "source": "quic-name-run-5/udp-04.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "718adf770c537c46d9cf39172f7b76704845014a688812a55d62ce77d2d06384",
+   "source": "quic-name-run-5/udp-05.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "cec6bb33862e5f9f08a7b326437c16d2220d857c9aeff2fd37c98c429d20c2df",
+   "source": "quic-name-run-5/udp-06.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "efc8bea153f280e35b51332a968d2ee28c6eee193c20a4cd4c5c766258018831",
+   "source": "quic-name-run-5/udp-07.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "6d8ad52168c40457f3030d0083b8a0e26bed894dadb7c05491f9309e3b4ca42d",
+   "source": "quic-name-run-5/udp-08.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "e644eb7b165de363231d7f2a8992208cf3cba395286ec2ad4b4b98939c94eb42",
+   "source": "quic-name-run-5/udp-09.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "16c0c5c6cb094a0e4ce9c5010c4b50d71472a295abfbcebce14b69011c8ef5f0",
+   "source": "quic-name-run-5/udp-10.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "6a25d8547d72f5554e928a5eeb1d2f65fdbd764f6594dbe66da0b2928dad0a50",
+   "source": "quic-name-run-5/udp-11.bin"
+  },
+  {
+   "kind": "quic-datagram",
+   "sha256": "89c068068d4244bdb256cb1bb8c9b296b0e7de8228951b8418d3f34c09ca0893",
+   "source": "quic-name-run-5/udp-12.bin"
+  }
+ ]
+}

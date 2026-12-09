@@ -177,6 +177,7 @@ fn actual_strict_fullwide_device_gate_still_rejects_top_level_and_endpoint_masqu
     settings.relay.ca_cert = Some(certificate.clone());
     settings.relay.tls_backend = aegis_core::RelayTlsBackend::Rustls;
     settings.relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: "inner.example.test".into(),
         server_ca: certificate.clone(),
         cert: certificate,

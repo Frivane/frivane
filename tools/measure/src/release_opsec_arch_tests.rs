@@ -258,7 +258,7 @@ fn compiled_list_splits_phrases_by_architecture() {
             .iter()
             .filter(|row| row["architectures"] == json!(["aarch64"]))
             .count(),
-        15
+        17
     );
     assert_eq!(
         phrases
@@ -272,32 +272,27 @@ fn compiled_list_splits_phrases_by_architecture() {
             .iter()
             .filter(|row| row.get("architectures").is_none())
             .count(),
-        138
+        136
     );
-    let common: Vec<_> = phrases
+    let arm_context: Vec<_> = phrases
         .iter()
         .filter(|row| {
-            row.get("architectures").is_none()
+            row["architectures"] == json!(["aarch64"])
                 && row["text"]
                     .as_str()
                     .unwrap()
                     .starts_with("aegis_firewall_chains_presentoperator:")
         })
         .collect();
-    assert_eq!(common.len(), 2);
-    assert_eq!(common[0]["text"], common[1]["text"]);
-    assert_eq!(common[0]["text"].as_str().unwrap().len(), 240);
+    assert_eq!(arm_context.len(), 2);
+    assert_eq!(arm_context[0]["text"], arm_context[1]["text"]);
+    assert_eq!(arm_context[0]["text"].as_str().unwrap().len(), 240);
     assert!(list["files"]
         .as_array()
         .unwrap()
         .iter()
         .all(|row| row.get("architectures").is_none()));
-    let machine = &list["machine_bytes"][0];
-    assert_eq!(machine["class"], "gfw");
-    assert_eq!(machine["count"], 1);
-    assert_eq!(machine["architectures"], json!(["x86_64"]));
-    assert!(machine["comment"].as_str().unwrap().contains("jump table"));
-    assert!(machine["hex"].as_str().unwrap().contains("67467701"));
+    assert!(list["machine_bytes"].as_array().unwrap().is_empty());
 }
 
 // Exercise the shipped admission, rather than a parallel hand-written policy.
@@ -371,9 +366,17 @@ fn socks_show_admission_keeps_other_credential_labels_fail_closed() {
 }
 
 #[test]
-fn compiled_x86_jump_table_pin_does_not_admit_other_gfw_bytes() {
-    let doc: Value = serde_json::from_str(include_str!("release_opsec_admissions.json")).unwrap();
-    let machine = doc["machine_bytes"][0].clone();
+fn reviewed_x86_jump_table_does_not_admit_other_gfw_bytes() {
+    // Retain the historical masking regression after the production pin was removed.
+    let machine = json!({
+        "path": "bin/aegis-client",
+        "class": "gfw",
+        "hex": "4b46770197467701674677017f4677014f467701af467701",
+        "count": 1,
+        "comment": "Historical x86_64 compiler jump table in .rodata",
+        "architectures": ["x86_64"],
+        "owner_decision": "2026-11-25"
+    });
     let bytes = super::decode_hex(machine["hex"].as_str().unwrap()).unwrap();
     assert_eq!(bytes.len(), 24);
     let reviewed = parse_reviewed(&document(Vec::new(), vec![machine])).unwrap();

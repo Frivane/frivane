@@ -26,6 +26,6 @@ fn main() {
 }
 #[cfg(not(target_os = "macos"))]
 fn main() {
-    eprintln!("the AEGIS gateway helper requires macOS");
+    eprintln!("the Frivane gateway helper requires macOS");
     std::process::exit(2);
 }

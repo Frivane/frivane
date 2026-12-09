@@ -10,7 +10,7 @@
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyObject, NSObject, Sel};
 use objc2::{extern_class, extern_methods, MainThreadMarker, MainThreadOnly};
-use objc2_foundation::{NSArray, NSRect, NSString, NSURL};
+use objc2_foundation::{NSArray, NSData, NSRect, NSSize, NSString, NSURL};
 
 pub type CGFloat = f64;
 
@@ -142,12 +142,14 @@ extern_class!(
 
 impl NSImage {
     extern_methods!(
-        #[unsafe(method(imageWithSystemSymbolName:accessibilityDescription:))]
-        pub fn imageWithSystemSymbolName_accessibilityDescription(
-            mtm: MainThreadMarker,
-            name: &NSString,
-            description: Option<&NSString>,
-        ) -> Option<Retained<NSImage>>;
+        #[unsafe(method(initWithData:))]
+        pub fn initWithData(this: Allocated<Self>, data: &NSData) -> Option<Retained<Self>>;
+
+        #[unsafe(method(setSize:))]
+        pub fn setSize(&self, size: NSSize);
+
+        #[unsafe(method(setAccessibilityDescription:))]
+        pub fn setAccessibilityDescription(&self, description: Option<&NSString>);
 
         #[unsafe(method(setTemplate:))]
         pub fn setTemplate(&self, template: bool);
@@ -364,6 +366,9 @@ impl NSPasteboard {
     extern_methods!(
         #[unsafe(method(generalPasteboard))]
         pub fn generalPasteboard(mtm: MainThreadMarker) -> Retained<NSPasteboard>;
+
+        #[unsafe(method(stringForType:))]
+        pub fn stringForType(&self, data_type: &NSString) -> Option<Retained<NSString>>;
 
         #[unsafe(method(clearContents))]
         pub fn clearContents(&self) -> isize;

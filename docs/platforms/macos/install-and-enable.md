@@ -5,12 +5,12 @@ line (installed build v24): a containing app `dev.aegis.macos` with the
 Packet Tunnel system extension `dev.aegis.macos.PacketTunnel`. The S20b
 leak-guard packet filter, which runs in the same system extension, is in
 source and needs build v25 or later; it has not been installed yet. B-06 is still
-**NO-GO** for release; see known limits before relying on
-it. Day-to-day behaviour and logs are in operate, failures in
-troubleshooting.
+**NO-GO** for release; see [known limits](known-limits.md) before relying on
+it. Day-to-day behaviour and logs are in [operate](operate.md), failures in
+[troubleshooting](troubleshooting.md).
 
-The command reference below is checked against `tools/macos/aegis-network-extension/src/bin/host.rs` and
-`tools/macos/aegis-network-extension/src/host_lifecycle.rs` of the
+The command reference below is checked against `src/bin/host.rs` and
+`src/host_lifecycle.rs` of the
 [source package](../../../tools/macos/aegis-network-extension/README.md#explicit-future-host-commands).
 Exit codes are listed in the [entrypoint notes](../../../tools/macos/aegis-network-extension/src/bin/README.md)
 (the four filter verbs in its S20b entry); the filter verbs' codes are also
@@ -28,7 +28,7 @@ them, and every AEGIS tool reports the wait instead of working around it.
 | System extension | First activation of the Packet Tunnel extension (`--request-activation`, or `install-app.sh --activate`). A replacement by a newer CFBundleVersion of an already enabled extension did not ask again on v8-v24. | macOS 15 and later: **System Settings → General → Login Items & Extensions → Network Extensions**, switch AEGIS on. macOS 14: **System Settings → Privacy & Security**, *Allow* for the blocked system software from AEGIS. |
 | VPN configuration | First `--save-profile` that creates a profile ("AEGIS would like to Add VPN Configurations"). An in-place `--save-profile … --replace-existing` did not prompt. | The system dialog; macOS may ask for the login password or Touch ID. |
 | Administrator prompt (security audit, source only, v26 or later) | Every `$H --import`, `$H --forget-identity` and `$H --renew` (they change the identity the provider uses), and every `$H --disable-filter` and `$H --remove-filter` (they weaken the leak guard), including those `uninstall-app.sh` and the uninstall/reinstall harness run. Every run prompts again; reading and enabling the filter never prompt. | The macOS authorization dialog "aegis-ne-host is trying to change the AEGIS VPN device identity" (or "... to turn off or remove the AEGIS leak guard"): an administrator's name and password, or Touch ID. The host waits at most 120 s; cancelled, denied or unanswered is exit 67 with nothing sent or changed. See [provider queries](#provider-queries-one-xpc-exchange-10-s-bound). |
-| Content filter (S20b, source only, v25 or later) | First `$H --enable-filter` (or `install-app.sh --enable-filter`) that saves the leak-guard packet filter, which blocks pre-tunnel residue (known limits). Both installed r2 provisioning profiles already carry the content-filter entitlement; nothing changes in the developer portal. | The macOS alert "AEGIS would like to filter network content": click **Allow**. The host waits at most 120 s; a declined alert is exit 35 (`permission_denied`). See [leak-guard packet filter](#leak-guard-packet-filter-s20b). |
+| Content filter (S20b, source only, v25 or later) | First `$H --enable-filter` (or `install-app.sh --enable-filter`) that saves the leak-guard packet filter, which blocks pre-tunnel residue ([known limits](known-limits.md#pre-tunnel-connections-on-the-physical-interface)). Both installed r2 provisioning profiles already carry the content-filter entitlement; nothing changes in the developer portal. | The macOS alert "AEGIS would like to filter network content": click **Allow**. The host waits at most 120 s; a declined alert is exit 35 (`permission_denied`). See [leak-guard packet filter](#leak-guard-packet-filter-s20b). |
 
 The activation request waits at most 120 s. If the approval is given later,
 the request was withdrawn when the host exited (exit 14); approve, then run
@@ -36,7 +36,7 @@ the activation again (below).
 
 ## Install a notarized build
 
-Builds come from `tools/macos/aegis-network-extension/packaging/build-sign-notarize.sh` as a stapled ZIP with a
+Builds come from `packaging/build-sign-notarize.sh` as a stapled ZIP with a
 run receipt (see [packaging](../../../tools/macos/aegis-network-extension/packaging/README.md)).
 Install as the logged-in user, never as root:
 
@@ -117,7 +117,7 @@ address without a port. `OWNER_GENERATION` is the UUID printed by
 | `$H --request-activation $P` | Asks macOS to activate the extension; waits up to 120 s. | One `activation_result=` line. Exit 0 completed, 10 completes after reboot, 11 failed, 12 cancelled, 13 replacement declined (not newer), 14 approval still pending at 120 s, 75 timeout. |
 | `$H --deactivate [$P]` | Asks macOS to deactivate the extension; waits up to 120 s. | One `deactivation_result=` line. Exit 0 completed, 20 after reboot, 21 failed, 22 cancelled, 23 not found, 24 approval pending, 25 timeout. |
 
-Use `tools/macos/aegis-network-extension/packaging/uninstall-app.sh` rather than a bare `--deactivate`: it stops
+Use `packaging/uninstall-app.sh` rather than a bare `--deactivate`: it stops
 the tunnel, removes the profile, removes the S20b packet filter and verifies
 it is absent, forgets and verifies the identity, then deactivates and moves
 the app aside (nothing is deleted). A filter removal that fails, or a filter
@@ -136,7 +136,7 @@ control a network needs (ARP, EAPOL, DHCP, IPv6 ND and MLD, ICMP errors
 that quote a relay flow). v25 to v30 also allowed the enrollment
 authority's TCP; from v31 the provider dials no other tuple while the
 filter is armed and renews at Connect instead
-(known limits). Tunnel (`utun<n>`,
+([known limits](known-limits.md#certificate-renewal-while-connected-v31)). Tunnel (`utun<n>`,
 `ipsec<n>`) and loopback interfaces are always allowed, so everything the
 tunnel itself writes back to applications passes. With no tunnel session
 the filter allows everything.
@@ -213,7 +213,7 @@ tokens only:
   TCP source ports `47000` to `47031` (`32` ports). An outbound TCP drop
   from a port of that range is counted as marked, whatever its TTL. The
   positive control's pre-existing sockets bind there
-  (`tools/macos/aegis-network-extension/harness/net_probe.py` `presock`), so the filter's drops of their
+  (`harness/net_probe.py` `presock`), so the filter's drops of their
   segments and kernel keepalives can be told from every other socket's.
   (A TTL cannot mark them: XNU gives a keepalive the system's default
   TTL, never the socket's `IP_TTL`.) The marker is a constant of the
@@ -262,7 +262,7 @@ filter state:
 
 The provider is asked only about an exact, enabled configuration, so a
 disabled or removed filter never gives 33 or 69.
-`tools/macos/aegis-network-extension/harness/real-relay-window.sh` reads `--filter-status` before connecting
+`harness/real-relay-window.sh` reads `--filter-status` before connecting
 and after the disconnect; with `FILTER_REQUIRED=1` (the default when
 `LEAK_CAPTURE=1`, in every mode including `SLEEP=1` and `IFSWITCH=1`) a
 filter that is not configured, enabled and attached refuses the window
@@ -275,7 +275,7 @@ before anything connects.
 | `$H --ping` | One JSON line: `euid`, `sandboxed`, the App Group container and its admission (`container_open.admitted`), `loopback_listen`, `session_phase`, `identity_present`. |
 | `$H --status` | `session_phase` (`none`, `constructing`, `ready`, `sealed`, `joined`) and `session_refusal`, the last refusal code. |
 | `$H --profile-terms` | The held relay endpoint, DNS servers, MTU and public profile digest. |
-| `$H --cert-status` | Certificate renewal state: `state`, `not_before`, `not_after`, `renew_at`, `attempts`, `last_attempt_at`, `next_attempt_at`, `last_failure` (see operate). Refused `no_epoch` while no tunnel session exists. |
+| `$H --cert-status` | Certificate renewal state: `state`, `not_before`, `not_after`, `renew_at`, `attempts`, `last_attempt_at`, `next_attempt_at`, `last_failure` (see [operate](operate.md#certificate-renewal)). Refused `no_epoch` while no tunnel session exists. |
 | `$H --renew` | Asks the running provider to renew a due certificate now: `renew_scheduled`, or refused `renewal_not_due`, `identity_expired`, `identity_unknown`, `no_epoch`. |
 | `$H --forget-identity` | Removes the imported identity from the provider's container; `key_material_removed=true` on success. Refused `session_live` while a tunnel session runs. |
 | `$H --identity-gate` | v30: whether an identity verb could be admitted now: the peer, the identity rule, Apple's proof rule and the provider's sandbox probe. Read-only, no prompt; exit 0 open, 65 closed. |
@@ -292,7 +292,7 @@ identity verb first shows the system administrator prompt (every run
 prompts again, at most 120 s) and sends the provider a one-use approval that
 it checks without interaction. On an installed v26 to v29 that check always
 fails (the provider's sandbox forbids it: `provider_refused
-identity_authorization_denied`, see troubleshooting).
+identity_authorization_denied`, see [troubleshooting](troubleshooting.md)).
 From v30 (source only, not yet installed) the prompt is password only (no
 Touch ID) under the right `dev.aegis.macos.identity-change`, names the
 change (forget, import with the folder's name, renew), and the provider
@@ -316,7 +316,7 @@ proof_probe=` and exits 0 only when open (65 when closed, with
 ### Identity import
 
 ```sh
-$H --import "$ENROLL_DIR" [--remove-source]
+$H --import /Users/<you>/aegis-enroll [--remove-source]
 ```
 
 The directory is the private tree from [enrollment](#enrollment-from-a-bundle-and-an-invitation).
@@ -350,7 +350,7 @@ and counts only, for example
 Disconnect before importing; the provider refuses an import while a session
 is live. After an expired certificate, disconnect first, enroll and import
 the new identity, then connect again: a blocked tunnel leaves the Mac with no
-network for the online enrollment (operate).
+network for the online enrollment ([operate](operate.md#certificate-renewal)).
 Keep the source
 (omit `--remove-source`) until the new identity has carried traffic: the
 uninstall/reinstall cycle re-imports from it.
@@ -463,7 +463,7 @@ commit the invitation, key or certificate.
 5. `$H --list`: exactly one profile with `intent_valid=true` and
    `on_demand_enabled=false`.
 6. `$H --connect $P <owner_generation> <relay host>`; follow the
-   provider log (operate) until
+   provider log ([operate](operate.md#reading-the-provider-log)) until
    `start tunnel_running`.
 7. `$H --disconnect $P <owner_generation> <relay host>`, and confirm with
    `scutil --nc status <scutil_service_id>` that it reads `Disconnected`.

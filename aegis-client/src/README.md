@@ -19,6 +19,7 @@ Shared-token hybrid Geneva requires an authenticated gRPC fallback and is refuse
 - [device_identity.rs](device_identity.rs)
 - [device_enrollment.rs](device_enrollment.rs)
 - [device_renewal.rs](device_renewal.rs)
+- [exit_timezone.rs](exit_timezone.rs) — чистое локальное сравнение страны выхода с IANA-зоной и нейтральная подсказка RU/EN; тесты находятся в [exit_timezone_tests.rs](exit_timezone_tests.rs).
 - [runtime_event_stream.rs](runtime_event_stream.rs)
 - [flow_timing.rs](flow_timing.rs) — TRACE-only timestamps along a new flow (accept, relay plan, transport attempt, dial, open, first bytes) under target `aegis_client::flow_timing`; static stage names and numbers only, dropped by the default filters and rendered without fields by the private format.
 - [prepared_outer_tls.rs](prepared_outer_tls.rs) — `enrolled_outer_connector`, the one selection seam for enrolled outer TLS (rustls or Chrome-class), shared by the binary and the NetworkExtension.
@@ -49,6 +50,18 @@ cargo test --locked -p aegis-client --bin aegis-client
 The filter names the enclosing module; feature and OS gates can exclude its tests. Confirm the expected tests are present on the supported target.
 
 For dependency features and launch procedures, see [aegis-client](../README.md).
+
+Модуль `exit_timezone` принимает страну из проверенных подписанных
+метаданных флота, имя системной зоны и локальную таблицу tzdb. Он не читает
+систему и не отправляет данные. Неизвестные данные не вызывают предупреждения;
+`Compatible` означает принадлежность зоны стране, а не равенство UTC-смещений.
+Подключение списка флота, системного адаптера и UI остаётся отдельной работой;
+контракт приведён в проектном документе.
+На разрешённой площадке тесты библиотеки запускаются из корня репозитория:
+
+```sh
+cargo test --locked -p aegis-client --lib exit_timezone:: -- --test-threads=1
+```
 
 ## Accept recovery and diagnostic admission
 
@@ -116,6 +129,10 @@ protocol; `profile_auto_transaction.rs` owns the durable phase contract.
 Capture/prepare/render, stage authority, filesystem publication and state
 publication have separate owners. The Linux backend composes these APIs;
 other platforms explicitly refuse administrative execution.
-Administrative AUTO configuration (archived: private notes (not included))
+Administrative AUTO configuration (archived: `docs/operations/linux-auto-configuration.md`)
 records the module map and recovery protocol. Ordinary public AUTO planning
 remains in `profile_auto.rs`; this integration does not close native acceptance.
+
+Связка `assess_fleet_exit_timezone` берёт страну конечного выхода из
+проверенного `Fleet` с проверкой срока. Системный адаптер зоны и UI ещё нужны.
+Контракт сводного прогона находится в [модели флота](../../docs/architecture/own-fleet-rotation.md).

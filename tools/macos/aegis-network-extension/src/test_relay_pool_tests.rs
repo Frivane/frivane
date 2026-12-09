@@ -65,6 +65,7 @@ fn relay(config: PoolConfig) -> (PooledRelay, Kit) {
     );
     let inner = secure_channel::Client::from_captured_pem(
         &ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: PathBuf::new(),
             cert: PathBuf::new(),

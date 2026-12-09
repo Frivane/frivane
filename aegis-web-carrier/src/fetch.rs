@@ -11,6 +11,15 @@ pub(crate) fn refused() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "browser fetch contract refused")
 }
 
+/// Preserve explicit authenticated rotation refusals without exposing other errors.
+pub(crate) fn response_error(error: io::Error) -> io::Error {
+    if crate::rotation_reply::refusal(&error).is_some() {
+        error
+    } else {
+        refused()
+    }
+}
+
 pub(crate) fn validate(contract: &FetchPostContract) -> io::Result<()> {
     contract.validate()?;
     let id = aegis_chrome_profile::BrowserProfileId::parse(&contract.browser_profile_id)

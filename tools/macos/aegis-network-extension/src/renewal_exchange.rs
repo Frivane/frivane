@@ -47,6 +47,8 @@
 //! TLS 1.3 with ChaCha20-Poly1305 or AES-128-GCM, X25519MLKEM768 then X25519.
 #[path = "enrollment_mount.rs"]
 mod enrollment_mount;
+#[path = "renewal_tls.rs"]
+mod renewal_tls;
 
 use crate::{
     app_group::CapturedBridgeSnapshot,
@@ -71,17 +73,12 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use tokio_rustls::{
-    rustls::{self, pki_types::ServerName},
-    TlsConnector,
-};
+use tokio_rustls::rustls::{self, pki_types::ServerName};
 
 /// aegis-core `enrollment_tls` ALPN.
 pub(crate) const ENROLLMENT_ALPN: &[u8] = b"aegis-enroll/1";
 /// The relay dial's connect budget (provider_session_body `CONNECT_BUDGET`).
 pub(crate) const CONNECT_BUDGET: Duration = Duration::from_secs(2);
-/// aegis-core `enrollment_tls` handshake timeout.
-const HANDSHAKE_BUDGET: Duration = Duration::from_secs(5);
 /// aegis-core `enrollment_tls` session timeout: challenge to response.
 const SESSION_BUDGET: Duration = Duration::from_secs(30);
 /// aegis-client `OnlineProfile` carrier timeout (outer TLS, H2, carrier 200).
@@ -169,7 +166,7 @@ pub(crate) fn authority_address(profile: &[u8]) -> Result<SocketAddr, &'static s
     authority_from_metadata(&enrollment_metadata(profile)?)
 }
 
-/// reviewer_a review of 01beb28c (fail-closed): whether a renewal exchange would
+/// reviewer review of 01beb28c (fail-closed): whether a renewal exchange would
 /// present the session carrier's outer TLS name. The exchange takes the
 /// relay carrier and replaces its `server_name` with
 /// `enrollment.outer_server_name`; only when both are the same name
@@ -196,8 +193,7 @@ pub(crate) struct EnrollmentAuthority {
     carrier: RelaySettings,
     outer_ca: Vec<u8>,
     bridge: Option<Credential>,
-    inner: Arc<rustls::ClientConfig>,
-    inner_name: ServerName<'static>,
+    inner: renewal_tls::Client,
     /// Test-only: the bound interface index of every socket dialed.
     #[cfg(test)]
     pub(crate) bound: Option<Arc<std::sync::Mutex<Vec<u32>>>>,
@@ -342,11 +338,12 @@ impl EnrollmentAuthority {
     /// profile's numeric `enrollment.authority_server`, its outer and inner
     /// TLS names, and the same signed carrier policy (ECH, bridge, outer CA)
     /// the relay dial uses, aimed at the authority.
-    pub(crate) fn from_held(
+    pub(crate) fn from_held_with_floor(
         public: [Vec<u8>; 4],
         bridge: Option<CapturedBridgeSnapshot>,
         bundle: &Path,
         identity: &Path,
+        floor_path: Option<std::path::PathBuf>,
     ) -> Result<Self, &'static str> {
         let metadata = enrollment_metadata(&public[0])?;
         let field = |key: &str| metadata_field(&metadata, key);
@@ -361,6 +358,7 @@ impl EnrollmentAuthority {
             .map_err(|_| AUTHORITY_REFUSED)?;
         let outer_ca = public[1].clone();
         let inner_ca = public[2].clone();
+        let floor_ca = public[3].clone();
         let policy = BoundRelayPolicy::from_snapshot(public, bridge, bundle, identity)
             .map_err(|_| AUTHORITY_REFUSED)?;
         let mut carrier = policy.settings().relay.clone();
@@ -383,24 +381,19 @@ impl EnrollmentAuthority {
             Purpose::Enrollment,
         )
         .map_err(|_| AUTHORITY_REFUSED)?;
-        let roots = aegis_core::secure_channel::trust_roots_from_pem(&inner_ca)
-            .map_err(|_| AUTHORITY_REFUSED)?;
-        let mut inner = rustls::ClientConfig::builder_with_provider(enrollment_provider())
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|_| AUTHORITY_REFUSED)?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
-        inner.alpn_protocols = vec![ENROLLMENT_ALPN.to_vec()];
-        inner.resumption = rustls::client::Resumption::disabled();
-        inner.enable_early_data = false;
-        inner.key_log = Arc::new(rustls::NoKeyLog);
+        let inner = renewal_tls::configured(
+            &inner_ca,
+            &floor_ca,
+            inner_name,
+            floor_path,
+            policy.settings(),
+        )?;
         Ok(Self {
             address,
             carrier,
             outer_ca,
             bridge: credential,
-            inner: Arc::new(inner),
-            inner_name,
+            inner,
             #[cfg(test)]
             bound: None,
         })
@@ -415,7 +408,7 @@ impl EnrollmentAuthority {
     /// Test-only: the inner enrollment TLS client configuration.
     #[cfg(test)]
     pub(crate) fn inner_config(&self) -> &rustls::ClientConfig {
-        &self.inner
+        self.inner.config()
     }
 
     #[cfg_attr(not(test), allow(unused_variables))]
@@ -468,21 +461,8 @@ impl EnrollmentAuthority {
         .await
         .map_err(|error| AttemptError::Transport(transport(&error)))?;
         let (io, mut driver) = held.into_parts();
-        let connector = TlsConnector::from(self.inner.clone());
         let exchange = async move {
-            let mut tls = match tokio::time::timeout(
-                HANDSHAKE_BUDGET,
-                connector.connect(self.inner_name.clone(), io),
-            )
-            .await
-            {
-                Ok(Ok(tls)) => tls,
-                Ok(Err(_)) => return Err(AttemptError::Transport(FailureClass::Unavailable)),
-                Err(_) => return Err(AttemptError::Transport(FailureClass::Timeout)),
-            };
-            if tls.get_ref().1.alpn_protocol() != Some(ENROLLMENT_ALPN) {
-                return Err(AttemptError::Transport(FailureClass::Unavailable));
-            }
+            let mut tls = self.inner.connect(io).await?;
             let session = async {
                 let challenge = wire::read_challenge(&mut tls)
                     .await
@@ -590,21 +570,8 @@ impl EnrollmentAuthority {
         .await
         .map_err(|error| AttemptError::Transport(transport(&error)))?;
         let (io, mut driver) = held.into_parts();
-        let connector = TlsConnector::from(self.inner.clone());
         let exchange = async move {
-            let mut tls = match tokio::time::timeout(
-                HANDSHAKE_BUDGET,
-                connector.connect(self.inner_name.clone(), io),
-            )
-            .await
-            {
-                Ok(Ok(tls)) => tls,
-                Ok(Err(_)) => return Err(AttemptError::Transport(FailureClass::Unavailable)),
-                Err(_) => return Err(AttemptError::Transport(FailureClass::Timeout)),
-            };
-            if tls.get_ref().1.alpn_protocol() != Some(ENROLLMENT_ALPN) {
-                return Err(AttemptError::Transport(FailureClass::Unavailable));
-            }
+            let mut tls = self.inner.connect(io).await?;
             let session = async {
                 let challenge = wire::read_challenge(&mut tls)
                     .await

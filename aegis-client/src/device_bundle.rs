@@ -233,16 +233,16 @@ fn inspect_metadata(args: &BundleInspectArgs) -> Result<serde_json::Value> {
     Ok(output)
 }
 
-fn pin_profile(bundle: &Path, identity: &Path) -> Result<()> {
+pub(crate) fn pin_profile(bundle: &Path, identity: &Path) -> Result<()> {
     pin_profile_digest(&profile_digest(bundle)?, identity)
 }
 
 fn pin_profile_digest(expected: &str, identity: &Path) -> Result<()> {
     let path = identity.join("bundle-profile.sha256");
-    let directory = enrollment::trusted_parent(&path)?;
+    let _directory = enrollment::trusted_parent(&path)?;
     #[cfg(windows)]
     {
-        let machine = aegis_core::windows_file::trusted_system_directory(&directory).is_ok();
+        let machine = aegis_core::windows_file::trusted_system_directory(&_directory).is_ok();
         let saved = if machine {
             aegis_core::windows_file::atomic_write_machine_private(
                 &path,
@@ -258,7 +258,11 @@ fn pin_profile_digest(expected: &str, identity: &Path) -> Result<()> {
             Err(e) => return Err(e.into()),
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    if !path.is_file() {
+        enrollment::write_private_new(&path, expected.as_bytes())?;
+    }
+    #[cfg(all(unix, not(target_os = "android")))]
     {
         use std::io::Write;
         use std::os::unix::fs::OpenOptionsExt;
@@ -271,7 +275,7 @@ fn pin_profile_digest(expected: &str, identity: &Path) -> Result<()> {
             Err(error) => return Err(error.into()),
         };
         if !already {
-            let temporary_path = directory.join("bundle-profile.sha256.b14-write");
+            let temporary_path = _directory.join("bundle-profile.sha256.b14-write");
             {
                 let mut temporary = fs::OpenOptions::new()
                     .write(true)
@@ -287,7 +291,7 @@ fn pin_profile_digest(expected: &str, identity: &Path) -> Result<()> {
             match fs::hard_link(&temporary_path, &path) {
                 Ok(()) => {
                     fs::remove_file(&temporary_path)?;
-                    fs::File::open(directory)?.sync_all()?;
+                    fs::File::open(_directory)?.sync_all()?;
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(error) => return Err(error.into()),
@@ -295,7 +299,7 @@ fn pin_profile_digest(expected: &str, identity: &Path) -> Result<()> {
         }
     }
     #[cfg(windows)]
-    if aegis_core::windows_file::trusted_system_directory(&directory).is_ok() {
+    if aegis_core::windows_file::trusted_system_directory(&_directory).is_ok() {
         aegis_core::windows_file::validate_machine_private(&fs::File::open(&path)?)?;
     }
     let actual = read_public(&path)?;

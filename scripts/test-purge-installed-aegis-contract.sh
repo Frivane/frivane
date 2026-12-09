@@ -1023,7 +1023,7 @@ fs_setup_link_in_receipt() {
   ln -s "$2/outside/sentinel" "$(fs_receipt "$1")/backup/aegis.toml"
 }
 
-# reviewer_a 12:49Z: a secret-erase refusal (here a hard-linked key inside a
+# The executor 12:49Z: a secret-erase refusal (here a hard-linked key inside a
 # retained copy) must come before the role purge deletes anything.
 run_secret_erase_preflight_case() {
   local case_dir="${tmpdir}/fs-secret-first" rc=0

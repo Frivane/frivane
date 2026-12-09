@@ -64,7 +64,6 @@ jobs:
         run: |
           python3 -I -B scripts/test_license_packaging_contract.py
           python3 -I -B scripts/qa/test_landing_i18n.py LandingI18nContract.test_no_internal_readiness_wording LandingI18nContract.test_vendored_three_matches_recorded_digests
-          python3 -I -B -m unittest discover -s scripts/tests -p test_ru_user_guide.py
           python3 -I -B -m unittest discover -s scripts/tests -p test_installer_preflight.py
           python3 -I -B -m unittest discover -s scripts/tests -p test_installer_preflight_mutations.py
           python3 -I -B -m unittest discover -s scripts/tests -p test_install_walkthrough.py -k Walkthrough

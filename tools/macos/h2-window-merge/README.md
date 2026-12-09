@@ -106,9 +106,9 @@ Files that differ between `b9adfe19` and `d73eb212`, as checked with
 
 | Path | SHA-256 |
 |---|---|
-| `third_party/h2/src/share.rs` (patched) | `cd11deb2c38444f5076768547cb2d79b3d2494fd0fec97ea668461a0a6231590` |
-| `third_party/h2/src/proto/streams/streams.rs` (patched) | `1517e60a0dca6946e52992cdc57d6614df5bd8a7e125871659fe9b5b586d3244` |
-| `third_party/h2/src/proto/streams/recv.rs` (patched) | `dc6ad3c24619dc6e4966007a5e175b1601f29c43870456c486d6f133e6ba311a` |
+| `src/share.rs` (patched) | `cd11deb2c38444f5076768547cb2d79b3d2494fd0fec97ea668461a0a6231590` |
+| `src/proto/streams/streams.rs` (patched) | `1517e60a0dca6946e52992cdc57d6614df5bd8a7e125871659fe9b5b586d3244` |
+| `src/proto/streams/recv.rs` (patched) | `dc6ad3c24619dc6e4966007a5e175b1601f29c43870456c486d6f133e6ba311a` |
 | `AEGIS-WINDOW-PATCH-1.diff` | `f1249fca57ea3e519b4273f793fb2e0812da7541f3a827ae7d855cef579b83af` |
 | `AEGIS-WINDOW-PATCH-2.diff` | `260053594c9be7542de793a465b630a1f62e2c67c899ee5d63721ae40c133828` |
 | `AEGIS-WINDOW-PATCH-3.diff` | `912d8765247d7232dda075fa4213304cdb3ff372df748dbba81d16cafc18c8dd` |
@@ -129,7 +129,7 @@ side's `Cargo.lock` `patched_sha256` and `patch_sha256` and the
 ## What the proof ran (27 October 2026, local, offline)
 
 Its logs and intermediate files were kept in the session scratchpad
-(private test records (not included)), which is temporary; they are not retained
+(`b06/v34-impl/merge-proof/`), which is temporary; they are not retained
 here.
 
 - Export: `git archive d73eb212`, excluding `artifacts/`, `target/` and

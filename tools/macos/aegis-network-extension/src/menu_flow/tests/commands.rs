@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn every_menu_verb_is_an_existing_cli_command() {
-    let dir = PathBuf::from("/srv/someone/aegis-enroll");
+    let dir = PathBuf::from("/Users/someone/aegis-enroll");
     let cases = [
         (HostVerb::List, HostCommand::List),
         (HostVerb::ProviderStatus, HostCommand::Xpc(Verb::Status)),
@@ -134,7 +134,7 @@ fn outer_bounds_exceed_the_hosts_own_bounds() {
 #[test]
 fn verb_names_never_carry_an_operand() {
     let verb = HostVerb::Import {
-        dir: PathBuf::from("/srv/someone/secret-folder"),
+        dir: PathBuf::from("/Users/someone/secret-folder"),
         remove_source: true,
     };
     assert_eq!(verb.name(), "import --remove-source");

@@ -251,6 +251,7 @@ impl Descriptor {
 
 #[derive(Clone, Debug)]
 pub struct Limits {
+    pub tcp_rotation: crate::TcpRotationSettings,
     pub frame_bytes: usize,
     pub max_sessions: usize,
     pub max_connections: usize,
@@ -270,6 +271,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
+            tcp_rotation: crate::TcpRotationSettings::default(),
             frame_bytes: 16 * 1024,
             max_sessions: 64,
             max_connections: 32,
@@ -288,6 +290,7 @@ impl Default for Limits {
 }
 impl Limits {
     pub fn validate(&self) -> io::Result<()> {
+        self.tcp_rotation.validate().map_err(|_| rejected())?;
         if self.frame_bytes == 0
             || self.frame_bytes > 32 * 1024
             || self.max_sessions == 0

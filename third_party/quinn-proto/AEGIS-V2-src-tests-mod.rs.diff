@@ -1,0 +1,8 @@
+--- a/src/tests/mod.rs
++++ b/src/tests/mod.rs
+@@ -4386,3 +4386,5 @@
+     let mut pair = Pair::new(Arc::new(EndpointConfig::default()), server_config);
+     pair.connect();
+ }
++
++mod quic_v2;

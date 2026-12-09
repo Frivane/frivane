@@ -66,7 +66,8 @@ pub(crate) struct PreparedLocalSession {
     identity: CapturedLocalIdentity,
     // Shared before the first ACK only with this session's own channel
     // openers; the observed session keeps this same allocation.
-    crypto: Arc<PreparedCryptoInputs>,
+    pub(crate) crypto: Arc<PreparedCryptoInputs>,
+    pub(crate) fleet: Option<crate::own_fleet::provider::ProviderFleet>,
 }
 
 /// Inert observation retaining the exact Store claim, inner TLS and H2 driver.
@@ -509,9 +510,9 @@ async fn dial_pin(
     let dialed = connect_bound(peer, interface).await;
     if let Err(error) = &dialed {
         if !crate::relay_socket::interface_lost(error) {
-            crypto.carrier_fault(crate::carrier_failover::dial_signal(
-                error.kind() == io::ErrorKind::TimedOut,
-            ));
+            if let Some(signal) = crate::carrier_failover::dial_error_signal(error) {
+                crypto.carrier_fault(signal);
+            }
         }
     }
     dialed
@@ -525,11 +526,15 @@ fn saved_peer_matches(
     crypto: &PreparedCryptoInputs,
     peer: SocketAddr,
 ) -> bool {
-    saved.policy.relay() == crypto.primary_peer().ip() && crypto.carrier_pins().contains(&peer)
+    saved.policy.relay() == crypto.template_peer().ip() && crypto.carrier_pins().contains(&peer)
 }
 
 #[allow(dead_code)]
 impl PreparedLocalSession {
+    pub(crate) fn remember_fleet(&self, id: &str, now: u64) -> io::Result<()> {
+        self.identity.inputs.remember_fleet(id, now)
+    }
+
     /// The admitted certificate's `(not_before, not_after)` (unix seconds):
     /// the validity window this admission checked. `not_after` is the
     /// Store's; `not_before` is the held receipt's, which S22 bound to the
@@ -867,7 +872,7 @@ impl PreparedLocalSession {
 
     /// The observed session once its ACK `channel` arrived: the binding and
     /// Store again, the ACK retained and current.
-    fn observed(
+    pub(crate) fn observed(
         mut self,
         saved: SavedProviderIntent,
         (binding, before): (DerivedRuntimeBinding, OnlineExpectation),
@@ -1242,14 +1247,21 @@ impl CapturedLocalIdentity {
     /// A future terminal session must also own this value and a live ACK.
     pub(crate) fn prepare_crypto(mut self) -> io::Result<PreparedLocalSession> {
         let before = self.revalidate()?;
-        let policy = BoundRelayPolicy::capture(&mut self.inputs)?;
-        let payload = self.inputs.captured_crypto_payload()?;
-        let prepared = PreparedCryptoInputs::from_snapshot(policy, payload)?;
+        let (fleet, prepared) =
+            match crate::own_fleet::provider::ProviderFleet::prepare(&mut self.inputs)? {
+                Some((fleet, crypto)) => (Some(fleet), crypto),
+                None => {
+                    let policy = BoundRelayPolicy::capture(&mut self.inputs)?;
+                    let payload = self.inputs.captured_crypto_payload()?;
+                    (None, PreparedCryptoInputs::from_snapshot(policy, payload)?)
+                }
+            };
         let after = self.revalidate()?;
         before.ensure_same_issuance(&after).map_err(|_| refused())?;
         Ok(PreparedLocalSession {
             identity: self,
             crypto: Arc::new(prepared),
+            fleet,
         })
     }
 
@@ -1284,6 +1296,8 @@ impl CapturedLocalIdentity {
     /// Recheck path generation, four public bytes and the held private Store.
     /// A renewal that changes issuance requires a fresh owner and relay ACK.
     pub fn revalidate(&mut self) -> io::Result<OnlineExpectation> {
+        self.inputs
+            .check_fleet_time(registry::unix_now().map_err(|_| refused())?)?;
         if self.inputs.captured_public_profile_digest()? != self.profile_sha256 {
             return Err(refused());
         }

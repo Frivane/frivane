@@ -40,7 +40,16 @@ class ProductCardinality(unittest.TestCase):
         cls.modules=cls.controller['MODULES']
         cls.boot={name for name in cls.controller['EXTRAS'] if name.startswith('aegis-boot-policy/')}
         cls.expected={'aegis-client/src/'+v+'.rs'for v in cls.modules}|set(cls.controller['EXTRAS'])
-        assert len(cls.modules)==37 and len(cls.expected)==234
+        renewal=runpy.run_path(str(ROOT/(QA+'renew-pins-r10.py')))
+        cls.libc=renewal['LIBC_EDITIONS_ADDED']
+        classic=renewal['CLASSIC_EDITIONS_ADDED']
+        cloud=renewal['CLOUD_INERT_ADDED']
+        assert (len(cls.libc),len(classic),len(cloud))==(4,3,24)
+        cls.added=cls.libc|classic|cloud
+        assert len(cls.added)==31 and cls.added<=cls.expected
+        cls.predecessor=cls.expected-cls.added
+        assert len(cls.modules)==37 and len(cls.expected)==265
+        assert len(cls.predecessor)==234
         assert SETTLE<=cls.expected
 
     def execute(self,name,expected):
@@ -61,12 +70,18 @@ class ProductCardinality(unittest.TestCase):
                 with self.subTest(guard=name,count=len(values)),self.assertRaises((RuntimeError,AssertionError)):
                     self.execute(name,values)
 
+    def test_each_registered_addition_is_required_by_all_real_guards(self):
+        for name in self.files:
+            for missing in sorted(self.added):
+                with self.subTest(guard=name,missing=missing),self.assertRaises((RuntimeError,AssertionError)):
+                    self.execute(name,self.expected-{missing})
+
     def test_each_terminal_asset_is_mandatory_and_old96_is_historical_only(self):
         terminal=runpy.run_path(str(ROOT/(QA+'renew-pins-r10.py')))['TERMINAL_ADDED']
         self.assertEqual(len(terminal),9)
         purge={'scripts/lib/aegis-ubuntu-manual-purge.sh'}
         self.assertTrue(purge<=self.expected)
-        self.assertEqual(len(self.expected-terminal-self.boot-purge-SETTLE-SOCKS),96)
+        self.assertEqual(len(self.predecessor-terminal-self.boot-purge-SETTLE-SOCKS),96)
         for name in self.files:
             for missing in terminal:
                 with self.subTest(guard=name,missing=missing),self.assertRaises((RuntimeError,AssertionError)):
@@ -78,10 +93,10 @@ class ProductCardinality(unittest.TestCase):
         selection=json.loads((ROOT/'scripts/security/installer-auto-native-selection-r10.json').read_text())
         pins=selection['source_pins']
         self.assertEqual(set(pins),self.expected)
-        self.assertEqual(len(pins),234)
+        self.assertEqual(len(pins),265)
         purge={'scripts/lib/aegis-ubuntu-manual-purge.sh'}
         self.assertTrue(purge<=set(pins))
-        self.assertEqual(len(set(pins)-terminal-self.boot-purge-SETTLE-SOCKS),96)
+        self.assertEqual(len(set(pins)-self.added-terminal-self.boot-purge-SETTLE-SOCKS),96)
         for name in sorted(self.expected):
             with self.subTest(source=name):
                 self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(),pins[name])
@@ -100,7 +115,7 @@ class ProductCardinality(unittest.TestCase):
         terminal=renewal['TERMINAL_ADDED']
         purge={'scripts/lib/aegis-ubuntu-manual-purge.sh'}
         self.assertEqual(len(terminal),9)
-        before_socks=self.expected-SOCKS
+        before_socks=self.predecessor-SOCKS
         before_settle=before_socks-SETTLE
         predecessor=before_settle-purge
         legacy=predecessor-self.boot
@@ -114,13 +129,17 @@ class ProductCardinality(unittest.TestCase):
         self.assertIn(before_settle,variants)
         self.assertIn(before_socks,variants)
         self.assertNotIn(self.expected,variants)
+        recent=(self.predecessor,self.expected-self.libc)
         self.assertEqual([len(roster) for roster in variants],
-                         [86,92,91,93,95,96,105,145,147,231,232,233])
+                         [86,92,91,93,95,96,105,145,147,231,232,233,234,261])
+        for roster in recent:
+            self.assertIn(roster,variants)
+            self.assertNotIn((roster-{'install.sh'})|{'foreign.py'},variants)
         self.assertNotIn((previous-{'install.sh'})|{'foreign.py'},variants)
         dracut_added={'aegis-boot-policy/src/profile.rs',
                       'aegis-boot-policy/src/runtime/tests/dracut_tests.rs'}
         debian_added={'aegis-boot-policy/src/runtime/tests/debian_tests.rs'}
-        prior_boot={name for name in self.boot if '/debian13' not in name
+        prior_boot={name for name in self.boot-self.added if '/debian13' not in name
                     and not name.endswith('/aegis-debian13.rs')}-dracut_added-debian_added
         self.assertEqual(len(prior_boot),40)
         prior145=legacy|prior_boot
@@ -133,10 +152,11 @@ class ProductCardinality(unittest.TestCase):
         self.assertNotIn((prior147-{'install.sh'})|{'foreign.py'},variants)
         for roster in variants:
             self.assertTrue(roster<=self.expected)
-            self.assertTrue(roster.isdisjoint(SOCKS))
-            if roster != before_socks:
+            if roster not in recent:
+                self.assertTrue(roster.isdisjoint(SOCKS))
+            if roster not in (before_socks,*recent):
                 self.assertTrue(roster.isdisjoint(SETTLE))
-            if roster not in (before_socks,before_settle,predecessor,legacy,legacy-terminal,prior145,prior147):
+            if roster not in (before_socks,before_settle,predecessor,legacy,legacy-terminal,prior145,prior147,*recent):
                 self.assertNotIn('scripts/lib/aegis_initrd_classic.py',roster)
 
     def test_every_r44_recipe_and_its_control_is_mandatory_custody(self):

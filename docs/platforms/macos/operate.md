@@ -3,7 +3,7 @@
 Historical H2 provider/source behavior and event examples, not a universal
 description of every current carrier or an accepted installed app. Own-server
 QUIC/H2 source and final exact-build requirements are tracked in
-[B-06](../../operations/beta-exit-roadmap.md#b-06). Commands use
+B-06. Commands use
 `H=/Applications/AEGIS.app/Contents/MacOS/aegis-ne-host` and
 `P=dev.aegis.macos.PacketTunnel` as in [install and enable](install-and-enable.md).
 
@@ -30,8 +30,8 @@ while it is Connecting. The provider then:
 In this source contract, lease/path failure retains tunnel settings and
 requests reassertion/deny while rebuilding; the state is not proof that no
 packet/DNS path escapes on an installed system
-([B-06](../../operations/beta-exit-roadmap.md#b-06),
-[B-14](../../operations/beta-exit-roadmap.md#b-14)). A fresh session uses
+(B-06,
+B-14). A fresh session uses
 jittered backoff from 0.5 s to 8 s. Only an explicit stop or a terminal
 custody failure (identity gone or tampered, pinned peer or binding
 mismatch) cancels the tunnel; that is logged as `session_failed <code>`.
@@ -271,6 +271,116 @@ check:<code>`, right after the unchanged `failed:` line), `parked`
 
 Automatic renewal is tested against a loopback enrollment authority. It has
 not yet been observed on the installed provider ([known limits](known-limits.md#not-yet-proven-on-the-installed-client)).
+
+## Endurance and load windows (S24)
+
+Two unattended modes of the real-relay window
+(`tools/macos/aegis-network-extension/harness/real-relay-window.sh`). They
+need no sudo and no owner hands. The window takes
+`~/.aegis-lab/locks/timing-reviewer_b` for its whole life. Its line names the
+mode and an `ends_by=<UTC>`. The window refuses (exit 4) while
+`~/.aegis-lab/locks/timing-reviewer_a` exists, and (exit 3) while a detached
+tunnel rollback of an earlier window is still armed. A detached rollback
+stops the tunnel if the window dies. Each mode prints `rollback_s` and
+`window_bound_s` before it connects. If you run the window under an outer
+time bound (a background runner), give it at least `window_bound_s`.
+Details and every row are in the
+[harness README](../../../tools/macos/aegis-network-extension/harness/README.md#endurance-and-heavy-inbound-load-b-06-s24).
+
+**Endurance (S24a).** The default run is two hours with one cycle a minute:
+
+```sh
+OUT=<new private dir> ENDURANCE=1 [ENDURANCE_S=7200] [ENDURANCE_PERIOD_S=60] \
+    tools/macos/aegis-network-extension/harness/real-relay-window.sh
+```
+
+Before you start:
+
+- `$H --cert-status` must show a `not_after` at least `ENDURANCE_S` + 30
+  min ahead. Right after a provider restart it answers `no_epoch`; run one
+  ordinary window first.
+- The relay handoff's `expires_utc` must be at least `ENDURANCE_S` + 15 min
+  ahead.
+- At least 31 GiB must be free on the volume holding `OUT`.
+- `ENDURANCE=1` runs alone: not with `LEAK_CAPTURE`, `LOAD`, `NETLOSS`,
+  `SLEEP`, `IFSWITCH` or a control.
+- Keep the default 60 s period for gate evidence. Below 21 s the probes'
+  bounds are cut under the baseline rows' own (`probe_bound_s` in
+  `endurance_preflight`).
+
+The window keeps the Mac out of idle sleep (`caffeinate -i -w`). Closing
+the lid still sleeps it; those cycles are then recorded as missed.
+
+While it runs, the window log prints one `endurance: cycle k/N` line per
+cycle, and `endurance.tsv` grows by one row per cycle. The verdicts are
+`endurance_cycles` (at least 99% of the cycles pass every probe),
+`endurance_longest_gap` (no two failing cycles in a row, and no more than
+two periods and 5 s between two passing ones), `endurance_connected_throughout`
+(`Connected`, or `Connecting` during a reassert), `endurance_provider_stable`
+(one provider pid), `endurance_rss_growth` (at most 64 MiB after the first
+10 minutes; from the first cycle in a run too short for that),
+`endurance_rebuilds` (every loss recoverable and rebuilt before the next
+cycle's probes, also after the last cycle) and `endurance_real_time` (the
+cycles span the run in real time). `endurance_renewal` shows any renewal
+deferral.
+
+If the window dies mid-run (killed, its terminal closed), its detached
+rollback stays armed for up to `rollback_s` (about two hours) and stops
+whatever tunnel is up when it fires. It ignores INT, TERM, HUP and QUIT.
+To end it by hand:
+
+1. `scutil --nc stop <service id>` (then `$H --emergency-stop`) until
+   `scutil --nc status <service id>` shows Disconnected.
+2. Take the pid from the `armed pid=<pid>` line of `OUT/rollback.log`,
+   check that `ps -o args= -p <pid>` names `OUT/rollback.cancel`, and run
+   `kill -KILL <pid>`.
+3. Only then remove `~/.aegis-lab/locks/timing-reviewer_b`.
+
+Do the same after a `disconnect_verified fail` row ("rollback stays
+armed") once the tunnel is verified down.
+
+**Heavy inbound load with the filter on (S24b).** By default the window
+downloads 200 MiB in 4 streams through the tunnel while it repeats its
+flow bursts and echoes:
+
+```sh
+OUT=<new private dir> LOAD=1 [LOAD_STREAMS=4] [LOAD_BYTES=209715200] [LOAD_BOUND_S=180] \
+    [LOAD_URL=<a URL that serves at least LOAD_BYTES / LOAD_STREAMS bytes> [LOAD_URL_BYTES=<its size>]] \
+    tools/macos/aegis-network-extension/harness/real-relay-window.sh
+```
+
+Without `LOAD_URL` (v34) each stream downloads the immutable kernel
+tarball `https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.tar.xz`
+(140064536 bytes) up to its cap, 50 MiB at the defaults; a cap above the
+file's size is refused. Until v33 the default was the speed-test host
+`https://speed.cloudflare.com/__down?bytes=<cap>`, which refused one of
+v33's four identical requests (HTTP 403); give it as `LOAD_URL` to use it.
+A given `LOAD_URL` whose `bytes=`, or whose `LOAD_URL_BYTES`, is below the
+cap is refused. The gate is unchanged: 4 streams of exactly 50 MiB within
+180 s, no redirects followed, the filter on. Run `LOAD_STREAMS=8` only as
+an extra info window: it halves each connection's share and hides where
+the streams land.
+
+A stream the target refuses (a status other than 2xx) still fails
+`load_download`, with `target_status=<stream>:<code>`; its status line and
+a few headers are in `OUT/load-target.<stream>.head` and the first 64
+printable bytes of its body in `OUT/load-target.<stream>.body`, both with
+any address masked. `load_provider_rss` and, after the disconnect,
+`load_filter_series`, `load_outbound_drops`, `load_placement`,
+`load_window` and `load_latency` are info rows only (v34). The v34
+acceptance windows and their criteria are in
+[v34 load acceptance](v34-load-acceptance.md).
+
+The leak-guard filter must be configured, enabled and attached first
+(`$H --filter-status` exit 0). `LOAD=1` runs alone, except that it may run
+with `LEAK_CAPTURE=1`. With the capture it needs the owner's `sudo -v` in
+the same terminal, and it refuses unless the free space less
+`LOAD_BYTES` + 1 GiB stays at or above 31 GiB. That window adds the S20
+leak rows under load. If `load_concurrent` fails because the downloads
+ended before the bursts, raise `LOAD_BYTES` within what the URL serves
+(140064536 bytes a stream for the default). If the host does not serve
+that size, `load_download` fails; raise `LOAD_STREAMS` as well. `load_connected_throughout` is `unavailable` when the load's
+provider-log read was cut off at its 30 s bound.
 
 ## Disconnect and stop
 

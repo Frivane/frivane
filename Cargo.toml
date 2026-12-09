@@ -1,14 +1,21 @@
 [workspace]
 resolver = "2"
 members = [
+    "aegis-explain",
     "aegis-desktop",
     "aegis-boot-policy",
     "aegis-core",
+    "aegis-browser-profile",
+    "aegis-family-chromium",
+    "aegis-family-firefox",
+    "aegis-family-safari",
+    "aegis-browser-catalog",
     "aegis-chrome-profile",
     "aegis-client",
     "aegis-capture-privsep",
     "aegis-vm-detect",
     "aegis-server",
+    "aegis-ech-server",
     "aegis-quic-boring",
     "aegis-geneva",
     "aegis-fingerprint",
@@ -109,3 +116,6 @@ aws-lc-sys = { version = "0.44.0", path = "third_party/aws-lc-sys" }
 # (0.11.18 and 0.11.19) clamps that value to u16::MAX (65535). See
 # third_party/quinn-proto/AEGIS-PATCH.md.
 quinn-proto = { version = "0.11.19", path = "third_party/quinn-proto" }
+# Client-only Firefox certificate decompression. Unmodified upstream sources.
+ruzstd = { version = "0.9.1", path = "third_party/ruzstd" }
+twox-hash = { version = "2.1.5", path = "third_party/twox-hash" }

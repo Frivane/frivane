@@ -1,6 +1,6 @@
 --- a/src/config/mod.rs
 +++ b/src/config/mod.rs
-@@ -570,12 +570,17 @@
+@@ -570,12 +570,22 @@
  impl ClientConfig {
      /// Create a default config with a particular cryptographic config
      pub fn new(crypto: Arc<dyn crypto::ClientConfig>) -> Self {
@@ -9,6 +9,8 @@
 +        } else {
 +            MAX_CID_SIZE
 +        };
++        // AEGIS (Firefox family): neqo's random DCID length per connection.
++        let firefox = !crypto.chrome_initial_flight() && crypto.firefox_initial_flight();
          Self {
              transport: Default::default(),
              crypto,
@@ -16,6 +18,9 @@
 -            initial_dst_cid_provider: Arc::new(|| {
 -                RandomConnectionIdGenerator::new(MAX_CID_SIZE).generate_cid()
 +            initial_dst_cid_provider: Arc::new(move || {
++                if firefox {
++                    return crate::connection::firefox_initial::initial_dcid();
++                }
 +                RandomConnectionIdGenerator::new(dcid_len).generate_cid()
              }),
              version: 1,

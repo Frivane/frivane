@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aegis_background">#F8FAFC</color>
+    <color name="aegis_status_bar">#F8FAFC</color>
+    <color name="aegis_icon_background">#000A14</color>
+</resources>

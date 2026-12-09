@@ -4,7 +4,7 @@ A minimal Rust library exporting the JNI C ABI names expected by an Android brid
 
 ### Contracts and limits
 
-The Java string entrypoints currently return null, and nativeVpnServiceFlowReady returns 0. The status explicitly reports no VpnService flow and no production Android claim. Loading symbols is not a working VPN, Kotlin bridge or packaged Android application.
+On a host build the old proof symbols still return null, and `android_reach_status_json` still reports no production claim. That helper is the Phase D gate, not the product. An `aarch64-linux-android` build of this crate exports the real JNI symbols used by `android/`: invite import, tun start/stop, status, and the VpnService.protect upcall. Enrollment and the packet engine stay in `aegis-client`. Build that library only on mac-builder, offline, with `android/scripts/build-rust-jni.sh`.
 
 ### Entry points and maintenance
 

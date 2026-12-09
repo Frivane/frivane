@@ -54,8 +54,11 @@ release_append_flags() {
 }
 
 # RUSTFLAGS hides every other source of rustc flags. A native build therefore
-# takes its flags from RUSTFLAGS alone; the cross build (one known target) from
-# the variable scoped to that target.
+# takes its flags from RUSTFLAGS alone. A cross build takes the variable scoped
+# to its target. Cargo applies the first source that is set and ignores the
+# rest: CARGO_ENCODED_RUSTFLAGS, then RUSTFLAGS, then
+# CARGO_TARGET_<triple>_RUSTFLAGS, then build.rustflags. The known cross
+# targets are aarch64-unknown-linux-gnu and aarch64-linux-android.
 release_rustflags_variable() {
   local name scoped directory config
   if [[ -n "${CARGO_ENCODED_RUSTFLAGS:-}" || -n "${CARGO_BUILD_RUSTFLAGS:-}" ]]; then
@@ -74,13 +77,19 @@ release_rustflags_variable() {
     release_config_is_neutral "${CARGO_HOME:-$(release_tool_home)/.cargo}/${config}" || return 1
   done
   scoped=""
-  if [[ -n "${AEGIS_RELEASE_CROSS_TARGET:-}" ]]; then
-    if [[ "${AEGIS_RELEASE_CROSS_TARGET}" != aarch64-unknown-linux-gnu ]]; then
+  case "${AEGIS_RELEASE_CROSS_TARGET:-}" in
+    "") ;;
+    aarch64-unknown-linux-gnu)
+      scoped=CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS
+      ;;
+    aarch64-linux-android)
+      scoped=CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS
+      ;;
+    *)
       echo "unknown release cross target: ${AEGIS_RELEASE_CROSS_TARGET}" >&2
       return 1
-    fi
-    scoped=CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS
-  fi
+      ;;
+  esac
   for name in $(compgen -v CARGO_TARGET_); do
     if [[ "${name}" =~ ^CARGO_TARGET_[A-Z0-9_]+_RUSTFLAGS$ && "${name}" != "${scoped}" ]]; then
       echo "release builds take RUSTFLAGS, not ${name}" >&2

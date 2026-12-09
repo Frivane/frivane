@@ -304,10 +304,10 @@ fn gateway_followup_boot_blocks_before_helper_without_changing_off() {
     for enabled in [false, true] {
         let gate = GatewayGate::new();
         gate.bootstrap(enabled);
-        let client = v4("192.168.64.7", "203.0.113.43", 6, 2, 0);
+        let client = v4("192.168.64.7", "93.184.216.34", 6, 2, 0);
         assert_eq!(gate.judge_source(&client, || 1).admitted(), !enabled);
         assert_eq!(gate.admit_destination(&client, || 1), !enabled);
-        let local = v4("198.19.255.1", "203.0.113.43", 6, 2, 0);
+        let local = v4("198.19.255.1", "93.184.216.34", 6, 2, 0);
         assert_eq!(gate.judge_source(&local, || 1), SourceVerdict::Local);
         assert!(!gate.open_at(1));
     }
@@ -366,9 +366,9 @@ fn gateway_gate_off_admits_everything_as_before() {
     let gate = GatewayGate::new();
     let never = || -> u64 { panic!("the clock is read only for a gateway client") };
     let cases = [
-        v4("198.19.255.1", "203.0.113.43", 6, 0x02, 0),
-        v4("192.168.64.7", "203.0.113.43", 6, 0x02, 0),
-        v4("10.1.2.3", "203.0.113.43", 17, 0, 10),
+        v4("198.19.255.1", "93.184.216.34", 6, 0x02, 0),
+        v4("192.168.64.7", "93.184.216.34", 6, 0x02, 0),
+        v4("10.1.2.3", "93.184.216.34", 17, 0, 10),
         v6("fd00:ae61::1", "2001:db8::1"),
         v6("fe80::1", "2001:db8::1"),
     ];
@@ -395,7 +395,7 @@ fn gateway_gate_off_admits_everything_as_before() {
 fn gateway_gate_lease_is_open_at_499_ms_and_closed_at_501_ms() {
     let t0 = 10_000 * MS;
     let gate = configured(t0);
-    let syn = v4("192.168.64.7", "203.0.113.43", 6, 0x02, 0);
+    let syn = v4("192.168.64.7", "93.184.216.34", 6, 0x02, 0);
     assert_eq!(gate.judge_source(&syn, || t0), SourceVerdict::Gateway);
     assert_eq!(
         gate.judge_source(&syn, || t0 + 499 * MS),
@@ -428,33 +428,33 @@ fn gateway_gate_on_drops_every_source_outside_the_scope() {
     let at = || t0 + MS;
     let cases = [
         (
-            v4("198.19.255.1", "203.0.113.43", 6, 0x02, 0),
+            v4("198.19.255.1", "93.184.216.34", 6, 0x02, 0),
             SourceVerdict::Local,
         ),
         (v6("fd00:ae61::1", "2001:db8::1"), SourceVerdict::Local),
         (
-            v4("192.168.64.7", "203.0.113.43", 17, 0, 10),
+            v4("192.168.64.7", "93.184.216.34", 17, 0, 10),
             SourceVerdict::Gateway,
         ),
         (
-            v4("192.168.65.7", "203.0.113.43", 6, 0x02, 0),
+            v4("192.168.65.7", "93.184.216.34", 6, 0x02, 0),
             SourceVerdict::Foreign,
         ),
         (
-            v4("10.0.0.7", "203.0.113.43", 6, 0x02, 0),
+            v4("10.0.0.7", "93.184.216.34", 6, 0x02, 0),
             SourceVerdict::Foreign,
         ),
         // The bridge's own, network and broadcast addresses.
         (
-            v4("192.168.64.1", "203.0.113.43", 6, 0x02, 0),
+            v4("192.168.64.1", "93.184.216.34", 6, 0x02, 0),
             SourceVerdict::Foreign,
         ),
         (
-            v4("192.168.64.0", "203.0.113.43", 6, 0x02, 0),
+            v4("192.168.64.0", "93.184.216.34", 6, 0x02, 0),
             SourceVerdict::Foreign,
         ),
         (
-            v4("192.168.64.255", "203.0.113.43", 6, 0x02, 0),
+            v4("192.168.64.255", "93.184.216.34", 6, 0x02, 0),
             SourceVerdict::Foreign,
         ),
         // IPv6 from the LAN (an Internet Sharing client bypassing NECP).
@@ -471,9 +471,9 @@ fn gateway_gate_on_drops_every_source_outside_the_scope() {
 fn gateway_gate_output_reaches_a_client_only_while_open() {
     let t0 = 10_000 * MS;
     let gate = configured(t0);
-    let to_client = v4("203.0.113.43", "192.168.64.7", 6, 0x12, 0);
-    let to_local = v4("203.0.113.43", "198.19.255.1", 6, 0x12, 0);
-    let to_other = v4("203.0.113.43", "192.168.65.7", 6, 0x12, 0);
+    let to_client = v4("93.184.216.34", "192.168.64.7", 6, 0x12, 0);
+    let to_local = v4("93.184.216.34", "198.19.255.1", 6, 0x12, 0);
+    let to_other = v4("93.184.216.34", "192.168.65.7", 6, 0x12, 0);
     assert!(gate.admit_destination(&to_client, || t0 + 100 * MS));
     assert!(!gate.admit_destination(&to_client, || t0 + 501 * MS));
     assert!(gate.admit_destination(&to_local, || t0 + 501 * MS));
@@ -522,18 +522,18 @@ fn gateway_gate_per_source_budgets() {
     let gate = configured(t0);
     let at = |ms: u64| move || t0 + ms * MS;
     // SYNs: 64 per second, then dropped, then a new window.
-    let syn = v4("192.168.64.7", "203.0.113.43", 6, 0x02, 0);
+    let syn = v4("192.168.64.7", "93.184.216.34", 6, 0x02, 0);
     for _ in 0..QUOTA_SYNS_PER_SEC {
         assert_eq!(gate.judge_source(&syn, at(10)), SourceVerdict::Gateway);
     }
     assert_eq!(gate.judge_source(&syn, at(10)), SourceVerdict::Quota);
     // Non-SYN segments of the same source still pass.
-    let ack = v4("192.168.64.7", "203.0.113.43", 6, 0x10, 100);
+    let ack = v4("192.168.64.7", "93.184.216.34", 6, 0x10, 100);
     assert_eq!(gate.judge_source(&ack, at(10)), SourceVerdict::Gateway);
     gate.admit_heartbeat(&scope(VMNET), &lan(), t0 + 1_100 * MS);
     assert_eq!(gate.judge_source(&syn, at(1_200)), SourceVerdict::Gateway);
     // Bytes: 16 MiB per second.
-    let big = v4("192.168.64.8", "203.0.113.43", 17, 0, 60_000);
+    let big = v4("192.168.64.8", "93.184.216.34", 17, 0, 60_000);
     let fits = (QUOTA_BYTES_PER_SEC / big.len() as u64) as usize;
     for _ in 0..fits {
         assert_eq!(gate.judge_source(&big, at(1_200)), SourceVerdict::Gateway);
@@ -543,7 +543,7 @@ fn gateway_gate_per_source_budgets() {
     gate.admit_heartbeat(&scope(VMNET), &lan(), t0 + 1_300 * MS);
     let mut admitted = 2; // .7 and .8 are active
     for host in 9..=100u8 {
-        let packet = v4(&format!("192.168.64.{host}"), "203.0.113.43", 17, 0, 10);
+        let packet = v4(&format!("192.168.64.{host}"), "93.184.216.34", 17, 0, 10);
         if gate.judge_source(&packet, at(1_300)) == SourceVerdict::Gateway {
             admitted += 1;
         }
@@ -551,7 +551,7 @@ fn gateway_gate_per_source_budgets() {
     assert_eq!(admitted, QUOTA_SOURCES);
     // After a second idle, slots are reused.
     gate.admit_heartbeat(&scope(VMNET), &lan(), t0 + 2_500 * MS);
-    let late = v4("192.168.64.200", "203.0.113.43", 17, 0, 10);
+    let late = v4("192.168.64.200", "93.184.216.34", 17, 0, 10);
     assert_eq!(gate.judge_source(&late, at(2_500)), SourceVerdict::Gateway);
 }
 
@@ -559,11 +559,11 @@ fn gateway_gate_per_source_budgets() {
 fn gateway_gate_torn_snapshot_fails_closed() {
     let gate = GatewayGate::new();
     gate.version.store(1, Ordering::Release);
-    let foreign = v4("10.0.0.7", "203.0.113.43", 6, 0x02, 0);
+    let foreign = v4("10.0.0.7", "93.184.216.34", 6, 0x02, 0);
     assert_eq!(gate.judge_source(&foreign, || 0), SourceVerdict::Foreign);
     assert!(!gate.admit_destination(&foreign, || 0));
     // The Mac's own packets are judged without the snapshot.
-    let local = v4("198.19.255.1", "203.0.113.43", 6, 0x02, 0);
+    let local = v4("198.19.255.1", "93.184.216.34", 6, 0x02, 0);
     assert_eq!(gate.judge_source(&local, || 0), SourceVerdict::Local);
     assert!(gate.counters()[Counter::TornSnapshot as usize] >= 1);
 }

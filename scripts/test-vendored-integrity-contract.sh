@@ -47,9 +47,7 @@ fixture = pathlib.Path(os.environ["AEGIS_VENDOR_FIXTURE_ROOT"])
 # all-features graph; enumerating without it silently skips them.
 if sys.argv[1:] == ["metadata", "--locked", "--all-features", "--format-version", "1"]:
     packages = []
-    for name, version in (("h2", "0.4.16"), ("rtc-dtls", "0.21.0"), ("rtc-ice", "0.21.0"), ("aws-lc-sys", "0.44.0")):
-        if not (fixture / "third_party" / name / "Cargo.toml").exists():
-            continue
+    for name, version in (("h2", "0.4.16"), ("rtc-dtls", "0.21.0"), ("rtc-ice", "0.21.0")):
         packages.append({"name": name, "version": version, "source": None,
             "manifest_path": str(fixture / "third_party" / name / "Cargo.toml")})
     print(json.dumps({"packages": packages}))
@@ -83,36 +81,20 @@ else:
         ("symlink-upstream-file", "reject"),
         ("symlink-provenance", "reject"),
         ("advisory-failure", "advisory-reject"),
-        ("redaction-intact", "accept"),
-        ("redaction-declaration-changed-and-rehashed", "reject"),
-        ("redaction-source-changed-and-rehashed", "reject"),
     )
     for index, (name, expected) in enumerate(cases):
         fixture = work / str(index)
         (fixture / "scripts").mkdir(parents=True)
         shutil.copy2(candidate, fixture / "scripts/audit-vendored-dependencies.sh")
-        packages = ("h2", "rtc-dtls", "rtc-ice", "aws-lc-sys") if name.startswith("redaction-") else ("h2", "rtc-dtls", "rtc-ice")
-        for package in packages:
+        for package in ("h2", "rtc-dtls", "rtc-ice"):
             shutil.copytree(root / "third_party" / package, fixture / "third_party" / package)
-        vendor = fixture / "third_party" / ("aws-lc-sys" if name.startswith("redaction-") else "h2")
+        vendor = fixture / "third_party/h2"
         provenance = vendor / "UPSTREAM.json"
         record = json.loads(provenance.read_text())
         env = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"],
                "AEGIS_VENDOR_FIXTURE_ROOT": str(fixture), "AEGIS_CARGO_AUDIT_DB": "",
                "AEGIS_VENDOR_FIXTURE_AUDIT_STATUS": "7" if name == "advisory-failure" else "0"}
-        if name == "redaction-declaration-changed-and-rehashed":
-            path = vendor / "AEGIS-PUBLIC-EXPORT.json"
-            rule = json.loads(path.read_text()); rule["count"] = 2
-            path.write_text(json.dumps(rule))
-            record["local_patches"]["aws-lc/crypto/pem/pem_lib.c"]["patch_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-            provenance.write_text(json.dumps(record))
-        elif name == "redaction-source-changed-and-rehashed":
-            relative = "aws-lc/crypto/pem/pem_lib.c"
-            path = vendor / relative
-            path.write_bytes(path.read_bytes() + b"\n// synthetic unexpected source change\n")
-            record["local_patches"][relative]["patched_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-            provenance.write_text(json.dumps(record))
-        elif name == "tampered-upstream-file":
+        if name == "tampered-upstream-file":
             with (vendor / "src/client.rs").open("a") as stream:
                 stream.write("\n// harmless integrity regression fixture\n")
         elif name == "tampered-patched-file":

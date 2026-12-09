@@ -201,7 +201,7 @@ class DeviceRole(unittest.TestCase):
         p._device_stop_reset()
 
     def test_stop_window_never_hides_a_corrupted_guard_or_foreign_rule(self):
-        # reviewer review Medium 1: the guard, capture and foreign rules are proved
+        # The reviewer review Medium 1: the guard, capture and foreign rules are proved
         # before any deferral; only the vanished TUN liveness is excluded.
         for reason in ('kernel guard differs from trusted v2 renderer', 'non-filter foreign chain',
                        'persistent guard differs from every authenticated binding'):
@@ -242,7 +242,7 @@ class DeviceRole(unittest.TestCase):
         p._device_stop_reset()
 
     def test_stop_window_is_per_invocation_and_reset_by_a_pass(self):
-        # reviewer review Medium 2: stop -> start -> 30 s later stop.
+        # The reviewer review Medium 2: stop -> start -> 30 s later stop.
         p._device_stop_reset()
         self.assertIs(self._stop_window(now=100.0, invocation='a' * 32), p.DEFERRED)
         self.assertEqual(self._stop_window(now=105.0, succeed=True, receipt=False), 'proof')

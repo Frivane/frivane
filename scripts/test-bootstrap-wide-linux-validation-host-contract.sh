@@ -203,14 +203,14 @@ EOF
 run_json_cargo_in_home_bin_case() {
   local case_dir="${tmpdir}/json-cargo-in-home-bin"
   local status=0
-  mkdir -p "${case_dir}/bin" "${case_dir}/srv/.cargo/bin"
+  mkdir -p "${case_dir}/bin" "${case_dir}/home/.cargo/bin"
   make_common_bin "${case_dir}/bin"
 
-  cat > "${case_dir}/srv/.cargo/bin/cargo" <<'EOF'
+  cat > "${case_dir}/home/.cargo/bin/cargo" <<'EOF'
 #!/usr/bin/env bash
 printf 'cargo-from-home-bin\n'
 EOF
-  chmod +x "${case_dir}/srv/.cargo/bin/cargo"
+  chmod +x "${case_dir}/home/.cargo/bin/cargo"
 
   status="$(run_json_case_capture_status "${case_dir}/output.json" env HOME="${case_dir}/home" PATH="${case_dir}/bin:/usr/bin:/bin" /bin/bash "${SCRIPT}" --check --json)"
 
@@ -218,7 +218,7 @@ EOF
     --case-id json_cargo_in_home_bin \
     --output-json "${case_dir}/output.json" \
     --status "${status}" \
-    --expected-cargo "${case_dir}/srv/.cargo/bin/cargo"
+    --expected-cargo "${case_dir}/home/.cargo/bin/cargo"
 }
 
 run_json_interactive_sudo_warning_case() {

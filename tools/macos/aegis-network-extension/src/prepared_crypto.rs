@@ -109,10 +109,11 @@ fn ack_refusal(error: &impl Judged) -> io::Error {
 pub(crate) struct PreparedCryptoInputs {
     // Settings still contain paths for the existing binary caller. They must
     // never be passed to its path-reopening dialer from a provider session.
-    policy: BoundRelayPolicy,
+    policy: Arc<BoundRelayPolicy>,
+    pub(crate) fleet_evidence: Option<Arc<crate::own_fleet::AttemptEvidence>>,
     inner: Client,
     // v40 (CP-D3 M1): one held outer connector per pin of the signed pool.
-    carriers: HeldCarriers,
+    carriers: Arc<HeldCarriers>,
     /// Public identity of an admitted endpoint bandit, from held certificates.
     /// None when the profile has no bandit. Never computed by opening paths.
     endpoint_identity: Option<[u8; 32]>,
@@ -120,6 +121,8 @@ pub(crate) struct PreparedCryptoInputs {
     /// has no failover ticket (an endpoint bandit). Cleared by the session
     /// at the start of the next pin.
     pre_auth_fault: AtomicBool,
+    #[cfg(feature = "udp-quic-datagram")]
+    udp_only: bool,
     // v40: the one pin this session dials (`select_carrier`); the primary
     // until a session selects another.
     selected: usize,
@@ -129,7 +132,7 @@ pub(crate) struct PreparedCryptoInputs {
     /// Set by the session before dial. Absent in a test that never binds a
     /// gate: the stream still owns its worker, and Drop aborts it.
     shaping: Mutex<Option<Arc<crate::authorized_stream::ShapingSet>>>,
-    bridge: Option<Credential>,
+    bridge: Option<Arc<Credential>>,
     web_credential: Option<aegis_web_carrier::Credential>,
     #[cfg(feature = "enrolled-quic")]
     quic: Option<Arc<aegis_client::prepared_enrolled_quic::PreparedQuicClient>>,
@@ -470,6 +473,10 @@ impl PreparedCryptoInputs {
 
     /// v40: the signed primary pin (the profile's `relay_server`), the one
     /// the saved manager intent names.
+    pub(crate) fn template_peer(&self) -> SocketAddr {
+        self.policy.template_peer
+    }
+
     pub(crate) fn primary_peer(&self) -> SocketAddr {
         self.carriers.primary().peer()
     }
@@ -506,7 +513,10 @@ impl PreparedCryptoInputs {
         let ack_pins = self.carriers.len();
         SessionCarriers::plan(
             crate::carrier_failover::profile_identity(self.policy.public_digest()),
-            relay.carrier_failover.as_ref(),
+            relay
+                .carrier_failover
+                .as_ref()
+                .filter(|_| self.fleet_evidence.is_none()),
             ack_pins,
             network,
         )
@@ -580,11 +590,16 @@ impl PreparedCryptoInputs {
     /// to its own dial. A bandit has no ticket; the flag moves the build to
     /// the next ranked pin.
     pub(crate) fn carrier_fault(&self, signal: aegis_core::brain::carrier_failover::CarrierSignal) {
+        #[cfg(feature = "udp-quic-datagram")]
+        if self.udp_only {
+            self.pre_auth_fault.store(true, Ordering::Release);
+            return;
+        }
         if let Some(ticket) = &self.ticket {
             ticket.fault(signal);
             return;
         }
-        if self.endpoint_identity.is_some() {
+        if self.endpoint_identity.is_some() || self.fleet_evidence.is_some() {
             self.pre_auth_fault.store(true, Ordering::Release);
         }
     }
@@ -641,7 +656,7 @@ impl PreparedCryptoInputs {
     /// selects, the terms name the primary.
     pub(crate) fn signed_runtime_terms(&self) -> io::Result<SignedRuntimeTerms<'_>> {
         let terms = self.policy.signed_runtime_terms()?;
-        if terms.relay != self.primary_peer().ip() {
+        if terms.relay != self.policy.template_peer.ip() {
             return Err(refused());
         }
         Ok(terms)
@@ -914,6 +929,9 @@ impl PreparedCryptoInputs {
         deadline: tokio::time::Instant,
         admission: Option<LiuAdmission>,
     ) -> io::Result<crate::authorized_stream::AuthorizedRecordStream> {
+        if let Some(evidence) = &self.fleet_evidence {
+            evidence.mark_authenticated();
+        }
         let Some(settings) = self.policy.settings().relay.authenticated_shaping.clone() else {
             if admission.is_some() {
                 return Err(crate::authorized_stream::shaping_refused());
@@ -1237,6 +1255,30 @@ impl PreparedCryptoInputs {
         }
     }
 
+    /// Keep a UDP attempt's dial classification on its own returned error.
+    pub(crate) fn outer_dial_refusal(&self, error: &impl Judged) -> io::Error {
+        self.note_outer_failure(error.judged(), true);
+        let refusal = handshake_refusal(error);
+        #[cfg(feature = "udp-quic-datagram")]
+        if self.udp_only && crate::carrier_failover::outer_signal(error.judged()).is_some() {
+            return Self::udp_unavailable_error(refusal);
+        }
+        refusal
+    }
+
+    pub(crate) fn dial_refusal(&self, retryable: bool) -> io::Error {
+        self.udp_dial_error(refused(), retryable)
+    }
+
+    pub(crate) fn udp_dial_error(&self, error: io::Error, retryable: bool) -> io::Error {
+        #[cfg(feature = "udp-quic-datagram")]
+        if self.udp_only && retryable {
+            return Self::udp_unavailable_error(error);
+        }
+        let _ = retryable;
+        error
+    }
+
     /// v40: a failed outer step of this session's pin as its carrier fault.
     /// A dial (a fresh socket's outer TLS, HTTP/2 and carrier request) is
     /// classified in full (`carrier_failover::outer_signal`). A stream on a
@@ -1249,7 +1291,7 @@ impl PreparedCryptoInputs {
         // and only the pre-authentication class. Certificate and required
         // ECH stay outside `outer_signal`. Any other profile is unchanged.
         let Some(ticket) = &self.ticket else {
-            if self.endpoint_identity.is_some()
+            if (self.endpoint_identity.is_some() || self.fleet_evidence.is_some())
                 && crate::carrier_failover::outer_signal(error).is_some()
             {
                 self.pre_auth_fault.store(true, Ordering::Release);
@@ -1475,15 +1517,18 @@ impl PreparedCryptoInputs {
             .take_sfu_media()
             .map(|(signed, held)| (signed, Arc::new(held)));
         let prepared = Self {
-            policy,
+            policy: Arc::new(policy),
+            fleet_evidence: None,
             inner,
-            carriers,
+            carriers: Arc::new(carriers),
             endpoint_identity,
             pre_auth_fault: AtomicBool::new(false),
+            #[cfg(feature = "udp-quic-datagram")]
+            udp_only: false,
             selected: 0,
             ticket: None,
             shaping: Mutex::new(None),
-            bridge,
+            bridge: bridge.map(Arc::new),
             web_credential,
             #[cfg(feature = "enrolled-quic")]
             quic,
@@ -1519,126 +1564,6 @@ impl PreparedCryptoInputs {
         Ok(prepared)
     }
 
-    #[cfg(feature = "enrolled-quic")]
-    pub(crate) async fn quic_carrier(
-        &self,
-        interface: &crate::relay_socket::RelayInterface,
-        pins: &crate::provider_session_body::EpochPins,
-        generation: u64,
-        gate: &crate::held_relay_services::WorkGate,
-    ) -> io::Result<HeldOuter> {
-        if self.selected_channel()? != CarrierChannel::MasqueQuic {
-            return Err(refused());
-        }
-        let carrier = self.carrier();
-        self.direct_peer(carrier.peer())?;
-        // The signed role admits direct enrolled H3 only. It cannot borrow
-        // another carrier's bridge key, ECH configuration or legacy token.
-        if carrier.relay().https_bridge.is_some()
-            || !carrier.relay().auth_token.is_empty()
-            || carrier.relay().ech_config_list.is_some()
-            || carrier.relay().ech_config_list_base64.is_some()
-            || carrier.relay().masque_server.is_some()
-            || carrier.relay().masque_server_name.is_some()
-        {
-            return Err(refused());
-        }
-        let held = crate::quic_carrier::connect(
-            self.quic.as_ref().ok_or_else(refused)?.as_ref(),
-            carrier.peer(),
-            &carrier.relay().server_name,
-            interface,
-            pins,
-            generation,
-            gate,
-            Duration::from_millis(carrier.relay().connect_timeout_ms),
-        )
-        .await
-        .map_err(|error| {
-            if let Some(timed_out) =
-                aegis_client::prepared_enrolled_quic::pre_auth_transport_failure(&error)
-            {
-                self.carrier_fault(crate::carrier_failover::dial_signal(timed_out));
-            }
-            handshake_refusal(&error)
-        })?;
-        let (stream, driver) = held.into_parts();
-        let terminal: ChannelDriver = crate::quic_carrier::own_driver(driver, gate)?;
-        Ok(HeldOuter::Quic(own(stream), terminal))
-    }
-
-    /// One target on its own authenticated H3 owner. No target or application
-    /// byte is replayed, and this TCP fallback does not acquire UDP targets.
-    #[cfg(feature = "enrolled-quic")]
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) async fn open_target_on_quic(
-        &self,
-        interface: &crate::relay_socket::RelayInterface,
-        pins: &crate::provider_session_body::EpochPins,
-        generation: u64,
-        gate: &crate::held_relay_services::WorkGate,
-        transport: Transport,
-        (host, port): (String, u16),
-        permit: &mut EstablishPermit,
-        deadline: tokio::time::Instant,
-    ) -> io::Result<WebFlow> {
-        if host.is_empty()
-            || port == 0
-            || transport != Transport::Tcp
-            || self.selected_channel()? != CarrierChannel::MasqueQuic
-        {
-            return Err(refused());
-        }
-        let held = tokio::time::timeout_at(
-            deadline,
-            self.quic_carrier(interface, pins, generation, gate),
-        )
-        .await
-        .map_err(|_| refused())??;
-        let (stream, mut terminal) = held.into_parts();
-        let admission = self
-            .liu_before_identity(
-                ChannelPurpose::Traffic {
-                    host: &host,
-                    port,
-                    transport,
-                },
-                deadline,
-            )
-            .await?;
-        let inner = tokio::select! {
-            connected = self.inner.connect(stream) => connected.map_err(|error| handshake_refusal(&error))?,
-            () = &mut terminal => return Err(refused()),
-            () = tokio::time::sleep_until(deadline) => return Err(refused()),
-        };
-        let mut inner = tokio::select! {
-            shaped = self.wrap_authenticated(inner, deadline, admission) => shaped?,
-            () = &mut terminal => return Err(refused()),
-            () = tokio::time::sleep_until(deadline) => return Err(refused()),
-        };
-        let request = OpenRequest {
-            transport,
-            version: 1,
-            host,
-            port,
-        };
-        tokio::select! {
-            written = secure_channel::write_open(&mut inner, &request) => written.map_err(|_| refused())?,
-            () = &mut terminal => return Err(refused()),
-            () = tokio::time::sleep_until(deadline) => return Err(refused()),
-        }
-        permit.request_written();
-        let status = tokio::select! {
-            status = inner.read_u8() => status.map_err(|_| refused())?,
-            () = &mut terminal => return Err(refused()),
-            () = tokio::time::sleep_until(deadline) => return Err(refused()),
-        };
-        if status != 0 {
-            return Err(refused());
-        }
-        Ok(WebFlow { inner, terminal })
-    }
-
     fn verify_outer_handshake(&self, status: EchStatus, alpn: Option<&[u8]>) -> io::Result<()> {
         aegis_client::ech_policy::require_accepted_ech(self.carrier().relay(), status)
             .map_err(|_| refused())?;
@@ -1662,25 +1587,17 @@ impl PreparedCryptoInputs {
     }
 
     fn channel_for(&self, index: usize) -> io::Result<CarrierChannel> {
+        let carrier = self.carriers.get(index).ok_or_else(refused)?;
         match &self.policy.settings().relay.carrier_program {
-            None => Ok(
-                if self
-                    .carriers
-                    .get(index)
-                    .ok_or_else(refused)?
-                    .relay()
-                    .https_bridge
-                    .is_some()
-                {
-                    CarrierChannel::OwnHttpsBridge
-                } else {
-                    CarrierChannel::DirectH2
-                },
-            ),
+            None => Ok(if carrier.relay().https_bridge.is_some() {
+                CarrierChannel::OwnHttpsBridge
+            } else {
+                CarrierChannel::DirectH2
+            }),
             Some(program) => program
                 .routes
                 .iter()
-                .find(|route| route.endpoint_index == index)
+                .find(|route| route.endpoint_index == carrier.endpoint_id().0)
                 .map(|route| route.channel)
                 .ok_or_else(refused),
         }
@@ -1754,7 +1671,7 @@ impl PreparedCryptoInputs {
             .relay()
             .https_bridge
             .as_ref()
-            .and(self.bridge.as_ref())
+            .and(self.bridge.as_deref())
     }
 
     /// This extension has no finite fetch POST client (`discover_fetch` /
@@ -1809,7 +1726,13 @@ impl PreparedCryptoInputs {
             .ok_or_else(refused)?;
         let credential = self.web_credential.as_ref().ok_or_else(refused)?.clone();
         let settings = aegis_client::device_web_response::client_settings(private);
-        let limits = aegis_web_carrier::Limits::default();
+        let limits = aegis_web_carrier::Limits {
+            tcp_rotation: aegis_client::tcp_rotation::effective(
+                &private.authority,
+                &private.tcp_rotation,
+            ),
+            ..Default::default()
+        };
         let deadline = tokio::time::Instant::now() + self.connect_timeout();
         tokio::time::timeout_at(deadline, async {
             let descriptor = aegis_web_carrier::Client::discover_on(
@@ -2406,7 +2329,7 @@ mod tests {
         fixture_profile(|_| {})
     }
 
-    fn fixture_profile(
+    pub(super) fn fixture_profile(
         edit: impl FnOnce(&mut serde_json::Value),
     ) -> (BoundRelayPolicy, CapturedCryptoPayload) {
         fixture_profile_with_bridge(edit, None)
@@ -2527,7 +2450,7 @@ mod tests {
             .contains_key(aegis_core::https_bridge::KEY_HEADER));
     }
 
-    /// Cursor 34 P2: this extension has no finite fetch client. A signed
+    /// reviewer 34 P2: this extension has no finite fetch client. A signed
     /// fetch POST route must refuse before the legacy web-response bootstrap
     /// writes a byte; a dual server would still accept that legacy POST. The
     /// control proves the same held route otherwise reaches the legacy path.
@@ -2542,6 +2465,7 @@ mod tests {
             let web = listener.local_addr().unwrap();
             let held = crate::app_group::CapturedWebResponseSnapshot {
                 settings: WebResponseSettings {
+                    tcp_rotation: Default::default(),
                     authority: "web.test".into(),
                     descriptor_path: "/private/descriptor".into(),
                     allowed_ingress_ips: vec!["127.0.0.3".parse().unwrap()],
@@ -2549,7 +2473,7 @@ mod tests {
                 },
                 secret: Zeroizing::new([b'a'; 64]),
             };
-            let (policy, payload) = fixture_profile_held(
+            let (mut policy, payload) = fixture_profile_held(
                 |profile| {
                     profile["relay_endpoints"]
                         .as_array_mut()
@@ -2568,12 +2492,6 @@ mod tests {
                 },
                 None,
                 Some(held),
-            );
-            let mut prepared = PreparedCryptoInputs::from_snapshot(policy, payload).unwrap();
-            prepared.select_carrier(1, None).unwrap();
-            assert_eq!(
-                prepared.selected_channel().unwrap(),
-                CarrierChannel::WebResponse
             );
             if fetch {
                 let values = [
@@ -2602,11 +2520,14 @@ mod tests {
                         .collect(),
                 };
                 contract.validate().unwrap();
-                prepared
-                    .policy
-                    .declare_fetch_post_for_test(contract)
-                    .unwrap();
+                policy.declare_fetch_post_for_test(contract).unwrap();
             }
+            let mut prepared = PreparedCryptoInputs::from_snapshot(policy, payload).unwrap();
+            prepared.select_carrier(1, None).unwrap();
+            assert_eq!(
+                prepared.selected_channel().unwrap(),
+                CarrierChannel::WebResponse
+            );
             let bootstrap = tokio::net::TcpStream::connect(web).await.unwrap();
             let (mut server, _) = listener.accept().await.unwrap();
             let reader = tokio::spawn(async move {
@@ -3241,3 +3162,15 @@ mod tests {
         );
     }
 }
+
+#[cfg(feature = "enrolled-quic")]
+#[path = "prepared_crypto_quic.rs"]
+mod quic;
+
+#[cfg(feature = "udp-quic-datagram")]
+#[path = "prepared_crypto_udp.rs"]
+mod udp;
+
+#[cfg(test)]
+#[path = "prepared_crypto_channel_tests.rs"]
+mod channel_tests;

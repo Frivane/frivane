@@ -101,7 +101,7 @@ own-<id>\config\aegis-online.toml  профиль системного тунн�
 
 **Подключение этого компьютера.** Если рядом лежит `aegis-client.exe` (или
 указан `--client`) и PowerShell запущен от администратора, команда сразу
-выполняет шаги [онлайн-зачисления Windows](../../windows-system-tunnel.md):
+выполняет шаги [онлайн-зачисления Windows](windows-system-tunnel.md#managed-online-certificates):
 `device prepare-system` (ключ в `%ProgramData%\AEGIS-Identity\<id>`),
 `bundle-inspect`, `redeem` по файлу приглашения, `bundle-render`. Затем
 пишет `aegis-online.toml` — тот же перевод, что `client prepare-config`:
@@ -143,7 +143,7 @@ WebView2, WinUI, .NET, Qt и других каркасов нет, ничего 
   «Свой сервер…», «Поделиться журналом», «Запускать при входе в Windows»,
   «Выход». Все строки двуязычные, `tr("English", "Русский")`; язык — язык
   интерфейса Windows (`GetUserDefaultUILanguage`) или `--lang ru|en`.
-  Значок — знак AEGIS из генератора [make-mark.py](../../../assets/branding/make-mark.py), собранная в `.ico`
+  Значок — знак AEGIS из `assets/branding/aegis-mark.png`, собранная в `.ico`
   скриптом `tools/windows/aegis-winctl/assets/make-tray-icon.py` и вшитая в
   программу (`CreateIconFromResourceEx`, без компилятора ресурсов);
   состояние показывает оттенок значка.
@@ -193,7 +193,7 @@ WebView2, WinUI, .NET, Qt и других каркасов нет, ничего 
 
 **Исправлено попутно в фазе 1.** `own-server enroll` от администратора
 пишет файлы с машинными ACL, а `trusted_system_directory` отвергает каталог,
-родитель которого принадлежит пользователю (`C:\ProgramData\…`). Значит, задуманный
+родитель которого принадлежит пользователю (`C:\Users\…`). Значит, задуманный
 путь «установка без прав → `enroll --dir` из `%LOCALAPPDATA%` от
 администратора» на настоящей Windows отказал бы (вывод по коду, не по
 запуску). Теперь `enroll` в этом случае сначала копирует `bundle\`,

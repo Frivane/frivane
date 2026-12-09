@@ -158,7 +158,9 @@ def changed_files(root, base, head, pull_request=False):
         else:
             comparison = f"{base}...{head}" if pull_request else f"{base}..{head}"
             raw = git(root, "diff", "--name-only", "--no-renames", "--diff-filter=ACMT", "-z", comparison, "--")
-    return [Path(name.decode("utf-8")) for name in raw.split(b"\0") if name.endswith(b".md")]
+    # Vendored upstream Markdown keeps its recorded upstream bytes and is not ours to relink.
+    return [Path(name.decode("utf-8")) for name in raw.split(b"\0")
+            if name.endswith(b".md") and not name.startswith(b"third_party/")]
 
 
 def main():

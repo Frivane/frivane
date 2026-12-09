@@ -18,6 +18,11 @@ impl SecretString {
     pub fn wipe(&mut self) {
         self.value.zeroize();
     }
+
+    /// Moves the only allocation out. The secret left behind is empty.
+    pub fn take(&mut self) -> String {
+        std::mem::take(&mut self.value)
+    }
 }
 
 impl fmt::Debug for SecretString {
@@ -104,6 +109,14 @@ mod tests {
         let both = sanitize_detail("ab abc", &["ab", "abc"]);
         assert!(!both.contains("abc"));
         assert!(!both.contains("ab"));
+    }
+
+    #[test]
+    fn take_moves_the_only_allocation() {
+        let mut secret = SecretString::new("only-copy".into());
+        let moved = secret.take();
+        assert_eq!(moved, "only-copy");
+        assert!(secret.expose().is_empty());
     }
 
     #[test]

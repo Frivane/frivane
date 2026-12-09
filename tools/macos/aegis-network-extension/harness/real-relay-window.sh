@@ -10,7 +10,7 @@ if [ -n "${ADMITTED_PAYLOAD_SHA256:-}" ] && [ -z "${APP:-}" ]; then
     exit 3
 fi
 HANDOFF=${HANDOFF:-$HOME/.aegis-lab/handoff/macos-relay.json}
-APP=${APP:-/Applications/AEGIS.app}
+APP=${APP:-/Applications/Frivane.app}
 HOST_BIN="$APP/Contents/MacOS/aegis-ne-host"
 # S16i-3: worst case with every check at its bound is about 165 s (connect 20,
 # cold TCP probes 10+10+3, UDP 3, whoami 5, bursts 10+10, re-ACK 4, warm

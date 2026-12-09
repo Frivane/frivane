@@ -1,4 +1,4 @@
-//! reviewer_a NO-GO (a): for the actual loaded configuration, the capture owner's
+//! The executor NO-GO (a): for the actual loaded configuration, the capture owner's
 //! rendered `--exclude-v6` pins equal the literal IPv6 endpoints the worker
 //! requires before it accepts a grant. No unit, route or worker is activated.
 

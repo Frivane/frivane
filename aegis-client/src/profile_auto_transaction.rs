@@ -981,7 +981,7 @@ pub(crate) mod finalize_trace {
                 source_id("/build/x/aegis-client/src/profile_auto_pid1.rs"),
                 "pid1"
             );
-            assert_eq!(source_id("/srv/user/secret/other.rs"), "other");
+            assert_eq!(source_id("/home/user/secret/other.rs"), "other");
             assert_eq!(source_id(""), "other");
         }
     }

@@ -1,0 +1,630 @@
+{
+ "analysis_sha256": "f072bf517567afd747f3d9f0a6941dfefa8932ebded2a2b4f5cbe869389648fe",
+ "fixtures": [
+  {
+   "fixture": "nw-tls-alpn-h2-http11-tcp-clienthellos.hex",
+   "records": 20,
+   "sha256": "20eb1e6639caa401963a8986a02ce8a4de5ad9c7945dc62106dfef5bef2b0fee",
+   "sources": [
+    {
+     "file": "tls-alpn/tcp-clienthello-01.bin",
+     "sha256": "4d6b616f3c0e9f01239207ca9035d61e8d55a25522fcde35975f1016ec2ccf07"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-02.bin",
+     "sha256": "adb858dccf54038fe9c62da583af61451d6388bc645b1866eab876c7df80b546"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-03.bin",
+     "sha256": "cc3a99599c660218c8c0151928f0088ea0d98f78923d33879d412c2ab74871d5"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-04.bin",
+     "sha256": "08ccb59c212c3c13a71d90f8da962b3d73f6e48e66e18c91a834bc33e59cb1b6"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-05.bin",
+     "sha256": "f00d25a3a148287799d60e2e1e279026e35c94da93db481984e854200a8583de"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-06.bin",
+     "sha256": "61e5bfdf478164b24c66322ae53503c42bb650a1969ad3f79ae85b278fa6936a"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-07.bin",
+     "sha256": "0fadf93a9ad3beb7d417156f7c67e100c76b1f659edfbf2f00982dc173acbafd"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-08.bin",
+     "sha256": "316fd6620a83130961de955305a96a4807504d5d82348f3f5ff7225a1ef4c5ad"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-09.bin",
+     "sha256": "39e4d5f1dc9149d4863bb7c7b7781605168d0d41f624d632290fdd7ecf302868"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-10.bin",
+     "sha256": "c906742cce213d1e37e5154a766f2fa1c4f052de3e71f31c88c1bb3fc22bd8b5"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-11.bin",
+     "sha256": "5b3bc2f42b1d25bae91599f94090bf3c83c931294ee81befbf5bc8b4c1b4a634"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-12.bin",
+     "sha256": "b9b1aeb9c3fd081cffeb44a90c1b1f1f0c0685fdc16bcb79d855ea9238726cc0"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-13.bin",
+     "sha256": "0d130d8475f3114800ed4f1638216b6f1eae677f3b74041a72333804273f3c7c"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-14.bin",
+     "sha256": "0255878e9c537004e17a4379a0a966721e80c25a5882262b1587d9a7835b7e2e"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-15.bin",
+     "sha256": "e839e35ef04d278f9ccd25370e6ab978e514f10ea12523677f7af92800f8a164"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-16.bin",
+     "sha256": "496fc8523d6a582d00f6e00139469176d3c668fc79c32d67df11260814c23165"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-17.bin",
+     "sha256": "ab052a149a0f4cb79cad18a1cfd4b14accc55fdd0407b6532866a5a939c9fdd8"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-18.bin",
+     "sha256": "6d17834911c56fc28ffa7e6bb1ffa8576144b74402582c9da3fd92e13348289b"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-19.bin",
+     "sha256": "07a75eda7b8d37420a939bb046c2f56bd3d955bf64c675a0d62ffecdcdfd4796"
+    },
+    {
+     "file": "tls-alpn/tcp-clienthello-20.bin",
+     "sha256": "552e2921ceef082e21afe3c685d1400b8bd9dd0102e729d39e2b19a833b28aff"
+    }
+   ]
+  },
+  {
+   "fixture": "nw-tls-default-tcp-clienthellos.hex",
+   "records": 20,
+   "sha256": "520fe3544df7e1cc4752904053fc5cfc2a675cdd3a7f56bfb23d21422dee5b76",
+   "sources": [
+    {
+     "file": "tls-default/tcp-clienthello-01.bin",
+     "sha256": "687367aa36a482b88ae390a5d91adf21d77267a1d8005646b3feb0f87a571578"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-02.bin",
+     "sha256": "9311584345a2a88d459dcb7f4ef01cdd7ae55ab50dbfa94f400b32e6cfc7aaf9"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-03.bin",
+     "sha256": "94e34d357744cde142d93032c394abcbd2984a1ba3d5bc196c77ed5230bae783"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-04.bin",
+     "sha256": "7801f228818cde60de20f8a7e73c21683a0be8e6feb455812fb3f85036250f73"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-05.bin",
+     "sha256": "cafe586b7438eb305852202da76b5e89799387b545746e9041f22d02c416063b"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-06.bin",
+     "sha256": "aa51085b8ba523b64351ef7f4f8f3a6d0be48a6b8a3b56c4f27bc0e1bd978d18"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-07.bin",
+     "sha256": "97d53210e5e7c65c67790f23dfccb50480274c3bed5612a623cd665cd148d4b9"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-08.bin",
+     "sha256": "cde57ebc97595fbf1051f1881bc09d4dc3edb9bc8fd3acc90423b41dd5a92c3a"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-09.bin",
+     "sha256": "732ea5cdd823181ab086a3f5a6a0584b3af7279f0632a8de8fcf4802b35465c3"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-10.bin",
+     "sha256": "eca9b1d403c91d408fa966af96c672b17f1ef924524e59f7a41542df1185076a"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-11.bin",
+     "sha256": "7c5b2e3fb83e3bf44481a4ee6db08af78dfa2c50a85188c73a7f01a54f00d86d"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-12.bin",
+     "sha256": "0bdf629701b2e9ec5dbf344dbccd9c8a7a453310d8c77bcab645721aaa4b5711"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-13.bin",
+     "sha256": "94684fcbf23cb836093eaed9f0749b5dec71cf3f431925bc2b6280e4296e9358"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-14.bin",
+     "sha256": "eb26f38ed9bf14dd34f2e53f1800ed8eea5732ba1f30460a2b18aa847ddfb2b4"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-15.bin",
+     "sha256": "6b0bacdbc9159fa471b1cf4bd85fcccfed5578b2e985d5c36ca8bbb5634cd3b9"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-16.bin",
+     "sha256": "1fd749accc1599346ccace37147b899d039955e518f15cf9a75d6ae514210837"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-17.bin",
+     "sha256": "bf2b69062992ec1a292bb060eb36a1cf5ba6011bfe4a9bc9a0fe62f55df76b9b"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-18.bin",
+     "sha256": "aa50abcd576ba92400cbef103ba1009c010ae89d848e48ab1ace03162fe3a739"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-19.bin",
+     "sha256": "d077fa08fa1d0584fd60f34659866201ca8b431dc00ccab4c01bcc88b9ab628a"
+    },
+    {
+     "file": "tls-default/tcp-clienthello-20.bin",
+     "sha256": "a9fe6f3945119c53de09e1c475c2ee078e9d7eda772d318115acbea9b37e59d0"
+    }
+   ]
+  },
+  {
+   "fixture": "nw-tls-tuned-tcp-clienthellos.hex",
+   "records": 20,
+   "sha256": "355eb9f68e3f67906f3d8fedfc68e42d5f06fe2dc2dcf3194666cadfff5b3b90",
+   "sources": [
+    {
+     "file": "tls-tuned/tcp-clienthello-01.bin",
+     "sha256": "9e97a8f681c43cf197a15d7cba4ee0addb448df95dcfc683a6b5afabb5918b52"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-02.bin",
+     "sha256": "1e74dce2b8c0658adbf35c29bb8f7fd638c32d0f597aed1e27ac2140bc8a1314"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-03.bin",
+     "sha256": "f3cb7c7379b04c52d2066d6fd619eafcb1c5c5c0663b24f5832d79bb6aca109b"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-04.bin",
+     "sha256": "f021bc1df6b2387b356753c8f4ee5ea8b847976eaf1ba4d510268288376f979a"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-05.bin",
+     "sha256": "d427b5df4cc103697929e581b19802d60751edb369a6a1a9866145878c850b54"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-06.bin",
+     "sha256": "2e07b95984e1f6d42136732a10563c80d47bf3d184d1ff611cde55b469a46b11"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-07.bin",
+     "sha256": "43e346cb2a39bc1ac3cccb123c40be7caac5f7984c546a2ac41c713139a39d1d"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-08.bin",
+     "sha256": "979ccbc6887a2b219165d93c13641258d8e1c1e66f6285a80096ec77c4717140"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-09.bin",
+     "sha256": "215d7502cc262dba8d9c1d7483525bf45df05fb4db51ffdb1d3e68c0d392f353"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-10.bin",
+     "sha256": "11e27cca0932e04e61a648546920c9633b8ef5b3814bfe0d30f51b8761b11fb5"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-11.bin",
+     "sha256": "7e0835186c6310e5b73b3986231bb0d8c19255bbfe39ba9e8a69ed07f6edc5be"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-12.bin",
+     "sha256": "93f2fc44d2e7f09c59dacab96cc22c37fb9454a4f684701fd42fbbf75cecb1ae"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-13.bin",
+     "sha256": "bfa269405358d67df16f039b69b5f11e0d73377c09ef5cb08a76fff67f90767f"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-14.bin",
+     "sha256": "df8edd1f0e89a6a3b849a49874bdf099762d86c9ec29caae4e364c80997650b0"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-15.bin",
+     "sha256": "e8fd3470c30a162b8060b6485044ecbfbdcf063f0bde74d99b08a03ac079a023"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-16.bin",
+     "sha256": "46bb7d5f74f33799791693abd486d44db70775ab7cf46b7e4b2567a6fb237936"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-17.bin",
+     "sha256": "e586f519d9e04a2582f88afb51c8ccf3c1170d9474e308b7faef673f4f494ea6"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-18.bin",
+     "sha256": "dbfcf5dbf61099f7fd665ee4080d124baeabadaca67f4cf193c5f0e52e29db77"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-19.bin",
+     "sha256": "637b5e21d72905a2a7c8165235c7c450ab8fdf0227300bc09170224e5c73e3cb"
+    },
+    {
+     "file": "tls-tuned/tcp-clienthello-20.bin",
+     "sha256": "37cc300559cf35f3a55245f15378fb2cede275185560b7e268ee78a23c5bbce2"
+    }
+   ]
+  },
+  {
+   "fixture": "nw-tls13-only-tcp-clienthellos.hex",
+   "records": 5,
+   "sha256": "5489400df136b8fc65396b75a668aedaaac8aba238aac78ab08141ab12efb46f",
+   "sources": [
+    {
+     "file": "tls13-only/tcp-clienthello-01.bin",
+     "sha256": "ce04d31809a9ae27d99ab55e7bc31d9c58d356547ebce440b12b08b719de3112"
+    },
+    {
+     "file": "tls13-only/tcp-clienthello-02.bin",
+     "sha256": "b1f327c89622999b8b5fde0b28746c113b8e859032f02c7de2d11e222784f4fb"
+    },
+    {
+     "file": "tls13-only/tcp-clienthello-03.bin",
+     "sha256": "2abf65d86fd16f3913c5986ed2aa9f0460bbc2e9c25690334197affc10911b95"
+    },
+    {
+     "file": "tls13-only/tcp-clienthello-04.bin",
+     "sha256": "43d9b86c00007ff32c6986c2b0f8f09e5a347032bc06e78f3bb01c4eebbca7d3"
+    },
+    {
+     "file": "tls13-only/tcp-clienthello-05.bin",
+     "sha256": "52cb1f6f0092b5faa125df5aa366c2b3136af7744388a0430993e6c5fec55f29"
+    }
+   ]
+  },
+  {
+   "fixture": "nw-quic-default-initial-datagrams.hex",
+   "records": 40,
+   "sha256": "0d696e6987108ca7a7e5e309bc053f136f5e4ef4fafc42a8a4b5a8c6e8478eed",
+   "sources": [
+    {
+     "file": "quic/udp-01.bin",
+     "sha256": "caa988ff64025da9acb6dc1204835095c1d21e3a608619cf45a4256be367903f"
+    },
+    {
+     "file": "quic/udp-02.bin",
+     "sha256": "98c7076b05951bb7676c5c68b368333645c99916ffb89dce770a979463d7b99b"
+    },
+    {
+     "file": "quic/udp-05.bin",
+     "sha256": "a70cf5cd0b6f1aaae5a9f1564ae27e166f38efbb9a812b49be32ec0708b6e14a"
+    },
+    {
+     "file": "quic/udp-06.bin",
+     "sha256": "3a65c8122ea3a0388c0f0a8bd9059b86496f538c51fa67ac1f141038719dc634"
+    },
+    {
+     "file": "quic/udp-100.bin",
+     "sha256": "028147c2e4faf8bbdfeef0e56f732bf5cba3d40c7f1941b987024db519209efc"
+    },
+    {
+     "file": "quic/udp-101.bin",
+     "sha256": "ab74ecea9ed0019e85b0258c7ee9e5c88ba30a5177e2284869dce10c8fb0c043"
+    },
+    {
+     "file": "quic/udp-11.bin",
+     "sha256": "7fdd6586613bef591520814206829aaf42ae2240cddf5cbb1086697f3c0bce9c"
+    },
+    {
+     "file": "quic/udp-12.bin",
+     "sha256": "1cb403b957e19d0f315b9a0886bbaf5e834a7255a2375024258a1d9a73229664"
+    },
+    {
+     "file": "quic/udp-15.bin",
+     "sha256": "7890ec67f2a6b550d70c6af668afd3b02bcf29e1b8264c252f277a4bd8d6a2b3"
+    },
+    {
+     "file": "quic/udp-16.bin",
+     "sha256": "098c3aff12bb1f731953ada6919cc7de96d48fb63ebeb48efb1b80cfc312eb7d"
+    },
+    {
+     "file": "quic/udp-21.bin",
+     "sha256": "c34fa414d9e7d2a0e04a9fd240746dc3813cf093372fe5cdbe75cf45c945d9de"
+    },
+    {
+     "file": "quic/udp-22.bin",
+     "sha256": "893e1c60a21da58a8004a40b052743ffda0503c8945c3bbd6db58f3e6105742c"
+    },
+    {
+     "file": "quic/udp-25.bin",
+     "sha256": "b2190bba5ef0e764351514cda89c4b68929d8c3018b9a3d2c1467074898ff083"
+    },
+    {
+     "file": "quic/udp-26.bin",
+     "sha256": "176c1b45ee368cacc64c13cb4e3e5ff164f236373156fd357f08fd3e941b0e75"
+    },
+    {
+     "file": "quic/udp-29.bin",
+     "sha256": "04dc4143023290658094cebe9f4018163059202f16587d3cff0cda8734b4f540"
+    },
+    {
+     "file": "quic/udp-30.bin",
+     "sha256": "2507c3f353ea26b672a55212c6d2d3ef0209ca820d82011a9455784ed405ad09"
+    },
+    {
+     "file": "quic/udp-35.bin",
+     "sha256": "4fe71b60ba49fa51158a18e0a0e2a12629c3a42b8482efb02ae8a567d6643059"
+    },
+    {
+     "file": "quic/udp-36.bin",
+     "sha256": "668310e5ec0dc102e02de150449f39d8e2637a27e2f83a7be1582b37400bab00"
+    },
+    {
+     "file": "quic/udp-39.bin",
+     "sha256": "569d4e63268ee0ada35a0519405d66f3f2d71b7d14743751100282735b017053"
+    },
+    {
+     "file": "quic/udp-40.bin",
+     "sha256": "aa240eeea66370bfa2d13d1ef977f74f35e80045c5d7e8be30be1e0c826a7843"
+    },
+    {
+     "file": "quic/udp-43.bin",
+     "sha256": "3711eab676308866a11310738374a93d61cdd7efe3326c7cdb00297662a6d480"
+    },
+    {
+     "file": "quic/udp-44.bin",
+     "sha256": "4a75e7c20a2899c0f9a43c78b3f6416ffb9ec4a33bc08682008698d7bfe83eaf"
+    },
+    {
+     "file": "quic/udp-49.bin",
+     "sha256": "058ad514b694a33e418f23b164028d0d64a184bb189d82de5ae9276b65b16a56"
+    },
+    {
+     "file": "quic/udp-50.bin",
+     "sha256": "970d98ca5367045210f49d9dfd307c84772b64ef6491146cc9422e0987a02cd7"
+    },
+    {
+     "file": "quic/udp-53.bin",
+     "sha256": "fff39f41c49661465e68e76a33b3b496a7ba7c474c766994e4f4cf5091531d01"
+    },
+    {
+     "file": "quic/udp-54.bin",
+     "sha256": "af5252cc9170dd39475c5e539a182a173bffe3ab2f770bc1f58924db797fd8dd"
+    },
+    {
+     "file": "quic/udp-59.bin",
+     "sha256": "a54e52041efb37ddf54240a52e2929cadba1504c8a8d30a993fc9977e9300c48"
+    },
+    {
+     "file": "quic/udp-60.bin",
+     "sha256": "af9716049a35d0b8870529d98ccaf6cdf2c6e0c91f114da6b9d39680df040463"
+    },
+    {
+     "file": "quic/udp-65.bin",
+     "sha256": "490057663d2fd436c2f4d7b224ba5032fb5b31d849920726d9fac86c08461fdc"
+    },
+    {
+     "file": "quic/udp-66.bin",
+     "sha256": "bfc244e6aa9211826b973fbff4cc858f6a2e8420ad35123f586f1efbbaa1261a"
+    },
+    {
+     "file": "quic/udp-69.bin",
+     "sha256": "906a973278907ba6bffe1cda46270249f96ecd2ed6227deba8f7acaba05f63b8"
+    },
+    {
+     "file": "quic/udp-70.bin",
+     "sha256": "6936bffe57abe570dde471cf03246669142c0f2ad4b1c3fdaecb2fcf3a754c2f"
+    },
+    {
+     "file": "quic/udp-75.bin",
+     "sha256": "eaa3e2561e13400ac1a43013494bdeccb5e681aee01e2eb96bcf813aed1a745f"
+    },
+    {
+     "file": "quic/udp-76.bin",
+     "sha256": "93c0f5310f3ac045a871080441dbca0cdd1e43da1c2d8d4f1a037718c4ffe9fa"
+    },
+    {
+     "file": "quic/udp-81.bin",
+     "sha256": "dec66e90f527e0ef449f434f638fe0457784ec3bc313227536f7a4da4dd03e7a"
+    },
+    {
+     "file": "quic/udp-82.bin",
+     "sha256": "1220485ba0f583f99af4c635159b5bb8a2e5e21c4aba7652f5fa7be8a149e5d6"
+    },
+    {
+     "file": "quic/udp-87.bin",
+     "sha256": "2e36f0fdb647a82a549ad1e157da0ef36fb01b996f5ade814144b9f783a0e058"
+    },
+    {
+     "file": "quic/udp-88.bin",
+     "sha256": "666060c6b668b8e34b0d387f34b6146d47c4b760583ea0de826bb21570dfbae6"
+    },
+    {
+     "file": "quic/udp-93.bin",
+     "sha256": "dcc6ae61608c8cfeae6e687447c5845c45debc0f59ea8dfa4b977b686b7cbba5"
+    },
+    {
+     "file": "quic/udp-94.bin",
+     "sha256": "1284bad5f0a077c745783897c05898ed12625ad42b4b1645e3793c539fd63728"
+    }
+   ]
+  },
+  {
+   "fixture": "nw-quic-tuned-initial-datagrams.hex",
+   "records": 40,
+   "sha256": "7e2fa1ce0bef8a09e4bf79b46b164f527258ffe6c3798f0bf61736262542b5f2",
+   "sources": [
+    {
+     "file": "quic-tuned/udp-01.bin",
+     "sha256": "122caef79914f6cfe4f1cba1d84ac0efba7a84adb4cb35a53f185a66e74c73e9"
+    },
+    {
+     "file": "quic-tuned/udp-02.bin",
+     "sha256": "949ed928aafccdd0e5cec3d929c6f152eb6b108ff3d401cb04b47b54ea566e53"
+    },
+    {
+     "file": "quic-tuned/udp-05.bin",
+     "sha256": "a6c99adcd76cac1078ac84cbe49f957398dd2cbebe5d242746f3b3cc89084103"
+    },
+    {
+     "file": "quic-tuned/udp-06.bin",
+     "sha256": "58d31584214df852df26755eabc3a960584c3a4a2389716d0f89eb346e4e70ed"
+    },
+    {
+     "file": "quic-tuned/udp-100.bin",
+     "sha256": "160f24c677fb10405f978f024dbe942d50c91e56666c9819b6d1eee7cdfbfe8d"
+    },
+    {
+     "file": "quic-tuned/udp-101.bin",
+     "sha256": "670f94abec4292d4de4b2104662a6cdafc79eda5fba01a7862685734348098d9"
+    },
+    {
+     "file": "quic-tuned/udp-11.bin",
+     "sha256": "158fc42f7ecdb1a3b99b6ba65d67582d8dad60e853ff529670cffe008a03f233"
+    },
+    {
+     "file": "quic-tuned/udp-12.bin",
+     "sha256": "a26025f6b42587505a2efbd8b319ef80fb9598bde0f46461d0370a2d98e2ae9b"
+    },
+    {
+     "file": "quic-tuned/udp-15.bin",
+     "sha256": "9adf9d9f29a11784eec7b2a053dbddf58cf80c5a6094f10d6f7f64cd180a695e"
+    },
+    {
+     "file": "quic-tuned/udp-16.bin",
+     "sha256": "e87ef6b8e671db18fcc5b4c908d8c6e1e635a141f52d0c34ac1e5f6d29f22ead"
+    },
+    {
+     "file": "quic-tuned/udp-21.bin",
+     "sha256": "6b0f6176bc06893a889ecb738de0b3faf2ce24672a9989569bbf7ae7d6a8d650"
+    },
+    {
+     "file": "quic-tuned/udp-22.bin",
+     "sha256": "b5af69f6c29b5df043f8ed85de1c44a74ad1f55ec0e769050e5709e3e6116f1f"
+    },
+    {
+     "file": "quic-tuned/udp-25.bin",
+     "sha256": "e4175c91503cb602461cdceb9b8e2bd37e67f92469fc2710b994fc67c978e759"
+    },
+    {
+     "file": "quic-tuned/udp-26.bin",
+     "sha256": "f16fb9cbcec3215f9a5e9d714dd5fb4e7ca5983cdd15acd6a0add571add1e4d8"
+    },
+    {
+     "file": "quic-tuned/udp-31.bin",
+     "sha256": "6ef63090517c2f29e7679f1123279d2aaa0d49510f1c64ade6c5f3f4eb74f7e9"
+    },
+    {
+     "file": "quic-tuned/udp-32.bin",
+     "sha256": "dcc750d63305a59e43d7ea314fe8d08a73faafb61080f805e9222fb39130b5b5"
+    },
+    {
+     "file": "quic-tuned/udp-35.bin",
+     "sha256": "523bd2974068efa23ec779db1d1827e02c9108c2f6a69926364150d6f1d5b0b3"
+    },
+    {
+     "file": "quic-tuned/udp-36.bin",
+     "sha256": "51af4fdc414a150dce569d35cd5961fab99739f6c57496df8da366e6f2c5fbac"
+    },
+    {
+     "file": "quic-tuned/udp-39.bin",
+     "sha256": "2aa1496d1212a478b5be700b3c09592ef065451e01265c934b02732c9e1b274c"
+    },
+    {
+     "file": "quic-tuned/udp-40.bin",
+     "sha256": "97c6c08b66fff341e5a0ffbf4efc38de1d3e7cd01417a06cb74fb234c75bd200"
+    },
+    {
+     "file": "quic-tuned/udp-43.bin",
+     "sha256": "f3d5be82b94de7b0da12f5cfbe7ec0d792727f5ff0ec16edc62c89bbdedf4345"
+    },
+    {
+     "file": "quic-tuned/udp-44.bin",
+     "sha256": "70013010372a05df8536ec87c50996a5b8a318e0240f143b51776c0d2f48910a"
+    },
+    {
+     "file": "quic-tuned/udp-49.bin",
+     "sha256": "008667a53454136176e7d9f271360466f1951fadf3c7ca32ae2df0849262e4df"
+    },
+    {
+     "file": "quic-tuned/udp-50.bin",
+     "sha256": "26c0aed7a47c2cea2b941de9e8139516bc09f030b308d2e43633982e1d0cc49f"
+    },
+    {
+     "file": "quic-tuned/udp-53.bin",
+     "sha256": "e09df9b49243408569cb020d8651117d55d46cae00cd6959cb27a7dc98452142"
+    },
+    {
+     "file": "quic-tuned/udp-54.bin",
+     "sha256": "12c97b4872800169036f25f3c2130e086fe95723d0d675aa1c603dfa79d4ab7a"
+    },
+    {
+     "file": "quic-tuned/udp-57.bin",
+     "sha256": "f0aba41fb47e61665d141161dfe7b10a2381ecee3255fe4d86f8a5fdce9b55c5"
+    },
+    {
+     "file": "quic-tuned/udp-58.bin",
+     "sha256": "ef0210544c063a60881f2175d8ef52bc1c0f95314fcce5ccde6c7d93110e19d1"
+    },
+    {
+     "file": "quic-tuned/udp-63.bin",
+     "sha256": "c2dc8d7ecb22314fa686a5669de915b8f90ecb5c832c3db7a8d9863468981fe0"
+    },
+    {
+     "file": "quic-tuned/udp-64.bin",
+     "sha256": "8e63025402fd569e4312b658cc97806b7e1eb51e74461e4dfa63db14832d23de"
+    },
+    {
+     "file": "quic-tuned/udp-69.bin",
+     "sha256": "7108dba0cc605776171332de3757f0df94a060d4c9c8ee88f2eb5b74a21c3c0c"
+    },
+    {
+     "file": "quic-tuned/udp-70.bin",
+     "sha256": "75dbd7a139d0f926c6355ac80365053d361b7c05e5c355bba8326b9786db47a6"
+    },
+    {
+     "file": "quic-tuned/udp-75.bin",
+     "sha256": "7136d153978ae666245db71b21f13e6e2b8876bfc7389170acafd8328c8a95c6"
+    },
+    {
+     "file": "quic-tuned/udp-76.bin",
+     "sha256": "0948007b073231bcfecdad7d858386b12a7d3e1588cd49098fb13a3b3cf182f8"
+    },
+    {
+     "file": "quic-tuned/udp-81.bin",
+     "sha256": "418a27b5e078fbd148fe196b97baacded835be89b6ba6fde7fbda7722aca5179"
+    },
+    {
+     "file": "quic-tuned/udp-82.bin",
+     "sha256": "5fd89bc3108e381119e9b3b711bd783b7c4abd51479508140ebeb70097370ada"
+    },
+    {
+     "file": "quic-tuned/udp-87.bin",
+     "sha256": "e5c1d5cf57a63b458e6706bce221ddebc01d877b9b974dd95336dbd2481d3bed"
+    },
+    {
+     "file": "quic-tuned/udp-88.bin",
+     "sha256": "78cfcac949c270a7cf6e93eaa8584f26097ce27e773faf4605266d5c7f458a70"
+    },
+    {
+     "file": "quic-tuned/udp-93.bin",
+     "sha256": "546da7be982b254807274a9c9c4cffe6c0fbcfb92fbbba1cbf289b518972fcee"
+    },
+    {
+     "file": "quic-tuned/udp-94.bin",
+     "sha256": "52fa836f5e22659a93aa0a73e5af3f7001db5b6f6cd98cd685c6f9d0ae04bf10"
+    }
+   ]
+  }
+ ],
+ "kind": "nw_connection probe",
+ "not_safari": true,
+ "schema": "aegis_native_probe_provenance_v1"
+}

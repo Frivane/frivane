@@ -1,4 +1,4 @@
-//! reviewer_a NO-GO (a): the capture owner must pin exactly the literal IPv6 relay
+//! The executor NO-GO (a): the capture owner must pin exactly the literal IPv6 relay
 //! and MASQUE endpoints the worker requires, rendered from the configuration
 //! by the same function on both sides.
 

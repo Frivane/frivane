@@ -36,6 +36,13 @@ cargo build --locked -p aegis-geneva --features live-linux --bin aegis-geneva-br
 
 The training example is offline and seeded. The final command only builds the optional executable; a native bridge run requires explicitly prepared isolated Linux interfaces and a reviewed bounded strategy. Review [Geneva roadmap](../docs/GENEVA-ROADMAP.md) and the [relay integration](../aegis-core/src/relay_geneva/README.md) before changing wire behavior.
 
+Лабораторное действие `tls_record_split{2:56:61}()` меняет только TLS record
+framing в модельном payload. Байтовый API находится в
+`actions::tls_record_split`; существующие сетевые мосты действие отвергают.
+Границы, ограничения и ещё не исполненные замеры описаны в плане
+RU /
+EN.
+
 [Repository overview](../README.md)
 
 ## Documentation responsibility

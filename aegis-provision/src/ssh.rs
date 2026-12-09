@@ -672,6 +672,10 @@ pub fn privileged(
 mod sudo_framing_tests;
 
 #[cfg(test)]
+#[path = "ssh_pq_audit_tests.rs"]
+mod pq_audit_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

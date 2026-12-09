@@ -11,7 +11,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 static GLOBAL_STREAM: OnceLock<Option<RuntimeEventStream>> = OnceLock::new();
 
+#[path = "runtime_event_stream/explain_format.rs"]
+mod explain_format;
 pub mod privacy;
+pub use explain_format::init_explain_only;
 pub use privacy::PrivateEventFormat;
 
 // Detailed diagnostics require an explicit command-line opt-in. Forensic mode
@@ -837,3 +840,7 @@ mod sink_policy_tests;
 
 #[cfg(all(test, forensic_safe))]
 mod forensic_build_tests;
+
+#[cfg(test)]
+#[path = "runtime_event_stream/explain_tests.rs"]
+mod explain_tests;

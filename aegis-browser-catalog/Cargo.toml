@@ -1,0 +1,32 @@
+[package]
+name = "aegis-browser-catalog"
+version = "0.3.51"
+edition.workspace = true
+license.workspace = true
+description = "Authenticated browser-profile catalog, content IDs and release attestation"
+
+[features]
+browser-family-firefox = ["dep:aegis-family-firefox", "dep:aegis-browser-profile"]
+default = ["chromium"]
+# Each browser family joins the catalog through its own feature. Server
+# packages use only the default; client packages enable other families.
+chromium = ["dep:aegis-family-chromium"]
+
+[dependencies]
+aegis-family-firefox = { version = "0.3.51", path = "../aegis-family-firefox", optional = true }
+aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile", optional = true }
+aegis-family-chromium = { version = "0.3.51", path = "../aegis-family-chromium", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ring = "0.17.14"
+
+[build-dependencies]
+aegis-family-firefox = { version = "0.3.51", path = "../aegis-family-firefox", optional = true }
+aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile" }
+aegis-family-chromium = { version = "0.3.51", path = "../aegis-family-chromium" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true
+ring = "0.17.14"

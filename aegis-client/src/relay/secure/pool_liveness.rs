@@ -1,80 +1,44 @@
-//! A pooled connection owns its PING supervisor; streams only subscribe.
-
+//! Shared liveness effects used by the mobile scheduler and standalone probes.
 use super::*;
 use aegis_core::brain::carrier_failover::CarrierSignal;
-use std::sync::{Arc, Mutex};
-use tokio::sync::{watch, Notify};
 
-type Frozen = Pin<Box<dyn Future<Output = CarrierSignal> + Send>>;
-
-pub(super) struct Monitor {
-    task: Mutex<Option<Driver>>,
-    signal: watch::Sender<Option<CarrierSignal>>,
-    /// A session subscribed.
-    joined: Arc<Notify>,
+pub(super) fn freeze(state: &std::sync::atomic::AtomicU8, connection: &tokio::task::AbortHandle) {
+    state.store(CONNECTION_FAILED, Ordering::Release);
+    connection.abort();
 }
 
-impl Default for Monitor {
-    fn default() -> Self {
-        Self {
-            task: Mutex::new(None),
-            signal: watch::channel(None).0,
-            joined: Arc::new(Notify::new()),
-        }
+pub(super) fn note_freeze(notes: &tokio::sync::watch::Sender<LivenessNote>) {
+    let _ = notes.send(LivenessNote::Freeze);
+}
+
+/// Tell subscribers about the freeze, then fail the connection.
+/// `send` wakes them before `abort` wakes the driver, so on the current-thread
+/// scheduler they observe `Freeze` before the driver drop closes the stream.
+pub(super) fn publish_freeze(
+    notes: &tokio::sync::watch::Sender<LivenessNote>,
+    state: &std::sync::atomic::AtomicU8,
+    connection: &tokio::task::AbortHandle,
+) {
+    note_freeze(notes);
+    freeze(state, connection);
+}
+
+/// The liveness signal wins when it is ready in the same poll as the session.
+/// A frozen carrier must surface `session_freeze`, not the stream's broken pipe.
+pub(super) async fn finish_with_liveness<T>(
+    watch: Option<impl std::future::Future<Output = CarrierSignal>>,
+    session: impl std::future::Future<Output = anyhow::Result<T>>,
+) -> anyhow::Result<T> {
+    let Some(watch) = watch else {
+        return session.await;
+    };
+    tokio::select! {
+        biased;
+        signal = watch => Err(CarrierFrozen(signal).into()),
+        result = session => result,
     }
 }
 
-impl Monitor {
-    fn start(
-        &self,
-        shared: &SharedOuter,
-        policy: super::super::carrier_failover::Liveness,
-        ticket: super::super::carrier_failover::Ticket,
-    ) {
-        let mut task = self.task.lock().unwrap_or_else(|error| error.into_inner());
-        if task.is_some() {
-            return;
-        }
-        let Some(ping) = shared
-            .ping
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take()
-        else {
-            return;
-        };
-        let signal = self.signal.clone();
-        let joined = Arc::clone(&self.joined);
-        let state = Arc::clone(&shared.state);
-        let connection = shared.driver.0.abort_handle();
-        // No Arc<SharedOuter> is captured: the connection owns this task,
-        // which ends on retirement/drop without a reference cycle.
-        *task = Some(Driver(tokio::spawn(async move {
-            let frozen = supervise(ping, policy, ticket, &signal, &joined).await;
-            state.store(CONNECTION_FAILED, Ordering::Release);
-            signal.send_replace(Some(frozen));
-            connection.abort();
-        })));
-    }
-
-    fn subscribe(&self) -> Frozen {
-        let mut signal = self.signal.subscribe();
-        self.joined.notify_one();
-        Box::pin(async move {
-            loop {
-                if let Some(frozen) = *signal.borrow_and_update() {
-                    return frozen;
-                }
-                if signal.changed().await.is_err() {
-                    return std::future::pending().await;
-                }
-            }
-        })
-    }
-}
-
-/// One PING. `Some` is the freeze of a connection that did not answer it; a
-/// closed connection stops probing.
 pub(super) async fn probe(
     ping: &mut h2::PingPong,
     policy: &super::super::carrier_failover::Liveness,
@@ -84,53 +48,19 @@ pub(super) async fn probe(
     match tokio::time::timeout(policy.timeout, ping.ping(h2::Ping::opaque())).await {
         Ok(Ok(_)) => {
             if started.elapsed() >= policy.collapse {
+                super::super::explain::liveness(false, started.elapsed(), policy.collapse);
                 ticket.degraded(CarrierSignal::ThroughputCollapse);
             }
             None
         }
         Ok(Err(_)) => std::future::pending().await,
-        Err(_) => Some(CarrierSignal::SessionFreeze),
-    }
-}
-
-/// Probe while a session is open. A connection with no session is idle: it
-/// gets no frame, so it still ages out of the pool in silence.
-async fn supervise(
-    mut ping: h2::PingPong,
-    policy: super::super::carrier_failover::Liveness,
-    ticket: super::super::carrier_failover::Ticket,
-    signal: &watch::Sender<Option<CarrierSignal>>,
-    joined: &Notify,
-) -> CarrierSignal {
-    loop {
-        while signal.receiver_count() == 0 {
-            joined.notified().await;
-        }
-        tokio::time::sleep(policy.interval).await;
-        if signal.receiver_count() == 0 {
-            continue;
-        }
-        if let Some(frozen) = probe(&mut ping, &policy, &ticket).await {
-            return frozen;
+        Err(_) => {
+            super::super::explain::liveness(true, started.elapsed(), policy.timeout);
+            Some(CarrierSignal::SessionFreeze)
         }
     }
 }
 
-pub(super) fn watch(
-    driver: &mut CarrierDriver,
-    carrier: Option<&super::super::carrier_failover::Ticket>,
-) -> Option<Frozen> {
-    let ticket = carrier?;
-    let policy = ticket.liveness()?;
-    match &driver.kept {
-        Some(shared) => {
-            shared.monitor.start(shared, policy, ticket.clone());
-            Some(shared.monitor.subscribe())
-        }
-        None => Some(Box::pin(watch_liveness(
-            driver.take_ping()?,
-            policy,
-            ticket.clone(),
-        ))),
-    }
-}
+#[cfg(test)]
+#[path = "pool_liveness_tests.rs"]
+mod tests;

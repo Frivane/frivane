@@ -121,7 +121,7 @@ pub(crate) async fn run_optional<F: Future>(
 mod tests {
     use super::*;
 
-    /// Audit 32 review (reviewer_a): an open gate must close at the device
+    /// Audit 32 review (reviewer): an open gate must close at the device
     /// certificate's end on an injected clock, and the pending flow it owns
     /// must stop forwarding then, not at the next 5 s monitor tick.
     #[tokio::test(start_paused = true)]

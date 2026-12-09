@@ -110,16 +110,13 @@ fn archive_member_symbols_are_mandatory_and_inspected() {
 fn synthetic_disclosure_classes_refuse_with_custom_patterns_too() {
     let temp = tempfile::tempdir().unwrap();
     let input = temp.path().join("client.txt");
-    // Construct synthetic home inputs without placing literal home paths in source.
-    let unix_home = ["/", "home/fixture-developer/work/client"].concat();
-    let windows_home = ["C:\\", "Users\\fixture-developer\\work\\client"].concat();
     for body in [
         "password=fixture-only-not-a-credential",
         "https://fixture-service.internal/status",
         "http://10.23.45.67/status",
         "https://[fd12:3456:789a::42]/status",
-        unix_home.as_str(),
-        windows_home.as_str(),
+        "/Users/fixture-developer/work/client",
+        "C:\\Users\\fixture-developer\\work\\client",
     ] {
         std::fs::write(&input, body).unwrap();
         let out = run(&input, temp.path(), &["--pattern", "unrelated-fixture"]);

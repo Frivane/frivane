@@ -3,10 +3,14 @@ use crate::error::ErrorCode;
 #[path = "update_profile_advice.rs"]
 pub(crate) mod update_profile_advice;
 
+#[path = "text_es.rs"]
+mod es;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lang {
     Ru,
     En,
+    Es,
 }
 
 impl Lang {
@@ -14,6 +18,7 @@ impl Lang {
         match value {
             "ru" => Some(Self::Ru),
             "en" => Some(Self::En),
+            "es" => Some(Self::Es),
             _ => None,
         }
     }
@@ -54,6 +59,7 @@ impl Stage {
 
 pub fn stage_title(stage: Stage, lang: Lang) -> &'static str {
     match (stage, lang) {
+        (stage, Lang::Es) => es::stage_title(stage),
         (Stage::Connecting, Lang::Ru) => "Подключаемся",
         (Stage::Connecting, Lang::En) => "Connecting",
         (Stage::Checking, Lang::Ru) => "Проверяем сервер",
@@ -94,20 +100,27 @@ pub fn sentence(code: ErrorCode, lang: Lang, detail: &str) -> String {
         let state = match (op, lang) {
             ("reuse", Lang::Ru) => "Пакет сервера не менялся.",
             ("reuse", Lang::En) => "The server package was unchanged.",
+            ("reuse", Lang::Es) => "El paquete del servidor no se ha modificado.",
+            (_, Lang::Es) => {
+                "El servidor se ha instalado o actualizado; su paquete está confirmado."
+            }
             (_, Lang::Ru) => "Сервер установлен/обновлён; пакет зафиксирован.",
             (_, Lang::En) => "The server was installed/updated; its package is finalized.",
         };
         let next = match (kind, lang) {
-            ("invite_cancelled", Lang::Ru) => format!("Приглашение отменено, ID {id} недействителен навсегда. Повторите тот же пакет с НОВЫМ ID."),
-            ("invite_cancelled", Lang::En) => format!("Invitation cancelled; ID {id} is permanently invalid. Retry the exact package with a NEW ID."),
-            ("invite_manual", Lang::Ru) => format!("Отмена приглашения не подтверждена. Сначала проверьте ID {id}: aegis-server own-server devices. Если это работающее устройство, НЕ отзывайте его. Только для неиспользованного приглашения: aegis-server device --registry /var/lib/aegis-own/registry.json cancel-enrollment --authority-config /etc/aegis-own/authority.toml --device-id={id}. Затем новая попытка того же пакета с НОВЫМ ID."),
-            ("invite_manual", Lang::En) => format!("Invitation cancellation unconfirmed. First inspect ID {id}: aegis-server own-server devices. If it belongs to a working device, do NOT revoke it. Only for an unused invitation: aegis-server device --registry /var/lib/aegis-own/registry.json cancel-enrollment --authority-config /etc/aegis-own/authority.toml --device-id={id}. Then retry the exact package with a NEW ID."),
+            ("invite_cancelled", Lang::Ru) => format!("Приглашение отменено, ID {id} недействителен навсегда. Повторите тот же пакет с новым ID."),
+            ("invite_cancelled", Lang::En) => format!("Invitation cancelled; ID {id} is permanently invalid. Retry the exact package with a new ID."),
+            ("invite_manual", Lang::Ru) => format!("Отмена приглашения не подтверждена. На сервере проверьте ID {id}. Если устройство уже работает, не отзывайте его. Если приглашение ещё не использовали, отмените его на сервере и повторите установку с тем же пакетом и новым ID.\nСписок устройств на сервере: aegis-server own-server devices\nОтмена неиспользованного приглашения на сервере: aegis-server device --registry /var/lib/aegis-own/registry.json cancel-enrollment --authority-config /etc/aegis-own/authority.toml --device-id={id}"),
+            ("invite_manual", Lang::En) => format!("Invitation cancellation is unconfirmed. Check ID {id} on the server. If the device is already working, do not revoke it. If the invitation has not been used, cancel it on the server and retry setup with the same package and a new ID.\nList devices on the server: aegis-server own-server devices\nCancel the unused invitation on the server: aegis-server device --registry /var/lib/aegis-own/registry.json cancel-enrollment --authority-config /etc/aegis-own/authority.toml --device-id={id}"),
+            (_, Lang::Es) => es::invitation_next(kind, id),
             (_, Lang::Ru) => "Приглашение не создано. Создайте его заново обычной командой приглашения.".into(),
             (_, Lang::En) => "No invitation created. Create one with the ordinary Invite command.".into(),
         };
         return format!("{state} {next}");
     }
     let base = match (code, lang) {
+        (ErrorCode::UpdateProfileChanged, _) => return update_profile_advice::sentence(lang, detail).to_owned(),
+        (code, Lang::Es) => es::sentence(code),
         (ErrorCode::EmptyHost, Lang::Ru) => "Укажите адрес сервера.",
         (ErrorCode::EmptyHost, Lang::En) => "Enter the server address.",
         (ErrorCode::BadPort, Lang::Ru) => {
@@ -217,18 +230,18 @@ pub fn sentence(code: ErrorCode, lang: Lang, detail: &str) -> String {
             "Could not install the nftables package on this server."
         }
         (ErrorCode::ExistingChoiceRequired, Lang::Ru) => {
-            "На сервере уже стоит AEGIS. Выберите: обновить или оставить как есть."
+            "На сервере уже стоит Frivane. Выберите: обновить или оставить как есть."
         }
         (ErrorCode::ExistingChoiceRequired, Lang::En) => {
-            "AEGIS is already installed. Choose update, or leave it as it is."
+            "Frivane is already installed. Choose update, or leave it as it is."
         }
         (ErrorCode::ExistingCancelled, Lang::Ru) => "Установка отменена.",
         (ErrorCode::ExistingCancelled, Lang::En) => "Installation cancelled.",
         (ErrorCode::UnmanagedInstall, Lang::Ru) => {
-            "На сервере найден другой AEGIS. Эта установка его не меняет."
+            "На сервере найден другой Frivane. Эта установка его не меняет."
         }
         (ErrorCode::UnmanagedInstall, Lang::En) => {
-            "Another AEGIS install is present. This installer will not change it."
+            "Another Frivane install is present. This installer will not change it."
         }
         (ErrorCode::PackageInvalid, Lang::Ru) => "Пакет сервера повреждён.",
         (ErrorCode::PackageInvalid, Lang::En) => "The server package is damaged.",
@@ -246,17 +259,16 @@ pub fn sentence(code: ErrorCode, lang: Lang, detail: &str) -> String {
         (ErrorCode::UpdateRegistryIncompatible, Lang::En) => "The registry format is incompatible with the previous server. Explicit migration is required; restored services cannot start until validation succeeds.",
         (ErrorCode::RegistryMaintenanceUnavailable, Lang::Ru) => "На сервере стоит версия без шага обслуживания частных файлов реестра. Выполните явное обслуживание доверенным новым серверным файлом и повторите попытку. Восстановление прежней версии по-прежнему требует успешной проверки реестра.",
         (ErrorCode::RegistryMaintenanceUnavailable, Lang::En) => "The server version has no private registry maintenance command. Run explicit maintenance with a trusted newer server binary, then retry. Recovery of the previous version still requires successful registry validation.",
-        (ErrorCode::UpdateProfileChanged, _) => return update_profile_advice::sentence(lang, detail).to_owned(),
         (ErrorCode::LegacyJournal, Lang::Ru) => "Остался старый журнал без контрольных сумм резервных копий. Нужны ручное восстановление или подтверждённое удаление сервера.",
         (ErrorCode::LegacyJournal, Lang::En) => "A legacy journal has backups without checksums. Manual recovery or confirmed server removal is required.",
         (ErrorCode::CommitApplied, Lang::Ru) => "Изменения на сервере могли уже вступить в силу; завершение не подтверждено. Следуйте указанному шагу восстановления, не переустанавливайте вслепую.",
         (ErrorCode::CommitApplied, Lang::En) => "Server changes may already be applied; finalization is unconfirmed. Follow the indicated recovery step; do not reinstall blindly.",
         (ErrorCode::StateRecoveryFailed, Lang::Ru) => "Сервер не смог записать состояние прошлого обновления: диск заполнен или доступен только для чтения. Ничего нового не применялось, работает прежняя конфигурация. Освободите место на сервере и повторите попытку.",
         (ErrorCode::StateRecoveryFailed, Lang::En) => "The server could not record the state of an earlier update: its disk is full or read-only. This attempt was not applied and the previous configuration is still running. Free disk space on the server and try again.",
-        (ErrorCode::Busy, Lang::Ru) => "На сервере уже идёт установка, обновление или удаление AEGIS. Подождите до 10 минут и повторите попытку.",
-        (ErrorCode::Busy, Lang::En) => "An AEGIS install, update or removal is already running on the server. Wait up to 10 minutes and try again.",
-        (ErrorCode::RunSuperseded, Lang::Ru) => "После этой попытки на сервере началась другая установка или обновление AEGIS. Эта попытка остановлена и ничего не изменила; повторите её, когда другая закончится.",
-        (ErrorCode::RunSuperseded, Lang::En) => "Another AEGIS install or update started on the server after this attempt. This attempt stopped without changing anything; run it again once the other one ends.",
+        (ErrorCode::Busy, Lang::Ru) => "На сервере уже идёт установка, обновление или удаление Frivane. Подождите до 10 минут и повторите попытку.",
+        (ErrorCode::Busy, Lang::En) => "A Frivane install, update or removal is already running on the server. Wait up to 10 minutes and try again.",
+        (ErrorCode::RunSuperseded, Lang::Ru) => "После этой попытки на сервере началась другая установка или обновление Frivane. Эта попытка остановлена и ничего не изменила; повторите её, когда другая закончится.",
+        (ErrorCode::RunSuperseded, Lang::En) => "Another Frivane install or update started on the server after this attempt. This attempt stopped without changing anything; run it again once the other one ends.",
         (ErrorCode::CommitTimeout, Lang::Ru) => "Сервер не ответил вовремя: установка на нём, возможно, ещё завершается. Подождите до 10 минут и повторите; пока она идёт, повтор ответит, что сервер занят.",
         (ErrorCode::CommitTimeout, Lang::En) => "The server did not answer in time; the install may still be finishing there. Wait up to 10 minutes, then retry; until it is done, a retry reports that the server is busy.",
         (ErrorCode::RollbackFailed, Lang::Ru) => "Не удалось убрать незаконченную установку.",
@@ -276,10 +288,10 @@ pub fn sentence(code: ErrorCode, lang: Lang, detail: &str) -> String {
         (ErrorCode::EnrollFailed, Lang::Ru) => "Это устройство не удалось подключить.",
         (ErrorCode::EnrollFailed, Lang::En) => "This device could not be connected.",
         (ErrorCode::AuthorityNotReady, Lang::Ru) => {
-            "Сервер зачисления не ответил вовремя. Приглашение не выпускалось — повторите попытку."
+            "Сервер не ответил вовремя. Приглашение не создавалось. Повторите попытку."
         }
         (ErrorCode::AuthorityNotReady, Lang::En) => {
-            "The enrollment server did not answer in time. No invitation was issued; try again."
+            "The server did not answer in time. No invitation was issued; try again."
         }
         (ErrorCode::ConfirmationRequired, Lang::Ru) => "Удаление сервера требует подтверждения.",
         (ErrorCode::ConfirmationRequired, Lang::En) => "Removing the server requires confirmation.",
@@ -318,7 +330,7 @@ mod tests {
     use super::*;
     #[test]
     fn installer_r3_invitation_guidance_names_state_new_id_and_manual_command() {
-        for lang in [Lang::Ru, Lang::En] {
+        for lang in [Lang::Ru, Lang::En, Lang::parse("es").unwrap()] {
             let cancelled = sentence(
                 ErrorCode::CommitApplied,
                 lang,
@@ -330,6 +342,11 @@ mod tests {
                 "invite_manual:reuse:own-fixture",
             );
             assert!(cancelled.contains("ID") && cancelled.contains("own-fixture"));
+            assert!(!manual.contains("НОВЫМ") && !manual.contains("NEW"));
+            let lines: Vec<_> = manual.lines().collect();
+            assert_eq!(lines.len(), 3);
+            assert!(lines[1].ends_with("aegis-server own-server devices"));
+            assert!(lines[2].ends_with("--device-id=own-fixture"));
             assert!(
                 manual.contains("own-server devices")
                     && manual.contains("cancel-enrollment")
@@ -340,7 +357,7 @@ mod tests {
                 lang,
                 "invite_manual:install:hello-qa [invite] device registry transaction busy",
             );
-            assert!(caused.contains("--device-id=hello-qa."));
+            assert!(caused.contains("--device-id=hello-qa"));
             assert!(!caused.contains("device registry transaction busy"));
             assert!(!caused.contains("--device-id=hello-qa [invite]"));
         }
@@ -348,7 +365,7 @@ mod tests {
     use crate::error::ErrorCode;
 
     #[test]
-    fn stages_are_stable_and_bilingual() {
+    fn stages_are_stable_and_localized() {
         assert_eq!(Stage::Connecting as i32, 0);
         assert_eq!(Stage::Enrolling as i32, 4);
         assert_eq!(
@@ -363,6 +380,16 @@ mod tests {
             stage_title(Stage::Enrolling, Lang::En),
             "Connecting this device"
         );
+        let es = Lang::parse("es").unwrap();
+        for (stage, title) in [
+            (Stage::Connecting, "Conectando"),
+            (Stage::Checking, "Comprobando el servidor"),
+            (Stage::Installing, "Instalando"),
+            (Stage::Configuring, "Configurando la protección"),
+            (Stage::Enrolling, "Conectando este dispositivo"),
+        ] {
+            assert_eq!(stage_title(stage, es), title);
+        }
     }
 
     #[test]
@@ -427,6 +454,10 @@ mod tests {
             assert!(!ru.is_empty(), "{}", code.as_str());
             assert!(!en.is_empty(), "{}", code.as_str());
             assert_ne!(ru, en, "{}", code.as_str());
+            let es = sentence(code, Lang::parse("es").expect("Spanish is supported"), "");
+            assert_ne!(es, en, "{}", code.as_str());
+            assert_ne!(es, ru, "{}", code.as_str());
+            assert!(!es.contains("AEGIS"), "{es}");
         }
         assert_eq!(
             sentence(ErrorCode::BadPort, Lang::Ru, ""),
@@ -442,7 +473,7 @@ mod tests {
         );
         assert_eq!(
             sentence(ErrorCode::ExistingChoiceRequired, Lang::En, ""),
-            "AEGIS is already installed. Choose update, or leave it as it is."
+            "Frivane is already installed. Choose update, or leave it as it is."
         );
         assert_eq!(
             sentence(ErrorCode::EnrollFailed, Lang::En, ""),
@@ -450,11 +481,11 @@ mod tests {
         );
         assert_eq!(
             sentence(ErrorCode::AuthorityNotReady, Lang::En, ""),
-            "The enrollment server did not answer in time. No invitation was issued; try again."
+            "The server did not answer in time. No invitation was issued; try again."
         );
         assert_eq!(
             sentence(ErrorCode::AuthorityNotReady, Lang::Ru, ""),
-            "Сервер зачисления не ответил вовремя. Приглашение не выпускалось — повторите попытку."
+            "Сервер не ответил вовремя. Приглашение не создавалось. Повторите попытку."
         );
         assert_eq!(
             sentence(ErrorCode::EmptyHost, Lang::Ru, "detail"),
@@ -492,11 +523,11 @@ mod tests {
         );
         assert_eq!(
             sentence(ErrorCode::Busy, Lang::Ru, ""),
-            "На сервере уже идёт установка, обновление или удаление AEGIS. Подождите до 10 минут и повторите попытку."
+            "На сервере уже идёт установка, обновление или удаление Frivane. Подождите до 10 минут и повторите попытку."
         );
         assert_eq!(
             sentence(ErrorCode::Busy, Lang::En, ""),
-            "An AEGIS install, update or removal is already running on the server. Wait up to 10 minutes and try again."
+            "A Frivane install, update or removal is already running on the server. Wait up to 10 minutes and try again."
         );
         for lang in [Lang::Ru, Lang::En] {
             let recovery = sentence(ErrorCode::StateRecoveryFailed, lang, "");
@@ -527,3 +558,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "text_spanish_tests.rs"]
+mod spanish_tests;

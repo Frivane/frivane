@@ -146,7 +146,7 @@ an application, reopen a target or fall back to another carrier.
 
 The local listener requires an existing private RFC 1929 credential before
 binding. Prepare the consumer and credential separately from carrier admission
-and device TLS; see [local sidecar authentication](local-sidecar-auth.md).
+and device TLS; see local sidecar authentication.
 
 A server configuration uses the existing relay TLS/device/target policy file:
 
@@ -242,7 +242,9 @@ sequence, acknowledgement of the previous sequence, bounded data and FIN/CANCEL
 flags. Only the immediately preceding identical request can receive its cached
 reply. A conflicting duplicate, skipped sequence, stale acknowledgement or
 session nonce on another connection is rejected without submitting application
-data again. No application session migrates to another outer connection.
+data again in the default mode. Explicit short-connection rotation has a separate
+negotiation and retains the logical stream; see the
+byte-budget rotation contract.
 
 By default frames are at most 16 KiB, each direction has two queued frames,
 and each application direction has a 32 KiB duplex buffer. One bounded reply is
@@ -332,7 +334,7 @@ including a real disposable PostgreSQL socket and a writable-ancestor refusal.
 multi-replica HTTPS/H2 run, remote PostgreSQL TLS, hosted restart/migration or
 independent restricted-network behavior has passed.
 
-A reviewed [self-hosted pilot renderer](k8s-web-carrier-pilot.md) now emits a
+A reviewed self-hosted pilot renderer now emits a
 single-node, single-replica, digest-pinned Kubernetes manifest for direct TLS
 and an optional PostgreSQL socket mount. Its first proposal accepted unsafe
 node addresses and broad host mounts; the repaired source passed four inert

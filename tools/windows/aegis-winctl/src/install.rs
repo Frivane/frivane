@@ -1136,6 +1136,7 @@ mod tests {
             cfg.relay.udp_transport_priority =
                 Some(vec![aegis_core::TunnelTransportFamily::GrpcDatagram]);
             cfg.relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+                kx_floor: None,
                 server_name: "fixture.test".into(),
                 server_ca: cert.clone(),
                 cert: cert.clone(),

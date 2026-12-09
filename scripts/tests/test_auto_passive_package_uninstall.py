@@ -964,7 +964,7 @@ class WrapperPurgeErasesCompletedCopy(unittest.TestCase):
 
     def test_a_copy_reaching_another_filesystem_is_refused_before_any_deletion(self):
         # A mount inside the copy (here generic-00) reports another st_dev:
-        # nothing on either side may be deleted (reviewer_a review class of
+        # nothing on either side may be deleted (reviewer review class of
         # erase_client_secrets: rmtree without a device preflight).
         outcome, left = self.run_erase(self.NAME, self.make_copy, foreign="generic-00")
         self.assertIsNotNone(outcome)

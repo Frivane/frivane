@@ -2,7 +2,7 @@ use super::*;
 use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair, KeyUsagePurpose};
 #[test]
 fn windows_enrollment_resumes_and_preserves_original_key() {
-    // The reviewer_a/CI TEMP directory may intentionally grant sandbox users write
+    // The Reviewer_a/CI TEMP directory may intentionally grant sandbox users write
     // access. Enrollment must reject it; use an independent protected parent.
     let parent = std::path::PathBuf::from(std::env::var_os("ProgramData").unwrap());
     let root = tempfile::Builder::new()

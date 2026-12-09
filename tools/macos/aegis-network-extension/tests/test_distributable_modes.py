@@ -18,7 +18,7 @@ class DistributableModeTests(unittest.TestCase):
     def bundle(self, umask):
         old = os.umask(umask)
         try:
-            app = self.root / f"u{umask:03o}" / "AEGIS.app"
+            app = self.root / f"u{umask:03o}" / "Frivane.app"
             (app / "Contents" / "MacOS").mkdir(parents=True)
             (app / "Contents" / "Info.plist").write_bytes(b"x")
             exe = app / "Contents" / "MacOS" / "aegis-ne-host"
@@ -62,5 +62,5 @@ class DistributableModeTests(unittest.TestCase):
         made = subprocess.run(["/bin/bash", "-c", script, str(SCRIPT), str(out),
                                str(binaries[0]), str(binaries[1])], capture_output=True, text=True)
         self.assertEqual(made.returncode, 0, made.stderr)
-        result = pipeline("check-modes", "--bundle", out / "AEGIS.app")
+        result = pipeline("check-modes", "--bundle", out / "Frivane.app")
         self.assertEqual(result.returncode, 0, result.stderr)

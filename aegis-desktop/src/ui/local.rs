@@ -170,7 +170,7 @@ pub fn lock() -> Result<File> {
     }
     // SAFETY: valid descriptor, dropping it releases this nonblocking lock.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err("AEGIS is already open".into());
+        return Err("Frivane is already open".into());
     }
     Ok(file)
 }

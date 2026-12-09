@@ -108,6 +108,7 @@ impl Fixture {
             ));
         }
         let client = |index: usize| ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path.clone(),
             cert: identities[index].0.clone(),
@@ -130,6 +131,7 @@ impl Fixture {
         )?;
         Ok(Self {
             server: ServerSettings {
+                kx_floor: None,
                 cert: identities[0].0.clone(),
                 key: identities[0].1.clone(),
                 client_ca: ca_path.clone(),

@@ -2,7 +2,7 @@
 use super::*;
 use aegis_own_server_policy::{
     build_floor::admit_build,
-    manifest::{ReleaseManifest, SignedManifest, GUARDED_FORMAT},
+    manifest::{ReleaseManifest, SignedReleaseManifest, GUARDED_FORMAT},
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -259,7 +259,7 @@ pub(super) fn run(
         .take(16385)
         .read_to_end(&mut bytes)?;
     ensure!(bytes.len() <= 16384, "package stamp too large");
-    let stamp: SignedManifest = serde_json::from_slice(&bytes)?;
+    let stamp: SignedReleaseManifest = serde_json::from_slice(&bytes)?;
     let manifest = stamp.verify().map_err(anyhow::Error::msg)?;
     let digest = stamp.manifest_sha256().map_err(anyhow::Error::msg)?;
     ensure!(

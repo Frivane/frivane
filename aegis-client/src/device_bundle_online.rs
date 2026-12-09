@@ -299,6 +299,7 @@ impl OnlineProfile {
             .map_err(anyhow::Error::msg)?;
         }
         let tls = enrollment_tls::ClientSettings {
+            kx_floor: None,
             server_name: metadata.inner_server_name,
             server_ca: bundle.join("inner-ca.pem"),
         };

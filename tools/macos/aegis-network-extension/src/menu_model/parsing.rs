@@ -2,7 +2,7 @@ use super::*;
 
 /// Apple activates a system extension only for an app in /Applications, so
 /// the menu app offers setup only from this executable path.
-pub const INSTALLED_EXECUTABLE: &str = "/Applications/AEGIS.app/Contents/MacOS/aegis-ne-host";
+pub const INSTALLED_EXECUTABLE: &str = "/Applications/Frivane.app/Contents/MacOS/aegis-ne-host";
 
 /// A Connecting status (macOS holds drop-all routes while it lasts) longer
 /// than this is shown as blocked by the leak guard.

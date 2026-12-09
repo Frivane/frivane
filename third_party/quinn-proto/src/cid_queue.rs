@@ -5,13 +5,21 @@ use crate::{ConnectionId, ResetToken, frame::NewConnectionId};
 /// DataType stored in CidQueue buffer
 type CidData = (ConnectionId, Option<ResetToken>);
 
+#[cfg(not(feature = "browser-family-firefox"))]
+type CidBuffer = [Option<CidData>; CidQueue::LEN];
+#[cfg(feature = "browser-family-firefox")]
+#[path = "firefox_cid_buffer.rs"]
+mod firefox_buffer;
+#[cfg(feature = "browser-family-firefox")]
+use firefox_buffer::CidBuffer;
+
 /// Sliding window of active Connection IDs
 ///
 /// May contain gaps due to packet loss or reordering
 #[derive(Debug)]
 pub(crate) struct CidQueue {
     /// Ring buffer indexed by `self.cursor`
-    buffer: [Option<CidData>; Self::LEN],
+    buffer: CidBuffer,
     /// Index at which circular buffer addressing is based
     cursor: usize,
     /// Sequence number of `self.buffer[cursor]`
@@ -22,13 +30,25 @@ pub(crate) struct CidQueue {
 
 impl CidQueue {
     pub(crate) fn new(cid: ConnectionId) -> Self {
+        #[cfg(not(feature = "browser-family-firefox"))]
         let mut buffer = [None; Self::LEN];
+        #[cfg(feature = "browser-family-firefox")]
+        let mut buffer = CidBuffer::default();
         buffer[0] = Some((cid, None));
         Self {
             buffer,
             cursor: 0,
             offset: 0,
         }
+    }
+
+    #[cfg(feature = "browser-family-firefox")]
+    pub(crate) fn new_client(cid: ConnectionId, firefox: bool) -> Self {
+        let mut queue = Self::new(cid);
+        if firefox {
+            queue.buffer = CidBuffer::firefox(cid);
+        }
+        queue
     }
 
     /// Handle a `NEW_CONNECTION_ID` frame
@@ -39,6 +59,7 @@ impl CidQueue {
         &mut self,
         cid: NewConnectionId,
     ) -> Result<Option<(Range<u64>, ResetToken)>, InsertError> {
+        let capacity = self.buffer.len();
         // Position of new CID wrt. the current active CID
         let index = match cid.sequence.checked_sub(self.offset) {
             None => return Err(InsertError::Retired),
@@ -46,17 +67,17 @@ impl CidQueue {
         };
 
         let retired_count = cid.retire_prior_to.saturating_sub(self.offset);
-        if index >= Self::LEN as u64 + retired_count {
+        if index >= capacity as u64 + retired_count {
             return Err(InsertError::ExceedsLimit);
         }
 
         // Discard retired CIDs, if any
-        for i in 0..(retired_count.min(Self::LEN as u64) as usize) {
-            self.buffer[(self.cursor + i) % Self::LEN] = None;
+        for i in 0..(retired_count.min(capacity as u64) as usize) {
+            self.buffer[(self.cursor + i) % capacity] = None;
         }
 
         // Record the new CID
-        let index = ((self.cursor as u64 + index) % Self::LEN as u64) as usize;
+        let index = ((self.cursor as u64 + index) % capacity as u64) as usize;
         self.buffer[index] = Some((cid.id, Some(cid.reset_token)));
 
         if retired_count == 0 {
@@ -66,22 +87,22 @@ impl CidQueue {
         // The active CID was retired. Find the first known CID with sequence number of at least
         // retire_prior_to, and inform the caller that all prior CIDs have been retired, and of
         // the new CID's reset token.
-        self.cursor = ((self.cursor as u64 + retired_count) % Self::LEN as u64) as usize;
+        self.cursor = ((self.cursor as u64 + retired_count) % capacity as u64) as usize;
         let (i, (_, token)) = self
             .iter()
             .next()
             .expect("it is impossible to retire a CID without supplying a new one");
-        self.cursor = (self.cursor + i) % Self::LEN;
+        self.cursor = (self.cursor + i) % capacity;
         let orig_offset = self.offset;
         self.offset = cid.retire_prior_to + i as u64;
         // We don't immediately retire CIDs in the range (orig_offset +
-        // Self::LEN)..self.offset. These are CIDs that we haven't yet received from a
+        // capacity)..self.offset. These are CIDs that we haven't yet received from a
         // NEW_CONNECTION_ID frame, since having previously received them would violate the
-        // connection ID limit we specified based on Self::LEN. If we do receive a such a frame
+        // connection ID limit we specified based on capacity. If we do receive a such a frame
         // in the future, e.g. due to reordering, we'll retire it then. This ensures we can't be
         // made to buffer an arbitrarily large number of RETIRE_CONNECTION_ID frames.
         Ok(Some((
-            orig_offset..self.offset.min(orig_offset + Self::LEN as u64),
+            orig_offset..self.offset.min(orig_offset + capacity as u64),
             token.expect("non-initial CID missing reset token"),
         )))
     }
@@ -89,19 +110,21 @@ impl CidQueue {
     /// Switch to next active CID if possible, return
     /// 1) the corresponding ResetToken and 2) a non-empty range preceding it to retire
     pub(crate) fn next(&mut self) -> Option<(ResetToken, Range<u64>)> {
+        let capacity = self.buffer.len();
         let (i, cid_data) = self.iter().nth(1)?;
         self.buffer[self.cursor] = None;
 
         let orig_offset = self.offset;
         self.offset += i as u64;
-        self.cursor = (self.cursor + i) % Self::LEN;
+        self.cursor = (self.cursor + i) % capacity;
         Some((cid_data.1.unwrap(), orig_offset..self.offset))
     }
 
     /// Iterate CIDs in CidQueue that are not `None`, including the active CID
     fn iter(&self) -> impl Iterator<Item = (usize, CidData)> + '_ {
-        (0..Self::LEN).filter_map(move |step| {
-            let index = (self.cursor + step) % Self::LEN;
+        let capacity = self.buffer.len();
+        (0..capacity).filter_map(move |step| {
+            let index = (self.cursor + step) % capacity;
             self.buffer[index].map(|cid_data| (step, cid_data))
         })
     }
@@ -137,7 +160,7 @@ pub(crate) enum InsertError {
 mod tests {
     use super::*;
 
-    fn cid(sequence: u64, retire_prior_to: u64) -> NewConnectionId {
+    pub(super) fn cid(sequence: u64, retire_prior_to: u64) -> NewConnectionId {
         NewConnectionId {
             sequence,
             id: ConnectionId::new(&[0xAB; 8]),
@@ -146,7 +169,7 @@ mod tests {
         }
     }
 
-    fn initial_cid() -> ConnectionId {
+    pub(super) fn initial_cid() -> ConnectionId {
         ConnectionId::new(&[0xFF; 8])
     }
 
@@ -301,3 +324,7 @@ mod tests {
         assert_eq!(q.active_seq(), 0);
     }
 }
+
+#[cfg(all(test, feature = "browser-family-firefox"))]
+#[path = "firefox_cid_tests.rs"]
+mod firefox_tests;

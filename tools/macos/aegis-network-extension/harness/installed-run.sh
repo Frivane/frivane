@@ -26,7 +26,7 @@ export LC_ALL=C
 PROVIDER_ID=dev.aegis.macos.PacketTunnel
 PROVIDER_EXE=aegis-ne-provider
 TEAM=ABCDE12345
-APP=/Applications/AEGIS.app
+APP=/Applications/Frivane.app
 RELAY=192.0.2.10:443
 ROLLBACK_SECS=90
 HARD_SECS=120
@@ -43,7 +43,7 @@ HERE="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 SELF="$HERE/$(basename -- "$0")"
 ARTIFACTS="$HERE/artifacts"
 COORD="$HOME/.aegis-lab/locks"
-reviewer_a_LOCK="$COORD/timing-reviewer_a"
+REVIEWER_A_LOCK="$COORD/timing-reviewer_a"
 OWN_LOCK="$COORD/timing-reviewer_b"
 PURPOSE='B-06 S16 installed NetworkExtension window (harness/installed-run.sh)'
 TUN_V4=198.19.255.1
@@ -66,7 +66,7 @@ usage: installed-run.sh [--relay IPV4:PORT] [--rollback-seconds N]
   --rollback-seconds N     detached rollback delay, 1..90 (default 90); it
                            never fires later than the hard timeout
   --hard-timeout N         whole-run bound, 20..120 (default 120)
-  --app ABS_APP            installed app (default /Applications/AEGIS.app)
+  --app ABS_APP            installed app (default /Applications/Frivane.app)
   --artifacts-dir ABS      receipts and logs (default harness/artifacts)
   --checks-only            only the in-tunnel checks while already connected:
                            no connect, disconnect or rollback
@@ -122,7 +122,7 @@ if [ "$DRY_RUN" = 1 ]; then
     p() { printf '+ %s\n' "$(quote "$@")"; }
     echo "# dry run ($MODE): nothing below is executed; <SID>/<GEN> come from --list, <UTUN> from ifconfig"
     echo "# preconditions (refuse on any failure; each command bounded)"
-    p test ! -e "$reviewer_a_LOCK"
+    p test ! -e "$REVIEWER_A_LOCK"
     echo "#   no live rollback from an earlier run (rollback.log under $ARTIFACTS)"
     p test -d "$APP" -a -x "$HOST"
     p systemextensionsctl list; echo "#   need one '$TEAM ... $PROVIDER_ID (...) ... [activated enabled]' line"
@@ -137,7 +137,7 @@ if [ "$DRY_RUN" = 1 ]; then
     else
         p scutil --nc status '<SID>'; echo '#   need Connected'
     fi
-    echo "# lock: create $OWN_LOCK exclusively (start time, purpose, run token); re-check $reviewer_a_LOCK"
+    echo "# lock: create $OWN_LOCK exclusively (start time, purpose, run token); re-check $REVIEWER_A_LOCK"
     if [ "$MODE" = window ]; then
         echo "# provisional receipt (outcome in_progress), then the rollback: it forks, the launcher exits and the"
         echo "#   rollback calls setsid, so it is reparented to launchd and is outside the harness process tree;"
@@ -248,7 +248,7 @@ refuse() {
     exit "$EXIT_CODE"
 }
 admit() { event precondition "$1" pass "${2:-}"; }
-reviewer_a_lock_present() { [ -e "$reviewer_a_LOCK" ] || [ -L "$reviewer_a_LOCK" ]; }
+reviewer_a_lock_present() { [ -e "$REVIEWER_A_LOCK" ] || [ -L "$REVIEWER_A_LOCK" ]; }
 # Rollbacks of earlier runs that are still alive and neither cancelled nor
 # done: a new window must not start while one may still stop the service.
 pending_rollbacks() {
@@ -283,7 +283,7 @@ nc_state() {
 }
 
 preconditions() {
-    reviewer_a_lock_present && refuse timing_reviewer_a_lock_absent "$reviewer_a_LOCK exists" refused_timing_reviewer_a 4
+    reviewer_a_lock_present && refuse timing_reviewer_a_lock_absent "$REVIEWER_A_LOCK exists" refused_timing_reviewer_a 4
     admit timing_reviewer_a_lock_absent
     pending_rollbacks
     [ -z "$PENDING" ] || refuse no_pending_rollback "live rollback from an earlier run: $PENDING"
@@ -374,7 +374,7 @@ print("identity_present=%s container_admitted=%s session_phase=%s" % (
     field lock_path "$OWN_LOCK"
     admit timing_lock_created "$OWN_LOCK"
     # Both agents may take their locks at once; the later one must yield.
-    reviewer_a_lock_present && refuse timing_reviewer_a_lock_absent_after_lock "$reviewer_a_LOCK appeared" refused_timing_reviewer_a 4
+    reviewer_a_lock_present && refuse timing_reviewer_a_lock_absent_after_lock "$REVIEWER_A_LOCK appeared" refused_timing_reviewer_a 4
     admit timing_reviewer_a_lock_absent_after_lock
 }
 

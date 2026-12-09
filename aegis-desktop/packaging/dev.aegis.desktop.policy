@@ -1,67 +1,67 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
-  <vendor>AEGIS</vendor>
+  <vendor>Frivane</vendor>
   <action id="dev.aegis.desktop.import">
-    <description>AEGIS: import</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: import</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">import</annotate>
   </action>
   <action id="dev.aegis.desktop.advance">
-    <description>AEGIS: advance</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: advance</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">advance</annotate>
   </action>
   <action id="dev.aegis.desktop.status">
-    <description>AEGIS: status</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: status</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">status</annotate>
   </action>
   <action id="dev.aegis.desktop.connect">
-    <description>AEGIS: connect</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: connect</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">connect</annotate>
   </action>
   <action id="dev.aegis.desktop.disconnect">
-    <description>AEGIS: disconnect</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: disconnect</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">disconnect</annotate>
   </action>
   <action id="dev.aegis.desktop.diagnostics">
-    <description>AEGIS: diagnostics</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: diagnostics</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">diagnostics</annotate>
   </action>
   <action id="dev.aegis.desktop.uninstall">
-    <description>AEGIS: uninstall</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: uninstall</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">uninstall</annotate>
   </action>
   <action id="dev.aegis.desktop.reboot">
-    <description>AEGIS: reboot</description>
-    <message>Authentication is required for this AEGIS action</message>
-    <message xml:lang="ru">Для этого действия AEGIS требуется подтверждение прав</message>
+    <description>Frivane: reboot</description>
+    <message>Authentication is required for this Frivane action</message>
+    <message xml:lang="ru">Для этого действия Frivane требуется подтверждение прав</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aegis-desktop-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">reboot</annotate>

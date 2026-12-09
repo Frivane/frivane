@@ -11,6 +11,9 @@ sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ring = "0.17.14"
+aws-lc-rs = { version = "=1.18.1", default-features = false, features = ["non-fips"] }
+zeroize.workspace = true
+thiserror.workspace = true
 
 [features]
 default = []

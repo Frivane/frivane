@@ -76,6 +76,14 @@ pub(crate) fn masque_quic_client_config(
     let signed_chrome = signed_chrome_quic_required(settings)?;
     #[cfg(not(feature = "chrome-like-quic"))]
     signed_chrome_quic_required(settings)?;
+    if settings.tls_backend == RelayTlsBackend::Rustls {
+        aegis_explain::emit(
+            aegis_explain::Module::Quic,
+            aegis_explain::Decision::Selected,
+            aegis_explain::Reason::ExplicitRustls,
+            aegis_explain::Metrics::default(),
+        );
+    }
     let ech_required =
         settings.ech_config_list.is_some() || settings.ech_config_list_base64.is_some();
     if ech_required {
@@ -118,6 +126,12 @@ pub(crate) fn masque_quic_client_config(
             Err(err) => {
                 // Preserve the existing backend fallback. Configured-only
                 // roots were validated above and remain exclusive below.
+                aegis_explain::emit(
+                    aegis_explain::Module::Quic,
+                    aegis_explain::Decision::RustlsFallback,
+                    aegis_explain::Reason::BackendRefused,
+                    aegis_explain::Metrics::default(),
+                );
                 tracing::warn!(
                     error = %err,
                     "chrome-like QUIC crypto unavailable; falling back to rustls for MASQUE"
@@ -135,6 +149,12 @@ pub(crate) fn masque_quic_client_config(
         );
         // Same shape as the TCP backend's feature-less fallback: a build
         // without the feature still connects, just with a rustls fingerprint.
+        aegis_explain::emit(
+            aegis_explain::Module::Quic,
+            aegis_explain::Decision::RustlsFallback,
+            aegis_explain::Reason::BackendUnavailable,
+            aegis_explain::Metrics::default(),
+        );
         tracing::warn!(
             "masque chrome-like QUIC not compiled in (needs the chrome-like-quic feature); \
              falling back to rustls for this MASQUE session"
@@ -170,9 +190,23 @@ pub(crate) fn enrolled_h3_client_config(
     signed_chrome_quic_required(settings)?;
     let roots = configured_masque_roots(settings.ca_cert.as_deref())?;
     let identity = settings.inner_tls.as_ref().expect("checked inner TLS");
+    if identity
+        .cert
+        .parent()
+        .is_some_and(aegis_client::device_key_ops::marker_in)
+    {
+        return enrolled_h3_keystore_config(settings, roots, identity, authority);
+    }
     let (certs, key) = aegis_core::secure_channel::enrolled_quic_client_identity(identity)?;
     match settings.tls_backend {
-        RelayTlsBackend::Rustls => {}
+        RelayTlsBackend::Rustls => {
+            aegis_explain::emit(
+                aegis_explain::Module::Quic,
+                aegis_explain::Decision::Selected,
+                aegis_explain::Reason::ExplicitRustls,
+                aegis_explain::Metrics::default(),
+            );
+        }
         RelayTlsBackend::ChromeLikeExperimental => {
             #[cfg(feature = "chrome-like-quic")]
             return chrome_enrolled_h3_client_config(
@@ -200,8 +234,76 @@ pub(crate) fn enrolled_h3_client_config(
     quinn_config(crypto)
 }
 
+fn enrolled_h3_keystore_config(
+    settings: &RelaySettings,
+    roots: rustls::RootCertStore,
+    identity: &aegis_core::secure_channel::ClientSettings,
+    authority: &RelayTransportAuthority,
+) -> anyhow::Result<quinn::ClientConfig> {
+    if !aegis_client::device_key_ops::installed() {
+        anyhow::bail!(aegis_client::device_key_ops::SIGNER_UNAVAILABLE);
+    }
+    let certs = aegis_core::secure_channel::enrolled_client_certificate(identity)?;
+    match settings.tls_backend {
+        RelayTlsBackend::Rustls => rustls_keystore_h3(roots, certs, authority),
+        RelayTlsBackend::ChromeLikeExperimental => {
+            #[cfg(feature = "chrome-like-quic")]
+            {
+                let signer = aegis_client::device_key_ops::external_signer().map_err(|_| {
+                    anyhow::anyhow!(aegis_client::device_key_ops::SIGNER_UNAVAILABLE)
+                })?;
+                aegis_client::chrome_enrolled_quic::PreparedChromeQuic::external(
+                    roots,
+                    &certs,
+                    signer,
+                    settings.browser_profile_id.as_deref(),
+                )?
+                .config(authority.send_sni)
+            }
+            #[cfg(not(feature = "chrome-like-quic"))]
+            {
+                let _ = (roots, certs, authority);
+                anyhow::bail!(
+                    "enrolled QUIC cannot sign a keystore identity without chrome-like-quic"
+                );
+            }
+        }
+    }
+}
+
+fn rustls_keystore_h3(
+    roots: rustls::RootCertStore,
+    certs: Vec<CertificateDer<'static>>,
+    authority: &RelayTransportAuthority,
+) -> anyhow::Result<quinn::ClientConfig> {
+    let key = aegis_client::device_key_ops::signing_key()
+        .map_err(|_| anyhow::anyhow!(aegis_client::device_key_ops::SIGNER_UNAVAILABLE))?;
+    let certified = rustls::sign::CertifiedKey::new(certs, key);
+    certified
+        .keys_match()
+        .map_err(|_| anyhow::anyhow!("signer does not match the certificate"))?;
+    let mut crypto = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_protocol_versions(&[&rustls::version::TLS13])?
+    .with_root_certificates(roots)
+    .with_client_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(certified)));
+    crypto.alpn_protocols = aegis_chrome_profile::chrome_stable().quic.alpn_wire();
+    crypto.enable_sni = authority.send_sni;
+    crypto.resumption = rustls::client::Resumption::disabled();
+    crypto.enable_early_data = false;
+    crypto.key_log = Arc::new(rustls::NoKeyLog);
+    quinn_config(crypto)
+}
+
 #[cfg(not(feature = "chrome-like-quic"))]
 fn warn_enrolled_chrome_quic_not_compiled_in() {
+    aegis_explain::emit(
+        aegis_explain::Module::Quic,
+        aegis_explain::Decision::RustlsFallback,
+        aegis_explain::Reason::BackendUnavailable,
+        aegis_explain::Metrics::default(),
+    );
     static WARNED: std::sync::Once = std::sync::Once::new();
     WARNED.call_once(|| {
         tracing::error!(
@@ -429,6 +531,7 @@ mod tests {
         let authority = super::super::relay_transport_authority(&settings).unwrap();
         assert!(masque_quic_client_config(&settings, &authority).is_err());
         settings.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "origin.test".into(),
             server_ca: "unread-inner-ca.pem".into(),
             cert: "unread-device.pem".into(),
@@ -452,6 +555,7 @@ mod tests {
             .expect_err("signed ID must refuse missing Chrome QUIC feature");
         assert!(error.to_string().contains("requires Chrome QUIC"));
         settings.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "origin.test".into(),
             server_ca: "unread-inner-ca.pem".into(),
             cert: "unread-device.pem".into(),

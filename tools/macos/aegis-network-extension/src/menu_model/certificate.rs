@@ -67,8 +67,9 @@ pub fn cert_facet(report: &CertStatusReport, now: u64) -> CertFacet {
     }
 }
 
-/// The time left as the menu says it: "9 days left", "осталось 9 дней".
-/// Whole units, rounded down; the largest unit that is at least one.
+/// The time left as the menu says it: "9 days left", "quedan 9 días",
+/// "осталось 9 дней". Whole units, rounded down; the largest unit that
+/// is at least one.
 pub fn time_left(seconds: u64) -> String {
     let (value, unit) = if seconds >= 86_400 {
         (seconds / 86_400, 0)
@@ -98,6 +99,18 @@ pub fn time_left(seconds: u64) -> String {
             _ => "осталось",
         };
         format!("{verb} {value} {}", FORMS[unit][form])
+    } else if lang() == Lang::Es {
+        let (one, many) = match unit {
+            0 => ("día", "días"),
+            1 => ("hora", "horas"),
+            2 => ("minuto", "minutos"),
+            _ => ("segundo", "segundos"),
+        };
+        if value == 1 {
+            format!("queda 1 {one}")
+        } else {
+            format!("quedan {value} {many}")
+        }
     } else {
         const UNITS: [&str; 4] = ["day", "hour", "minute", "second"];
         let plural = if value == 1 { "" } else { "s" };
@@ -144,6 +157,7 @@ impl CertFacet {
                 .map_or_else(String::new, |end| time_left(end - now))
         };
         let ru = lang() == Lang::Ru;
+        let es = lang() == Lang::Es;
         match self {
             CertFacet::Unknown => tr("Certificate: not checked yet", "Сертификат: ещё не проверен").into(),
             CertFacet::Valid {
@@ -157,6 +171,14 @@ impl CertFacet {
             CertFacet::Valid {
                 not_before,
                 not_after,
+            } if soon(not_before, not_after) && es => format!(
+                "Certificado: válido hasta {} ({}, caduca pronto; se renueva en la próxima conexión)",
+                until(not_after),
+                left_soon(not_after)
+            ),
+            CertFacet::Valid {
+                not_before,
+                not_after,
             } if soon(not_before, not_after) => format!(
                 "Certificate: valid until {} ({}, expires soon; renews at the next connect)",
                 until(not_after),
@@ -164,6 +186,9 @@ impl CertFacet {
             ),
             CertFacet::Valid { not_after, .. } if ru => {
                 format!("Сертификат: действует до {}", until(not_after))
+            }
+            CertFacet::Valid { not_after, .. } if es => {
+                format!("Certificado: válido hasta {}", until(not_after))
             }
             CertFacet::Valid { not_after, .. } => {
                 format!("Certificate: valid until {}", until(not_after))
@@ -179,6 +204,14 @@ impl CertFacet {
             CertFacet::Renewing {
                 not_before,
                 not_after,
+            } if soon(not_before, not_after) && es => format!(
+                "Certificado: se está renovando (válido hasta {}, {})",
+                until(not_after),
+                left_soon(not_after)
+            ),
+            CertFacet::Renewing {
+                not_before,
+                not_after,
             } if soon(not_before, not_after) => format!(
                 "Certificate: renewing (valid until {}, {})",
                 until(not_after),
@@ -187,11 +220,19 @@ impl CertFacet {
             CertFacet::Renewing { not_after, .. } if ru => {
                 format!("Сертификат: обновляется (действует до {})", until(not_after))
             }
+            CertFacet::Renewing { not_after, .. } if es => {
+                format!("Certificado: se está renovando (válido hasta {})", until(not_after))
+            }
             CertFacet::Renewing { not_after, .. } => {
                 format!("Certificate: renewing (valid until {})", until(not_after))
             }
             CertFacet::Deferred { not_after } if ru => format!(
                 "Сертификат: обновление ждёт следующего подключения; отключитесь и подключитесь до {}{}",
+                until(not_after),
+                left(not_after)
+            ),
+            CertFacet::Deferred { not_after } if es => format!(
+                "Certificado: la renovación espera a la próxima conexión; desconéctese y conéctese antes de {}{}",
                 until(not_after),
                 left(not_after)
             ),
@@ -202,6 +243,11 @@ impl CertFacet {
             ),
             CertFacet::Failing { class, not_after } if ru => format!(
                 "Сертификат: обновление не удаётся ({class}); действует до {}{}",
+                until(not_after),
+                left(not_after)
+            ),
+            CertFacet::Failing { class, not_after } if es => format!(
+                "Certificado: la renovación no se completa ({class}); válido hasta {}{}",
                 until(not_after),
                 left(not_after)
             ),
@@ -220,6 +266,11 @@ impl CertFacet {
                 until(not_after),
                 left(not_after)
             ),
+            CertFacet::Parked { not_after } if es => format!(
+                "Certificado: renovación aplazada; válido hasta {}{}",
+                until(not_after),
+                left(not_after)
+            ),
             CertFacet::Parked { not_after } => format!(
                 "Certificate: renewal postponed; valid until {}{}",
                 until(not_after),
@@ -232,6 +283,10 @@ impl CertFacet {
             .into(),
             CertFacet::Expired { not_after } if ru => format!(
                 "Сертификат: истёк {}; попросите новое приглашение",
+                until(not_after)
+            ),
+            CertFacet::Expired { not_after } if es => format!(
+                "Certificado: caducó el {}; pida una invitación nueva",
                 until(not_after)
             ),
             CertFacet::Expired { not_after } => format!(

@@ -49,7 +49,7 @@ TARGET=aarch64-apple-darwin
 TOOLCHAIN=1.97.1
 ALL_STAGES="build assemble sign verify zip notarize staple assess"
 DEFAULT_LEDGER="$HOME/Library/Application Support/aegis-packaging/version-ledger"
-DEFAULT_INSTALLED_APP=/Applications/AEGIS.app
+DEFAULT_INSTALLED_APP=/Applications/Frivane.app
 . "$PACKAGING/sealed-build.sh"
 . "$ROOT/scripts/lib/release-path-remap.sh"
 
@@ -61,7 +61,7 @@ usage: build-sign-notarize.sh --stages LIST [options]
                            every version-ledger entry and the installed app
   --short-version S        CFBundleShortVersionString (default 0.1.0)
   --features NAME          build only: apple (default), apple,sfu-media-vp8,
-                           or apple,sfu-media-vp8,enrolled-quic
+                           or apple,sfu-media-vp8,enrolled-quic; append ,udp-flow-isolation or ,udp-quic-datagram to opt in
   --native-vp8-receipt P   required with optional VP8: reviewed Darwin recipe receipt
   --native-vp8-prefix P    required with optional VP8: exact verified native prefix
   --artifacts-dir DIR      default $AEGIS_PACKAGING_ARTIFACTS or packaging/artifacts (gitignored)
@@ -108,7 +108,7 @@ Environment overrides (tests only; such runs cannot be notarized):
   AEGIS_ALLOW_PREPACKED_OWN_SERVER
                            1 accepts --own-server-* instead of packing
   AEGIS_PACKAGING_LEDGER   default ~/Library/Application Support/aegis-packaging/version-ledger
-  AEGIS_INSTALLED_APP      default /Applications/AEGIS.app
+  AEGIS_INSTALLED_APP      default /Applications/Frivane.app
 EOF
     exit 2
 }
@@ -128,7 +128,7 @@ short_host() {
 }
 # Bounded execution without depending on coreutils: SIGALRM survives exec.
 bounded() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' "$secs" "$@"; }
-# Everything that lands inside AEGIS.app or its ZIPs uses distributable modes.
+# Everything that lands inside Frivane.app or its ZIPs uses distributable modes.
 in_bundle_umask() { ( umask 022; "$@" ); }
 
 STAGES='' VERSION='' SHORT_VERSION=0.1.0 RUN_DIR='' DRY_RUN=0 APPROVED_ZIP_SHA='' OWN_SERVER_BUILD_NUMBER=''
@@ -136,7 +136,7 @@ BUILD_FEATURES=apple FEATURES_GIVEN=0 NATIVE_VP8_RECEIPT='' NATIVE_VP8_PREFIX=''
 NATIVE_VP8_PROOF=null
 native_vp8_enabled() {
     case "$BUILD_FEATURES" in
-        apple,sfu-media-vp8|apple,sfu-media-vp8,enrolled-quic) return 0 ;;
+        apple,sfu-media-vp8|apple,sfu-media-vp8,enrolled-quic|apple,sfu-media-vp8,udp-flow-isolation|apple,sfu-media-vp8,enrolled-quic,udp-flow-isolation|apple,sfu-media-vp8,enrolled-quic,udp-quic-datagram) return 0 ;;
     esac
     return 1
 }
@@ -242,11 +242,11 @@ if selected build && [ -n "$PROVISION_DYLIB$PROVISION_CLI" ]; then
     die '--provision-dylib and --provision-cli are produced by the build stage'
 fi
 case "$BUILD_FEATURES" in
-    apple)
+    apple|apple,udp-flow-isolation|apple,udp-quic-datagram)
         [ -z "$NATIVE_VP8_RECEIPT$NATIVE_VP8_PREFIX" ] \
             || die 'native VP8 inputs require apple,sfu-media-vp8'
         ;;
-    apple,sfu-media-vp8|apple,sfu-media-vp8,enrolled-quic)
+    apple,sfu-media-vp8|apple,sfu-media-vp8,enrolled-quic|apple,sfu-media-vp8,udp-flow-isolation|apple,sfu-media-vp8,enrolled-quic,udp-flow-isolation|apple,sfu-media-vp8,enrolled-quic,udp-quic-datagram)
         selected build && { selected assemble || [ -n "$SEAL_OUTPUT" ]; } || die 'native VP8 requires build and assemble together'
         case "$NATIVE_VP8_RECEIPT:$NATIVE_VP8_PREFIX" in
             /*:/*) ;;
@@ -303,7 +303,7 @@ else
     fi
 fi
 RECEIPT="$RECEIPTS/${RUN_ID:-none}.json"
-APP="$RUN_DIR/bundle/AEGIS.app"
+APP="$RUN_DIR/bundle/Frivane.app"
 EXT="$APP/Contents/Library/SystemExtensions/$PROVIDER_ID.systemextension"
 LOGS="$RUN_DIR/logs"
 CURRENT_STAGE=''
@@ -891,7 +891,7 @@ zip_path() {
     local version commit
     version=$(receipt_get bundle_version); [ -n "$version" ] || version=$VERSION
     commit=$(receipt_get commit); [ -n "$commit" ] || commit=$COMMIT
-    printf '%s/AEGIS-%s-%s.zip' "$RUN_DIR" "$version" "${commit:0:12}"
+    printf '%s/Frivane-%s-%s.zip' "$RUN_DIR" "$version" "${commit:0:12}"
 }
 
 # The signed bytes must still be the ones verify inspected.

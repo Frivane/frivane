@@ -4,11 +4,14 @@
 //! Certificate provisioning and fleet-wide live revocation are separate concerns.
 
 #[cfg(feature = "device-enrollment")]
+mod ca_signature;
+#[cfg(feature = "device-enrollment")]
 pub mod ca_transition;
 #[cfg(feature = "device-enrollment")]
 pub mod cert_lifecycle;
 #[cfg(feature = "device-enrollment")]
 pub mod certificate_reload;
+mod client_tls;
 #[cfg(feature = "device-enrollment")]
 pub mod enrollment;
 #[cfg(feature = "device-enrollment")]
@@ -17,16 +20,29 @@ pub mod enrollment_tls;
 pub mod enrollment_wire;
 pub mod grpc_io;
 #[cfg(feature = "device-enrollment")]
+pub mod kx_floor;
+#[cfg(feature = "device-enrollment")]
+pub mod kx_floor_delivery;
+mod kx_floor_gate;
+#[cfg(feature = "device-enrollment")]
+pub mod kx_floor_local;
+pub mod kx_floor_paths;
+#[cfg(feature = "device-enrollment")]
 pub mod leaf_renewal;
 pub mod registry;
 pub mod server_identity;
+mod server_tls;
+mod settings;
 pub use registry::{AuthorizationLease, RegistryWatcher};
+pub use settings::{ClientSettings, ServerSettings};
 pub mod datagram;
 mod early_device_verifier;
 pub mod poisson_control;
 pub mod poisson_insertion;
 pub mod policy_ack;
 pub mod private_control;
+#[cfg(feature = "quic-segment-gate")]
+pub mod quic_datagram;
 pub mod relay_shaping;
 
 use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer, ServerName};
@@ -95,35 +111,6 @@ fn classify_certificate_failure(error: io::Error) -> io::Error {
     } else {
         error
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ClientSettings {
-    pub server_name: String,
-    pub server_ca: PathBuf,
-    pub cert: PathBuf,
-    pub key: PathBuf,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ServerSettings {
-    pub cert: PathBuf,
-    pub key: PathBuf,
-    pub client_ca: PathBuf,
-    /// SHA-256 of each permitted device's DER leaf certificate. No shared secret.
-    #[serde(default)]
-    pub allowed_client_sha256: Vec<String>,
-    /// Operator-managed device lifecycle; mutually exclusive with static pins.
-    #[serde(default)]
-    pub device_registry: Option<PathBuf>,
-    #[serde(default = "default_handshake_timeout_ms")]
-    pub handshake_timeout_ms: u64,
-    #[serde(default = "default_idle_timeout_ms")]
-    pub idle_timeout_ms: u64,
-    #[serde(default)]
-    pub admission: AdmissionLimits,
 }
 
 /// Separate bounded budgets for device authentication and authorized channels.
@@ -367,39 +354,6 @@ impl Drop for SessionPermit {
     }
 }
 
-fn default_handshake_timeout_ms() -> u64 {
-    5_000
-}
-
-fn default_idle_timeout_ms() -> u64 {
-    60_000
-}
-
-impl ClientSettings {
-    pub fn resolve_paths(&mut self, base: &Path) {
-        for path in [&mut self.server_ca, &mut self.cert, &mut self.key] {
-            if path.is_relative() {
-                *path = base.join(&*path);
-            }
-        }
-    }
-}
-
-impl ServerSettings {
-    pub fn resolve_paths(&mut self, base: &Path) {
-        for path in [&mut self.client_ca, &mut self.cert, &mut self.key] {
-            if path.is_relative() {
-                *path = base.join(&*path);
-            }
-        }
-        if let Some(path) = &mut self.device_registry {
-            if path.is_relative() {
-                *path = base.join(&*path);
-            }
-        }
-    }
-}
-
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
@@ -496,6 +450,14 @@ pub fn enrolled_quic_client_identity(
     Ok((certificates(&settings.cert)?, key(&settings.key)?))
 }
 
+/// The enrolled certificate chain without opening the private-key file.
+/// A keystore identity has no key file; the signer is installed separately.
+pub fn enrolled_client_certificate(
+    settings: &ClientSettings,
+) -> io::Result<Vec<CertificateDer<'static>>> {
+    certificates(&settings.cert)
+}
+
 fn key_from_pem(bytes: &[u8]) -> io::Result<PrivateKeyDer<'static>> {
     if bytes.len() as u64 > MAX_CREDENTIAL_BYTES {
         return Err(invalid("inner TLS private key exceeds size limit"));
@@ -548,109 +510,15 @@ fn provider() -> Arc<rustls::crypto::CryptoProvider> {
 
 #[derive(Clone)]
 pub struct Client {
+    kx_floor: kx_floor_gate::Gate,
     config: Arc<ClientConfig>,
     server_name: ServerName<'static>,
 }
 
-impl Client {
-    pub fn load(settings: &ClientSettings) -> io::Result<Self> {
-        let server_name = ServerName::try_from(settings.server_name.clone())
-            .map_err(|_| invalid("invalid inner TLS server name"))?;
-        let mut config = ClientConfig::builder_with_provider(provider())
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|_| invalid("inner TLS 1.3 unavailable"))?
-            .with_root_certificates(load_trust_roots(&settings.server_ca)?)
-            .with_client_auth_cert(certificates(&settings.cert)?, key(&settings.key)?)
-            .map_err(|_| invalid("invalid inner TLS client identity"))?;
-        config.resumption = rustls::client::Resumption::disabled();
-        config.enable_early_data = false;
-        config.key_log = Arc::new(rustls::NoKeyLog);
-        Ok(Self {
-            config: Arc::new(config),
-            server_name,
-        })
-    }
-
-    /// Build the existing inner TLS client from one caller-held file snapshot.
-    /// File custody and issuance binding remain the caller's responsibility.
-    pub fn from_captured_pem(
-        settings: &ClientSettings,
-        roots_pem: &[u8],
-        cert_pem: &[u8],
-        key_pem: &[u8],
-    ) -> io::Result<Self> {
-        if [roots_pem, cert_pem, key_pem]
-            .iter()
-            .any(|bytes| bytes.len() as u64 > MAX_CREDENTIAL_BYTES)
-        {
-            return Err(invalid("inner TLS captured credential exceeds size limit"));
-        }
-        let server_name = ServerName::try_from(settings.server_name.clone())
-            .map_err(|_| invalid("invalid inner TLS server name"))?;
-        let mut config = ClientConfig::builder_with_provider(provider())
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|_| invalid("inner TLS 1.3 unavailable"))?
-            .with_root_certificates(trust_roots_from_pem(roots_pem)?)
-            .with_client_auth_cert(certificates_from_pem(cert_pem)?, key_from_pem(key_pem)?)
-            .map_err(|_| invalid("invalid inner TLS client identity"))?;
-        config.resumption = rustls::client::Resumption::disabled();
-        config.enable_early_data = false;
-        config.key_log = Arc::new(rustls::NoKeyLog);
-        Ok(Self {
-            config: Arc::new(config),
-            server_name,
-        })
-    }
-
-    /// Inner TLS client whose private key never enters this process.
-    /// `signing_key` must report the certificate's public key; an unknown
-    /// match is refused. This does not load a `PrivateKeyDer`.
-    pub fn from_signing_key(
-        server_name: &str,
-        roots_pem: &[u8],
-        cert_pem: &[u8],
-        signing_key: Arc<dyn rustls::sign::SigningKey>,
-    ) -> io::Result<Self> {
-        if [roots_pem, cert_pem]
-            .iter()
-            .any(|bytes| bytes.len() as u64 > MAX_CREDENTIAL_BYTES)
-        {
-            return Err(invalid("inner TLS captured credential exceeds size limit"));
-        }
-        let server_name = ServerName::try_from(server_name.to_owned())
-            .map_err(|_| invalid("invalid inner TLS server name"))?;
-        let certified =
-            rustls::sign::CertifiedKey::new(certificates_from_pem(cert_pem)?, signing_key);
-        certified
-            .keys_match()
-            .map_err(|_| invalid("invalid inner TLS client identity"))?;
-        let mut config = ClientConfig::builder_with_provider(provider())
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|_| invalid("inner TLS 1.3 unavailable"))?
-            .with_root_certificates(trust_roots_from_pem(roots_pem)?)
-            .with_client_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(certified)));
-        config.resumption = rustls::client::Resumption::disabled();
-        config.enable_early_data = false;
-        config.key_log = Arc::new(rustls::NoKeyLog);
-        Ok(Self {
-            config: Arc::new(config),
-            server_name,
-        })
-    }
-
-    /// Caller owns a bounded establishment deadline including carrier setup.
-    pub async fn connect<S>(&self, carrier: S) -> io::Result<tokio_rustls::client::TlsStream<S>>
-    where
-        S: AsyncRead + AsyncWrite + Unpin,
-    {
-        TlsConnector::from(self.config.clone())
-            .connect(self.server_name.clone(), carrier)
-            .await
-    }
-}
-
 #[derive(Clone)]
 pub struct Server {
+    kx_floor: kx_floor_gate::Gate,
+    fleet_document: PathBuf,
     config: Arc<ServerConfig>,
     allowed_clients: Arc<HashSet<[u8; 32]>>,
     timeout: Duration,
@@ -658,246 +526,6 @@ pub struct Server {
     handshakes: AdmissionPool,
     sessions: SessionPool,
     registry: Option<registry::RuntimeRegistry>,
-}
-
-impl Server {
-    pub fn load(settings: &ServerSettings) -> io::Result<Self> {
-        Self::load_with_registry_reader(settings, registry::RuntimeRegistry::load)
-    }
-
-    /// Relay startup may overlap an operator's durable registry publication.
-    /// This bounded blocking API retries only that verified registry read;
-    /// callers on async executors must invoke it through spawn_blocking.
-    pub fn load_for_startup(settings: &ServerSettings) -> io::Result<Self> {
-        Self::load_with_registry_reader(settings, registry::RuntimeRegistry::load_for_startup)
-    }
-
-    fn load_with_registry_reader(
-        settings: &ServerSettings,
-        read_registry: impl FnOnce(&Path) -> io::Result<registry::RuntimeRegistry>,
-    ) -> io::Result<Self> {
-        if !(1..=60_000).contains(&settings.handshake_timeout_ms) {
-            return Err(invalid("inner TLS handshake timeout must be 1..60000ms"));
-        }
-        if !(1..=3_600_000).contains(&settings.idle_timeout_ms) {
-            return Err(invalid("inner TLS idle timeout must be 1..3600000ms"));
-        }
-        let limits = &settings.admission;
-        if !(1..=4096).contains(&limits.max_handshakes)
-            || !(1..=65_536).contains(&limits.max_sessions)
-            || !(1..=limits.max_handshakes).contains(&limits.max_handshakes_per_peer)
-            || !(1..=limits.max_sessions).contains(&limits.max_sessions_per_peer)
-        {
-            return Err(invalid("invalid inner TLS admission limits"));
-        }
-        let session_quota = limits.session_quota()?;
-        if (settings.allowed_client_sha256.is_empty() && settings.device_registry.is_none())
-            || settings.allowed_client_sha256.len() > 4096
-        {
-            return Err(invalid(
-                "inner TLS requires 1..4096 allowed device certificates",
-            ));
-        }
-        if settings.device_registry.is_some() && !settings.allowed_client_sha256.is_empty() {
-            return Err(invalid(
-                "inner TLS device registry and static device pins are mutually exclusive",
-            ));
-        }
-        let registry = settings
-            .device_registry
-            .as_deref()
-            .map(read_registry)
-            .transpose()?;
-        let mut allowed_clients = HashSet::new();
-        for fingerprint in &settings.allowed_client_sha256 {
-            let mut bytes = [0u8; 32];
-            hex::decode_to_slice(fingerprint, &mut bytes)
-                .map_err(|_| invalid("invalid allowed device certificate SHA-256"))?;
-            if !allowed_clients.insert(bytes) {
-                return Err(invalid("duplicate allowed device certificate"));
-            }
-        }
-        let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
-            Arc::new(load_trust_roots(&settings.client_ca)?),
-            provider(),
-        )
-        .build()
-        .map_err(|_| invalid("invalid inner TLS client verifier"))?;
-        let allowed_clients = Arc::new(allowed_clients);
-        let verifier = Arc::new(early_device_verifier::CurrentDeviceVerifier::new(
-            verifier,
-            allowed_clients.clone(),
-            registry.clone(),
-        ));
-        let mut config = ServerConfig::builder_with_provider(provider())
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .map_err(|_| invalid("inner TLS 1.3 unavailable"))?
-            .with_client_cert_verifier(verifier)
-            .with_cert_resolver(server_identity::resolver(
-                certificates(&settings.cert)?,
-                key(&settings.key)?,
-                &provider(),
-                &settings.cert,
-            )?);
-        config.send_tls13_tickets = 0;
-        config.session_storage = Arc::new(rustls::server::NoServerSessionStorage {});
-        config.max_early_data_size = 0;
-        config.key_log = Arc::new(rustls::NoKeyLog);
-        Ok(Self {
-            config: Arc::new(config),
-            allowed_clients,
-            timeout: Duration::from_millis(settings.handshake_timeout_ms),
-            idle_timeout: Duration::from_millis(settings.idle_timeout_ms),
-            handshakes: AdmissionPool::new(limits.max_handshakes, limits.max_handshakes_per_peer),
-            sessions: SessionPool::new(session_quota),
-            registry,
-        })
-    }
-
-    pub fn handshake_timeout(&self) -> Duration {
-        self.timeout
-    }
-    pub fn idle_timeout(&self) -> Duration {
-        self.idle_timeout
-    }
-
-    pub fn try_acquire(&self) -> io::Result<tokio::sync::OwnedSemaphorePermit> {
-        self.handshakes
-            .permits
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| capacity())
-    }
-
-    pub fn try_acquire_handshake(&self, peer: Option<IpAddr>) -> io::Result<AdmissionPermit> {
-        self.handshakes.acquire(peer)
-    }
-
-    /// Admit one established session for the device that `authorization`
-    /// authenticated, charged to `peer` and to that device. Refusal is
-    /// `WouldBlock` and never displaces another session. Acquire it before
-    /// releasing the handshake permit; dropping it releases every count.
-    pub fn try_acquire_session(
-        &self,
-        peer: Option<IpAddr>,
-        authorization: &AuthorizationLease,
-    ) -> io::Result<SessionPermit> {
-        self.sessions.acquire(peer, authorization.device())
-    }
-
-    /// Established sessions currently held, across all devices. Observation
-    /// only; it grants nothing.
-    pub fn established_sessions(&self) -> usize {
-        self.sessions.held()
-    }
-
-    pub async fn accept<S>(&self, carrier: S) -> io::Result<tokio_rustls::server::TlsStream<S>>
-    where
-        S: AsyncRead + AsyncWrite + Unpin,
-    {
-        if self.registry.is_some() {
-            return Err(invalid(
-                "dynamic device authorization requires accept_with_lease",
-            ));
-        }
-        self.accept_with_lease(carrier)
-            .await
-            .map(|(stream, _)| stream)
-    }
-
-    pub fn start_registry_watcher(&self) -> Option<RegistryWatcher> {
-        self.registry
-            .as_ref()
-            .and_then(registry::RuntimeRegistry::start_watcher)
-    }
-
-    /// A live authorization-state acknowledgement, never a new disk read.
-    pub fn registry_status(&self) -> io::Result<registry::RuntimePolicyStatus> {
-        self.registry
-            .as_ref()
-            .ok_or_else(|| invalid("dynamic registry is required"))?
-            .status()
-    }
-
-    pub fn has_dynamic_registry(&self) -> bool {
-        self.registry.is_some()
-    }
-
-    /// Check the current issued leaf before exposing a distinct outer
-    /// carrier response. This does not grant a target or allocate a session
-    /// lease; the inner TLS handshake repeats the live authorization check.
-    pub fn check_current_device_certificate(&self, leaf_der: &[u8]) -> io::Result<()> {
-        let fingerprint: [u8; 32] = Sha256::digest(leaf_der).into();
-        if let Some(registry) = &self.registry {
-            return registry.check_current(fingerprint);
-        }
-        if self.allowed_clients.contains(&fingerprint) {
-            Ok(())
-        } else {
-            Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                AuthenticationFailure::DeviceNotAllowed,
-            ))
-        }
-    }
-
-    pub async fn accept_with_lease<S>(
-        &self,
-        carrier: S,
-    ) -> io::Result<(tokio_rustls::server::TlsStream<S>, AuthorizationLease)>
-    where
-        S: AsyncRead + AsyncWrite + Unpin,
-    {
-        let deadline = tokio::time::Instant::now() + self.timeout;
-        let check_deadline = || {
-            if tokio::time::Instant::now() >= deadline {
-                Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    AuthenticationFailure::Timeout,
-                ))
-            } else {
-                Ok(())
-            }
-        };
-        check_deadline()?;
-        let accepted = tokio::time::timeout_at(
-            deadline,
-            TlsAcceptor::from(self.config.clone()).accept(carrier),
-        )
-        .await
-        .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, AuthenticationFailure::Timeout))?;
-        // Tokio polls ready I/O before its timer. A buffered proof completing
-        // on a late poll must not become an authorized device channel.
-        check_deadline()?;
-        let stream = accepted.map_err(classify_certificate_failure)?;
-        let leaf = stream
-            .get_ref()
-            .1
-            .peer_certificates()
-            .and_then(|chain| chain.first())
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    AuthenticationFailure::MissingCertificate,
-                )
-            })?;
-        let fingerprint: [u8; 32] = Sha256::digest(leaf.as_ref()).into();
-        if let Some(registry) = &self.registry {
-            registry.catch_up_watcher().await;
-            let lease = registry.lease(fingerprint);
-            check_deadline()?;
-            let lease = lease?;
-            return Ok((stream, lease));
-        }
-        if !self.allowed_clients.contains(&fingerprint) {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                AuthenticationFailure::DeviceNotAllowed,
-            ));
-        }
-        check_deadline()?;
-        Ok((stream, AuthorizationLease::static_allowlist(fingerprint)))
-    }
 }
 
 /// This control message exists only inside the authenticated TLS channel.
@@ -921,7 +549,7 @@ pub struct OpenRequest {
 
 impl OpenRequest {
     fn validate(&self) -> io::Result<()> {
-        if self.version != 1
+        if !(self.version == 1 || (self.version == 2 && self.transport == Transport::Udp))
             || self.port == 0
             || self.host.is_empty()
             || self.host.len() > 253
@@ -1059,5 +687,18 @@ mod admission_tests;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod pq_audit_tests;
+
 #[cfg(all(test, unix))]
 mod early_device_tests;
+
+#[cfg(all(test, feature = "device-enrollment"))]
+mod kx_floor_compat_tests;
+#[cfg(all(test, feature = "device-enrollment"))]
+mod kx_floor_fixture;
+#[cfg(all(test, feature = "device-enrollment"))]
+mod kx_floor_gate_tests;
+
+#[cfg(all(test, feature = "device-enrollment"))]
+mod kx_floor_configured_tests;

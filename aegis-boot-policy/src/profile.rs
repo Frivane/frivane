@@ -6,6 +6,7 @@ use std::io;
 pub(crate) const DRACUT_FILES: &[&str] = &[
     "/usr/lib/aegis/initrd-policy/aegis_initrd_policy.py",
     "/usr/lib/aegis/initrd-policy/aegis_initrd_classic.py",
+    "/usr/lib/aegis/initrd-policy/aegis_initrd_classic_editions.json",
     "/usr/lib/aegis/initrd-policy/aegis_auto_foreign_policy.py",
     "/usr/lib/aegis/initrd-policy/aegis_auto_ufw_pins.json",
     "/etc/dracut.conf.d/99-aegis-no-initrd-network.conf",

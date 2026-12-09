@@ -88,6 +88,7 @@ fn fixture() -> Fixture {
     })).unwrap();
     Fixture {
         config: AuthorityConfig {
+            kx_floor: None,
             https_bridge: None,
             listen: "127.0.0.1:19000".parse().unwrap(),
             outer_cert: cert_path.clone(),
@@ -99,6 +100,7 @@ fn fixture() -> Fixture {
             issuer,
         },
         client: enrollment_tls::ClientSettings {
+            kx_floor: None,
             server_name: "enroll.test".into(),
             server_ca: ca_path,
         },
@@ -1038,3 +1040,6 @@ async fn assert_private_outcome_log_captured(capture: &LogCapture) {
         );
     }
 }
+
+#[path = "enrollment_floor_configured_tests.rs"]
+mod floor_configured;

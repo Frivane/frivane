@@ -388,8 +388,7 @@ pub fn key_from_bytes(bytes: &[u8], lang: Lang) -> Result<SecretString, Provisio
 }
 
 fn take_nonempty(secret: &mut SecretString) -> Option<SecretString> {
-    let value = secret.expose().to_owned();
-    secret.wipe();
+    let value = secret.take();
     if value.is_empty() {
         None
     } else {

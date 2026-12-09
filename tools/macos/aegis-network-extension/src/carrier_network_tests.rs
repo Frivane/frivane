@@ -90,7 +90,7 @@ fn socket_addresses_of_both_families_and_no_other_are_read() {
 }
 
 #[test]
-fn the_salt_is_random_per_process_and_stable_within_it() {
+fn the_installed_or_fallback_salt_is_stable_within_the_process() {
     assert_eq!(salt(), salt());
     assert_ne!(salt(), &[0; 32]);
 }

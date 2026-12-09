@@ -698,7 +698,7 @@ rmdir -- "${STAGED_SET}"
 # ELF. A complete administrative source bundle is an explicit, verified input.
 if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
   : "${AEGIS_DESKTOP_ADMIN_RELEASE_DIR:?Desktop requires a complete administrative release directory}"
-  [[ "${RPM_RELEASE}" == 16410 ]] || { echo "Desktop requires revision 16410" >&2; exit 1; }
+  [[ "${RPM_RELEASE}" == 16411 ]] || { echo "Desktop requires revision 16411" >&2; exit 1; }
   desktop_target="${ARCH}-unknown-linux-gnu"
   cargo run --locked -q -p aegis-desktop --bin aegis-desktop-package -- \
     --release "${AEGIS_DESKTOP_ADMIN_RELEASE_DIR}" --binaries "${DESKTOP_TARGET_DIR}/${desktop_target}/release" \

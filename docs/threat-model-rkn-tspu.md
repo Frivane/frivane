@@ -35,6 +35,51 @@ with remaining gaps; `NOT_PROVEN` means evidence is absent or insufficient;
 | 9 | **Device seizure / forensic traces** | `--no-runtime-events` disables the event sink; runtime forensic policy and `--cfg forensic_safe` also restrict diagnostics/state behavior. The compiled profile does not initialize the event JSONL sink | PARTIAL | The logging constructor remains compiled. Private warnings/errors can reach stderr/journal; old logs, keys, caches, backups, system metadata and application logs remain. This is not a no-trace or complete disk-privacy guarantee (#91, T13/T15) |
 | 10 | **Android mass-user channel** | Historical experiment | NOT_CLAIMED | No accepted production Android client is claimed |
 
+## Остановка внешнего TCP после объёма около 16 КиБ
+
+Наблюдалась остановка TLS-поверх-TCP к зарубежным хостингам в мобильной сети
+после передачи примерно 16 КиБ. Причина и точная область действия не установлены.
+Противник с контролем пути может применять такой лимит независимо от размеров
+ClientHello, записей TLS и кадров H2. Нарезка внутри одного TCP-соединения не
+сбрасывает накопленный объём. QUIC первым и переход следующих сессий по сигналу
+`SessionFreeze` сохраняют значение, но не восстанавливают уже оборванный поток.
+
+Добавлен выключенный по умолчанию режим коротких соединений web-response/H2.
+Поскольку неизвестно, суммирует ли наблюдатель направления, по умолчанию общий
+бюджет 12 КиБ относится к сумме чтения и записи одного TCP-соединения. Счётчик
+под TLS учитывает уникальные байты потока TCP: ClientHello, сертификаты,
+шифротекст TLS, заголовки, управляющие кадры и полезные данные H2. Заголовки
+IP/TCP, чистые ACK и повторные передачи сети в него не входят. При потерях
+объём на проводе может превысить бюджет; соответствие неизвестному счётчику
+наблюдателя и защита на реальном радиоканале не доказаны. Раздельный режим
+`accounting = "per_direction"` оставлен только как явная совместимая настройка;
+его сумма может достигнуть двух бюджетов. Режим и бюджет согласуются в OPEN.
+
+При общем бюджете 12 КиБ полезный кадр ограничен 2 КиБ: после запаса 8 КиБ
+остаток делится между запросом и ответом. Перед фиксацией кадра сервер
+проверяет остаток записи и резервирует полный максимальный ответ, включая
+заголовок протокола, HEADERS/DATA H2, записи TLS и служебный запас. Последующее
+чтение не расходует этот резерв. Если места мало, последовательность, очередь
+скачивания и загрузка приложению не меняются. Только явный отказ без фиксации
+разрешает один повтор того же кадра на новом соединении. Если сам отказ не
+поместился или соединение оборвалось, результат остаётся неоднозначным и
+автоматического повтора нет. Постоянно крупный TLS-полёт завершает поток ошибкой.
+
+Один внутренний поток продолжается через новые внешние соединения без нового
+целевого открытия. Сервер с включённым режимом отказывает OPEN без согласования
+до создания сессии и выдачи потока приложению. Выбран ранний отказ: ограничение
+одним POST на соединение требует согласованного клиента, а молчаливое принятие
+старого клиента создавало бы непригодную сессию. Для прежних клиентов нужен
+отдельный вход с выключенной ротацией.
+
+Подготовлены тесты общего обрыва после N байт, крупного серверного TLS-полёта,
+повтора без двойной доставки и раннего отказа прежнему клиенту. Их исполнение,
+замер стоимости, проверка Chrome-профиля на проводе и испытание в целевой сети
+ещё требуются. Крупное рукопожатие, меньший фактический порог, смена внешнего IP
+или отказ пути могут завершить поток. Это исходная реализация, а не
+подтверждённая полевая защита.
+Настройка и ограничения.
+
 ## Admission freshness and deployment risk
 
 Legacy v3 admission authenticates a random client nonce. The relay now also
@@ -57,15 +102,15 @@ resilience against state/commercial DPI or strict IP allowlists.
 
 ## Evidence and current acceptance
 
-- Canonical TCP JA4 observation (private archive (not included))
+- Canonical TCP JA4 observation (`evidence-archive/live/2026-08-10/chrome-canonical-ja4-parity/result.json`)
   supersedes the older custom cipher/extension hash dialect, which omitted
-  signature algorithms. QUIC observation (private archive (not included))
+  signature algorithms. QUIC observation (`evidence-archive/live/2026-08-11/quic-masque-ja4-parity`)
   has the same legacy feature scope. Neither measures enrolled Rustls parity.
-- Stable decoy identity (private archive (not included))
-  and active-probe evidence (private archive (not included))
+- Stable decoy identity (`evidence-archive/live/2026-08-10/red-team-decoy-rotation`)
+  and active-probe evidence (`evidence-archive/live/2026-08-11/active-probe-resistance/result.json`)
   retain their original failures and qualification notes.
 - Public client delivery records the
-  dated mirror boundary. Traffic privacy and
+  dated mirror boundary. [Traffic privacy](operations/traffic-privacy.md) and
   [the composition matrix](research/implementation-and-composition.md) define
   the optional research mechanisms and their assumptions.
 - Private diagnostics defines sink and

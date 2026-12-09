@@ -160,6 +160,11 @@ impl CmakeBuilder {
         }
 
         let mut cmake_cfg = self.get_cmake_config();
+        // AEGIS: absent from every server recipe and from ordinary Chrome builds.
+        if cfg!(feature = "browser-family-firefox") {
+            cmake_cfg.cflag("-DAEGIS_FIREFOX_CLIENT");
+            cmake_cfg.cxxflag("-DAEGIS_FIREFOX_CLIENT");
+        }
         if let Some(generator) = optional_env_optional_crate_target("CMAKE_GENERATOR") {
             set_env("CMAKE_GENERATOR", generator);
         }

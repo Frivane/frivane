@@ -79,12 +79,65 @@ pub(super) fn optional_android_vpnservice_flow(path: Option<&Path>) -> bool {
 }
 
 fn run_phase_d_android_cargo<const N: usize>(args: [&str; N]) -> &'static str {
-    let Ok(status) = ProcessCommand::new("cargo").args(args).status() else {
+    let mut command = ProcessCommand::new("cargo");
+    command.args(args);
+    // `cargo run -p aegis-measure` exports this package's metadata to us.
+    // Build scripts track some of it (ring tracks CARGO_MANIFEST_DIR, and
+    // OUT_DIR is tracked as well), so passing it on makes the nested build
+    // differ from a top-level `cargo check` and rebuilds the whole client
+    // graph on every call. Drop what `cargo run` set.
+    for (key, _) in std::env::vars_os() {
+        if key.to_str().is_some_and(is_cargo_run_package_var) {
+            command.env_remove(key);
+        }
+    }
+    let Ok(status) = command.status() else {
         return "FAIL";
     };
     if status.success() {
         "PASS"
     } else {
         "FAIL"
+    }
+}
+
+fn is_cargo_run_package_var(key: &str) -> bool {
+    matches!(
+        key,
+        "CARGO_MANIFEST_DIR"
+            | "CARGO_MANIFEST_PATH"
+            | "CARGO_MANIFEST_LINKS"
+            | "CARGO_CRATE_NAME"
+            | "CARGO_BIN_NAME"
+            | "CARGO_PRIMARY_PACKAGE"
+            | "CARGO_RUSTC_CURRENT_DIR"
+            | "OUT_DIR"
+    ) || key.starts_with("CARGO_PKG_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_cargo_run_package_var;
+
+    #[test]
+    fn nested_cargo_drops_only_cargo_run_package_metadata() {
+        for key in [
+            "CARGO_MANIFEST_DIR",
+            "CARGO_PKG_NAME",
+            "CARGO_PKG_VERSION",
+            "CARGO_CRATE_NAME",
+            "OUT_DIR",
+        ] {
+            assert!(is_cargo_run_package_var(key), "{key}");
+        }
+        for key in [
+            "CARGO_HOME",
+            "CARGO_TARGET_DIR",
+            "CARGO_BUILD_JOBS",
+            "CARGO_PROFILE_DEV_DEBUG",
+            "CARGO",
+        ] {
+            assert!(!is_cargo_run_package_var(key), "{key}");
+        }
     }
 }

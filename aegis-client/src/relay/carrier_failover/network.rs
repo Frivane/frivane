@@ -25,6 +25,10 @@ pub(super) trait Facts: Send + Sync {
     /// Whether the interface resolves neighbours at all (a point-to-point
     /// link has no link-layer address to wait for).
     fn resolves_neighbours(&self, interface: &str) -> bool;
+    /// Крупный локальный тип канала; без имени Wi-Fi и обращения к сети.
+    fn link_type(&self, _: &str) -> &'static str {
+        "other"
+    }
 }
 
 struct System;
@@ -48,6 +52,20 @@ impl Facts for System {
             .and_then(|flags| u32::from_str_radix(flags.trim().trim_start_matches("0x"), 16).ok())
             .is_none_or(|flags| flags & IFF_NOARP == 0)
     }
+
+    fn link_type(&self, interface: &str) -> &'static str {
+        let base = std::path::Path::new("/sys/class/net").join(interface);
+        if base.join("wireless").is_dir() {
+            "wifi"
+        } else if !self.resolves_neighbours(interface) {
+            "point_to_point"
+        } else if std::fs::read_to_string(base.join("type")).is_ok_and(|value| value.trim() == "1")
+        {
+            "wired"
+        } else {
+            "other"
+        }
+    }
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -68,15 +86,17 @@ impl Facts for System {
 /// The network of one session.
 pub(super) enum Network {
     Known(NetworkKey),
-    /// A default route whose gateway is not resolved yet.
-    Unresolved(Unresolved),
+    /// Наблюдаемый маршрут, включая ещё не разрешённый шлюз.
+    Observed(Observation),
 }
 
-pub(super) struct Unresolved {
+pub(super) struct Observation {
     salt: [u8; 32],
     route: Route,
     facts: Arc<dyn Facts>,
     key: OnceLock<NetworkKey>,
+    planned: Option<NetworkKey>,
+    kind: &'static str,
 }
 
 impl Network {
@@ -91,17 +111,17 @@ impl Network {
         let Some(route) = facts.routes().and_then(|routes| default_route(&routes)) else {
             return Self::Known(NetworkKey::UNKNOWN);
         };
-        if let Some(hardware) = gateway_hardware(&facts.neighbours(), &route) {
-            return Self::Known(route.key(salt, &hardware));
-        }
-        if !facts.resolves_neighbours(&route.interface) {
-            return Self::Known(route.key(salt, ""));
-        }
-        Self::Unresolved(Unresolved {
+        let kind = facts.link_type(&route.interface);
+        let hardware = gateway_hardware(&facts.neighbours(), &route)
+            .or_else(|| (!facts.resolves_neighbours(&route.interface)).then(String::new));
+        let planned = hardware.map(|hardware| route.key(salt, &hardware, kind));
+        Self::Observed(Observation {
             salt: *salt,
             route,
             facts,
-            key: OnceLock::new(),
+            key: planned.map(OnceLock::from).unwrap_or_default(),
+            planned,
+            kind,
         })
     }
 
@@ -110,7 +130,7 @@ impl Network {
     pub(super) fn key(&self) -> Option<NetworkKey> {
         match self {
             Self::Known(key) => Some(*key),
-            Self::Unresolved(waiting) => waiting.resolve(),
+            Self::Observed(observed) => observed.resolve(),
         }
     }
 
@@ -118,22 +138,26 @@ impl Network {
     pub(super) fn planned(&self) -> Option<NetworkKey> {
         match self {
             Self::Known(key) => Some(*key),
-            Self::Unresolved(_) => None,
+            Self::Observed(observed) => observed.planned,
         }
     }
 }
 
-impl Unresolved {
+impl Observation {
     fn resolve(&self) -> Option<NetworkKey> {
-        if let Some(key) = self.key.get() {
-            return Some(*key);
-        }
         let route = default_route(&self.facts.routes()?)?;
-        if route != self.route {
+        if route != self.route || self.facts.link_type(&route.interface) != self.kind {
             return None;
         }
-        let hardware = gateway_hardware(&self.facts.neighbours(), &route)?;
-        Some(*self.key.get_or_init(|| route.key(&self.salt, &hardware)))
+        let hardware = gateway_hardware(&self.facts.neighbours(), &route)
+            .or_else(|| (!self.facts.resolves_neighbours(&route.interface)).then(String::new));
+        let Some(hardware) = hardware else {
+            // Исчезнувшая ARP-строка сама по себе не означает другую сеть.
+            return self.key.get().copied();
+        };
+        let current = route.key(&self.salt, &hardware, self.kind);
+        let remembered = *self.key.get_or_init(|| current);
+        (remembered == current).then_some(remembered)
     }
 }
 
@@ -144,9 +168,14 @@ struct Route {
 }
 
 impl Route {
-    fn key(&self, salt: &[u8; 32], hardware: &str) -> NetworkKey {
+    fn key(&self, salt: &[u8; 32], hardware: &str, kind: &str) -> NetworkKey {
         let octets = self.gateway.octets();
-        let parts: [&[u8]; 3] = [self.interface.as_bytes(), &octets, hardware.as_bytes()];
+        let parts: [&[u8]; 4] = [
+            self.interface.as_bytes(),
+            &octets,
+            hardware.as_bytes(),
+            kind.as_bytes(),
+        ];
         NetworkKey::derive(salt, &parts)
     }
 }

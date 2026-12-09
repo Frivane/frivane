@@ -2345,7 +2345,7 @@ fn renewal_to_the_relays_own_tuple_runs_beside_the_armed_guard() {
     admits_successor(&tree, &successor);
 }
 
-/// reviewer_a review of 01beb28c (fail-closed SNI rule): beside the armed guard
+/// reviewer review of 01beb28c (fail-closed SNI rule): beside the armed guard
 /// a renewal may only present the session carrier's outer name. A profile
 /// whose enrollment outer name differs must not open a differently named
 /// connection mid-session, even to the relay's own tuple: the renewal is
@@ -2609,7 +2609,7 @@ fn cert_status_renewal_line_names_the_failure_and_stays_address_free() {
         &Ok(Reply::Refused("x".into()))
     ));
     assert!(!renewal_line_wanted(Verb::Status, &Err("xpc_unavailable")));
-    // reviewer_a review of 14e76ba1 (NE-RENEWAL-2): the host line is read at the
+    // The reviewer review of 14e76ba1 (NE-RENEWAL-2): the host line is read at the
     // current clock, which is past this fixture's not_after, so the clock
     // wins over the stale failing state as in the menu.
     assert_eq!(

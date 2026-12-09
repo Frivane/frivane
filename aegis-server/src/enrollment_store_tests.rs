@@ -2151,6 +2151,7 @@ async fn ed25519_and_p256_leaves_lease_until_their_fingerprint_is_replaced_or_re
 fn lease_client(roots: &str, certificate: &str, key: &str) -> aegis_core::secure_channel::Client {
     aegis_core::secure_channel::Client::from_captured_pem(
         &aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "origin.aegis.test".into(),
             server_ca: std::path::PathBuf::from("/unused-server-ca"),
             cert: std::path::PathBuf::from("/unused-device-cert"),
@@ -2166,6 +2167,7 @@ fn lease_client(roots: &str, certificate: &str, key: &str) -> aegis_core::secure
 fn reload_server(fixture: &Fixture) -> aegis_core::secure_channel::Server {
     let dir = fixture._dir.path();
     aegis_core::secure_channel::Server::load(&aegis_core::secure_channel::ServerSettings {
+        kx_floor: None,
         cert: dir.join("server.pem"),
         key: dir.join("server.key"),
         client_ca: fixture.issuer.config.ca_cert.clone(),
@@ -2198,6 +2200,7 @@ fn lease_server(fixture: &Fixture) -> (aegis_core::secure_channel::Server, Strin
     .unwrap();
     (
         aegis_core::secure_channel::Server::load(&aegis_core::secure_channel::ServerSettings {
+            kx_floor: None,
             cert: dir.join("server.pem"),
             key: dir.join("server.key"),
             client_ca: fixture.issuer.config.ca_cert.clone(),

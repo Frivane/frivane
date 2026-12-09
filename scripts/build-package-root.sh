@@ -131,8 +131,8 @@ HELPER_SCRIPTS=(
   "setup-wide-linux-nfqueue.sh"
   "aegis-rpi-gateway.sh"
   "validate-debian-package-host.sh"
-  "verify-deb-archive-ownership.py"
-  "verify-split-deb-package-set.py"
+  "verify-deb-archive-ownership"
+  "verify-split-deb-package-set"
   "build-ubuntu-controlled-pilot-playbook.sh"
   "build-ubuntu-operator-reapply-canary.sh"
   "build-ubuntu-controlled-pilot-bundle.sh"
@@ -278,6 +278,8 @@ AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic" \
     --target "${TARGET_TRIPLE}"
 
 AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-boot-policy --bin aegis-debian13 --target "${TARGET_TRIPLE}"
+AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-measure --bin aegis-deb-ownership --target "${TARGET_TRIPLE}"
+AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-measure --bin aegis-split-deb-package-set --target "${TARGET_TRIPLE}"
 AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-desktop --bins --target "${TARGET_TRIPLE}"
 verify_package_lockfile
 
@@ -292,7 +294,9 @@ verify_linux_release_abi \
   "" \
   "" \
   "" \
-  "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-debian13"
+  "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-debian13" \
+  "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-deb-ownership" \
+  "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-split-deb-package-set"
 
 mkdir -p \
   "${ROOTFS_DIR}/usr/local/bin" \
@@ -340,6 +344,10 @@ for helper_script in "${HELPER_SCRIPTS[@]}"; do
   mkdir -p "$(dirname "${ROOTFS_DIR}/usr/share/aegis/scripts/${helper_script}")"
   cp "${ROOT}/scripts/${helper_script}" "${ROOTFS_DIR}/usr/share/aegis/scripts/${helper_script}"
 done
+install -m 0755 "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-deb-ownership" \
+  "${ROOTFS_DIR}/usr/share/aegis/scripts/verify-deb-archive-ownership"
+install -m 0755 "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-split-deb-package-set" \
+  "${ROOTFS_DIR}/usr/share/aegis/scripts/verify-split-deb-package-set"
 for helper_script in "${WIDE_HELPER_SCRIPTS[@]}"; do
   mkdir -p "$(dirname "${ROOTFS_DIR}/usr/local/lib/aegis/helpers/${helper_script}")"
   cp "${ROOT}/scripts/${helper_script}" "${ROOTFS_DIR}/usr/local/lib/aegis/helpers/${helper_script}"

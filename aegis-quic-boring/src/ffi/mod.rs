@@ -6,6 +6,7 @@
 //! - [`verify`]      — application verifier callback and client identity.
 
 pub mod ex_data;
+pub mod external_key;
 pub mod quic_method;
 pub mod ssl;
 pub mod verify;

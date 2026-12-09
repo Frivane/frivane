@@ -76,10 +76,10 @@ class ObserveStagingTests(AssemblerFixture, unittest.TestCase):
                              [hashlib.sha256(path.read_bytes()).hexdigest()
                               for path in self.inputs])
             packaged = [
-                output / "AEGIS.app/Contents/MacOS/aegis-ne-host",
-                output / f"AEGIS.app/Contents/Library/SystemExtensions/{PROVIDER}.systemextension/Contents/MacOS/aegis-ne-provider",
-                output / f"AEGIS.app/Contents/Library/Helpers/{HELPER}.app/Contents/MacOS/aegis-ne-observe-helper",
-                output / f"AEGIS.app/Contents/Library/Helpers/{CHILD}.app/Contents/MacOS/aegis-ne-observe-child",
+                output / "Frivane.app/Contents/MacOS/aegis-ne-host",
+                output / f"Frivane.app/Contents/Library/SystemExtensions/{PROVIDER}.systemextension/Contents/MacOS/aegis-ne-provider",
+                output / f"Frivane.app/Contents/Library/Helpers/{HELPER}.app/Contents/MacOS/aegis-ne-observe-helper",
+                output / f"Frivane.app/Contents/Library/Helpers/{CHILD}.app/Contents/MacOS/aegis-ne-observe-child",
             ]
             self.assertEqual([hashlib.sha256(path.read_bytes()).hexdigest()
                               for path in packaged], manifest["inputs_sha256"])
@@ -100,7 +100,7 @@ class ObserveStagingTests(AssemblerFixture, unittest.TestCase):
                 (HELPER, "helper.entitlements", "aegis-ne-observe-helper"),
                 (CHILD, "child.entitlements", "aegis-ne-observe-child"),
             ):
-                bundle = output / "AEGIS.app/Contents/Library/Helpers" / f"{ident}.app"
+                bundle = output / "Frivane.app/Contents/Library/Helpers" / f"{ident}.app"
                 info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
                 self.assertEqual(info["CFBundleIdentifier"], ident)
                 self.assertEqual(info["CFBundleExecutable"], binary_name)
@@ -133,7 +133,7 @@ class ObserveStagingTests(AssemblerFixture, unittest.TestCase):
         output = self.root / "legacy"
         self.assertEqual(self.run_assembler(output, staged=False).returncode, 0)
         self.assertFalse((output / "profiles-expected.json").exists())
-        self.assertFalse((output / "AEGIS.app/Contents/Library/Helpers").exists())
+        self.assertFalse((output / "Frivane.app/Contents/Library/Helpers").exists())
         manifest = json.loads((output / "assembly.json").read_text())
         self.assertEqual(len(manifest["inputs_sha256"]), 2)
         self.assertNotIn("helper_child_staged", manifest)
@@ -153,7 +153,7 @@ def isolated_env(root):
     """Test ledger and installed-app overrides; never the owner's real ledger."""
     env = dict(os.environ)
     env["AEGIS_PACKAGING_LEDGER"] = str(pathlib.Path(root) / "ledger")
-    env["AEGIS_INSTALLED_APP"] = str(pathlib.Path(root) / "Applications" / "AEGIS.app")
+    env["AEGIS_INSTALLED_APP"] = str(pathlib.Path(root) / "Applications" / "Frivane.app")
     for key in ("AEGIS_SIGN_IDENTITY", "AEGIS_PACKAGING_ARTIFACTS", "AEGIS_CAPTURE_WINDOW"):
         env.pop(key, None)
     return env
@@ -191,7 +191,7 @@ class ProductAssemblyTests(AssemblerFixture, unittest.TestCase):
         output = self.root / "product"
         result = self.product(output)
         self.assertEqual(result.returncode, 0, result.stderr)
-        app = output / "AEGIS.app"
+        app = output / "Frivane.app"
         ext = app / f"Contents/Library/SystemExtensions/{PROVIDER}.systemextension"
         for bundle, ident in ((app, APP), (ext, PROVIDER)):
             info = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
@@ -215,9 +215,9 @@ class ProductAssemblyTests(AssemblerFixture, unittest.TestCase):
         app_info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
         self.assertIs(app_info["LSUIElement"], True)
         self.assertNotIn("LSUIElement", ext_info)
-        # v45: English base, Russian declared for macOS's own panels.
+        # v45: English base; Spanish and Russian declared for macOS's own panels.
         self.assertEqual(app_info["CFBundleDevelopmentRegion"], "en")
-        self.assertEqual(app_info["CFBundleLocalizations"], ["en", "ru"])
+        self.assertEqual(app_info["CFBundleLocalizations"], ["en", "es", "ru"])
         self.assertNotIn("CFBundleLocalizations", ext_info)
         self.assertFalse((app / "Contents/Library/Helpers").exists())
         for name in ("host.entitlements", "provider.entitlements",
@@ -237,7 +237,7 @@ class ProductAssemblyTests(AssemblerFixture, unittest.TestCase):
             "diagnostic helper/child": (helper, "7", "0.2.0"),
             "missing version": ((), None, "0.2.0"),
             "missing short version": ((), "7", None),
-            "four components": ((), "203.0.113.59", "0.2.0"),
+            "four components": ((), "1.2.3.4", "0.2.0"),
             "zero": ((), "0", "0.2.0"),
             "leading zero": ((), "07", "0.2.0"),
         }
@@ -285,7 +285,7 @@ class VersionMustIncreaseTests(unittest.TestCase):
             self.assertEqual(self.check(accepted).returncode, 0, accepted)
 
     def test_invalid_versions_and_corrupt_receipts_fail_closed(self):
-        for invalid in ("02", "203.0.113.59", "a", "", "1..2", "-3"):
+        for invalid in ("02", "1.2.3.4", "a", "", "1..2", "-3"):
             self.assertNotEqual(self.check(invalid).returncode, 0, invalid)
         self.receipts.mkdir()
         (self.receipts / "broken.json").write_text("{")
@@ -562,7 +562,7 @@ class EntitlementDiffTests(unittest.TestCase):
 
     def test_signature_display_requires_developer_id_runtime_and_timestamp(self):
         good = "\n".join([
-            "Executable=/x/AEGIS.app/Contents/MacOS/aegis-ne-host",
+            "Executable=/x/Frivane.app/Contents/MacOS/aegis-ne-host",
             "Identifier=dev.aegis.macos",
             "CodeDirectory v=20500 size=5723 flags=0x10000(runtime) hashes=168+7 location=embedded",
             "Authority=Developer ID Application: Example Person (" + TEAM + ")",
@@ -628,7 +628,7 @@ class VersionLedgerTests(unittest.TestCase):
         self.assertEqual(duplicate.returncode, 0, duplicate.stderr)
 
     def test_installed_app_version_counts(self):
-        app = self.root / "Applications" / "AEGIS.app"
+        app = self.root / "Applications" / "Frivane.app"
         (app / "Contents").mkdir(parents=True)
         (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({"CFBundleVersion": "9"}))
         result = self.check("9", "--installed-app", app)
@@ -1170,7 +1170,7 @@ class InstallReceiptBindingTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="aegis-s09-install-")
         self.addCleanup(self.temp.cleanup)
         self.root = pathlib.Path(self.temp.name)
-        self.zip = self.root / "AEGIS-9-stapled.zip"
+        self.zip = self.root / "Frivane-9-stapled.zip"
         self.zip.write_bytes(b"not really a zip")
         self.sha = sha256_file(self.zip)
 
@@ -1363,7 +1363,7 @@ class CompareVersionTests(unittest.TestCase):
             self.assertEqual(self.compare(new, installed), 0, (new, installed))
         for new, installed in (("7", "7"), ("7", "7.0"), ("7.0.0", "7"), ("9", "10"), ("1.9", "1.10")):
             self.assertNotEqual(self.compare(new, installed), 0, (new, installed))
-        for new, installed in (("08", "7"), ("8", "07"), ("8", "203.0.113.59"), ("8", ""), ("8a", "7")):
+        for new, installed in (("08", "7"), ("8", "07"), ("8", "1.2.3.4"), ("8", ""), ("8a", "7")):
             self.assertNotEqual(self.compare(new, installed), 0, (new, installed))
 
 
@@ -1373,9 +1373,9 @@ ACTIVATION_RESULT_NAMES = {0: "completed", 10: "will_complete_after_reboot", 11:
                            14: "timeout_awaiting_approval", 15: "completed", 75: "timeout"}
 
 FAKE_TOOLS = {
-    # The extracted "ZIP" is a prepared AEGIS.app; a plain copy may be tampered.
+    # The extracted "ZIP" is a prepared Frivane.app; a plain copy may be tampered.
     "ditto": """#!/bin/sh
-if [ "$1" = -x ]; then cp -R "$FAKE_APP_TEMPLATE" "$4/AEGIS.app"; exit 0; fi
+if [ "$1" = -x ]; then cp -R "$FAKE_APP_TEMPLATE" "$4/Frivane.app"; exit 0; fi
 cp -R "$1" "$2"
 case "${FAKE_DITTO_TAMPER:-}" in
     host) echo tampered >> "$2/Contents/MacOS/aegis-ne-host" ;;
@@ -1421,8 +1421,8 @@ def write_mode(path, data, mode):
 
 
 def make_app(root, version, host_mode=0o755):
-    """A product-shaped AEGIS.app with a fake host; no real binary or signature."""
-    app = pathlib.Path(root) / "AEGIS.app"
+    """A product-shaped Frivane.app with a fake host; no real binary or signature."""
+    app = pathlib.Path(root) / "Frivane.app"
     write_mode(app / "Contents" / "Info.plist", plistlib.dumps(
         {"CFBundleIdentifier": APP, "CFBundleVersion": version}), 0o644)
     write_mode(app / "Contents" / "MacOS" / "aegis-ne-host", FAKE_HOST, host_mode)
@@ -1458,7 +1458,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         self.runs += 1
         work = self.root / f"build-{self.runs}"
         app = make_app(work, version, host_mode)
-        zipfile_ = work / f"AEGIS-{version}-stapled.zip"
+        zipfile_ = work / f"Frivane-{version}-stapled.zip"
         zipfile_.write_bytes(b"placeholder zip " + version.encode() + bytes([self.runs]))
         sha = sha256_file(zipfile_)
         receipt = work / "receipt.json"
@@ -1566,7 +1566,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
             (15, "activation_result=completed exit_code=15 provider_service_ready=false", 1,
              "completed-service-not-ready", "pending-reboot", "Restart the Mac"),
             (15, "activation_result=completed exit_code=15 provider_service_ready=false provider_service_error=stale_aegis_provider", 1,
-             "completed-service-not-ready", "pending-reboot", "older AEGIS provider"),
+             "completed-service-not-ready", "pending-reboot", "older Frivane provider"),
             (15, "activation_result=completed exit_code=15 provider_service_ready=false provider_service_error=peer_requirement_unsatisfied", 1,
              "completed-service-not-ready", "pending-reboot", "peer_requirement_unsatisfied"),
             (15, "activation_result=completed exit_code=15 provider_service_ready=false provider_service_error=provider_readiness_reply_incompatible", 1,
@@ -1592,11 +1592,11 @@ class InstallActivationBehaviorTests(unittest.TestCase):
                     self.assertIn("does not replace that provider", result.stderr)
                 if line and "provider_service_error=stale_aegis_provider" in line:
                     self.assertIn("Restart the Mac", result.stderr)
-                    self.assertIn("older AEGIS provider", result.stderr)
+                    self.assertIn("older Frivane provider", result.stderr)
                     self.assertNotIn("does not replace", result.stderr)
                 data = json.loads(receipt.read_text())
                 self.assertIs(data["installed"], True)
-                self.assertEqual(data["installed_path"], str(self.dest / "AEGIS.app"))
+                self.assertEqual(data["installed_path"], str(self.dest / "Frivane.app"))
                 self.assertRegex(data["installed_host_cdhash"], r"^[0-9a-f]{40}$")
                 self.assertRegex(data["installed_provider_cdhash"], r"^[0-9a-f]{40}$")
                 self.assertEqual(data["activation_outcome"], outcome)
@@ -1681,7 +1681,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         result = self.run_install(["--stapled-zip", zipfile_, "--approve-sha256", sha,
                                    "--activate", "--enable-filter"], template=app, host_exit=10)
         self.assertEqual(result.returncode, 1, result.stderr)
-        host = self.dest / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = self.dest / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         self.assertEqual(self.printed_followup(result.stderr),
                          f"{host} --request-activation {PROVIDER}, then {host} --enable-filter")
 
@@ -1702,8 +1702,8 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         result, receipt = self.install("9")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--activate-installed --receipt", result.stdout)
-        host = self.dest / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
-        provider = (self.dest / "AEGIS.app" / "Contents" / "Library" / "SystemExtensions" /
+        host = self.dest / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        provider = (self.dest / "Frivane.app" / "Contents" / "Library" / "SystemExtensions" /
                     (PROVIDER + ".systemextension") / "Contents" / "MacOS" / PROVIDER)
         before = receipt.read_text()
 
@@ -1722,7 +1722,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         provider.write_bytes(b"other provider")
         refused("installed provider CDHash differs from the receipt")
         provider.write_bytes(original_provider)
-        info = self.dest / "AEGIS.app" / "Contents" / "Info.plist"
+        info = self.dest / "Frivane.app" / "Contents" / "Info.plist"
         original_info = info.read_bytes()
         info.write_bytes(plistlib.dumps({"CFBundleIdentifier": APP, "CFBundleVersion": "10"}))
         refused("installed CFBundleVersion 10 differs from the receipt")
@@ -1739,12 +1739,12 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         out = self.run_install(["--activate-installed", "--receipt", fresh])
         self.assertIn("no current ok install stage", out.stderr)
         moved = json.loads(before)
-        moved["installed_path"] = str(self.root / "elsewhere" / "AEGIS.app")
+        moved["installed_path"] = str(self.root / "elsewhere" / "Frivane.app")
         receipt.write_text(json.dumps(moved))
         before = receipt.read_text()
         refused("receipt did not install")
         # Unchanged: activation runs and is recorded.
-        receipt.write_text(json.dumps(json.loads(before) | {"installed_path": str(self.dest / "AEGIS.app")}))
+        receipt.write_text(json.dumps(json.loads(before) | {"installed_path": str(self.dest / "Frivane.app")}))
         ok = self.run_install(["--activate-installed", "--receipt", receipt], host_exit=0)
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertEqual(self.stages(receipt, "activate"), ["ok"])
@@ -1755,7 +1755,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
                 result, receipt = self.install("9", "--activate", FAKE_DITTO_TAMPER=part)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("differs from the verified extracted app (CDHash)", result.stderr)
-                self.assertFalse((self.dest / "AEGIS.app").exists())
+                self.assertFalse((self.dest / "Frivane.app").exists())
                 # Each failed copy keeps its own name, even within one second.
                 failed = sorted((self.state / "failed").iterdir())
                 self.assertEqual(len(failed), count)
@@ -1770,7 +1770,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
                   for d in range(-1, 30)]
         earlier = {}
         for stamp in stamps:
-            for path in (self.state / "failed" / f"AEGIS.app.failed-9-{stamp}" / "earlier",
+            for path in (self.state / "failed" / f"Frivane.app.failed-9-{stamp}" / "earlier",
                          self.state / f"activation-9-{stamp}.log",
                          self.state / f"activation-9-{stamp}.1.log"):
                 write_mode(path, "earlier attempt\n", 0o644)
@@ -1782,9 +1782,9 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         for path, text in earlier.items():
             self.assertEqual(path.read_text(), text, path)
         for directory in (self.state / "failed").iterdir():
-            self.assertNotIn("AEGIS.app", [c.name for c in directory.iterdir()], directory)
+            self.assertNotIn("Frivane.app", [c.name for c in directory.iterdir()], directory)
         failed = json.loads((self.root / "build-1" / "receipt.json").read_text())["install_failed_copy"]
-        self.assertRegex(failed, r"AEGIS\.app\.failed-9-\d{8}T\d{6}Z\.1$")
+        self.assertRegex(failed, r"Frivane\.app\.failed-9-\d{8}T\d{6}Z\.1$")
         self.assertTrue((pathlib.Path(failed) / "Contents" / "Info.plist").is_file())
         log = json.loads(receipt.read_text())["activation_log"]
         self.assertRegex(log, r"activation-9-\d{8}T\d{6}Z\.2\.log$")
@@ -1795,7 +1795,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertNotIn("restores only the app", first.stderr)
         now = datetime.datetime.now(datetime.timezone.utc)
-        markers = [self.state / "backups" / ("AEGIS.app.replaced-8-" + (now + datetime.timedelta(
+        markers = [self.state / "backups" / ("Frivane.app.replaced-8-" + (now + datetime.timedelta(
             seconds=d)).strftime("%Y%m%dT%H%M%SZ")) / "earlier" for d in range(-1, 30)]
         for marker in markers:
             write_mode(marker, "earlier backup\n", 0o644)
@@ -1809,7 +1809,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         data = json.loads(receipt.read_text())
         self.assertIn("does not change the active system extension", data["rollback_note"])
         backup = pathlib.Path(data["installed_backup"])
-        self.assertRegex(backup.name, r"^AEGIS\.app\.replaced-8-\d{8}T\d{6}Z\.1$")
+        self.assertRegex(backup.name, r"^Frivane\.app\.replaced-8-\d{8}T\d{6}Z\.1$")
         self.assertTrue(backup.is_dir())
         self.assertEqual(plistlib.loads((backup / "Contents" / "Info.plist").read_bytes())
                          ["CFBundleVersion"], "8")
@@ -1827,7 +1827,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
             refused, _ = self.install(version, "--replace")
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn("is not greater than installed 10", refused.stderr)
-        self.assertEqual(plistlib.loads((self.dest / "AEGIS.app" / "Contents" / "Info.plist")
+        self.assertEqual(plistlib.loads((self.dest / "Frivane.app" / "Contents" / "Info.plist")
                                         .read_bytes())["CFBundleVersion"], "10")
 
 
@@ -1849,7 +1849,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn(f"CFBundleVersion {version} {reason}", result.stderr)
                 self.assertIn("install v30 or later", result.stderr)
-                self.assertFalse((self.dest / "AEGIS.app").exists())
+                self.assertFalse((self.dest / "Frivane.app").exists())
                 self.assertEqual(self.stages(receipt, "install"), [])
         # v29 installed earlier (by an older install-app.sh), kept copies of
         # v24 to v30 beside it, as the v25 to v29 upgrades left them.
@@ -1857,13 +1857,13 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         weak_host = installed / "Contents" / "MacOS" / "aegis-ne-host"
         weak_sha = sha256_file(weak_host)
         kept = {}
-        for name, version in (("backups/AEGIS.app.replaced-24-20261020T000000Z", "24"),
-                              ("uninstalled/AEGIS.app.uninstalled-25-20261021T000000Z", "25"),
-                              ("backups/AEGIS.app.replaced-26-20261022T000000Z", "26"),
-                              ("uninstalled/AEGIS.app.uninstalled-28-20261023T000000Z", "28"),
-                              ("uninstalled/AEGIS.app.uninstalled-30-20261024T000000Z", "30")):
+        for name, version in (("backups/Frivane.app.replaced-24-20261020T000000Z", "24"),
+                              ("uninstalled/Frivane.app.uninstalled-25-20261021T000000Z", "25"),
+                              ("backups/Frivane.app.replaced-26-20261022T000000Z", "26"),
+                              ("uninstalled/Frivane.app.uninstalled-28-20261023T000000Z", "28"),
+                              ("uninstalled/Frivane.app.uninstalled-30-20261024T000000Z", "30")):
             kept[version] = make_app(self.state / name, version).parent
-            os.rename(kept[version] / "AEGIS.app", self.root / "moved")
+            os.rename(kept[version] / "Frivane.app", self.root / "moved")
             kept[version].rmdir()
             os.rename(self.root / "moved", kept[version])
         # A failed install restores v29 with its host: the replaced app is
@@ -1877,7 +1877,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(receipt.read_text())
         backup = pathlib.Path(data["installed_backup"])
-        self.assertRegex(backup.name, r"^AEGIS\.app\.replaced-29-\d{8}T\d{6}Z$")
+        self.assertRegex(backup.name, r"^Frivane\.app\.replaced-29-\d{8}T\d{6}Z$")
         reasons = {"25": "predate the v26 administrator prompt",
                    "26": "offers Touch ID (dev.aegis.macos.leak-guard-weaken), before the v30 password-only right"}
         for copy, version in ((backup, "29"), (kept["25"], "25"), (kept["26"], "26"), (kept["28"], "28")):
@@ -1895,7 +1895,7 @@ class InstallActivationBehaviorTests(unittest.TestCase):
         for version in ("24", "30"):
             self.assertTrue((kept[version] / "Contents" / "MacOS" / "aegis-ne-host").is_file(), version)
             self.assertNotIn(str(kept[version]), data["weak_hosts_disarmed"])
-        self.assertTrue((self.dest / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host").is_file())
+        self.assertTrue((self.dest / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host").is_file())
         # Idempotent: a later install finds nothing more to disarm, and the
         # replaced v30 keeps its host.
         again, receipt31 = self.install("31", "--replace")
@@ -2173,7 +2173,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         return sorted(directory.iterdir()) if directory.exists() else []
 
     def assert_app_in_place(self):
-        self.assertTrue((self.dest / "AEGIS.app" / "Contents" / "Info.plist").is_file())
+        self.assertTrue((self.dest / "Frivane.app" / "Contents" / "Info.plist").is_file())
         self.assertEqual(self.uninstalled(), [])
 
     def assert_container_kept(self):
@@ -2184,9 +2184,9 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.raw_calls(), PREFLIGHT + UNINSTALL_ORDER[:2] + FILTER_CALLS
                          + UNINSTALL_ORDER[2:])
-        self.assertFalse((self.dest / "AEGIS.app").exists())
+        self.assertFalse((self.dest / "Frivane.app").exists())
         [backup] = self.uninstalled()
-        self.assertRegex(backup.name, r"^AEGIS\.app\.uninstalled-9-\d{8}T\d{6}Z$")
+        self.assertRegex(backup.name, r"^Frivane\.app\.uninstalled-9-\d{8}T\d{6}Z$")
         self.assertEqual(plistlib.loads((backup / "Contents" / "Info.plist").read_bytes())
                          ["CFBundleVersion"], "9")
         self.assert_container_kept()
@@ -2322,7 +2322,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(self.receipts()[-1]["uninstalled_host_disarm"], "weak_host=no version=9")
         # v25: the filter verbs without the administrator prompt.
         make_app(self.dest, "25")
-        host = self.dest / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = self.dest / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         write_mode(host, FAKE_UNINSTALL_HOST, 0o755)
         digest = sha256_file(host)
         (self.fake_state / "forget-count").unlink(missing_ok=True)
@@ -2330,7 +2330,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         receipt = self.receipts()[-1]
         backup = pathlib.Path(receipt["uninstalled_app_path"])
-        self.assertRegex(backup.name, r"^AEGIS\.app\.uninstalled-25-")
+        self.assertRegex(backup.name, r"^Frivane\.app\.uninstalled-25-")
         self.assertFalse((backup / "Contents" / "MacOS" / "aegis-ne-host").exists())
         self.assertIn(f"sha256={digest}\n",
                       (backup / "Contents" / "MacOS" / "aegis-ne-host.removed").read_text())
@@ -2353,15 +2353,15 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(receipt["uninstall_result"], "uninstalled")
         # A v25 host must have the filter verbs: the same answer fails there.
         self.app = make_app(self.root / "v25", "25")
-        subprocess.run(["rm", "-rf", str(self.dest / "AEGIS.app")], check=True)
-        subprocess.run(["mv", str(self.app), str(self.dest / "AEGIS.app")], check=True)
-        write_mode(self.dest / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host", FAKE_UNINSTALL_HOST, 0o755)
+        subprocess.run(["rm", "-rf", str(self.dest / "Frivane.app")], check=True)
+        subprocess.run(["mv", str(self.app), str(self.dest / "Frivane.app")], check=True)
+        write_mode(self.dest / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host", FAKE_UNINSTALL_HOST, 0o755)
         self.host_args.unlink(missing_ok=True)
         result = self.run_uninstall(FAKE_NO_FILTER=1)
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("answered the filter probe with exit 2: unknown_command", result.stderr)
         self.assertEqual(self.raw_calls(), PREFLIGHT + UNINSTALL_ORDER[:2] + [FILTER_PROBE])
-        self.assertTrue((self.dest / "AEGIS.app").is_dir())
+        self.assertTrue((self.dest / "Frivane.app").is_dir())
         self.assertEqual(self.receipts()[-1]["uninstall_result"], "failed-at-remove-filter")
         # The host parser and the script agree on the probe's refusal code.
         self.assertIn('pub const FILTER_OPERAND_REFUSED: &str = "filter_operand_refused";',
@@ -2453,7 +2453,7 @@ class UninstallBehaviorTests(unittest.TestCase):
                                  FILTER_PROBE, "--remove-filter", "--filter-status",
                                  "--forget-identity", "--ping", "--deactivate " + PROVIDER])
         self.assertIn("codesign --verify --deep --strict", result.stdout)
-        self.assertRegex(printed[-1], r"^\+ bounded 120 mv .*AEGIS\.app .*AEGIS\.app\.uninstalled-9-")
+        self.assertRegex(printed[-1], r"^\+ bounded 120 mv .*Frivane\.app .*Frivane\.app\.uninstalled-9-")
         self.assertIn("dry run complete: nothing was executed or written", result.stdout)
         # Absent app: dry run also writes nothing.
         empty = self.root / "empty"
@@ -2515,7 +2515,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("host exit 65 after 5 attempt(s): provider_refused session_live", result.stderr)
         self.assertEqual(self.calls(), UNINSTALL_ORDER[:2] + ["--forget-identity"] * 5)
-        self.assertTrue((self.dest / "AEGIS.app").is_dir())
+        self.assertTrue((self.dest / "Frivane.app").is_dir())
 
     def test_earlier_step_failures_stop_every_later_step(self):
         for env, message, calls in (
@@ -2547,15 +2547,15 @@ class UninstallBehaviorTests(unittest.TestCase):
         result = self.run_uninstall()
         self.assertIn("unexpected host bundle identifier", result.stderr)
         info.write_bytes(original)
-        real = self.root / "elsewhere" / "AEGIS.app"
+        real = self.root / "elsewhere" / "Frivane.app"
         real.parent.mkdir()
         os.rename(self.app, real)
-        os.symlink(real, self.dest / "AEGIS.app")
+        os.symlink(real, self.dest / "Frivane.app")
         result = self.run_uninstall()
         self.assertEqual(result.returncode, 1)
         self.assertIn("is not an app directory", result.stderr)
         self.assertEqual(self.calls(), [])
-        self.assertTrue((self.dest / "AEGIS.app").is_symlink())
+        self.assertTrue((self.dest / "Frivane.app").is_symlink())
         self.assertTrue(real.is_dir())
 
     def test_a_rerun_after_a_failed_move_skips_only_while_the_provider_is_gone(self):
@@ -2570,7 +2570,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertIn("outcome=completed", marker.read_text())
         self.assertIn("phase=identity-absent", absent.read_text())
         (self.state / "uninstalled").unlink()
-        self.assertTrue((self.dest / "AEGIS.app").is_dir())
+        self.assertTrue((self.dest / "Frivane.app").is_dir())
 
         # Markers of other CDHashes are not this app's: the forget is needed
         # and an unreachable provider refuses.
@@ -2599,7 +2599,7 @@ class UninstallBehaviorTests(unittest.TestCase):
                 result = self.run_uninstall(FAKE_PING_UNAVAILABLE=1, FAKE_FORGET_UNAVAILABLE=1)
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(self.calls(), UNINSTALL_ORDER[:3])
-                self.assertTrue((self.dest / "AEGIS.app").is_dir())
+                self.assertTrue((self.dest / "Frivane.app").is_dir())
                 self.assertTrue(elsewhere.is_file())
                 linked.unlink(missing_ok=True)
                 self.assertFalse(other.exists())
@@ -2621,7 +2621,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         result = self.run_uninstall(FAKE_PING_UNAVAILABLE=1)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), UNINSTALL_ORDER[:2] + ["--ping"])
-        self.assertFalse((self.dest / "AEGIS.app").exists())
+        self.assertFalse((self.dest / "Frivane.app").exists())
         receipt = self.receipts()[-1]
         self.assertEqual([s["status"] for s in receipt["stages"]],
                          ["ok", "ok", "ok", "ok", "ok", "ok", "done-earlier", "done-earlier", "done-earlier", "ok",
@@ -2642,7 +2642,7 @@ class UninstallBehaviorTests(unittest.TestCase):
 
     def install_version(self, version):
         """The installed app replaced by one of CFBundleVersion `version`."""
-        subprocess.run(["rm", "-rf", str(self.dest / "AEGIS.app")], check=True)
+        subprocess.run(["rm", "-rf", str(self.dest / "Frivane.app")], check=True)
         self.app = make_app(self.dest, version)
         write_mode(self.app / "Contents" / "MacOS" / "aegis-ne-host", FAKE_UNINSTALL_HOST, 0o755)
         self.host_args.unlink(missing_ok=True)
@@ -2844,7 +2844,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("identity absence is NOT verified", result.stderr)
         self.assertEqual(self.calls(), UNINSTALL_ORDER[:3] + UNINSTALL_ORDER[4:])
-        self.assertFalse((self.dest / "AEGIS.app").exists())
+        self.assertFalse((self.dest / "Frivane.app").exists())
         self.assert_container_kept()
         receipt = self.receipts()[-1]
         self.assertEqual([s["status"] for s in receipt["stages"]],
@@ -2885,7 +2885,7 @@ class UninstallBehaviorTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
                 self.assertIn("again with --identity-unverified", result.stderr)
-                self.assertTrue((self.dest / "AEGIS.app").is_dir())
+                self.assertTrue((self.dest / "Frivane.app").is_dir())
 
         # The flag never skips the forget of a reachable provider.
         self.reset_app()
@@ -2928,7 +2928,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         result = self.run_uninstall(deact_exit=21, FAKE_PING_UNAVAILABLE=1, FAKE_FORGET_UNAVAILABLE=1)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.calls(), UNINSTALL_ORDER[:2] + ["--ping", UNINSTALL_ORDER[4]])
-        self.assertTrue((self.dest / "AEGIS.app").is_dir())
+        self.assertTrue((self.dest / "Frivane.app").is_dir())
         self.assertTrue(absent.is_file())
 
         # Not found now means already inactive: no forget, no identity ping.
@@ -2936,7 +2936,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         result = self.run_uninstall(deact_exit=23, FAKE_PING_UNAVAILABLE=1, FAKE_FORGET_UNAVAILABLE=1)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), UNINSTALL_ORDER[:2] + ["--ping", UNINSTALL_ORDER[4]])
-        self.assertFalse((self.dest / "AEGIS.app").exists())
+        self.assertFalse((self.dest / "Frivane.app").exists())
         receipt = self.receipts()[-1]
         self.assertEqual([s["status"] for s in receipt["stages"]],
                          ["ok", "ok", "ok", "ok", "ok", "ok", "done-earlier", "done-earlier", "ok", "ok", "ok"])
@@ -2966,7 +2966,7 @@ class UninstallBehaviorTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("although its provider answered", result.stderr)
         self.assertEqual(self.calls(), UNINSTALL_ORDER[:2] + ["--ping"] + UNINSTALL_ORDER[2:])
-        self.assertTrue((self.dest / "AEGIS.app").is_dir())
+        self.assertTrue((self.dest / "Frivane.app").is_dir())
 
     def import_journal(self):
         return self.root / "Library" / "Application Support" / "dev.aegis.macos" / \
@@ -3004,7 +3004,7 @@ class UninstallBehaviorTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("no earlier run of this app verified the forget", result.stderr)
                 self.assertEqual(self.calls(), UNINSTALL_ORDER[:3])
-                self.assertTrue((self.dest / "AEGIS.app").is_dir())
+                self.assertTrue((self.dest / "Frivane.app").is_dir())
                 self.assertEqual(self.uninstalled(), moved)
                 receipt = self.receipts()[-1]
                 self.assertNotEqual(receipt.get("identity_absence"), "verified-earlier")
@@ -3031,7 +3031,7 @@ class UninstallBehaviorTests(unittest.TestCase):
                 moved = self.uninstalled()
                 result = self.run_uninstall(deact_exit=23, **unavailable)
                 self.assertEqual(result.returncode, 1)
-                self.assertTrue((self.dest / "AEGIS.app").is_dir())
+                self.assertTrue((self.dest / "Frivane.app").is_dir())
                 self.assertEqual(self.uninstalled(), moved)
                 journal.unlink()
                 kept.rename(journal)
@@ -3051,18 +3051,18 @@ class UninstallBehaviorTests(unittest.TestCase):
 
     def test_the_latest_uninstalled_copy_is_the_newest_by_time_not_by_name(self):
         directory = self.state / "uninstalled"
-        names = ["AEGIS.app.uninstalled-9-20261001T000000Z",
-                 "AEGIS.app.uninstalled-10-20261002T000000Z",
-                 "AEGIS.app.uninstalled-10-20261002T000000Z.2",
-                 "AEGIS.app.uninstalled-10-20261002T000000Z.10",
-                 "AEGIS.app.uninstalled-1.9-20261001T120000Z",
+        names = ["Frivane.app.uninstalled-9-20261001T000000Z",
+                 "Frivane.app.uninstalled-10-20261002T000000Z",
+                 "Frivane.app.uninstalled-10-20261002T000000Z.2",
+                 "Frivane.app.uninstalled-10-20261002T000000Z.10",
+                 "Frivane.app.uninstalled-1.9-20261001T120000Z",
                  # Not the script's names: ignored.
-                 "AEGIS.app.uninstalled-99-20261003T00000Z",
-                 "AEGIS.app.uninstalled-zz-20261009T000000Z",
-                 "AEGIS.app.uninstalled-99-20261009T000000Z.0"]
+                 "Frivane.app.uninstalled-99-20261003T00000Z",
+                 "Frivane.app.uninstalled-zz-20261009T000000Z",
+                 "Frivane.app.uninstalled-99-20261009T000000Z.0"]
         for name in names:
             (directory / name).mkdir(parents=True)
-        newest = directory / "AEGIS.app.uninstalled-10-20261002T000000Z.10"
+        newest = directory / "Frivane.app.uninstalled-10-20261002T000000Z.10"
         result = pipeline("latest-uninstalled", "--dir", directory)
         self.assertEqual((result.returncode, result.stdout), (0, f"{newest}\n"), result.stderr)
         self.assertEqual(pipeline("latest-uninstalled", "--dir", self.root / "none").stdout, "")
@@ -4379,7 +4379,7 @@ class RealRelayWindowLeakCaptureTests(unittest.TestCase):
         for name, body in WINDOW_FAKE_COMMANDS.items():
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
-        host = root / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = root / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         host.parent.mkdir(parents=True)
         host.write_text(WINDOW_FAKE_HOST)
         host.chmod(0o755)
@@ -4398,7 +4398,7 @@ class RealRelayWindowLeakCaptureTests(unittest.TestCase):
         calls = root / "calls.log"
         calls.write_text("")
         out = root / "out"
-        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "AEGIS.app"),
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "Frivane.app"),
                "HANDOFF": str(handoff), "OUT": str(out), "ROLLBACK_S": "25", "STATE": str(state),
                "CALLS": str(calls), "FAKE_TCPDUMP": str(root / "fake_tcpdump.py"), "RELAY_IP": RELAY_IP,
                "FAKE_SUDO_PARENT": str(root / "fake_sudo_parent.py"), "FAKE_PIDS": str(pids),
@@ -5275,15 +5275,15 @@ printf 'DNS configuration\n\nresolver #1\n  nameserver[0] : 198.19.255.2\n  name
     "dig": r"""#!/bin/sh
 echo "dig $*" >> "$CALLS"
 case " $* " in
-  *" -6 "*AAAA*) printf '%b' "${FAKE_AAAA6-2001:db8::72\n}";;
-  *AAAA*) printf '%b' "${FAKE_AAAA4-www.example.com.\n2001:db8::72\n}";;
+  *" -6 "*AAAA*) printf '%b' "${FAKE_AAAA6-2606:2800:21f:cb07::1\n}";;
+  *AAAA*) printf '%b' "${FAKE_AAAA4-www.example.com.\n2606:2800:21f:cb07::1\n}";;
   *) echo 198.18.0.9;;
 esac
 """,
     "curl": r"""#!/bin/sh
 echo "curl $*" >> "$CALLS"
 case "$*" in
-  *-w*) printf '%s' "${FAKE_HTTP6-200 2001:db8::72}";;
+  *-w*) printf '%s' "${FAKE_HTTP6-200 2606:2800:21f:cb07::1}";;
   *) printf '%s' "${FAKE_WHOAMI6_BODY-ip=2001:db8:ffff::7}";;
 esac
 """,
@@ -5292,7 +5292,7 @@ esac
     "probe_py": r"""#!/bin/sh
 case "$3" in
   source6) echo "${FAKE_SRC6:-fd00:ae61::1}";;
-  aaaa) echo "${FAKE_SYS_AAAA:-2001:db8::72}";;
+  aaaa) echo "${FAKE_SYS_AAAA:-2606:2800:21f:cb07::1}";;
   *) exec "$SYSTEM_PY" "$@";;
 esac
 """,
@@ -5371,8 +5371,8 @@ class RealRelayWindowIpv6Tests(unittest.TestCase):
         self.assertIn("route -n get -inet6 -ifscope en0 default", calls)
         self.assertIn("netstat -rn -f inet6", calls)
         self.assertEqual(rows["source_v6_tunnel"][1], "fd00:ae61::1")
-        self.assertEqual(rows["dns_aaaa_via_relay"][1], "2001:db8::72")
-        self.assertEqual(rows["http6_by_name"][1], "200 2001:db8::72")
+        self.assertEqual(rows["dns_aaaa_via_relay"][1], "2606:2800:21f:cb07::1")
+        self.assertEqual(rows["http6_by_name"][1], "200 2606:2800:21f:cb07::1")
         self.assertEqual(rows["udp_echo_v6"][1], "pong6")
         self.assertRegex(rows["tcp_echo_v6"][1], r"^5/[0-9]+/eof$")
         # v34: the passing body is recorded masked; the relay is relay_addr.
@@ -5440,7 +5440,7 @@ class RealRelayWindowIpv6Tests(unittest.TestCase):
     def test_a_physical_source_address_fails_and_is_never_recorded(self):
         rows, _ = self.run_v6(FAKE_SRC6="2001:db8:1:2::50")
         self.assertEqual(rows["source_v6_tunnel"], ("fail", "physical_address"))
-        rows, _ = self.run_v6(FAKE_SRC6="2001:db8::72")
+        rows, _ = self.run_v6(FAKE_SRC6="2001:db8:77::3")
         self.assertEqual(rows["source_v6_tunnel"], ("fail", "other_address"))
         rows, _ = self.run_v6(FAKE_SRC6="fe80::1c")
         self.assertEqual(rows["source_v6_tunnel"], ("fail", "link_local"))
@@ -5453,7 +5453,7 @@ class RealRelayWindowIpv6Tests(unittest.TestCase):
         for answer, detail in (("", "empty"), ("fd00:ae61::5\n", "fd00:ae61::5"),
                                (";; connection timed out; no servers could be reached\n",
                                 ";; connection timed out; no servers could be reached"),
-                               ("2001:db8::72\n::ffff:198.18.0.9\n", "::ffff:198.18.0.9"),
+                               ("2606:2800:21f:cb07::1\n::ffff:198.18.0.9\n", "::ffff:198.18.0.9"),
                                ("fe80::1\n", "fe80::1"), ("200::1\n", "200::1")):
             rows, _ = self.run_v6(FAKE_AAAA4=answer, FAKE_AAAA6=answer)
             for name in ("dns_aaaa_via_relay", "dns_aaaa_v6_anchor"):
@@ -5464,7 +5464,7 @@ class RealRelayWindowIpv6Tests(unittest.TestCase):
 
     def test_http6_is_info_without_relay_ipv6_and_relay_rows_skip_without_fields(self):
         rows, calls = self.run_v6(handoff=False)
-        self.assertEqual(rows["http6_by_name"], ("info_pass", "200 2001:db8::72"))
+        self.assertEqual(rows["http6_by_name"], ("info_pass", "200 2606:2800:21f:cb07::1"))
         for name, field in (("udp_echo_v6", "echo_udp6"), ("tcp_echo_v6", "echo_tcp6"), ("whoami6_egress", "whoami6")):
             self.assertEqual(rows[name], ("skip", f"no {field}"))
         self.assertFalse([c for c in calls if c.startswith("nc ")], calls)
@@ -5704,7 +5704,7 @@ class RealRelayWindowNetlossTests(unittest.TestCase):
         for name, body in NETLOSS_FAKE_COMMANDS.items():
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
-        host = root / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = root / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         host.parent.mkdir(parents=True)
         host.write_text(WINDOW_FAKE_HOST)
         host.chmod(0o755)
@@ -5715,7 +5715,7 @@ class RealRelayWindowNetlossTests(unittest.TestCase):
         for name, text in (("state", "Disconnected"), ("wifi", wifi), ("v6", v6), ("calls.log", "")):
             (root / name).write_text(text + ("\n" if text else ""))
         env = {"PATH": f"{bin_dir}:/usr/bin:/bin:/usr/sbin", "HOME": str(root / "home"),
-               "APP": str(root / "AEGIS.app"), "HANDOFF": str(handoff), "OUT": str(root / "out"),
+               "APP": str(root / "Frivane.app"), "HANDOFF": str(handoff), "OUT": str(root / "out"),
                "ROLLBACK_S": "60", "STATE": str(root / "state"), "CALLS": str(root / "calls.log"),
                "RELAY_IP": RELAY_IP, "PROBE_PY": str(bin_dir / "probe_py"), "SYSTEM_PY": SYSTEM_PY,
                "LOG_BIN": str(bin_dir / "fake_log"), "NS_WIFI": str(root / "wifi"), "NS_V6": str(root / "v6"),
@@ -6311,7 +6311,7 @@ args = sys.argv[1:]
 opt = {args[i]: args[i + 1] for i in range(0, len(args) - 1, 2) if args[i].startswith("--")}
 world = pathlib.Path(os.environ["WORLD"])
 open(os.environ["CALLS"], "a").write("uninstall " + " ".join(args) + "\n")
-app = pathlib.Path(opt["--dest"]) / "AEGIS.app"
+app = pathlib.Path(opt["--dest"]) / "Frivane.app"
 state = pathlib.Path(opt["--state-dir"])
 receipts = pathlib.Path(opt["--artifacts-dir"]) / "uninstall" / "receipts"
 receipts.mkdir(parents=True, exist_ok=True)
@@ -6323,7 +6323,7 @@ def done(code):
     sys.exit(code)
 uninstalled = state / "uninstalled"
 if not app.exists():
-    copies = sorted(uninstalled.glob("AEGIS.app.uninstalled-*")) if uninstalled.exists() else []
+    copies = sorted(uninstalled.glob("Frivane.app.uninstalled-*")) if uninstalled.exists() else []
     receipt.update(uninstall_result="already-absent", latest_uninstalled_copy=str(copies[-1]) if copies else "")
     done(0)
 if mode == "fail":
@@ -6361,10 +6361,10 @@ if os.environ.get("FAKE_UTUN_ADDR_LEFT") == "1":
     (world / "utun_addr").write_text("1\n")  # the address without the route
 version = (app / "Contents" / "version").read_text().strip()
 uninstalled.mkdir(parents=True, exist_ok=True)
-backup = uninstalled / f"AEGIS.app.uninstalled-{version}-{stamp}"
+backup = uninstalled / f"Frivane.app.uninstalled-{version}-{stamp}"
 n = 1
 while backup.exists():
-    backup = uninstalled / f"AEGIS.app.uninstalled-{version}-{stamp}.{n}"; n += 1
+    backup = uninstalled / f"Frivane.app.uninstalled-{version}-{stamp}.{n}"; n += 1
 if os.environ.get("FAKE_UNINSTALL_DELETES") == "1":
     shutil.rmtree(app)  # the defect the window must catch
 else:
@@ -6395,7 +6395,7 @@ def activate(mode):
     print("activation_result=completed exit_code=0 will_complete_after_reboot=false")
     sys.exit(0)
 if "--activate-installed" in args:
-    if not (pathlib.Path(opt["--dest"]) / "AEGIS.app").is_dir() or "--receipt" not in args:
+    if not (pathlib.Path(opt["--dest"]) / "Frivane.app").is_dir() or "--receipt" not in args:
         sys.exit(1)
     activate(os.environ.get("FAKE_ACTIVATE_INSTALLED", "ok"))
 if os.environ.get("FAKE_INSTALL") == "fail":
@@ -6403,13 +6403,13 @@ if os.environ.get("FAKE_INSTALL") == "fail":
 digest = hashlib.sha256(pathlib.Path(opt["--stapled-zip"]).read_bytes()).hexdigest()
 if digest != opt["--approve-sha256"]:
     print("approved SHA-256 does not match", file=sys.stderr); sys.exit(1)
-target = pathlib.Path(opt["--dest"]) / "AEGIS.app"
+target = pathlib.Path(opt["--dest"]) / "Frivane.app"
 if target.exists():
     if "--replace" not in args:
         sys.exit(1)
     backups = pathlib.Path(opt["--state-dir"]) / "backups"
     backups.mkdir(parents=True, exist_ok=True)
-    os.rename(target, backups / f"AEGIS.app.replaced-{len(list(backups.iterdir()))}")
+    os.rename(target, backups / f"Frivane.app.replaced-{len(list(backups.iterdir()))}")
 shutil.copytree(os.environ["FAKE_APP_TEMPLATE"], target, symlinks=True)
 lock = pathlib.Path(os.environ["HOME"]) / ".aegis-lab" / "locks" / "timing-reviewer_b"
 (world / "lock_seen").write_text(lock.read_text() if lock.exists() else "absent\n")
@@ -6454,7 +6454,7 @@ fi
 
 class UninstallReinstallWindowTests(unittest.TestCase):
     """harness/uninstall-reinstall-window.sh against fake packaging scripts,
-    a fake host inside a fake AEGIS.app, fake systemextensionsctl, scutil,
+    a fake host inside a fake Frivane.app, fake systemextensionsctl, scutil,
     route and ifconfig, and a temporary HOME. Nothing here touches the
     installed app, an extension or a real identity."""
 
@@ -6467,7 +6467,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
         for name, body in URW_FAKE_COMMANDS.items():
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
-        template = root / "template" / "AEGIS.app"
+        template = root / "template" / "Frivane.app"
         (template / "Contents" / "MacOS").mkdir(parents=True)
         with open(template / "Contents" / "Info.plist", "wb") as f:
             plistlib.dump({"CFBundleIdentifier": APP, "CFBundleVersion": "23"}, f)
@@ -6477,18 +6477,18 @@ class UninstallReinstallWindowTests(unittest.TestCase):
         host.chmod(0o755)
         dest = root / "Applications"
         dest.mkdir()
-        subprocess.run(["/bin/cp", "-Rp", str(template), str(dest / "AEGIS.app")], check=True)
+        subprocess.run(["/bin/cp", "-Rp", str(template), str(dest / "Frivane.app")], check=True)
         packaging = root / "packaging"
         packaging.mkdir()
         for name, body in (("uninstall", URW_FAKE_UNINSTALL), ("install", URW_FAKE_INSTALL)):
             (packaging / f"fake_{name}.py").write_text(body)
             (packaging / f"{name}-app.sh").write_text(
                 f"#!/bin/bash\nexec python3 -I '{packaging}/fake_{name}.py' \"$@\"\n")
-        zip_path = root / "AEGIS-23-stapled.zip"
+        zip_path = root / "Frivane-23-stapled.zip"
         with zipfile.ZipFile(zip_path, "w") as archive:
-            archive.writestr("AEGIS.app/Contents/Info.plist",
+            archive.writestr("Frivane.app/Contents/Info.plist",
                              plistlib.dumps({"CFBundleIdentifier": APP, "CFBundleVersion": zip_version}))
-            archive.writestr("AEGIS.app/Contents/MacOS/aegis-ne-host", "fake")
+            archive.writestr("Frivane.app/Contents/MacOS/aegis-ne-host", "fake")
         install_receipt = root / "receipts" / "run-23.json"
         install_receipt.parent.mkdir()
         install_receipt.write_text(json.dumps({
@@ -6508,7 +6508,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
         (root / "calls.log").write_text("")
         (root / "home" / ".aegis-lab" / "locks").mkdir(parents=True)
         env = {"PATH": f"{bin_dir}:/usr/bin:/bin:/usr/sbin", "HOME": str(root / "home"),
-               "APP": str(dest / "AEGIS.app"), "ZIP": str(zip_path), "ZIP_SHA256": sha256_file(zip_path),
+               "APP": str(dest / "Frivane.app"), "ZIP": str(zip_path), "ZIP_SHA256": sha256_file(zip_path),
                "IDENTITY_SRC": str(source), "RELAY_IP": "203.0.113.7", "WORLD": str(world_dir),
                "CALLS": str(root / "calls.log"), "URW_SID": URW_SID, "FAKE_APP_TEMPLATE": str(template),
                "UNINSTALL_SH": str(packaging / "uninstall-app.sh"), "INSTALL_SH": str(packaging / "install-app.sh"),
@@ -6588,7 +6588,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertIn(f"backup={backups[0]}", rows["app_moved"][1])
         self.assertTrue((backups[0] / "Contents" / "MacOS" / "aegis-ne-host").is_file())
-        self.assertTrue((dest / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host").is_file())
+        self.assertTrue((dest / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host").is_file())
         self.assertEqual({p.name: p.read_bytes() for p in (root / "identity-src").iterdir()}, source_before)
         self.assert_nothing_deleted(before, root)
         self.assertFalse((root / "home" / ".aegis-lab" / "locks" / "timing-reviewer_b").exists())
@@ -6677,7 +6677,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
         self.assertEqual(len(list((state / "uninstalled").iterdir())), 2)
         self.assert_nothing_deleted(before, root)
         # Interrupted after the uninstall: the app is already absent.
-        os.rename(root / "Applications" / "AEGIS.app", state / "uninstalled" / "AEGIS.app.uninstalled-23-20261023T000000Z")
+        os.rename(root / "Applications" / "Frivane.app", state / "uninstalled" / "Frivane.app.uninstalled-23-20261023T000000Z")
         for name, value in (("profile", "absent"), ("identity", "false"), ("sysext", "none")):
             (root / "world" / name).write_text(value + "\n")
         before = self.contents(root)
@@ -6721,13 +6721,13 @@ class UninstallReinstallWindowTests(unittest.TestCase):
              3, "install receipt stage staple is not current ok"),
             ({"receipt": {"stages": [{"stage": "staple", "status": "ok"}]}}, 3, "install receipt stage assess is not current ok"),
             ({"receipt": {"bundle_version": "22"}}, 3, "install receipt bundle_version differs from the ZIP's 23"),
-            ({"zip_version": "24"}, 3, "installed AEGIS.app is 23, the stapled ZIP is 24"),
+            ({"zip_version": "24"}, 3, "installed Frivane.app is 23, the stapled ZIP is 24"),
             ({"incoming": True}, 3, "stale"),
             ({"world": {"sysext": "activated waiting for user"}}, 3,
-             "installed AEGIS.app 23: host --ping exit 69 (malformed), no uninstall-app.sh resume marker"),
+             "installed Frivane.app 23: host --ping exit 69 (malformed), no uninstall-app.sh resume marker"),
             ({"world": {"identity": "false"}}, 3,
-             "installed AEGIS.app 23: host --ping exit 0 (identity_present=false container_admitted=true)"),
-            ({"world": {"sysext": "none"}, "marker": "bundle_version=22\n"}, 3, "installed AEGIS.app 23: host --ping exit 69"),
+             "installed Frivane.app 23: host --ping exit 0 (identity_present=false container_admitted=true)"),
+            ({"world": {"sysext": "none"}, "marker": "bundle_version=22\n"}, 3, "installed Frivane.app 23: host --ping exit 69"),
         ]
         for case, code, reason in cases:
             with self.subTest(reason=reason):
@@ -6735,7 +6735,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
                                              **case.get("world", {}))
                 env.update(case.get("env", {}))
                 if case.get("incoming"):
-                    (root / "Applications" / ".AEGIS.app.incoming-23").mkdir()
+                    (root / "Applications" / ".Frivane.app.incoming-23").mkdir()
                 if "marker" in case:
                     marker = (root / "home" / "Library" / "Application Support" / "aegis-packaging" / "install"
                               / "uninstall" / "deactivated.txt")
@@ -6754,7 +6754,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
                 self.assertFalse([c for c in calls if c.split()[0] in ("uninstall", "install")
                                   or c.startswith(("host --import", "host --save"))], calls)
                 self.assertEqual([r[0] for r in rows.values()], ["refused"])
-                self.assertTrue((root / "Applications" / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host").is_file())
+                self.assertTrue((root / "Applications" / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host").is_file())
                 self.assertEqual((root / "world" / "profile").read_text(), "present\n")
                 self.assert_nothing_deleted(before, root)
                 if "lock" in case:
@@ -6769,7 +6769,7 @@ class UninstallReinstallWindowTests(unittest.TestCase):
         self.assertEqual(rows["extension_deactivated"][0], "pending-reboot")
         self.assertEqual(rows["outcome"][0], "pending_reboot")
         self.assertFalse([c for c in self.calls(root) if c.startswith(("install", "host --import"))])
-        self.assertTrue((root / "Applications" / "AEGIS.app").is_dir())
+        self.assertTrue((root / "Applications" / "Frivane.app").is_dir())
         self.assertFalse((root / "home" / ".aegis-lab" / "locks" / "timing-reviewer_b").exists())
         # After the reboot the provider is gone; the same command, with a new
         # OUT, resumes from uninstall-app.sh's marker and completes.
@@ -7431,7 +7431,7 @@ class RealRelayWindowOwnerModeTests(unittest.TestCase):
         for name, body in OWNER_FAKE_COMMANDS.items():
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
-        host = root / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = root / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         host.parent.mkdir(parents=True)
         host.write_text(WINDOW_FAKE_HOST)
         host.chmod(0o755)
@@ -7454,7 +7454,7 @@ class RealRelayWindowOwnerModeTests(unittest.TestCase):
         (root / "state").write_text("Disconnected\n")
         (root / "calls.log").write_text("")
         out = root / "out"
-        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "AEGIS.app"),
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "Frivane.app"),
                "HANDOFF": str(handoff), "OUT": str(out), "ROLLBACK_S": "40", "STATE": str(root / "state"),
                "CALLS": str(root / "calls.log"), "FAKE_TCPDUMP": str(root / "fake_tcpdump.py"),
                "RELAY_IP": RELAY_IP, "FAKE_SUDO_PARENT": str(root / "fake_sudo_parent.py"), "FAKE_PIDS": str(pids),
@@ -9621,7 +9621,7 @@ class RealRelayWindowControlTests(unittest.TestCase):
         for name, body in CTL_FAKE_COMMANDS.items():
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
-        host = root / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = root / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         host.parent.mkdir(parents=True)
         host.write_text(CTL_FAKE_HOST)
         host.chmod(0o755)
@@ -9643,7 +9643,7 @@ class RealRelayWindowControlTests(unittest.TestCase):
         calls = root / "calls.log"
         calls.write_text("")
         out = root / "out"
-        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "AEGIS.app"),
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "Frivane.app"),
                "HANDOFF": str(handoff), "OUT": str(out), "ROLLBACK_S": "25", "STATE": str(state),
                "CALLS": str(calls), "FAKE_TCPDUMP": str(root / "fake_tcpdump.py"), "RELAY_IP": RELAY_IP,
                "FAKE_SUDO_PARENT": str(root / "fake_sudo_parent.py"), "FAKE_PIDS": str(pids),
@@ -12136,7 +12136,7 @@ class EnduranceLoadWorld:
         for name, body in EL_FAKE_COMMANDS.items():
             (bin_dir / name).write_text(body)
             (bin_dir / name).chmod(0o755)
-        host = root / "AEGIS.app" / "Contents" / "MacOS" / "aegis-ne-host"
+        host = root / "Frivane.app" / "Contents" / "MacOS" / "aegis-ne-host"
         host.parent.mkdir(parents=True)
         host.write_text(EL_FAKE_HOST)
         host.chmod(0o755)
@@ -12155,7 +12155,7 @@ class EnduranceLoadWorld:
         (root / "calls.log").write_text("")
         (root / "clock.offset").write_text("0\n")
         out = root / "out"
-        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "AEGIS.app"),
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(root / "home"), "APP": str(root / "Frivane.app"),
                "HANDOFF": str(handoff), "OUT": str(out), "STATE": str(root / "state"), "CALLS": str(root / "calls.log"),
                "FAKE_TCPDUMP": str(root / "fake_tcpdump.py"), "RELAY_IP": RELAY_IP,
                "FAKE_SUDO_PARENT": str(root / "fake_sudo_parent.py"), "FAKE_PIDS": str(pids),
@@ -12211,7 +12211,7 @@ class EnduranceLoadWorld:
         env.update(env_extra)
         (root / "out").mkdir()
         script = (f". '{NETLOSS_SH}'\n. '{ENDURANCE_LOAD_SH}'\n"
-                  f"HOST_BIN='{root}/AEGIS.app/Contents/MacOS/aegis-ne-host' RESULT_FROM=x SID=x\n"
+                  f"HOST_BIN='{root}/Frivane.app/Contents/MacOS/aegis-ne-host' RESULT_FROM=x SID=x\n"
                   "NETLOSS=${NETLOSS:-0} SLEEP=${SLEEP:-0} IFSWITCH=${IFSWITCH:-0} POSITIVE_CONTROL=${POSITIVE_CONTROL:-0}\n"
                   "NEGATIVE_CONTROL=${NEGATIVE_CONTROL:-0} FILTER_RC=${FILTER_RC:-0} PROVIDER_LOG_BOUND_S=60\n"
                   "ROLLBACK_S_GIVEN=${ROLLBACK_S:-} ROLLBACK_S=${ROLLBACK_S:-180}\n" + "\n".join(setup) +
@@ -12793,7 +12793,7 @@ class RealRelayWindowEnduranceTests(EnduranceLoadWorld, unittest.TestCase):
         rc, out, root = self.preflight(ENDURANCE="1", ENDURANCE_S="600", ROLLBACK_S="1066")
         self.assertEqual(rc, 0, out)
         result, rows, names, calls, root = self.endurance(600, 60, reviewer_a_lock=True)
-        # 734797d3: the foreign lock (timing-reviewer_a for the default reviewer_b role) is
+        # 734797d3: the foreign lock (timing-reviewer_a for the default executor role) is
         # reported role-neutrally.
         self.assert_refused_untouched(result, rows, calls, root, "", "foreign timing lock", code=4)
 

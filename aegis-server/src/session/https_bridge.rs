@@ -14,12 +14,42 @@ pub struct Activity(std::sync::Arc<std::sync::Mutex<ActivityState>>);
 struct ActivityState {
     active: usize,
     completed: Option<tokio::time::Instant>,
+    hold: Option<u64>,
 }
 pub struct ActivityGuard(Activity);
+pub(crate) struct AdmissionGuard(Activity);
 impl Activity {
+    pub(crate) fn attach_hold(&self, id: u64) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).hold = Some(id);
+    }
+
+    pub(crate) fn bind_device(&self, device: [u8; 32]) {
+        let id = self.0.lock().unwrap_or_else(|e| e.into_inner()).hold;
+        if let Some(id) = id {
+            super::device_hold::bind(id, device);
+        }
+    }
+
+    /// HTTP 200 is already on the wire. The connection stays out of the idle
+    /// cap until this guard drops, which is after device authentication.
+    pub(crate) fn begin_admission(&self) -> AdmissionGuard {
+        let id = self.0.lock().unwrap_or_else(|e| e.into_inner()).hold;
+        if let Some(id) = id {
+            super::device_hold::begin_admission(id);
+        }
+        AdmissionGuard(self.clone())
+    }
+
     /// Called only after successful device mTLS/registry or token authorization.
     pub fn authenticated(&self) -> ActivityGuard {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).active += 1;
+        let hold = {
+            let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            state.active += 1;
+            state.hold
+        };
+        if let Some(id) = hold {
+            super::device_hold::opened(id);
+        }
         ActivityGuard(self.clone())
     }
     pub fn deadline_with_timeout(
@@ -35,11 +65,26 @@ impl Activity {
         }
     }
 }
+impl Drop for AdmissionGuard {
+    fn drop(&mut self) {
+        let id = self.0 .0.lock().unwrap_or_else(|e| e.into_inner()).hold;
+        if let Some(id) = id {
+            super::device_hold::end_admission(id);
+        }
+    }
+}
+
 impl Drop for ActivityGuard {
     fn drop(&mut self) {
-        let mut state = self.0 .0.lock().unwrap_or_else(|e| e.into_inner());
-        state.active -= 1;
-        state.completed = Some(tokio::time::Instant::now());
+        let hold = {
+            let mut state = self.0 .0.lock().unwrap_or_else(|e| e.into_inner());
+            state.active -= 1;
+            state.completed = Some(tokio::time::Instant::now());
+            state.hold
+        };
+        if let Some(id) = hold {
+            super::device_hold::closed(id);
+        }
     }
 }
 
@@ -155,6 +200,17 @@ pub async fn respond_h2(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn an_unauthenticated_connection_keeps_the_admission_deadline() {
+        let activity = Activity::default();
+        let initial = tokio::time::Instant::now();
+        assert_eq!(
+            activity.deadline_with_timeout(initial, std::time::Duration::from_secs(150)),
+            Some(initial)
+        );
+    }
+
     #[test]
     fn site_parser_rejects_conflicting_authority_body_and_upgrade() {
         assert_eq!(

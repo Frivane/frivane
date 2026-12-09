@@ -71,7 +71,7 @@ Decoder and isolated helper fixtures do not establish installed queue behavior,
 consumer readiness, packet capture, reboot/crash safety or restricted-network
 acceptance. Retain failed attempts with distinct names. Earlier June scaffold
 and later policy proofs are dated evidence; they do not certify a newly selected
-package. The historical roadmap (archived: private archive (not included)) is
+package. The historical roadmap (archived: `docs/archive/pre-0.3.49/08-active-roadmap.md`) is
 preserved planning history, not today's readiness ledger.
 
 See [current Linux profiles](ubuntu-install-profiles.md), [full-wide TUN](full-wide-tun.md)

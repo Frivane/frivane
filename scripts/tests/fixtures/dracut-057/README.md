@@ -4,7 +4,7 @@ These are unmodified public RPM-matching network activation guard files from Alm
 
 Upstream: https://github.com/dracutdevs/dracut/tree/057/modules.d/35network-manager
 Distribution: https://git.almalinux.org/rpms/dracut
-Public package evidence: a private package-provenance record (not included).
+Public package evidence: evidence-archive/security/2026-09-11/dracut-boot-assessment/alma-public-network-sources.json.
 
 The included COPYING and lgpl-2.1.txt retain the package's licensing notices. The shell files carry their original license markers.
 

@@ -17,7 +17,13 @@
     "src/proto/connection.rs",
     "src/proto/streams/mod.rs",
     "src/proto/streams/prioritize.rs",
-    "src/proto/streams/counts.rs"
+    "src/proto/streams/counts.rs",
+    "src/proto/streams/send.rs",
+    "src/hpack/table.rs",
+    "src/proto/streams/store.rs",
+    "src/proto/streams/stream.rs",
+    "src/frame/data.rs",
+    "src/proto/streams/state.rs"
   ],
   "upstream_files_sha256": {
     ".cargo_vcs_info.json": "792f3c47c2c302cc90f671f4e26542e743086293aafe662ba832d5aec3ce7470",
@@ -90,15 +96,15 @@
   },
   "local_patches": {
     "src/frame/headers.rs": {
-      "patched_sha256": "645bf4fa50940bbffd8f3fe1a376d5829e500b630c7f0bdb8d78bad27f703a44",
+      "patched_sha256": "baf9a8e2065b9d3f8af8c57ddc07062dd82fe8a26f6274106370b4986282b5dd",
       "patch_file": "AEGIS-PATCH.diff",
-      "patch_sha256": "d2d8d14db23ef65d7ab859fd03e7c6e4be6e1446b31dd44b1bb261f1d26a229b",
+      "patch_sha256": "c123cb214db35387080f69aeb8af01b6d7d1de220bf262334fd43ac5aed3f22b",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/client.rs": {
-      "patched_sha256": "31c6afac6cf005517aba8d6557736817fc15daa0eb6ab61602d8f6468010df37",
+      "patched_sha256": "a58cdf61af3b8af67083be68736a4cdbf78eb3e85c2a53ccc990b11d7ef3ee86",
       "patch_file": "AEGIS-PRIORITY-CLIENT.diff",
-      "patch_sha256": "89eb6a77f8630cd2c229ad480d578c43aae1999df18372a5327a3182016e6dfe",
+      "patch_sha256": "2ee3fba2a5be241372e5460dff24daadb42f3a6cb0526321c663c30be48429fd",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/frame/priority.rs": {
@@ -108,9 +114,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "Cargo.lock": {
-      "patched_sha256": "fa535277085a7e453fe5c8c436bb9b7bf63bad88ff3dd1f9529f9aa625a18667",
+      "patched_sha256": "35d33494fcf5b28035c0a224caf43f9fbc8c9657b1cad8223678196cf0f60966",
       "patch_file": "AEGIS-LOCK-PATCH.diff",
-      "patch_sha256": "e143f3671d347e22d15ebecdc2bb7fbe530fb27e971ec80b1fba257b6fca39d4",
+      "patch_sha256": "90f435713d203f1340c2fc9bf1eef19685d9d8c3f664acd16c3d376902a1fd4a",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/share.rs": {
@@ -120,15 +126,15 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "src/proto/streams/streams.rs": {
-      "patched_sha256": "5f50d8d7a9d22d318c2cfe7d8bf2ad5ee57bf7a926e603fe3cbf775ab44f503e",
+      "patched_sha256": "17861c85357e20c003f3e036c16afabec3168bc11b0b30601c2eeaf4a36a7609",
       "patch_file": "AEGIS-WINDOW-PATCH-2.diff",
-      "patch_sha256": "36fcb888c34e8ff3fb25f12563d44baf8aa247b755b60f14958320a15128e561",
+      "patch_sha256": "8e203070f74bd8a862569bf41299563ad7d895b5da0d9f29f2ce581c59ae9c22",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/proto/streams/recv.rs": {
-      "patched_sha256": "9e8f25b3fb6b507144a8ddb5eca3d965fd92cb491a5903ccd54bbd209e4f576d",
+      "patched_sha256": "b887632c9b0a5469e2d7e232e85aebb6834b8c6b5a73bcbd12fd75720731a7a3",
       "patch_file": "AEGIS-WINDOW-PATCH-3.diff",
-      "patch_sha256": "38811d1f91d6444606a0842accbf2b9ccc4a9121052e08a57d518e79b9bb03b9",
+      "patch_sha256": "15fb9e0542ddac53d39c6ed2eabcd6a13655dfcfdffc1c146808feafb6bd323a",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/server.rs": {
@@ -156,9 +162,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "src/proto/streams/prioritize.rs": {
-      "patched_sha256": "56dd55037a8439abd5231ff622e3dd097bc652191d80b8728c3d0ab3992ed949",
+      "patched_sha256": "ad14281933ab989593af593af21c28c5a269b8c1cdcc53e093742673e88b96ae",
       "patch_file": "AEGIS-SEND-QUEUE-PRIORITIZE.diff",
-      "patch_sha256": "a367dd32acc2dc473c47e684cf7fcb203085b7036c432420e794e7c70d7e7751",
+      "patch_sha256": "63d9e3298bb3314b8b1e36994794660fc35774b625d2d1915924e58fc5a4977c",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/proto/streams/counts.rs": {
@@ -166,9 +172,49 @@
       "patch_file": "AEGIS-SEND-QUEUE-COUNTS.diff",
       "patch_sha256": "24d1c297fe41cd4036d8eb6c4bd274f4f6da34ef3de63d59dda9d5dd80384f71",
       "documentation": "AEGIS-PATCH.md"
+    },
+    "src/proto/streams/send.rs": {
+      "patched_sha256": "3e8de5c419c56bbe2d45af6c8b89c9a87e3cc8c5ef10894368b6c5d871af3a5d",
+      "patch_file": "AEGIS-FAMILY-SEND.diff",
+      "patch_sha256": "54a59f108b1758a47c278737b2318a4a21c1d78e31d11fcd060e3ba7d9434f44",
+      "documentation": "AEGIS-PATCH.md"
+    },
+    "src/hpack/table.rs": {
+      "patch_file": "AEGIS-CLIPPY-TABLE.diff",
+      "documentation": "AEGIS-PATCH.md",
+      "patched_sha256": "b987a097e62e2eeb431c770e48474032436ad7cb7ed8ab0f199f486bb9078598",
+      "patch_sha256": "193cec6a6cd6236b91e2e1be4a285ba349386db1e12af0dcba8aca481d3da275"
+    },
+    "src/proto/streams/store.rs": {
+      "patch_file": "AEGIS-CLIPPY-STORE.diff",
+      "documentation": "AEGIS-PATCH.md",
+      "patched_sha256": "39ac4d4d97fce1437e9df9b287dd371d35b2b169801400baec57ad621f5a5e32",
+      "patch_sha256": "59a7b30262aa646e8bd9f57f890010f9be1f1f0d839bd0ea944a1fc2815949d5"
+    },
+    "src/proto/streams/stream.rs": {
+      "patch_file": "AEGIS-CLIPPY-STREAM.diff",
+      "documentation": "AEGIS-PATCH.md",
+      "patched_sha256": "888375e35d58c21742c71cad6291ea4dfca7610488330a30e9b90031a4285c5e",
+      "patch_sha256": "beec671a47be87640c843e21ed04bd148ee90adfdcb3081bb16be82dc13a8926"
+    },
+    "src/frame/data.rs": {
+      "patched_sha256": "546d000b9ced8b2fe2067a6e085ab05007d7aed673da87304721388357bfb375",
+      "patch_file": "AEGIS-CLIPPY-DATA.diff",
+      "patch_sha256": "34c3b197876b84a61de40f95f2a763fe169feef6713429db9ea4cdeb585a04e7",
+      "documentation": "AEGIS-PATCH.md"
+    },
+    "src/proto/streams/state.rs": {
+      "patched_sha256": "8e10a325ed9354008e4c25d74434f1bc2ad83ab463cda8c54db2412bb2e3c793",
+      "patch_file": "AEGIS-CLIPPY-STATE.diff",
+      "patch_sha256": "e0adcf297126eddc366101274c7ec7dd2374a566738ed02b24f2d0d54f34ea03",
+      "documentation": "AEGIS-PATCH.md"
     }
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "36111ba04a74aac4ac243edd6b6beb1743cb58b0c563a7310247a9114929834f"
+    "AEGIS-PATCH.md": "f923da379982ff35b33f9aa83951eaafeffea94227be5751c36107d13bd47ac5"
+  },
+  "local_additions": {
+    "src/aegis_request_shape.rs": "5636e3e06fd964f13fdbba408bc16f380f499c609ac0dd1d8a3d8f04747fccc1",
+    "src/aegis_request_shape_tests.rs": "a968c3bcc02e6f93314b5cc5839736f85d48acb979a96e9006668033eaec63fc"
   }
 }

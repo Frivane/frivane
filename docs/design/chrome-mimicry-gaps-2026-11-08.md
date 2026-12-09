@@ -10,7 +10,7 @@ enrolled-носителей, HTTP/2 fetch POST, enrolled QUIC и WebRTC/SFU за
 37 уже как у Chrome 157, а открыты три пункта: GREASE в `signature_algorithms`,
 позиция `0x12e0`/`0xca34`, версия LiveKit 9 вместо 15. Ниже то, что видно по
 коду и по фикстурам этого дерева. Коммиты задачи 37 предками `bd2e7bf5` не
-являются: `50da7e46` (private grant notes (not included)) и
+являются: `50da7e46` (`docs/operations/grant-readiness-2026-10-11.md:70`) и
 `09d9ec28`, где лежит `aegis-webrtc/src/chrome_rtp.rs`. RTP header extensions
 и правки сигнального запроса из той ветки в этом коммите отсутствуют. Реестр
 готовности это уже фиксирует; абзац дорожной карты — нет.
@@ -211,7 +211,7 @@ GREASE хвост из двух типов всегда равен `{0x12e0, 0xc
 сравнивает множество расширений, не позицию
 (`chrome_live_quic_tests.rs:304-307`).
 
-Старый шов `aegis-client/src/relay/tls_backend` эти расширения не шлёт вовсе
+Старый шов `relay/tls_backend` эти расширения не шлёт вовсе
 (`aws_lc.rs:819-822`). Это отдельный пункт 5.
 
 ### Варианты
@@ -268,7 +268,7 @@ GREASE хвост из двух типов всегда равен `{0x12e0, 0xc
 Исходников LiveKit и `livekit-client` в дереве и в `~/.cargo/registry` нет.
 Протобуф, на который опирается декодер, назван в коде и в аудите:
 `livekit/protocol` `a935cd67`
-(private notes (not included),
+(`docs/operations/sfu-livekit-signal-response-audit.md`,
 `aegis-webrtc/src/sfu_peer.rs:117`). Предикаты версии сняты с бинаря LiveKit
 1.13.9 в FINDING задачи 37 (`2512c726`), не с Go-файла. Повторять разбор бинаря
 здесь нельзя: linux-builder недоступен. Ниже — только этот FINDING и то, как наш

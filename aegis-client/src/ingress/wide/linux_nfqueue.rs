@@ -30,7 +30,12 @@
 //! 3. The decoder is small enough to unit-test exhaustively against
 //!    synthetic byte fixtures: no kernel, no root, no integration setup.
 
-#![cfg(any(target_os = "linux", target_os = "macos", windows))]
+#![cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "android",
+    windows
+))]
 // The decoder IS wired into the runtime: the NFQUEUE consumer
 // (`nfqueue_socket`) calls `decode_packet` (TCP+UDP, v4+v6, DNS) per diverted
 // packet in the full-wide-nfqueue product path. The module-level allow now

@@ -1,0 +1,19 @@
+{
+  "schema": "aegis-android-offline-dependencies/1",
+  "artifacts": [
+    {
+      "coordinate": "org.jetbrains.kotlin:kotlin-stdlib:2.3.20",
+      "file": "kotlin-stdlib-2.3.20.jar",
+      "bytes": 1804720,
+      "sha256": "0ae12504a5040ebaf37703908483420d1a5624dd1d93f357665f8c77c848a01e",
+      "license": "Apache-2.0"
+    },
+    {
+      "coordinate": "org.jetbrains:annotations:13.0",
+      "file": "annotations-13.0.jar",
+      "bytes": 17536,
+      "sha256": "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478",
+      "license": "Apache-2.0"
+    }
+  ]
+}

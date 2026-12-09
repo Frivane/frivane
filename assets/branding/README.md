@@ -1,8 +1,19 @@
-# Branding
+# Знак Frivane
 
-`aegis-mark.png` is the mark linked by the root README, drawn by
-[make-mark.py](make-mark.py) from its own coordinates. The macOS and Windows icons
-are built from it. This directory owns
-visual assets only; it does not define protocol identity or release status.
+`frivane-mark.svg` и `favicon.svg` взяты из предоставленного знака публичного
+сайта. Контуры и прозрачность второго контура (55 %) сохранены.
+Цвет `oklch(0.85 0.15 185)` переведён через OKLab в линейный sRGB,
+затем в sRGB с ограничением каналов и округлением до 8 бит: `#00EDDB`.
+Исходный SVG: SHA-256 `d23ef3e4dea1b440d9f937fb9c072a3d2938b65daf0863539fd3dc06b6246cb1`.
 
-Parent: [assets](../README.md).
+`frivane-mark.png` — растровая копия для README. `aegis-mark.png` содержит
+те же байты для существующих ссылок других платформ и лендинга. Генератор находится в
+`tools/generate-frivane-icons.py`, использует только стандартную библиотеку
+Python, системный `sips` и, для Mac, `iconutil`. Запускать на mac-builder:
+
+```sh
+python3 tools/generate-frivane-icons.py --platform mac
+```
+
+Сценарий не входит в поставку. Сетевые обращения и установка пакетов не нужны.
+Монохромные варианты сохраняют оба контура как непрозрачный силуэт.

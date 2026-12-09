@@ -253,8 +253,8 @@ fn ensure_guard(runner: &mut dyn Runner, events: &mut Vec<String>) -> Result<(),
     match guard {
         GuardState::On { .. } => Ok(()),
         _ => Err(tr(
-            "The leak guard is not running, so AEGIS does not connect. Choose Turn On Leak Guard, or restart the Mac and try again.",
-            "Защита от утечек не работает, поэтому AEGIS не подключается. Выберите «Включить защиту от утечек…» или перезагрузите Mac и повторите.",
+            "The leak guard is not running, so Frivane does not connect. Choose Turn On Leak Guard, or restart the Mac and try again.",
+            "Защита от утечек не работает, поэтому Frivane не подключается. Выберите «Включить защиту от утечек…» или перезагрузите Mac и повторите.",
         )
         .into()),
     }
@@ -318,8 +318,8 @@ fn owned_generation(
     let profiles = parse_list(&run.stdout).map_err(|code| {
         explain::with_code(
             tr(
-                "AEGIS could not read its VPN configuration.",
-                "AEGIS не удалось прочитать свою конфигурацию VPN.",
+                "Frivane could not read its VPN configuration.",
+                "Frivane не удалось прочитать свою конфигурацию VPN.",
             ),
             Some(code),
         )
@@ -548,8 +548,8 @@ pub fn force_stop(runner: &mut dyn Runner) -> Outcome {
         Outcome::failed(
             explain::with_code(
                 tr(
-                    "AEGIS could not ask macOS to stop the tunnel. Open System Settings > VPN and switch AEGIS off.",
-                    "AEGIS не удалось попросить macOS остановить туннель. Откройте «Системные настройки» > VPN и выключите AEGIS.",
+                    "Frivane could not ask macOS to stop the tunnel. Open System Settings > VPN and switch Frivane off.",
+                    "Frivane не удалось попросить macOS остановить туннель. Откройте «Системные настройки» > VPN и выключите Frivane.",
                 ),
                 run.code().as_deref(),
             ),

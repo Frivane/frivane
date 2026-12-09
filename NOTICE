@@ -46,6 +46,10 @@ Third-party components include:
   notices in COPYING and lgpl-2.1.txt and the original per-file markers.
   These are public source test fixtures, not the authored workspace license
   and not a claim of GPL/LGPL licensing for the AEGIS Rust runtime.
+* NIST ACVP-Server supplies the public ML-DSA-65 test data in
+  aegis-core/tests/fixtures/mldsa65-nist. The complete upstream notice from
+  commit c719d09ba78c58c8a2083f0967c23fafb2e088bc is retained there in
+  NIST-NOTICE.md; these are test data, not deployment keys.
 * Windows kits built from this source contain no third-party driver: no
   wintun.dll and no WINTUN-LICENSE.txt. The client uses its own aegis-tun
   adapter, which kits do not include until it is Microsoft-signed. Older kits
@@ -83,3 +87,10 @@ Third-party components include:
 This is an attribution index, not a claim that every binary distribution has
 complete dependency notices or a successful dependency-license audit. Release
 packaging notice coverage remains an explicit acceptance requirement.
+
+* Лабораторная клиентская фича browser-family-firefox использует ruzstd 0.9.1
+  (MIT, Copyright 2019 Moritz Borcherding) и его транзитивный twox-hash 2.1.5
+  (MIT). Точные тексты сохранены в third_party/ruzstd/LICENSE и
+  third_party/twox-hash/LICENSE.txt; версии, архивы и хеши лицензий перечислены
+  в packaging/licenses/firefox-client.json. Исходники этих двух пакетов не
+  изменены. В серверном рецепте эти зависимости отсутствуют.

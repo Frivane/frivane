@@ -70,24 +70,6 @@ def checked_bytes(relative, expected):
 def reconstructed_upstream(current, delta, relative):
     # Reverse a single-file unified diff without invoking a patch program or
     # accepting diff paths that could write outside an isolated package.
-    if delta.startswith(b'{'):
-        # Fixed declarative redaction; never execute a vendor-supplied script.
-        # Both the complete patched file and reconstructed upstream are hashed.
-        try:
-            rule = json.loads(delta)
-        except (ValueError, UnicodeError):
-            require(False, f"invalid redaction patch: {relative}")
-        require(set(rule) == {"schema", "from_parts", "to_parts", "count"} and
-                rule["schema"] == "aegis-upstream-prefix-redaction/1" and
-                rule["from_parts"] == ["", "home", "runner"] and
-                rule["to_parts"] == ["", "srv", "runner"] and
-                type(rule["count"]) is int and rule["count"] == 1,
-                f"unsupported redaction patch: {relative}")
-        before = "/".join(rule["from_parts"]).encode() + b"/"
-        after = "/".join(rule["to_parts"]).encode() + b"/"
-        require(current.count(after) == rule["count"],
-                f"redaction count mismatch: {relative}")
-        return current.replace(after, before)
     source = current.decode("utf-8").splitlines(keepends=True)
     patch = delta.decode("utf-8").splitlines(keepends=True)
     require(patch[:2] == [f"--- a/{relative}\n", f"+++ b/{relative}\n"],

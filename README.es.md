@@ -16,7 +16,7 @@ Frivane es un túnel alojado en tu propio servidor para redes que usan inspecci�
 
 Está pensado para personas que puedan administrar un servidor pequeño para sí mismas, su familia o su equipo, y para quienes desarrollan o investigan transportes resistentes a la censura. El cliente, el nodo de retransmisión y el instalador están escritos en Rust.
 
-**Primera versión pública: 0.3.50.** Linux, macOS y Android. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
+**Versión 0.3.51.** La primera versión pública fue la 0.3.50. Linux, macOS y Android. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
 
 [Inicio rápido](#inicio-rápido) · [Descargas](#descargas) · [Cómo funciona](#cómo-funciona) · [Tecnología](#tecnología) · [Modelo de amenazas](#modelo-de-amenazas) · [Tu propio servidor](#tu-propio-servidor) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 
@@ -45,9 +45,9 @@ Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) ·
 
 | Plataforma | Archivo en [Releases](https://github.com/Frivane/frivane/releases/latest) | Notas |
 | --- | --- | --- |
-| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor están en la misma versión. [Guía de instalación](docs/users/linux/install.md) |
-| macOS | `AEGIS-macOS-67.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
-| Android 10+ (arm64) | `AEGIS-Android-0.3.50-r7.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
+| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor y los paquetes Desktop para Linux (`aegis-desktop`) están en la misma versión. [Guía de instalación](docs/users/linux/install.md) |
+| macOS | `AEGIS-macOS-68.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
+| Android 10+ (arm64) | `AEGIS-Android-0.3.51-r7.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Esta versión no incluye Windows.
 
@@ -191,7 +191,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_key.pub` o `ssh_host_rsa_key.pub` en el mismo directorio. Compara el valor con el instalador, carácter por carácter: identifica tu servidor. [Guía de la huella](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
 
-**2. Obtén el paquete firmado de Own Server.** Descarga `AEGIS-macOS-67.zip` de la [versión v0.3.50](https://github.com/Frivane/frivane/releases/tag/v0.3.50). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `AEGIS.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
+**2. Obtén el paquete firmado de Own Server.** Descarga `AEGIS-macOS-68.zip` de la [versión v0.3.51](https://github.com/Frivane/frivane/releases/tag/v0.3.51). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
 
 Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#compilar-desde-el-código-fuente) y añade su directorio al `PATH`. Crea un directorio privado nuevo en tu ordenador y extrae solo los paquetes y la clave pública del archivo descargado:
 
@@ -199,9 +199,9 @@ Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#c
 umask 077
 PRIVATE="$HOME/frivane-server"
 mkdir "$PRIVATE"
-unzip -j AEGIS-macOS-67.zip \
-  'AEGIS.app/Contents/Resources/own-server-*.aegis' \
-  'AEGIS.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
+unzip -j AEGIS-macOS-68.zip \
+  'Frivane.app/Contents/Resources/own-server-*.aegis' \
+  'Frivane.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
 ```
 
 La clave pública sirve para comprobar firmas, no para firmar certificados. Antes de subir el paquete, el instalador comprueba su firma con la política de claves de publicación incorporada. [Confianza en los paquetes](aegis-own-server-policy/README.md)
@@ -235,7 +235,7 @@ aegis-provision install --host vps.example.org --user owner \
 
 SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación con los pasos de Linux de abajo. Para configurar un túnel de todo el sistema en Linux, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
 
-**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-67.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
+**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-68.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
 
 ### Invita a otra persona
 
@@ -263,7 +263,7 @@ En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el ac
 | --- | --- |
 | Linux, SOCKS5 | Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
 | macOS | Instala la aplicación publicada en Aplicaciones. Para un archivo `.aegis-invite`, elige **Join with Invitation…**, selecciona el archivo, sigue la configuración y pulsa **Connect**. La clave se crea en el Mac de la persona invitada. |
-| Android 10+, arm64 | Instala `AEGIS-Android-0.3.50-r7.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
+| Android 10+, arm64 | Instala `AEGIS-Android-0.3.51-r7.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Ejemplo de Linux, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
 

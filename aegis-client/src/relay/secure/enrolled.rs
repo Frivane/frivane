@@ -1,0 +1,207 @@
+use super::*;
+
+/// Direct H3 CONNECT carries opaque enrolled TLS bytes. No legacy MASQUE
+/// credential or target address is sent in the outer request.
+///
+/// `budget` is `(connect_timeout, Chrome crypto ceiling)`. `None` leaves the
+/// caller's absolute deadline in charge (an endpoint or Liu ticket).
+pub(super) async fn outer_enrolled_quic(
+    settings: &RelaySettings,
+    established: &AtomicBool,
+    budget: Option<(std::time::Duration, std::time::Duration)>,
+) -> anyhow::Result<(TrafficCarrier, CarrierDriver)> {
+    let watch = std::sync::Arc::new(QuicWatch {
+        udp_rx: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+        conn: std::sync::Mutex::new(None),
+    });
+    let opening = dial_enrolled_quic(settings, established, std::sync::Arc::clone(&watch));
+    tokio::pin!(opening);
+    if let Some((silence, cap)) = budget {
+        wait_for_relay_progress(
+            opening,
+            || watch.sample(),
+            silence,
+            cap,
+            |elapsed| {
+                if established.load(Ordering::Relaxed) {
+                    CarrierUnavailable::new(anyhow::Error::new(elapsed)).into()
+                } else {
+                    let _ = elapsed;
+                    DialFailure::quic(quinn::ConnectionError::TimedOut).into()
+                }
+            },
+        )
+        .await
+    } else {
+        opening.await
+    }
+}
+
+pub(super) async fn dial_enrolled_quic(
+    settings: &RelaySettings,
+    established: &AtomicBool,
+    watch: std::sync::Arc<QuicWatch>,
+) -> anyhow::Result<(TrafficCarrier, CarrierDriver)> {
+    super::super::check_browser_profile_attempt(
+        settings,
+        aegis_core::TunnelTransportFamily::MasqueDerived,
+    )?;
+    let authority =
+        super::super::transport_authority_for_host(&settings.server_name, "server_name")?;
+    let mut config = super::super::masque_crypto::enrolled_h3_client_config(settings, &authority)?;
+    config.transport_config(super::super::masque::masque_transport_config(
+        settings, None,
+    )?);
+    let peer: std::net::SocketAddr = settings.server.parse().context("signed QUIC socket")?;
+    #[cfg(feature = "chrome-like-quic")]
+    let runtime: std::sync::Arc<dyn quinn::Runtime> = {
+        let keystore = settings.inner_tls.as_ref().is_some_and(|tls| {
+            tls.cert
+                .parent()
+                .is_some_and(aegis_client::device_key_ops::marker_in)
+        });
+        if keystore {
+            std::sync::Arc::new(aegis_client::quic_driver::EnrolledRuntime::start()?)
+        } else {
+            std::sync::Arc::new(quinn::TokioRuntime)
+        }
+    };
+    #[cfg(not(feature = "chrome-like-quic"))]
+    let runtime: std::sync::Arc<dyn quinn::Runtime> = std::sync::Arc::new(quinn::TokioRuntime);
+    let udp = runtime.wrap_udp_socket(super::super::quic_socket::enrolled_client_socket(peer)?)?;
+    // The signed catalog selects the endpoint recipe (composite); the fresh
+    // socket still holds segmentation back for its handshake (F20 stage 4).
+    let mut endpoint_config =
+        aegis_client::prepared_enrolled_quic::enrolled_quic_endpoint_config_for_selection(
+            settings.browser_profile_id.as_deref(),
+        )?;
+    quic_v2::configure(&mut config, &mut endpoint_config);
+    let mut endpoint = enrolled_quic_endpoint_over(
+        endpoint_config,
+        udp,
+        runtime,
+        std::sync::Arc::clone(&watch.udp_rx),
+    )?;
+    let endpoint_guard = super::super::masque::CloseEndpointOnDrop(endpoint.clone());
+    endpoint.set_default_client_config(config);
+    let chrome = settings.tls_backend == aegis_core::RelayTlsBackend::ChromeLikeExperimental
+        && cfg!(feature = "chrome-like-quic");
+    let conn = endpoint
+        .connect(peer, &authority.authority_host)?
+        .await
+        .map_err(|error| enrolled_quic_connect_failure(error, chrome))?;
+    *watch
+        .conn
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(conn.clone());
+    established.store(true, Ordering::Relaxed);
+    let quic = h3_quinn::Connection::new(conn.clone());
+    let mut builder = h3::client::builder();
+    builder
+        .enable_extended_connect(true)
+        .enable_datagram(cfg!(feature = "udp-quic-datagram"));
+    let (h3_owner, mut requests) = builder
+        .build::<_, _, Bytes>(quic)
+        .await
+        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
+    #[cfg(feature = "udp-quic-datagram")]
+    let (h3_owner, peer_datagrams) = {
+        let mut h3_owner = h3_owner;
+        let enabled = aegis_client::enrolled_udp_datagram::peer_enabled(&mut h3_owner)
+            .await
+            .map_err(|error| enrolled_quic_unavailable(&conn, error))?;
+        (h3_owner, enabled)
+    };
+    #[cfg(not(feature = "udp-quic-datagram"))]
+    let peer_datagrams = false;
+    #[cfg(feature = "udp-quic-datagram")]
+    let h3_lifetime = {
+        let mut h3_owner = h3_owner;
+        Driver(super::super::association_workers::spawn_in_scope(
+            async move {
+                let _ = std::future::poll_fn(|cx| h3_owner.poll_close(cx)).await;
+            },
+        ))
+    };
+    #[cfg(not(feature = "udp-quic-datagram"))]
+    let h3_lifetime = h3_owner;
+    let request = aegis_client::enrolled_udp_datagram::request(
+        http::Request::builder()
+            .method(http::Method::CONNECT)
+            .uri(format!(
+                "https://{}",
+                aegis_core::carrier_program::SECURE_QUIC_AUTHORITY
+            )),
+        peer_datagrams,
+    )
+    .body(())?;
+    let mut stream = requests
+        .send_request(request)
+        .await
+        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
+    let response = stream
+        .recv_response()
+        .await
+        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
+    if response.status() != http::StatusCode::OK {
+        // Unlike a fronted carrier's HTTP error, this response is from the
+        // authenticated enrolled server after outer device mTLS. Its refusal
+        // is terminal even when the response beats CONNECTION_CLOSE to us.
+        return Err(aegis_client::device_certificate_status::DeviceRefusal::Rejected.into());
+    }
+    let datagrams = aegis_client::enrolled_udp_datagram::response(
+        response.headers(),
+        conn.clone(),
+        stream.id().into_inner(),
+        peer_datagrams,
+    )?;
+    let (app, wire) = tokio::io::duplex(64 * 1024);
+    let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(CONNECTION_RUNNING));
+    let observed = state.clone();
+    let progress = conn.clone();
+    let custody = endpoint.clone();
+    let driver = Driver(super::super::association_workers::spawn_in_scope(
+        async move {
+            let _endpoint = endpoint;
+            let _close_on_drop = endpoint_guard;
+            let connection = conn;
+            #[cfg(feature = "udp-quic-datagram")]
+            let _request_owner = requests;
+            let _h3_owner = h3_lifetime;
+            let (mut send, mut recv) = stream.split();
+            let (mut local_read, mut local_write) = tokio::io::split(wire);
+            let uplink = async {
+                let mut bytes = [0u8; 16 * 1024];
+                loop {
+                    let n = local_read.read(&mut bytes).await?;
+                    if n == 0 {
+                        send.finish().await?;
+                        break;
+                    }
+                    send.send_data(Bytes::copy_from_slice(&bytes[..n])).await?;
+                }
+                anyhow::Ok(())
+            };
+            let downlink = async {
+                while let Some(mut frame) = recv.recv_data().await? {
+                    let body = frame.copy_to_bytes(frame.remaining());
+                    local_write.write_all(&body).await?;
+                }
+                local_write.shutdown().await?;
+                anyhow::Ok(())
+            };
+            // Only the QUIC connection itself failing is a carrier failure, as
+            // for the H2 connection driver. A local half that went away (the
+            // session already ended) or a reset of this one stream leaves the
+            // connection open and is not remembered against the carrier.
+            if tokio::try_join!(uplink, downlink).is_err() && connection.close_reason().is_some() {
+                observed.store(CONNECTION_FAILED, Ordering::Release);
+            }
+        },
+    ));
+    let mut owner = CarrierDriver::with_connection_state(driver, state)
+        .with_quic(progress)
+        .with_quic_endpoint(custody);
+    owner.datagrams = datagrams;
+    Ok((Box::new(app), owner))
+}

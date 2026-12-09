@@ -175,7 +175,7 @@ mod tests {
         SessionExpiry::at(not_after, now)
     }
 
-    /// Audit 32 review (reviewer_a): forwarding continued after the certificate's
+    /// Audit 32 review (reviewer): forwarding continued after the certificate's
     /// end until the next 5 s monitor tick. On an injected (paused) clock,
     /// a forwarding loop bounded by the session expiry must forward nothing
     /// once the deadline has passed, and the expiry signal fires at the
@@ -249,7 +249,7 @@ mod tests {
         UNIX_EPOCH + Duration::from_secs(READ_WALL.load(Ordering::SeqCst))
     }
 
-    /// Audit 32 round 3 (reviewer_a): the wall clock jumps forward past
+    /// Audit 32 round 3 (executor): the wall clock jumps forward past
     /// not_after mid-session (host sleep, an NTP step) while the monotonic
     /// deadline is still an hour away. The bounded session must stop
     /// forwarding at its next step, not at the monotonic deadline or the
@@ -294,7 +294,7 @@ mod tests {
         UNIX_EPOCH + Duration::from_secs(NOTIFY_WALL.load(Ordering::SeqCst))
     }
 
-    /// Audit 32 round 3, reviewer_a's acceptance shape: paused Tokio, the
+    /// Audit 32 round 3, the executor's acceptance shape: paused Tokio, the
     /// injected wall clock advanced past not_after while the monotonic
     /// deadline is still ahead, then a Notify-driven forward attempt. The
     /// bounded body is never polled again.
@@ -358,7 +358,7 @@ mod tests {
         );
     }
 
-    /// Audit 32 round 3 (reviewer_a): a blocking packet read that crosses the
+    /// Audit 32 round 3 (executor): a blocking packet read that crosses the
     /// certificate's end must not hand its packet on.
     #[test]
     fn a_packet_read_across_the_end_is_dropped() {

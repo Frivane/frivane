@@ -208,7 +208,7 @@ deterministic fault harness.
 | M5 | First-switch latency: the first session after a SYN drop still waits one establishment timeout (5 s default). A hedged second dial before inner TLS would remove it at the cost of parallel connections on the wire | Owner decision on the wire trade-off |
 | M6 | `https_ws` / MASQUE as enrolled candidates (A7). Source done since; see [Carrier pool](carrier-pool.md) | Source + server route; separate admission review |
 | M7 | Persisted per-network memory across restarts (privacy decision: network history on disk). Source done since as the `persistent_network_salt` profile option, off by default | Owner decision |
-| M8 | Europe and Russia vantage acceptance (Russia via own bridge/fleet, no CF probes from the owner vantage) | Owner and the review |
+| M8 | Europe and Russia vantage acceptance (Russia via own bridge/fleet, no CF probes from Kaliningrad per owner) | Owner and the review |
 | M9 | Exact-commit CI | CI dispatch after owner approval |
 
 Evidence: see the change-log entry "[CP-D3] … local source batch".

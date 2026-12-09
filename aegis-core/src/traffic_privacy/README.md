@@ -20,7 +20,7 @@ slot. Adaptive objectives and Liu share the same owner pool; one Liu job covers
 both directional solves. Queueing consumes the original optimizer cutoff, and
 refusal returns no channel or unshaped fallback. Cancelling an awaiting caller
 does not free capacity for blocking work that remains queued or running.
-See the operator policy and limits,
+See the [operator policy and limits](../../../docs/operations/traffic-privacy.md#optimizer-preparation-admission),
 [finite optimizer](../../../docs/research/rate-distortion-finite-channel.md) and
 [Liu runtime](../../../docs/research/liu-runtime-channel.md). Six scoped regressions verify real preparation ownership and original numerical
 results; native deployment and release acceptance remain open.

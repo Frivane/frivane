@@ -61,7 +61,7 @@ class GatewayHelperAssembly(unittest.TestCase):
         result, output = self.run_assembler(
             ["--product", "--gateway-helper-binary", str(self.binaries["gateway"])], "gw")
         self.assertEqual(result.returncode, 0, result.stderr)
-        app = output / "AEGIS.app"
+        app = output / "Frivane.app"
         helper = app / "Contents/MacOS/aegis-gateway-helper"
         self.assertEqual(helper.read_bytes(), self.binaries["gateway"].read_bytes())
         self.assertEqual(helper.stat().st_mode & 0o777, 0o755)
@@ -91,7 +91,7 @@ class GatewayHelperAssembly(unittest.TestCase):
     def test_product_without_gateway_helper_is_unchanged(self):
         result, output = self.run_assembler(["--product"], "plain")
         self.assertEqual(result.returncode, 0, result.stderr)
-        app = output / "AEGIS.app"
+        app = output / "Frivane.app"
         self.assertFalse((app / "Contents/Library/LaunchDaemons").exists())
         self.assertFalse((app / "Contents/MacOS/aegis-gateway-helper").exists())
         manifest = json.loads((output / "assembly.json").read_text())

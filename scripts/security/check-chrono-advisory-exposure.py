@@ -13,7 +13,7 @@ holds; any change forces a new review or removal of the exception:
 * the root Cargo.lock has one row for chrono 0.4.45, one for russh-util
   0.52.0 and one for russh 0.65.1, with the pinned crates.io source and
   checksum, and chrono is reached only from russh-util <- russh <-
-  aegis-provision <- aegis-winctl;
+  aegis-provision <- aegis-android-jni and aegis-winctl;
 * no other tracked Cargo.lock contains chrono or russh-util;
 * manifests do not name chrono except the hyphenated dev-dependencies of
   rtc-ice, rtc-dtls and webrtc-util; underscore tables, workspace
@@ -52,8 +52,9 @@ PINS = {
     },
 }
 EXPOSURE = {"chrono": ["russh-util"], "russh-util": ["russh"],
-            "russh": ["aegis-provision"], "aegis-provision": ["aegis-winctl"],
-            "aegis-winctl": []}
+            "russh": ["aegis-provision"],
+            "aegis-provision": ["aegis-android-jni", "aegis-winctl"],
+            "aegis-android-jni": [], "aegis-winctl": []}
 FOREIGN = ("chrono", "russh-util")
 DEV_ONLY = {"third_party/rtc-ice/Cargo.toml", "third_party/rtc-dtls/Cargo.toml",
             "third_party/webrtc-util/Cargo.toml"}

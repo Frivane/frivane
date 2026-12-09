@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aegis" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/aegis_background</item>
+        <item name="android:statusBarColor">@color/aegis_status_bar</item>
+        <item name="android:navigationBarColor">@color/aegis_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+</resources>

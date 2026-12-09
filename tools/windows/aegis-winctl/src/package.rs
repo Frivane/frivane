@@ -66,7 +66,7 @@ fn notices_kit_schema(schema: u32) -> bool {
 const README: &str = concat!(
     "AEGIS Windows developer kit\n\nFor legacy/offline profiles, use aegis-winctl client prepare-config --help,\nthen aegis-winctl client install --help. For managed online device identities\nand the private HTTPS bridge, follow the appended native preparation guide. Supply a manifest SHA-256 obtained\nthrough an authenticated channel, or a detached publisher signature.\nThis developer kit is not a signed stable release.\nThe client includes Chrome-like TLS and QUIC backends. A windows_tunnel\nconfiguration selects the aegis-tun adapter. This kit does not contain\na kernel driver. Windows loads that adapter only after Microsoft attestation\nsigning, so a normal PC cannot load it from this archive. The full tunnel\nrequires Administrator or its LocalSystem service.\nUse aegis-winctl client connect, disconnect and doctor for an installed client.\nStopping the service retains the kill switch; client disconnect removes\nthe owned tunnel routes and filters to restore ordinary networking.\nNo access configuration, CA, credentials, server or source is included.\n",
     "\nManaged online identity and private HTTPS bridge\n\n",
-    include_str!("../../../../docs/operator-guides/https-bridge.md"),
+    include_str!("../../../../docs/operations/https-bridge.md"),
 );
 #[cfg(windows)]
 #[derive(Args, Default)]

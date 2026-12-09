@@ -151,3 +151,187 @@ fn an_outcome_is_dropped_when_the_route_moved_meanwhile() {
         0
     );
 }
+
+#[test]
+fn a_restarted_session_tries_the_last_opened_carrier_once() {
+    let stand = Stand::new();
+    stand.at_home();
+    let first = stand.session();
+    first.ticket(1).opened();
+    drop(first);
+    assert_eq!(stand.written_networks(), 1);
+    REGISTRY
+        .get()
+        .unwrap()
+        .lock()
+        .unwrap()
+        .retain(|(id, ..)| *id != stand.identity);
+    let restored = stand.session();
+    assert_eq!(restored.order(), &[1, 0]);
+    assert_eq!(
+        stand.session().order(),
+        &[0, 1],
+        "profile exploration resumes"
+    );
+    stand.away();
+    assert_eq!(
+        stand.session().order(),
+        &[0, 1],
+        "another network starts fresh"
+    );
+}
+
+#[test]
+fn service_confirmations_do_not_spend_the_first_traffic_choice() {
+    let stand = Stand::new();
+    stand.at_home();
+    let now = monotonic_now();
+    let network = Network::observe(&[3; 32], stand.tables.clone())
+        .planned()
+        .unwrap();
+    let wall = SystemTime::now();
+    let mut before = CarrierFailover::new(Default::default(), 2).unwrap();
+    before.record(
+        network,
+        0,
+        CarrierOutcome::Failed(CarrierSignal::DialTimeout),
+        now,
+    );
+    before.record(network, 1, CarrierOutcome::Opened, now);
+    let bytes = before
+        .export_memory_at(now, wall - Duration::from_secs(600))
+        .unwrap();
+    std::fs::write(memory_file(&stand.dir, &stand.identity), &bytes).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(
+            memory_file(&stand.dir, &stand.identity),
+            std::fs::Permissions::from_mode(0o600),
+        )
+        .unwrap();
+    }
+    for _ in 0..2 {
+        let confirmation = Session::prepare_with(
+            &stand.settings,
+            &stand.endpoints,
+            Some(stand.dir.clone()),
+            wall,
+            true,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(confirmation.order(), &[1, 0]);
+        assert!(confirmation.trial.is_none());
+        confirmation.ticket(1).opened();
+    }
+    assert_eq!(stand.session().order(), &[1, 0]);
+    let recovery = stand.session();
+    assert_eq!(recovery.order(), &[0, 1]);
+    assert_eq!(recovery.trial.as_ref().map(|(index, _)| *index), Some(0));
+}
+
+#[test]
+fn outcomes_after_a_known_or_cached_route_moves_do_not_rewrite_home_memory() {
+    for initially_known in [false, true] {
+        let stand = Stand::new();
+        if initially_known {
+            stand.at_home();
+        }
+        let first = stand.session();
+        stand.at_home();
+        first.ticket(0).opened();
+        let home = first.shared.network.key().unwrap();
+        let path = memory_file(&stand.dir, &stand.identity);
+        let saved = std::fs::read(&path).unwrap();
+        stand.tables.move_route();
+        first.ticket(1).opened();
+        first.ticket(0).failed_before_open(&dial_timeout());
+        let brain = first.shared.controller.lock().unwrap();
+        assert_eq!(brain.active(home), Some(0));
+        assert_eq!(brain.last_signal(home, 0), None);
+        assert_eq!(brain.remembered_networks(), 1);
+        assert_eq!(std::fs::read(&path).unwrap(), saved);
+    }
+}
+
+#[test]
+fn a_moved_route_releases_its_recovery_reservation_without_learning_an_outcome() {
+    use aegis_core::brain::carrier_failover::CarrierState;
+    for result in 0..3 {
+        let stand = Stand::new();
+        stand.at_home();
+        let initial = stand.session();
+        let home = initial.shared.network.key().unwrap();
+        initial.shared.controller.lock().unwrap().record(
+            home,
+            0,
+            CarrierOutcome::Failed(CarrierSignal::DialTimeout),
+            monotonic_now() - Duration::from_secs(10),
+        );
+        drop(initial);
+        let recovery = stand.session();
+        assert_eq!(recovery.trial.as_ref().map(|(index, _)| *index), Some(0));
+        let shared = recovery.shared.clone();
+        stand.tables.move_route();
+        match result {
+            0 => recovery.ticket(0).opened(),
+            1 => recovery.ticket(0).failed_before_open(&dial_timeout()),
+            _ => {}
+        }
+        drop(recovery);
+        let brain = shared.controller.lock().unwrap();
+        assert_eq!(
+            brain.state(home, 0, monotonic_now()),
+            CarrierState::TrialReady
+        );
+        assert_eq!(brain.active(home), None);
+        assert_eq!(brain.remembered_networks(), 1);
+    }
+}
+
+#[tokio::test]
+async fn fleet_refresh_preserves_first_remembered_traffic_choice() {
+    let mut stand = Stand::new();
+    stand.settings.ca_cert = Some(stand.dir.join("missing-outer-ca.pem"));
+    stand.settings.transport_priority = vec![aegis_core::TunnelTransportFamily::GrpcStream];
+    stand.settings.udp_transport_priority = Some(Vec::new());
+    stand.settings.validate_inner_tls_transport().unwrap();
+    stand.identity = profile_identity(&stand.settings, &stand.endpoints);
+    pin(stand.identity, &stand.tables);
+    stand.at_home();
+    let now = monotonic_now();
+    let wall = SystemTime::now();
+    let network = Network::observe(&[3; 32], stand.tables.clone())
+        .planned()
+        .unwrap();
+    let mut before = CarrierFailover::new(Default::default(), 2).unwrap();
+    before.record(
+        network,
+        0,
+        CarrierOutcome::Failed(CarrierSignal::DialTimeout),
+        now,
+    );
+    before.record(network, 1, CarrierOutcome::Opened, now);
+    let bytes = before
+        .export_memory_at(now, wall - Duration::from_secs(600))
+        .unwrap();
+    let shared = controller(
+        stand.identity,
+        stand.settings.carrier_failover.as_ref().unwrap(),
+        2,
+        None,
+        None,
+    )
+    .unwrap();
+    shared
+        .lock()
+        .unwrap()
+        .import_memory_at(&bytes, now, wall)
+        .unwrap();
+    // Missing fixture credentials refuse discovery before any network I/O.
+    assert!(super::super::secure::fetch_fleet(&stand.settings)
+        .await
+        .is_err());
+    assert_eq!(stand.session().order(), &[1, 0]);
+}

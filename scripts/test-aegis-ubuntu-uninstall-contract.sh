@@ -176,7 +176,7 @@ for case3b in linked_root linked_ancestor mount_below mount_receipt; do
     if [[ "${case3b}" == mount_receipt ]]; then [[ -f "${r3b}/backup/event.log" ]]; fi
 done
 
-# --- case 3d: reviewer_a P1-b (14:53Z): the runtime logs stay when the sweep refuses
+# --- case 3d: reviewer P1-b (14:53Z): the runtime logs stay when the sweep refuses
 C3D="${TMPDIR}/case3d"
 mkdir -p "${C3D}/root/usr/local/bin" "${C3D}/root/var/lib/aegis-client/cache" \
     "${C3D}/root/var/lib/aegis-client-logs/root"
@@ -197,7 +197,7 @@ assert_grep "AEGIS purge refused" "${C3D}/out"
 [[ -f "${C3D}/root/var/lib/aegis-client-logs/root/runtime-events.jsonl" ]] || {
     echo "case3d: runtime logs were deleted before the refusal" >&2; cat "${C3D}/out" >&2; exit 1; }
 
-# --- case 3c: reviewer_a 12:49Z: the secret erase refuses before the sweep ----
+# --- case 3c: executor 12:49Z: the secret erase refuses before the sweep ----
 C3C="${TMPDIR}/case3c"
 mkdir -p "${C3C}/root/usr/local/bin" "${C3C}/outside"
 touch "${C3C}/root/usr/local/bin/aegis-client"
@@ -481,7 +481,7 @@ set -e
     [[ "${running}" -eq 0 ]]
     teardown_wide_before_purge() { return 1; }
     rm() { exit 82; }
-    # The preflight runs before teardown (reviewer_a P1-b); no removal may follow.
+    # The preflight runs before teardown (reviewer P1-b); no removal may follow.
     fs_purge() { [[ "$1" == preflight ]] || exit 82; }
     if purge_manual; then
         echo "FAIL: ignored teardown failure" >&2; exit 1

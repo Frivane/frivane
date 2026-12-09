@@ -34,6 +34,17 @@ fn run_into<R: Rng + ?Sized>(action: &Action, packet: Packet, rng: &mut R, out: 
     match action {
         Action::Pass => out.push(packet),
         Action::Drop => {}
+        Action::TlsRecordSplit { plan, next } => {
+            // Лабораторная модель не ведёт TCP-поток. Отказ не превращается
+            // в тихий pass: эта ветвь не выдаёт пакет. Байтовый API даёт ошибку.
+            if packet.tcp.is_some() && !packet.is_ip_fragment() {
+                if let Ok(payload) = plan.split(&packet.payload) {
+                    let mut packet = packet;
+                    packet.payload = payload;
+                    run_into(next, packet, rng, out);
+                }
+            }
+        }
         Action::Duplicate { left, right } => {
             let (a, b) = duplicate::apply(&packet);
             run_into(left, a, rng, out);

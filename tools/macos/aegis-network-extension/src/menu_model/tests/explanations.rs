@@ -250,6 +250,23 @@ fn every_menu_string_has_a_russian_text() {
         assert!(!cyrillic(en), "English text has Cyrillic: {en}");
         assert!(cyrillic(ru) && en != ru, "missing Russian for: {en}");
     }
+    let spanish: Vec<String> = with(Lang::Es, || {
+        primaries
+            .iter()
+            .map(|p| p.title())
+            .chain(activities.iter().map(|a| a.label().to_owned()))
+            .chain(facets.iter().map(|f| f.text(NOW)))
+            .chain(explanations.iter().map(|e| e()))
+            .collect()
+    });
+    for (en, es) in english.iter().zip(&spanish) {
+        assert!(!cyrillic(es), "Spanish text has Cyrillic: {es}");
+        assert_ne!(en, es, "missing Spanish for: {en}");
+    }
+    assert_eq!(
+        with(Lang::Es, || derive(&ready(), NOW)).title,
+        "Desconectado"
+    );
     // A whole menu in Russian.
     let view = with(Lang::Ru, || derive(&ready(), NOW));
     assert_eq!(view.title, "Отключено");

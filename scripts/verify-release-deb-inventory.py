@@ -222,14 +222,14 @@ def verify(directory, source_sha, split_checker, owner_checker, deadline,
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise Refused("inventory deadline exceeded")
-                result = subprocess.run((sys.executable, "-I", "-B", str(owner_checker), str(package_path)),
+                result = subprocess.run((str(owner_checker), str(package_path)),
                                         capture_output=True, text=True, timeout=min(45, remaining), check=False)
                 if result.returncode:
                     raise Refused(f"combined DEB owner refused: {deb_name}: {result.stderr.strip()}")
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise Refused("inventory deadline exceeded")
-        result = subprocess.run((sys.executable, "-I", "-B", str(split_checker), str(directory),
+        result = subprocess.run((str(split_checker), str(directory),
                                  "--arch", deb_arch, "--version", split_version,
                                  "--release-manifest", str(directory / name), "--source-sha", source_sha),
                                 capture_output=True, text=True, timeout=remaining, check=False)
@@ -311,8 +311,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--source-sha", required=True)
-    parser.add_argument("--split-checker", type=Path, default=Path("scripts/verify-split-deb-package-set.py"))
-    parser.add_argument("--owner-checker", type=Path, default=Path("scripts/verify-deb-archive-ownership.py"))
+    parser.add_argument("--split-checker", type=Path, default=Path("scripts/verify-split-deb-package-set"))
+    parser.add_argument("--owner-checker", type=Path, default=Path("scripts/verify-deb-archive-ownership"))
     parser.add_argument("--seal-markers", action="store_true",
                         help="bind exact marker bytes after the final producer manifest refresh")
     parser.add_argument("--github-output", type=Path,

@@ -15,6 +15,9 @@ use objc2_system_extensions::{
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+#[path = "fleet_commands.rs"]
+pub(super) mod fleet_commands;
+
 #[path = "runtime.rs"]
 mod runtime;
 use runtime::*;
@@ -656,6 +659,7 @@ fn run_deactivation() -> ! {
 
 pub fn run() {
     let args: Vec<_> = std::env::args().collect();
+    fleet_commands::try_run(&args);
     // v39: opened from Finder (no verb, not a terminal) it is the
     // menu-bar app, which runs these same verbs as children. A terminal
     // start without a verb keeps the usage error below.

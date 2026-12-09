@@ -34,7 +34,7 @@ configuration distinctions. Installed-host verification remains separate.
 ## Operators and third parties
 
 For the own-VPS source profile, Mac DNS questions travel inside the tunnel to
-the user's VPS and then leave it as ordinary UDP to the Quad9 public resolver. Hosting,
+the user's VPS and then leave it as ordinary UDP to `9.9.9.9:53`. Hosting,
 transit networks and that resolver may observe the names. This is not encrypted
 upstream DNS, zero third-party contact or proof of global DNS leak freedom.
 Software distribution/bootstrap and the hosting provider are separate external

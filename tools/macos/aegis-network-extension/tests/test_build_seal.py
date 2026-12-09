@@ -414,7 +414,7 @@ class ShellTests(Base):
         env = {key: value for key, value in os.environ.items() if not key.startswith("AEGIS_")}
         env.update({"PATH": f"{self.bin}{os.pathsep}{env['PATH']}",
                     "AEGIS_PACKAGING_LEDGER": str(self.dir / "ledger"),
-                    "AEGIS_INSTALLED_APP": str(self.dir / "Applications/AEGIS.app"), **extra})
+                    "AEGIS_INSTALLED_APP": str(self.dir / "Applications/Frivane.app"), **extra})
         script = self.tree / REL / "packaging/build-sign-notarize.sh"
         return subprocess.run(["/bin/bash", str(script), *map(str, args)], check=False,
                               capture_output=True, text=True, env=env)
@@ -460,7 +460,7 @@ class ShellTests(Base):
         self.assertEqual(data["server_x86_64_sha256"], sha(self.x86))
         self.assertEqual(data["host_binary_sha256"], sha(moved / "aegis-ne-host"))
         self.assertEqual(data["provision_dylib_sha256"], sha(moved / "libaegis_provision.dylib"))
-        app = pathlib.Path(data["run_dir"]) / "bundle/AEGIS.app/Contents/Resources"
+        app = pathlib.Path(data["run_dir"]) / "bundle/Frivane.app/Contents/Resources"
         self.assertIn(b'"build_number":7,', (app / "own-server-x86_64.aegis").read_bytes())
         self.assertIn(self.x86.read_bytes(), (app / "own-server-x86_64.aegis").read_bytes())
         self.assertNotIn(SEED.hex(), json.dumps(data))
@@ -497,7 +497,7 @@ class ShellTests(Base):
         self.assertEqual(self.assemble(moved, approve).returncode, 0)
         path, data = self.receipt()
         target = pathlib.Path(data["run_dir"]) / (
-            "bundle/AEGIS.app/Contents/Resources/own-server-x86_64.aegis")
+            "bundle/Frivane.app/Contents/Resources/own-server-x86_64.aegis")
         original = target.read_bytes()
         server, public = self.x86.read_bytes(), SIGN.public_key(SEED)
 
@@ -554,7 +554,7 @@ class ShellTests(Base):
         moved, approve = self.sealed()
         self.assertEqual(self.assemble(moved, approve).returncode, 0)
         path, data = self.receipt()
-        app = pathlib.Path(data["run_dir"]) / "bundle/AEGIS.app/Contents"
+        app = pathlib.Path(data["run_dir"]) / "bundle/Frivane.app/Contents"
         provider = "Library/SystemExtensions/dev.aegis.macos.PacketTunnel.systemextension"
         for name in ("MacOS/aegis-ne-host", "Frameworks/libaegis_provision.dylib",
                      provider + "/Contents/MacOS/aegis-ne-provider",

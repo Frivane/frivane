@@ -4,9 +4,7 @@
 
 use super::*;
 use aegis_core::outer_tls_refusal::RelayOuterKeyNotChromeCompatible;
-#[cfg(unix)]
-use rustls::pki_types::CertificateDer;
-use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
 use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::sync::Arc;
@@ -26,6 +24,10 @@ use client_hello_family::{ClientHelloFamily, Transport};
 /// the binary's `relay::secure::chrome_family_tests`.
 #[path = "chrome_157_canonical.rs"]
 mod chrome_157_canonical;
+
+/// M0 golden for the browser-profile move.
+#[path = "chrome_outer_tls_m0_tests.rs"]
+mod m0_golden;
 
 use chrome_157_canonical::{assert_canonical_chrome_157, canonical_hello, captures_for};
 

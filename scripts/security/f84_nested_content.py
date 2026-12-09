@@ -1,10 +1,16 @@
 """Build-only bounded container readers. Never extract paths or print data."""
 import bz2
+import importlib.util
 import io
+from pathlib import Path
 import re
 import struct
 import zipfile
 import zlib
+
+_spec = importlib.util.spec_from_file_location('f84_zstd_content', Path(__file__).with_name('f84_zstd_content.py'))
+_zstd = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_zstd)
 
 OPAQUE = 'unsupported-nested-container'
 INCOMPLETE = 'nested-unreadable-or-oversized'
@@ -94,10 +100,12 @@ def kind(raw):
             except zlib.error:
                 return None
         return 'zlib'
-    if raw.startswith((b'\xfd7zXZ\0', b'\x28\xb5\x2f\xfd', b'7z\xbc\xaf\x27\x1c', b'Rar!\x1a\x07', b'!<arch>\n')):
+    if raw.startswith(b'\x28\xb5\x2f\xfd'):
+        return 'zstd'
+    if raw.startswith((b'\xfd7zXZ\0', b'7z\xbc\xaf\x27\x1c', b'Rar!\x1a\x07', b'!<arch>\n')):
         return 'opaque'
     if len(raw) >= 4 and 0x184d2a50 <= int.from_bytes(raw[:4], 'little') <= 0x184d2a5f:
-        return 'opaque'
+        return 'zstd'
     if raw.startswith(b'\x5d\0\0\x80\0') or raw[257:263] in (b'ustar\0', b'ustar '):
         return 'opaque'
     if raw.startswith((b'PK\x03\x04', b'PK\x01\x02', b'PK\x05\x06', b'PK\x07\x08')):
@@ -286,7 +294,10 @@ def children(raw, depth, maximum, members, max_depth):
             return [], {OPAQUE}
         if depth >= max_depth:
             raise ValueError
-        body = unzip(raw, maximum, members) if codec == 'zip' else inflate(raw, codec, maximum, members)
+        if codec == 'zstd':
+            body = _zstd.frames(raw, maximum, members)
+        else:
+            body = unzip(raw, maximum, members) if codec == 'zip' else inflate(raw, codec, maximum, members)
         return body, set()
     except Exception:
         category = codec + '-unreadable-or-oversized' if codec in ('gzip', 'zip') else INCOMPLETE

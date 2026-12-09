@@ -4,12 +4,17 @@ use crate::key_id;
 #[derive(Clone, Copy, Debug)]
 pub struct ReleaseKey<'a> {
     pub public: [u8; 32],
+    /// Пара закрепляется одной записью. None сохраняет классический переходный режим.
+    pub mldsa65: Option<&'a [u8; crate::mldsa65::PUBLIC_KEY_LEN]>,
     pub fingerprint: &'a str,
 }
 
 pub(crate) fn validate(keys: &[ReleaseKey<'_>]) -> Result<(), &'static str> {
     for (index, key) in keys.iter().enumerate() {
         if key.public == [0; 32]
+            || key
+                .mldsa65
+                .is_some_and(|public| *public == [0; crate::mldsa65::PUBLIC_KEY_LEN])
             || key.fingerprint != key_id(&key.public)
             || keys[..index].iter().any(|old| old.public == key.public)
         {

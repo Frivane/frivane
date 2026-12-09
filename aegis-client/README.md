@@ -41,7 +41,7 @@ cargo run --locked -p aegis-client -- --config /path/to/aegis.toml
 
 `chrome-like-tls`, `chrome-like-quic`, `webrtc-carrier`, `legacy-challenge-v1`, `lua` and `raw-socket` are opt-in build features. `legacy-challenge-v1` selects the raw legacy challenge client described below and requires a matching explicit server build. The actual TLS backend depends on both build and configuration. `windows-host-acceptance` enables explicit disruptive Windows tests. Forensic runtime policy and the `forensic_safe` build cfg have separate scope; disabling events does not erase existing files.
 
-See [Windows tunnel design](../docs/windows-system-tunnel.md), [macOS VM lab design](../docs/platforms/macos/macos-utun-lab-design.md) and [installed relay-Geneva profiles](../docs/relay-geneva-installed-profile.md).
+See [Windows tunnel design](../docs/platforms/windows/windows-system-tunnel.md), [macOS VM lab design](../docs/platforms/macos/macos-utun-lab-design.md) and [installed relay-Geneva profiles](../docs/relay-geneva-installed-profile.md).
 
 [Repository overview](../README.md)
 
@@ -72,7 +72,7 @@ feature activation, other-carrier freshness or native acceptance. See the
 
 The hidden Linux root-only `profile auto-config` transaction is separate from
 the ordinary `profile auto` planner. See phase ownership, protected inputs and
-recovery requirements (archived: private notes (not included)).
+recovery requirements (archived: `docs/operations/linux-auto-configuration.md`).
 Staged source integration and portable controls do not establish native
 installation or release acceptance.
 

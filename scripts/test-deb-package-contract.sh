@@ -32,7 +32,7 @@ MANIFEST_PATH="${TMP_DIR}/deb-package.manifest.json"
 EXTRACT_DIR="${TMP_DIR}/extract"
 CTRL_DIR="${TMP_DIR}/control"
 
-python3 -I -B "${ROOT}/scripts/verify-deb-archive-ownership.py" "${DEB_PATH}"
+bash "${ROOT}/scripts/verify-deb-archive-ownership" "${DEB_PATH}"
 
 # dpkg removes a listed directory no other package lists once it is empty
 # (r1203/r1205: apt purge removed a stock /usr/local/bin). Every directory the

@@ -1,0 +1,471 @@
+{
+ "browser": {
+  "family": "safari",
+  "kind": "system Safari.app",
+  "version": "26.3.1"
+ },
+ "fixtures": [
+  {
+   "derived": false,
+   "fixture": "safari-26.3.1-tcp-clienthellos-sni.hex",
+   "records": 10,
+   "sha256": "66958020ebad99f3674aa0c09b0af59f1a091041ffc81b41efd9eb68de43ddc8",
+   "sources": [
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:34:47Z",
+     "sha256": "ec687e4d820e3d992e502bea497cdcc37e633e984202df2fc5832918b49ef760"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-1/tcp-02-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:34:47Z",
+     "sha256": "a8c749cc53adf95d2c7cbb8e72dfc3e09a55168b5dced95a3f4a5b632fdc0c63"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-2/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:02Z",
+     "sha256": "0e25e380b30301701e10748a415d772b2672ab5d6f6b227d30c14ba80b270bc8"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-2/tcp-02-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:02Z",
+     "sha256": "c87acc108f9420a1c0211321b883245a06c1dd26fda5a69da9f3baf414de626c"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-3/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:16Z",
+     "sha256": "38fac29ccb0a94e74bec6b9b0b2ee2c65087a8fb4271b396de5a3f7458e25ccd"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-3/tcp-02-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:16Z",
+     "sha256": "3f65bd5965104cdd19f12fd78728ad1722a5b1d73e715659e463e8752d2e8fa3"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-4/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:31Z",
+     "sha256": "227a36ff2cbefcf61d3c70f55919df0ceaa57a856b43e5c85c288f48c7e8e00c"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-4/tcp-02-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:31Z",
+     "sha256": "7f929f78717597d876409e0dd95358b20789c12828259d7c4b00ec841ce1b3aa"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-5/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:46Z",
+     "sha256": "0aa1c97c2dcb745ede9a130a5269f1c9d96752eab817bc97799af6e3f3dbd6f6"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/safari-26.3.1/tcp-localhost-run-5/tcp-02-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:35:46Z",
+     "sha256": "232298895cc0e870a2bdc9b30eace5635d59eec502515448234a49a9c930da3b"
+    }
+   ]
+  },
+  {
+   "derived": false,
+   "fixture": "safari-26.3.1-tcp-clienthellos-ip.hex",
+   "records": 2,
+   "sha256": "74ecc23ca249de57818fbbac7896e4c62c9100e9482e637ccbb225b217c0170b",
+   "sources": [
+    {
+     "bytes": 1514,
+     "path": "raw/safari-26.3.1/tcp-ip-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:36:01Z",
+     "sha256": "af37bccb967f9d75c22bebda04e845460d99315371c5ea50cf784de91d84eb57"
+    },
+    {
+     "bytes": 1514,
+     "path": "raw/safari-26.3.1/tcp-ip-run-1/tcp-02-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:36:01Z",
+     "sha256": "37d31245d5bb53adbb76eaf57755172bf97e5bec9ad55ee1c2a271dd7325919f"
+    }
+   ]
+  },
+  {
+   "derived": false,
+   "fixture": "apple-wkwebview-26.3.1-tcp-clienthellos.hex",
+   "records": 6,
+   "sha256": "bdf47b98fc3346015c496f37575efce272539f5d9ea8e2189ba5c04b63c41a11",
+   "sources": [
+    {
+     "bytes": 1532,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:31:55Z",
+     "sha256": "f2956711121f8ea2416d5aaacccc50ac81cbf6b8973d405eebc65bfe6448f818"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-2/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:32:41Z",
+     "sha256": "156666359a8b84147777c768a585029c8a0d2811e34cb3ebd7520b0c503860f0"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-3/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:33:04Z",
+     "sha256": "81d766c08f083e5793458673e57de75329158574b1e55fdbd66cee4ddf12566a"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-4/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:33:27Z",
+     "sha256": "d4de423ae9c4a3d4ccef0ff918a12d8210daad0e71809beed8a0ed19f1d45a5a"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-5/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:33:51Z",
+     "sha256": "37836aceaa2d62cabcc2615f0a4d63cdfbecdc217672e7be19be103b13409d4a"
+    },
+    {
+     "bytes": 1514,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-ip-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:34:14Z",
+     "sha256": "8e187b2790bb1c1410cff8304d11f31da5ae73b94ff6de3dde789762191485b0"
+    }
+   ]
+  },
+  {
+   "derived": false,
+   "fixture": "apple-urlsession-26.3.1-tcp-clienthellos.hex",
+   "records": 11,
+   "sha256": "26e236a819704f67c8eb636772e0d623b9dba43a6078293dcd4af93c0fea5088",
+   "sources": [
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:26:55Z",
+     "sha256": "f7cade18cb6ee117993e3824d27a1141548fa31bde80905960d1acfa50d3c6ed"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-2/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:27:33Z",
+     "sha256": "85296a91157fec03483f556af93ecea42f70c68ac283e9996623eb8387ad62c5"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-3/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:28:00Z",
+     "sha256": "97b97793baea43575cde3656264f0591904309e8c64a153917ad722139ffa7f8"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-4/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:28:26Z",
+     "sha256": "4941b15e6ba13b7aa070513fe6d37e68f3fad0ea9fc3dcb36d38166e6550ba5e"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-5/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:28:52Z",
+     "sha256": "3dc0b021d3e78ee132e85b20e54f83a5065428891dd84f8b53d85e31294d77a4"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:29:44Z",
+     "sha256": "5116f15cf836e5d48bc4afa306a2bab07818e7ee2cb011ceb7ed8b928e1a8580"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-2/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:30:10Z",
+     "sha256": "41e25d8ff8777649047383be58e00e55f3ffc4d58af58ff874c60c63ce149bc9"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-3/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:30:36Z",
+     "sha256": "2927309f417c1f8e92a88aadf656300ac44987214a613592159da5050a00ab7c"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-4/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:31:03Z",
+     "sha256": "91a5e41c548d477fe71b52b91d6bd404884347ef8508f917d96ca1fd31fb861b"
+    },
+    {
+     "bytes": 1532,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-5/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:31:29Z",
+     "sha256": "b2678a609d51f14107cf8ad55ee923ce592686f371eca65fa5e4aebcb0e4d8f1"
+    },
+    {
+     "bytes": 1514,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-ip-run-1/tcp-01-clienthello.bin",
+     "run_started_utc": "2026-11-16T10:29:18Z",
+     "sha256": "706df21217c6a9f9343f6f2640db550fc7ceffbd865495291ee43e9d88d64198"
+    }
+   ]
+  },
+  {
+   "derived": false,
+   "fixture": "apple-wkwebview-26.3.1-h2-client.hex",
+   "records": 6,
+   "sha256": "a3e3269896d92e511ed40fb330f33518fda59cfc56792e040f526c75900b83b8",
+   "sources": [
+    {
+     "bytes": 456,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-1/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:31:55Z",
+     "sha256": "df66cc2c78db521c39188b84badf425d6592194457d7f5f78bb22464151bcb48"
+    },
+    {
+     "bytes": 456,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-2/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:32:41Z",
+     "sha256": "8bf31a347b733d6cffcda1787917fbad3db5f2dd832f64975b91308b64c097b0"
+    },
+    {
+     "bytes": 455,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-3/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:33:04Z",
+     "sha256": "116bdd984529bb062a031031cd552537161262e8e2e08e18849675f2d9cababe"
+    },
+    {
+     "bytes": 455,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-4/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:33:27Z",
+     "sha256": "7974836f51c759c9d10bad1220a34973ebc5fd6d1f346993856215e076bb4c9b"
+    },
+    {
+     "bytes": 455,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-localhost-run-5/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:33:51Z",
+     "sha256": "9228814d3c47c30b72f5f8e36db0de11eb5945c3e2af73fecbe37f29a39fd644"
+    },
+    {
+     "bytes": 456,
+     "path": "raw/apple-wkwebview-macos26.3.1/tcp-ip-run-1/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:34:14Z",
+     "sha256": "2082f442cb26cd6fa898f7cf4c2c307f96fe3acd73f797b088652791427c5b13"
+    }
+   ]
+  },
+  {
+   "derived": false,
+   "fixture": "apple-urlsession-26.3.1-h2-client.hex",
+   "records": 11,
+   "sha256": "6b958c62e16c532cebb369085fa2eed31289b899022f1ae7d3d60ce09617976d",
+   "sources": [
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-1/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:26:55Z",
+     "sha256": "90e9b5c8a545ea457d0172725a691979d27e12f275bdb15ad6963142c563f283"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-2/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:27:33Z",
+     "sha256": "e86acda401e6a6100cd320e37759b97f66341199bd186d19e15ac1958a000429"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-3/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:28:00Z",
+     "sha256": "9dda10f1cd425097854faabb5649d1a9022f75cae9358bb3da1aaef6845ff2e6"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-4/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:28:26Z",
+     "sha256": "0994c0d2db104a010eca8b4d88fa97378f8ebe388fea4caf5fefa12dd9fa5add"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-localhost-run-5/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:28:52Z",
+     "sha256": "119fbff3f6e99dd76c2ceaf6056c611586af420714f68beccdcbc7345e5c3338"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-1/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:29:44Z",
+     "sha256": "f73c216edf2b28f687a36d14524256b350f191fd31a9beaca74f91fa808db31c"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-2/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:30:10Z",
+     "sha256": "4e7bb27689254e3e894f10c98e67afca514bc0ecc2112a243e03246b5405ecae"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-3/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:30:36Z",
+     "sha256": "bd4bab24d64571a18ca004c2cb114df2c8abb916454aa9558a37926aded82a4a"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-4/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:31:03Z",
+     "sha256": "ca1dea7e345e77380bff5ae710f08e045b7bd28f3d9f3d1edc2dc04a20629b05"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-5/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:31:29Z",
+     "sha256": "455abb6e2aa640e4db812a8edcbb0e4bdc12f7622bd0ca0c81fa0718d1d1cf8a"
+    },
+    {
+     "bytes": 258,
+     "path": "raw/apple-urlsession-macos26.3.1/tcp-ip-run-1/tcp-01-h2.bin",
+     "run_started_utc": "2026-11-16T10:29:18Z",
+     "sha256": "ef88b9716fb97be277940fe98ebba8aa3522766591dd93a104ecf437ba0e4eae"
+    }
+   ]
+  },
+  {
+   "derived": false,
+   "fixture": "apple-urlsession-26.3.1-quic-initial-datagrams.hex",
+   "records": 10,
+   "sha256": "8411706ffb54363f477daf3404e01d0acb4129f1e00b11a398a5b3b33b5fa2e6",
+   "sources": [
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-1/udp-01.bin",
+     "run_started_utc": "2026-11-16T10:29:44Z",
+     "sha256": "10161fca285b7705f9638909481058925f689d75d07d9deca52baf09299aa636"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-1/udp-02.bin",
+     "run_started_utc": "2026-11-16T10:29:44Z",
+     "sha256": "8c38e4a12613c0d467097900327caeec7df424550e09542bddc7304160c1d7b9"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-2/udp-01.bin",
+     "run_started_utc": "2026-11-16T10:30:10Z",
+     "sha256": "d5c2652d926663371b9cfdd3f22c268fdebc3c3efaca05148bcfab927c7ce0b7"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-2/udp-02.bin",
+     "run_started_utc": "2026-11-16T10:30:10Z",
+     "sha256": "6a50b4569bae8a50799e93c351a68f0d4a571441c522b8b0226ceaadc91128b2"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-3/udp-01.bin",
+     "run_started_utc": "2026-11-16T10:30:36Z",
+     "sha256": "89f939e777ad66b626094598cc7e30ecd75384e2c8bdb62e676a0b33afd1eb03"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-3/udp-02.bin",
+     "run_started_utc": "2026-11-16T10:30:36Z",
+     "sha256": "3e3ecf2b894924021477a8e05c5319808c69b559a2289db35d1c5fd08f05da6c"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-4/udp-01.bin",
+     "run_started_utc": "2026-11-16T10:31:03Z",
+     "sha256": "8654afd21f37f1792771864043e7225860e38682e7b228dd1a0b776c85e28c69"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-4/udp-02.bin",
+     "run_started_utc": "2026-11-16T10:31:03Z",
+     "sha256": "ef7479ec8fe73f6aa5b307b0d39861f7ef87fefb37f22b073fc0f351962f5a22"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-5/udp-01.bin",
+     "run_started_utc": "2026-11-16T10:31:29Z",
+     "sha256": "20c39dd29557583e4a0e35016c45ddd1074a68ad7fbff7aca288835359fe1609"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-5/udp-02.bin",
+     "run_started_utc": "2026-11-16T10:31:29Z",
+     "sha256": "0b6721a214e7158f6e088dcd724fdc27d9ffeb68c08f29d2a637da85a4db0e45"
+    }
+   ]
+  },
+  {
+   "derivation": "RFC 9001 v1 Initial decryption, CRYPTO reassembly",
+   "derived": true,
+   "fixture": "apple-urlsession-26.3.1-quic-clienthellos.hex",
+   "records": 5,
+   "sha256": "064c7dcebbd4d0a81d25a7ecb1de6604822baf850cd3830e266ead7f868d64cf",
+   "sources": [
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-1/udp-01.bin",
+     "sha256": "10161fca285b7705f9638909481058925f689d75d07d9deca52baf09299aa636"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-1/udp-02.bin",
+     "sha256": "8c38e4a12613c0d467097900327caeec7df424550e09542bddc7304160c1d7b9"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-2/udp-01.bin",
+     "sha256": "d5c2652d926663371b9cfdd3f22c268fdebc3c3efaca05148bcfab927c7ce0b7"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-2/udp-02.bin",
+     "sha256": "6a50b4569bae8a50799e93c351a68f0d4a571441c522b8b0226ceaadc91128b2"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-3/udp-01.bin",
+     "sha256": "89f939e777ad66b626094598cc7e30ecd75384e2c8bdb62e676a0b33afd1eb03"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-3/udp-02.bin",
+     "sha256": "3e3ecf2b894924021477a8e05c5319808c69b559a2289db35d1c5fd08f05da6c"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-4/udp-01.bin",
+     "sha256": "8654afd21f37f1792771864043e7225860e38682e7b228dd1a0b776c85e28c69"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-4/udp-02.bin",
+     "sha256": "ef7479ec8fe73f6aa5b307b0d39861f7ef87fefb37f22b073fc0f351962f5a22"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-5/udp-01.bin",
+     "sha256": "20c39dd29557583e4a0e35016c45ddd1074a68ad7fbff7aca288835359fe1609"
+    },
+    {
+     "bytes": 1200,
+     "path": "raw/apple-urlsession-macos26.3.1/quic-localhost-run-5/udp-02.bin",
+     "sha256": "0b6721a214e7158f6e088dcd724fdc27d9ffeb68c08f29d2a637da85a4db0e45"
+    }
+   ],
+   "tool": "scripts/qa/safari-fixtures/wire_quic.py"
+  }
+ ],
+ "os": {
+  "arch": "arm64",
+  "cfnetwork": "3860.400.51",
+  "darwin": "25.3.0",
+  "name": "macOS",
+  "version": "26.3.1"
+ },
+ "schema": "aegis_safari_fixture_provenance_v1",
+ "survey": "browser-survey-20261116 (phase 0), private evidence store",
+ "survey_sha256sums_sha256": "b127fcf57c10a34774abd280685c4c6a67e2d0de532e17d0c9d2775040c5e78f"
+}

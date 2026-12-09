@@ -336,9 +336,9 @@ fn canonical(ip: IpAddr) -> IpAddr {
     }
 }
 
-/// v40: the most relay pins one arm allows: aegis-core's carrier pool bound
-/// (`brain::carrier_failover::MAX_CARRIERS`, the v4 profile's 16).
-pub const MAX_RELAY_PINS: usize = 16;
+/// One arm admits up to 32 fleet relay tuples. A legacy v4 carrier pool
+/// still has aegis-core's independent limit of 16 carriers.
+pub const MAX_RELAY_PINS: usize = 32;
 
 const NO_PEER: Peer = Peer {
     ip: IpAddr::V4(Ipv4Addr::UNSPECIFIED),
@@ -651,7 +651,7 @@ impl Gate {
         self.arm_pins_at(relays, udp_relay, control_clock_ms())
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos", feature = "apple"))]
     pub(crate) fn arm_pins_with_base(
         &self,
         relays: &PeerSet,
@@ -661,6 +661,7 @@ impl Gate {
         self.arm_pins_with_lan(relays, base_count, udp_relay, false)
     }
 
+    #[cfg(any(test, all(target_os = "macos", feature = "apple")))]
     pub(crate) fn arm_pins_with_lan(
         &self,
         relays: &PeerSet,
@@ -684,6 +685,7 @@ impl Gate {
     /// descriptor against its signed generation before invoking this. This
     /// never opens the gate, changes the token, or enables UDP for the pin.
     /// A stale epoch, torn state, empty/invalid peer or full set refuses.
+    #[cfg(any(test, all(target_os = "macos", feature = "apple")))]
     pub(crate) fn amend_tcp_pin(&self, token: ArmToken, socket: SocketAddr) -> bool {
         let peer = Peer::from(socket);
         if peer.port == 0 || peer.ip.is_unspecified() || peer.ip.is_multicast() {
@@ -719,6 +721,7 @@ impl Gate {
     /// drops. A signed base pin cannot be removed, and another arm's token
     /// cannot be touched. Readers observe the whole compacted set or a
     /// fail-closed torn view through the same seqlock as arm/amend.
+    #[cfg(any(test, all(target_os = "macos", feature = "apple")))]
     pub(crate) fn withdraw_tcp_pin(&self, token: ArmToken, socket: SocketAddr) -> bool {
         let peer = Peer::from(socket);
         let mut withdrawn = false;
@@ -746,6 +749,7 @@ impl Gate {
 
     /// A verified SFU candidate's exact UDP tuple, separate from the TCP
     /// carrier pool. A descriptor never sets the arm-wide `udp_relay` bit.
+    #[cfg(any(test, all(target_os = "macos", feature = "apple")))]
     pub(crate) fn amend_udp_media(&self, token: ArmToken, socket: SocketAddr) -> bool {
         let peer = Peer::from(socket);
         if peer.port == 0 || peer.ip.is_unspecified() || peer.ip.is_multicast() {
@@ -778,6 +782,7 @@ impl Gate {
         accepted
     }
 
+    #[cfg(any(test, all(target_os = "macos", feature = "apple")))]
     pub(crate) fn withdraw_udp_media(&self, token: ArmToken, socket: SocketAddr) -> bool {
         let peer = Peer::from(socket);
         let mut withdrawn = false;
@@ -1847,7 +1852,7 @@ pub fn verdict(
     let framed = frame(bytes);
     // Ambiguous link control: bytes that read as plausible ARP or EAPOL and
     // also as an exact raw IP packet (a raw source address such as
-    // 203.0.113.152 reads as the EAPOL ethertype and header) are judged as
+    // 136.142.1.5 reads as the EAPOL ethertype and header) are judged as
     // that IP packet, so link control never shadows a raw IP flow.
     if framed == Frame::LinkControl && ip_consistent(bytes, true) {
         return judge_frame(snapshot, direction, Frame::Ip(bytes));

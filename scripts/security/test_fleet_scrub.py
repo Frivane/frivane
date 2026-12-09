@@ -1,5 +1,7 @@
 """Only synthetic identities; no private controls are needed by these tests."""
 import importlib.util
+import ctypes
+import base64
 import gzip
 import io
 import json
@@ -87,7 +89,7 @@ class FleetScrubTests(unittest.TestCase):
     def test_address_forms_do_not_match_neighbours(self):
         value = '192.0.2.73'
         # Exact substrings are findings by design (fail-closed); these are not.
-        for body in ('192.0.2.7', '192.0.2.74', '1192.0.2.7', '203.0.113.73',
+        for body in ('192.0.2.7', '192.0.2.74', '1192.0.2.7', '192.0.20.73',
                      '0x' + 'c0000249' + 'ff', 'c0000249ab', '32212260570', '192, 0, 2, 7',
                      '198.51.100.73', 'version 192.0.2.73.1'.replace('192.0.2.73', '192.0.2.7'),
                      '::ffff:c000:248', 'text without addresses'):
@@ -301,6 +303,74 @@ class FleetScrubTests(unittest.TestCase):
                 self.assertIn('private denylist enabled', clean.stdout)
             control.write_text('')
             self.assertEqual(run('--denylist-file', str(control)).returncode, 2)
+
+
+class ZstdBoundaryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.codec = gate._nested._zstd.library()
+        cls.codec.ZSTD_compressBound.argtypes = [ctypes.c_size_t]
+        cls.codec.ZSTD_compressBound.restype = ctypes.c_size_t
+        cls.codec.ZSTD_compress.argtypes = [ctypes.c_void_p, ctypes.c_size_t,
+                                          ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+        cls.codec.ZSTD_compress.restype = ctypes.c_size_t
+
+    def packed(self, body):
+        capacity = self.codec.ZSTD_compressBound(len(body))
+        destination = ctypes.create_string_buffer(capacity)
+        size = self.codec.ZSTD_compress(destination, capacity, body, len(body), 1)
+        self.assertFalse(self.codec.ZSTD_isError(size))
+        return destination.raw[:size]
+
+    def test_upstream_frames_are_decoded_without_fixture_exemptions(self):
+        root = SCRIPT.parents[2] / 'third_party/ruzstd/test_fixtures'
+        for name in ('abc.txt.zst', 'window_8mib.zst', 'window_128mib.zst', 'window_256mib.zst'):
+            with self.subTest(frame=name):
+                raw = (root / name).read_bytes()
+                bodies = gate._nested._zstd.frames(raw, 64 * 1024**2, 64)
+                self.assertEqual(len(bodies), 1)
+                self.assertTrue(bodies[0])
+                self.assertFalse(gate.classes(raw))
+
+    def test_decoded_identities_survive_nested_and_encoded_views(self):
+        value = '192.0.2.73'
+        raw = self.packed(value.encode())
+        for view in (raw, base64.b64encode(raw), raw.hex().encode(), gzip.compress(raw)):
+            with self.subTest(size=len(view)):
+                self.assertIn('private-fleet-value', gate.classes(view, [value]))
+        home = self.packed(('/' + 'home/synthetic-zstd').encode())
+        self.assertIn('personal-home-path', gate.classes(home))
+
+    def test_concatenated_and_skippable_frames_are_all_inspected(self):
+        value = '192.0.2.73'
+        body = value.encode()
+        skip = (0x184d2a50).to_bytes(4, 'little') + len(body).to_bytes(4, 'little') + body
+        for raw in (self.packed(b'clean') + self.packed(body), skip,
+                    self.packed(b'clean') + skip):
+            self.assertIn('private-fleet-value', gate.classes(raw, [value]))
+
+    def test_truncation_garbage_and_invalid_headers_refuse(self):
+        raw = self.packed(b'clean fixture')
+        for bad in (raw[:-1], raw + b'opaque tail', raw[:4], raw[:4] + b'\xff' * 32):
+            with self.subTest(size=len(bad)):
+                self.assertIn('nested-unreadable-or-oversized', gate.classes(bad))
+
+    def test_output_member_and_depth_limits_refuse(self):
+        raw = self.packed(b'123456789')
+        with mock.patch.object(gate, 'MAX_NESTED_BYTES', 8):
+            self.assertTrue(gate.classes(raw))
+        with self.assertRaises(ValueError):
+            gate._nested._zstd.frames(raw + raw, 17, 64)
+        with self.assertRaises(ValueError):
+            gate._nested._zstd.frames(raw + raw, 18, 1)
+        with mock.patch.object(gate, 'MAX_DEPTH', 0):
+            self.assertTrue(gate.classes(raw))
+
+    def test_missing_native_decoder_refuses_without_skipping_other_codecs(self):
+        raw = self.packed(b'clean fixture')
+        with mock.patch.object(gate._nested._zstd, 'library', side_effect=ValueError):
+            self.assertIn('nested-unreadable-or-oversized', gate.classes(raw))
+            self.assertFalse(gate.classes(gzip.compress(b'clean fixture')))
 
 
 if __name__ == '__main__':

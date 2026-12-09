@@ -256,6 +256,7 @@ pub(super) fn fixture(allowed: bool) -> Fixture {
         ));
     }
     let client = Client::load(&ClientSettings {
+        kx_floor: None,
         server_name: "inner.test".into(),
         server_ca: ca_path.clone(),
         cert: identities[1].0.clone(),
@@ -263,6 +264,7 @@ pub(super) fn fixture(allowed: bool) -> Fixture {
     })
     .unwrap();
     let server_settings = ServerSettings {
+        kx_floor: None,
         device_registry: None,
         cert: identities[0].0.clone(),
         key: identities[0].1.clone(),
@@ -1919,3 +1921,6 @@ mod research_entropy_tests;
 #[cfg(unix)]
 #[path = "secure_cleanup_tests.rs"]
 mod cleanup_tests;
+
+#[path = "floor_delivery_tests.rs"]
+mod floor_delivery;

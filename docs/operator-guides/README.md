@@ -27,6 +27,7 @@ profile selectors.
 
 ## Carrier and TLS surface choice
 
+- [Own TCP server ECH: two TLS identities](own-server-ech.en.md) · [Русский](own-server-ech.ru.md)
 - [Cloudflare-fronted relay runbook](cloudflare-fronted-relay.md)
 - [Pre-TLS HAProxy front — closing the plain-HTTP probe gap](pre-tls-haproxy-front.md)
 - [Mimicry foundation: per-session GREASE sampler + legacy-1.2 audit](mimicry-grease-and-legacy-tls12-audit.md)

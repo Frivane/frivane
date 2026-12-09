@@ -46,6 +46,7 @@ fn pool(pins: &[(&str, &str)]) -> RelaySettings {
         endpoints: pins.iter().map(|(pin, name)| endpoint(pin, name)).collect(),
         ca_cert: Some("/nonexistent/outer-ca.pem".into()),
         inner_tls: Some(ClientSettings {
+            kx_floor: None,
             server_name: "origin.test".into(),
             server_ca: "/nonexistent/inner-ca.pem".into(),
             cert: "/nonexistent/device.pem".into(),

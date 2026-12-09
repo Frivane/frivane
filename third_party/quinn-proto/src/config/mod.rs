@@ -575,11 +575,16 @@ impl ClientConfig {
         } else {
             MAX_CID_SIZE
         };
+        // AEGIS (Firefox family): neqo's random DCID length per connection.
+        let firefox = !crypto.chrome_initial_flight() && crypto.firefox_initial_flight();
         Self {
             transport: Default::default(),
             crypto,
             token_store: Arc::new(TokenMemoryCache::default()),
             initial_dst_cid_provider: Arc::new(move || {
+                if firefox {
+                    return crate::connection::firefox_initial::initial_dcid();
+                }
                 RandomConnectionIdGenerator::new(dcid_len).generate_cid()
             }),
             version: 1,

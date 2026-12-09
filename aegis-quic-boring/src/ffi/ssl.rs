@@ -19,6 +19,7 @@ use crate::Error;
 /// `SSL_ERROR_WANT_READ` — the handshake is waiting for peer data, which for
 /// QUIC means "nothing to do until more CRYPTO frames arrive".
 const SSL_ERROR_WANT_READ: c_int = 2;
+const SSL_ERROR_WANT_PRIVATE_KEY_OPERATION: c_int = 13;
 
 pub(crate) struct Ssl {
     ssl: NonNull<aws_lc_sys::SSL>,
@@ -46,18 +47,9 @@ impl Ssl {
         // SAFETY: `ctx` is a live, fully configured SSL_CTX.
         let ssl = NonNull::new(unsafe { aws_lc_sys::SSL_new(ctx.as_ptr()) })
             .ok_or(Error::Ssl("SSL_new"))?;
-        // From here on `Drop` frees the SSL and then the state, on every path.
-        let this = Ssl {
-            ssl,
-            state: OwnedState::new(state),
-        };
-        // SAFETY: `ssl` is live and exclusively owned by `this`, which frees it
-        // before dropping the attached state.
+        let this = Self::from_owned(ssl, state)?;
+        // SAFETY: this owns the live session for the duration of these setters.
         unsafe {
-            if !super::ex_data::attach(ssl.as_ptr(), &this.state) {
-                return Err(Error::Ssl("attach session state"));
-            }
-            aws_lc_sys::SSL_set_connect_state(ssl.as_ptr());
             let quic = profile;
             if let Some(list) = ech_config_list {
                 if list.is_empty()
@@ -71,6 +63,32 @@ impl Ssl {
             }
         }
         Ok(this)
+    }
+
+    /// Adopt a freshly created SSL reference and attach its owned state.
+    fn from_owned(ssl: NonNull<aws_lc_sys::SSL>, state: SessionState) -> Result<Self, Error> {
+        // From here on `Drop` frees the SSL and then the state, on every path.
+        let this = Ssl {
+            ssl,
+            state: OwnedState::new(state),
+        };
+        // SAFETY: `ssl` is live and exclusively owned by `this`, which frees it
+        // before dropping the attached state.
+        unsafe {
+            if !super::ex_data::attach(ssl.as_ptr(), &this.state) {
+                return Err(Error::Ssl("attach session state"));
+            }
+            aws_lc_sys::SSL_set_connect_state(ssl.as_ptr());
+        }
+        Ok(this)
+    }
+
+    #[cfg(feature = "browser-family-firefox")]
+    pub(crate) fn from_firefox(
+        session: aegis_family_firefox::bindings::PreparedSession,
+        state: SessionState,
+    ) -> Result<Self, Error> {
+        Self::from_owned(session.into_raw(), state)
     }
 
     pub fn as_ptr(&self) -> *mut aws_lc_sys::SSL {
@@ -202,7 +220,7 @@ impl Ssl {
             return Ok(true);
         }
         match unsafe { aws_lc_sys::SSL_get_error(self.as_ptr(), rc) } {
-            SSL_ERROR_WANT_READ => Ok(false),
+            SSL_ERROR_WANT_READ | SSL_ERROR_WANT_PRIVATE_KEY_OPERATION => Ok(false),
             _ => Err(Error::Ssl("SSL_do_handshake")),
         }
     }
@@ -266,7 +284,12 @@ impl Drop for Ssl {
         // SAFETY: this wrapper holds the only reference from SSL_new. The
         // `state` field is dropped after this body returns, so SSL_free has
         // already released the ex_data alias and no callback can follow.
-        unsafe { aws_lc_sys::SSL_free(self.ssl.as_ptr()) }
+        // Detach an external signer first so a late callback cannot see a
+        // freed SSL pointer.
+        unsafe {
+            super::external_key::detach(self.ssl.as_ptr());
+            aws_lc_sys::SSL_free(self.ssl.as_ptr());
+        }
     }
 }
 

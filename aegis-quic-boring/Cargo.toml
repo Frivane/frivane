@@ -1,6 +1,6 @@
 [package]
 name = "aegis-quic-boring"
-version = "0.3.50"
+version = "0.3.51"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Chrome-fingerprint QUIC crypto provider for quinn, backed by AWS-LC/BoringSSL (SSL_set_quic_method). The TLS ClientHello is Chrome-class (JA4=Chrome); the RFC 9001 key schedule is standard."
@@ -11,14 +11,18 @@ description = "Chrome-fingerprint QUIC crypto provider for quinn, backed by AWS-
 # and independently testable — no 15k-line monolith.
 
 [features]
+browser-family-firefox = ["boring", "dep:aegis-browser-profile", "dep:aegis-family-firefox", "quinn-proto/browser-family-firefox"]
 default = []
 # `boring` pulls in the AWS-LC/BoringSSL handshake driver (the actual Chrome
 # mimicry). Without it, only the transport-crypto primitives (RFC 9001 key
 # schedule, packet/header keys) compile — these are fingerprint-invisible and
 # fully unit-testable against the RFC 9001 Appendix A vectors on any platform.
-boring = ["dep:aws-lc-sys", "dep:brotli", "dep:aegis-chrome-profile"]
+boring = ["dep:aws-lc-sys", "dep:brotli", "dep:aegis-chrome-profile", "dep:aegis-family-chromium"]
 
 [dependencies]
+aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile", optional = true }
+aegis-family-firefox = { version = "0.3.51", path = "../aegis-family-firefox", features = ["browser-family-firefox"], optional = true }
+aegis-explain = { version = "0.1.0", path = "../aegis-explain" }
 quinn-proto = { version = "0.11", default-features = false, features = ["rustls-ring"] }
 ring = "0.17"
 bytes = "1"
@@ -33,7 +37,8 @@ zeroize.workspace = true
 # Chrome canonical-JA4 parity depends on.
 aws-lc-sys = { workspace = true, optional = true }
 brotli = { version = "8", optional = true }
-aegis-chrome-profile = { version = "0.3.50", path = "../aegis-chrome-profile", optional = true }
+aegis-chrome-profile = { version = "0.3.51", path = "../aegis-chrome-profile", optional = true }
+aegis-family-chromium = { version = "0.3.51", path = "../aegis-family-chromium", features = ["quic"], optional = true }
 chacha20 = "0.9"
 
 [target.'cfg(windows)'.dependencies]
@@ -41,4 +46,6 @@ rustls-native-certs.workspace = true
 rustls-pki-types = { version = "1", features = ["std"] }
 
 [dev-dependencies]
+tracing-subscriber.workspace = true
+aegis-family-chromium = { version = "0.3.51", path = "../aegis-family-chromium", features = ["test-support"] }
 tempfile = "3"

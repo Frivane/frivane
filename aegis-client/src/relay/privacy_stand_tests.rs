@@ -1639,6 +1639,7 @@ fn web_settings(
     ingress: IpAddr,
 ) -> Result<WebResponseSettings, String> {
     Ok(WebResponseSettings {
+        tcp_rotation: Default::default(),
         authority: "site.test".into(),
         descriptor_path: "/private/descriptor".into(),
         allowed_ingress_ips: vec![ingress],
@@ -1716,6 +1717,7 @@ fn client_from_files(
     profile: Option<PrivacySettings>,
 ) -> Result<RelaySettings, String> {
     let inner = aegis_core::secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: "inner.test".into(),
         server_ca: path_field(server, "client_ca")?,
         cert: path_field(server, "client_cert")?,

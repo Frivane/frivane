@@ -366,7 +366,7 @@ run_dpkg_mutation() {
 }
 
 verify_staged_debs() {
-  python3 -I -B "${ROOT}/scripts/verify-split-deb-package-set.py" \
+  "${ROOT}/scripts/verify-split-deb-package-set" \
     "${STAGED_DEB_DIR}" --arch "${deb_arch}" \
     --server-deb "${server_deb}" --client-deb "${client_deb}" >/dev/null ||
     fail_helper "split_deb_set_refused" "Private staged DEB pair changed before dpkg" 1

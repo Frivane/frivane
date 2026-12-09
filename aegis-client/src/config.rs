@@ -465,7 +465,7 @@ allow_fallback = true
 listen = "127.0.0.1:1080"
 
 [direct]
-state_path = 'C:\ProgramData\aegis\AppData\Local\AEGIS\state\state.json'
+state_path = 'C:\Users\aegis\AppData\Local\AEGIS\state\state.json'
 
 [relay]
 server = "192.0.2.10:8443"
@@ -480,7 +480,7 @@ ca_cert = 'C:\ProgramData\AEGIS\client\ca.pem'
         assert_eq!(cfg.socks.listen.to_string(), "127.0.0.1:1080");
         assert_eq!(
             cfg.direct.state_path,
-            std::path::PathBuf::from(r"C:\ProgramData\aegis\AppData\Local\AEGIS\state\state.json")
+            std::path::PathBuf::from(r"C:\Users\aegis\AppData\Local\AEGIS\state\state.json")
         );
         assert_eq!(
             cfg.relay.ca_cert,
@@ -548,6 +548,7 @@ masque_server_name = "masque.example.test"
     fn hybrid_build_guard_preserves_authenticated_inner_tls_and_plain_raw_relay() {
         let mut cfg: Settings = toml::from_str(valid_hybrid_geneva_config()).unwrap();
         cfg.relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "fixture.test".into(),
             server_ca: "fixture-ca.pem".into(),
             cert: "fixture-cert.pem".into(),

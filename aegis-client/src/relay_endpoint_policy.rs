@@ -82,7 +82,8 @@ pub fn effective_relay_udp_endpoints(settings: &RelaySettings) -> Vec<EffectiveR
                 matches!(
                     route.channel,
                     CarrierChannel::DirectH2 | CarrierChannel::OwnHttpsBridge
-                )
+                ) || (cfg!(feature = "udp-quic-datagram")
+                    && route.channel == CarrierChannel::MasqueQuic)
             })
             .filter_map(|route| {
                 settings
@@ -368,6 +369,7 @@ mod tests {
             ..Default::default()
         };
         let private = aegis_core::web_response_profile::WebResponseSettings {
+            tcp_rotation: Default::default(),
             authority: "web.example".into(),
             descriptor_path: "/private/descriptor".into(),
             allowed_ingress_ips: vec!["192.0.2.11".parse().unwrap()],
@@ -524,6 +526,7 @@ mod tests {
             credential_file: std::path::PathBuf::from("private-bridge-key"),
         };
         let web = aegis_core::web_response_profile::WebResponseSettings {
+            tcp_rotation: Default::default(),
             authority: names[4].into(),
             descriptor_path: "/private/descriptor".into(),
             allowed_ingress_ips: vec!["192.0.2.20".parse().unwrap()],
@@ -563,11 +566,15 @@ mod tests {
             channels
         );
         let udp = effective_relay_udp_endpoints(&settings);
+        let mut expected = vec![CarrierChannel::DirectH2, CarrierChannel::OwnHttpsBridge];
+        if cfg!(feature = "udp-quic-datagram") {
+            expected.push(CarrierChannel::MasqueQuic);
+        }
         assert_eq!(
             udp.iter()
                 .map(|endpoint| endpoint.channel.unwrap())
                 .collect::<Vec<_>>(),
-            [CarrierChannel::DirectH2, CarrierChannel::OwnHttpsBridge,]
+            expected
         );
         for (index, endpoint) in endpoints.iter().enumerate() {
             let selected = relay_settings_for_endpoint(&settings, endpoint);

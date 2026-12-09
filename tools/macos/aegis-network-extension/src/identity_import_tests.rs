@@ -467,7 +467,7 @@ fn bridge_members(source: &ReadyTree, secret: &[u8]) -> Vec<(&'static str, Zeroi
         path: "/private/stream".into(),
         enrollment_path: "/private/enroll".into(),
         // The host's own spelling; the provider names its own container.
-        credential_file: "/srv/someone/elsewhere/credential".into(),
+        credential_file: "/Users/someone/elsewhere/credential".into(),
     };
     files.push((
         "identity/https-bridge.toml",

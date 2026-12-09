@@ -1,6 +1,6 @@
 [package]
 name = "aegis-provision"
-version = "0.3.50"
+version = "0.3.51"
 edition.workspace = true
 license.workspace = true
 description = "Install an AEGIS server on a VPS the owner already has"
@@ -14,7 +14,9 @@ name = "aegis-provision"
 path = "src/main.rs"
 
 [dependencies]
-aegis-own-server-policy = { version = "0.1.0", path = "../aegis-own-server-policy" }
+aegis-core = { version = "0.3.51", path = "../aegis-core" }
+aegis-ech-server = { path = "../aegis-ech-server", optional = true }
+aegis-own-server-policy = { path = "../aegis-own-server-policy" }
 base64 = "0.22.1"
 bytes.workspace = true
 clap.workspace = true
@@ -35,5 +37,6 @@ tempfile.workspace = true
 libc = "0.2"
 
 [features]
+server-ech = ["dep:aegis-ech-server"]
 default = []
 own-server-lab = ["aegis-own-server-policy/lab-keys"]

@@ -33,7 +33,7 @@ CONTROLLER = 'scripts/security/run-installer-auto-native-ci-r10.py'
 THIRD_BOOT = QA + 'initrd-normal-boot-guest-r44.py'
 OPERATOR_UID = 1000
 OPERATOR = 'qaop'
-OPERATOR_HOME = '/srv/qaop'
+OPERATOR_HOME = '/home/qaop'
 UNIT_ENV = {'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'}
 HOSTS = {
     'default': {},
@@ -184,7 +184,7 @@ class GuestIdentityContextTest(unittest.TestCase):
 
     def test_explicit_host_identity_is_carried_unchanged(self):
         report = evaluate(ROOT, 'explicit')
-        self.assertEqual(report['guest_checkout'], '/srv/fixture-op.guest/aegis')
+        self.assertEqual(report['guest_checkout'], '/home/fixture-op.guest/aegis')
         self.assertTrue(report['signed_vm_directory'].startswith(OPERATOR_HOME + '/.aegis-cold-'))
 
     def test_fixture_detects_guest_local_derivation(self):

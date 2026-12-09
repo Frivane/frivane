@@ -57,6 +57,13 @@ connections that fail together starts one rest, not one per connection.
 
 ## Memory
 
+Уточнение от 04.12.2026: формат 2 учитывает время выключенного клиента и даёт
+одно стартовое предпочтение сохранённому носителю. При чтении очищаются
+просроченные строки, `UNKNOWN` не сохраняется. Добавлена команда сброса;
+постоянная соль macOS NE ещё не подключена. Точный состав, риски и границы
+проверок приведены в [описании памяти](../architecture/brain-network-memory.md).
+Описание ниже относится к прежнему поведению.
+
 Each access network has its own memory on Linux and in the macOS tunnel; other
 systems share one. The network key is a salted SHA-256 over routing facts. Nothing
 in it is an address. On Linux these are the default route's interface and gateway

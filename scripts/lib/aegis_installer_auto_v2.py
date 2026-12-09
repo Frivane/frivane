@@ -11617,7 +11617,7 @@ _FAIL_CLOSED_REMOVAL = r'''# >>> AEGIS fail-closed tree removal (CHG-2026-11-14-
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re

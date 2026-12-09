@@ -84,7 +84,7 @@ assemble_combined_deb() {
     --debian-dir "${DEBIAN_DIR}"
   release_dpkg_deb --root-owner-group --build -Zxz "${STAGE_DIR}" "${unverified_deb}" >/dev/null
   drop_shared_parent_entries "${unverified_deb}" "${shared_parents}"
-  python3 -I -B "${ROOT}/scripts/verify-deb-archive-ownership.py" "${unverified_deb}" >/dev/null
+  bash "${ROOT}/scripts/verify-deb-archive-ownership" "${unverified_deb}" >/dev/null
 }
 
 DEB_ARCH="$(map_deb_arch "${ARCH}")"
@@ -114,7 +114,7 @@ cp -R "${ROOTFS_DIR}/." "${STAGE_DIR}/"
 
 DEPENDENCIES="$(python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" \
   --stage "${STAGE_DIR}" --arch "${DEB_ARCH}" \
-  --base 'systemd, ca-certificates, bash, openssl, python3 (>= 3.10), iproute2, nftables, iptables, util-linux, coreutils')"
+  --base 'systemd, ca-certificates, bash, openssl, python3 (>= 3.10), iproute2, nftables, iptables, util-linux, coreutils, xz-utils')"
 
 cat > "${DEBIAN_DIR}/control" <<EOF
 Package: aegis

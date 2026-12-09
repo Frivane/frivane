@@ -5,7 +5,9 @@ fn main() {
     // client wrapper has to see that -1 and release the flock gate. On Linux
     // the link is what redirects `fork` to `__wrap_fork`.
     let target = std::env::var("TARGET").unwrap_or_default();
-    if target.contains("-linux-") {
+    // `aarch64-linux-android` contains "-linux-" but is not the Linux
+    // client: it has no `__wrap_fork` (that object is `target_os = "linux"`).
+    if target.contains("-linux-") && !target.contains("-linux-android") {
         println!("cargo:rustc-link-arg=-Wl,--wrap=fork");
         // Integration tests link the client rlib. `--wrap` rewrites every
         // `fork` reference, including ones in objects that do not mention

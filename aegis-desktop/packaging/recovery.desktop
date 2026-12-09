@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=AEGIS — Finish Removal
-Name[ru]=AEGIS — завершить удаление
-Comment=Retry AEGIS removal after a refusal or restart
-Comment[ru]=Продолжить удаление AEGIS после отказа или перезагрузки
+Name=Frivane — Finish Removal
+Name[ru]=Frivane — завершить удаление
+Comment=Retry Frivane removal after a refusal or restart
+Comment[ru]=Продолжить удаление Frivane после отказа или перезагрузки
 Exec=/usr/lib/aegis-desktop-recovery/aegis-desktop
 Icon=network-vpn
 Terminal=false

@@ -8,8 +8,13 @@ impl Fixture {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("cert-readback-{}-{stamp}", std::process::id()));
+        // SystemTime can repeat across parallel tests on a coarse clock.
+        static NEXT_FIXTURE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let sequence = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "cert-readback-{}-{stamp}-{sequence}",
+            std::process::id()
+        ));
         fs::create_dir(&dir).unwrap();
         #[cfg(unix)]
         {

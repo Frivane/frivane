@@ -40,8 +40,8 @@ pub(super) fn prompt_name(mtm: MainThreadMarker) -> Option<String> {
     )?;
     if name.trim().is_empty() || name.len() > 128 || name.chars().any(char::is_control) {
         set_status(tr(
-            "Enter a nonempty device name, without control characters.",
-            "Введите непустое имя без управляющих символов.",
+            "Enter a device name. It cannot be empty or contain line breaks or invisible characters.",
+            "Введите имя устройства. Пустое имя не подойдёт, переносы строк и невидимые символы тоже уберите.",
         ));
         return None;
     }
@@ -55,7 +55,7 @@ fn select_action(mtm: MainThreadMarker) -> Option<serde_json::Value> {
         "Устройства и сертификаты",
     )));
     alert.setInformativeText(&ns(tr("List devices first to find the exact ID. Revocation is permanent, including your own device.",
-        "Сначала откройте список и найдите точный ID. Отзыв постоянный, в том числе для вашего устройства.")));
+        "Сначала нажмите «Список устройств» и найдите точный ID. Отзыв постоянный, в том числе для вашего устройства.")));
     for label in [
         tr("List devices", "Список устройств"),
         tr("Certificates", "Сертификаты"),
@@ -74,7 +74,7 @@ fn select_action(mtm: MainThreadMarker) -> Option<serde_json::Value> {
             tr("Exact device ID", "Точный ID устройства"),
             tr(
                 "Copy the identifier from the device list, not its name.",
-                "Скопируйте идентификатор из списка, не имя.",
+                "Скопируйте идентификатор из списка устройств, а не его имя.",
             ),
         )?;
         if id.is_empty()
@@ -88,7 +88,7 @@ fn select_action(mtm: MainThreadMarker) -> Option<serde_json::Value> {
         if choice == 2 {
             let confirm = prompt(mtm, tr("Permanent revocation", "Постоянный отзыв"),
                 &format!("{id}\n{}", tr("Type this ID again to permanently revoke it. Old invitations will not restore access.",
-                    "Введите этот ID ещё раз для постоянного отзыва. Старое приглашение доступ не вернёт.")))?;
+                    "Введите этот ID ещё раз для постоянного отзыва. Старые приглашения доступ не вернут.")))?;
             if confirm != id {
                 return None;
             }
@@ -153,7 +153,7 @@ pub(super) fn start(mtm: MainThreadMarker) {
             UI.with(|ui| { if let Some(s) = ui.borrow_mut().as_mut() { s.phase = Phase::Settings; } });
             apply(mtm);
             show_result(mtm, &result.unwrap_or_else(|_| tr("Owner action failed. Check the saved SSH key and update the signed server package if needed.",
-                "Действие не выполнено. Проверьте ключ SSH; при необходимости обновите подписанный пакет сервера.").into()));
+                "Действие владельца не выполнено. Проверьте сохранённый ключ SSH и при необходимости обновите подписанный пакет сервера.").into()));
         });
     });
 }
@@ -213,8 +213,23 @@ fn invoke(
 }
 
 fn show_result(mtm: MainThreadMarker, text: &str) {
+    show_text(mtm, tr("Owner status", "Статус владельца"), text);
+}
+
+pub(super) fn show_error(mtm: MainThreadMarker, text: &str) {
+    let visible = UI.with(|ui| {
+        ui.borrow()
+            .as_ref()
+            .is_some_and(|state| unsafe { msg_send![&*state.fields.window, isVisible] })
+    });
+    if visible {
+        show_text(mtm, tr("Own server", "Свой сервер"), text);
+    }
+}
+
+fn show_text(mtm: MainThreadMarker, title: &str, text: &str) {
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(&ns(tr("Owner status", "Статус владельца")));
+    alert.setMessageText(&ns(title));
     let label = NSTextField::labelWithString(mtm, &ns(text));
     place(
         &label,

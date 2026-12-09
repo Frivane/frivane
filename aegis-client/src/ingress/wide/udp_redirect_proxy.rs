@@ -1562,7 +1562,7 @@ mod tests {
         // ORIGINAL tuple keeps the pre-NAT dst (10.200.0.2:34567); the reply
         // tuple shows the DNAT to the loopback proxy (127.0.0.1:15090).
         let table = "\
-ipv4 2 tcp 6 100 ESTABLISHED src=203.0.113.59 dst=203.0.113.219 sport=1 dport=2 src=203.0.113.219 dst=203.0.113.59 sport=2 dport=1 mark=0 use=1
+ipv4 2 tcp 6 100 ESTABLISHED src=1.2.3.4 dst=5.6.7.8 sport=1 dport=2 src=5.6.7.8 dst=1.2.3.4 sport=2 dport=1 mark=0 use=1
 ipv4 2 udp 17 29 src=10.200.0.1 dst=10.200.0.2 sport=59642 dport=34567 [UNREPLIED] src=127.0.0.1 dst=10.200.0.1 sport=15090 dport=59642 mark=0 use=1
 ";
         let peer = "10.200.0.1:59642".parse().unwrap();

@@ -34,7 +34,7 @@ class CaptureLock(unittest.TestCase):
         self.assertLess(apply.index('trap device_apply_rollback EXIT'), apply.index('create_output_chain'))
         self.assertLess(apply.index('hook_chain'), apply.index('release_device_guard_lock'))
         self.assertLess(apply.index('release_device_guard_lock'), apply.index('networkmanager_dns_hold'))
-        # reviewer review Low: the rollback stays armed until the resolver work is done.
+        # The reviewer review Low: the rollback stays armed until the resolver work is done.
         self.assertLess(apply.index('DEVICE_RESOLVER_SAVED=1'), apply.index('trap - EXIT'))
         self.assertLess(apply.index('RESOLV\n'), apply.index('trap - EXIT'))
         rollback = SETUP[SETUP.index('device_apply_rollback() {'):SETUP.index('\n}\n', SETUP.index('device_apply_rollback() {'))]
@@ -87,7 +87,7 @@ class CaptureLock(unittest.TestCase):
         self.assertIn('[[ "$device_lock" == %s ]] || return 1' % LOCK, unit)
         self.assertIn('device_lock_env="Environment=AEGIS_DEVICE_GUARD_LOCK=${device_lock}"', unit)
         self.assertIn('${device_lock_env}\nExecStart=/bin/bash ${setup} apply\nExecStop=/bin/bash ${setup} teardown', unit)
-        # reviewer review Medium 3 (mitigation): the device capture is bound to the client.
+        # The reviewer review Medium 3 (mitigation): the device capture is bound to the client.
         self.assertIn("device_binds='BindsTo=aegis-client.service'", unit)
         self.assertIn('PartOf=aegis-client.service\n${device_binds}\n', unit)
         device = function(INSTALL, 'activate_device_full_wide_capture')

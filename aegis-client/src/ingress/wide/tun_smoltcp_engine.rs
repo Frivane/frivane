@@ -50,6 +50,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+#[path = "fleet_routes.rs"]
+pub(crate) mod fleet_routes;
+
 const TUN_MTU: usize = 1500;
 /// Idle listening sockets kept armed per observed destination port so a burst of
 /// concurrent connections to the same port does not get RST'd while a single
@@ -433,9 +436,9 @@ fn install_wan_excludes(
                 installed.push(route);
                 continue;
             }
-            Ok(false) => format!(
-                "BLOCKED_BY_RELAY_LOOP: failed to pin IPv6 relay exclude {v6} (fail-closed)"
-            ),
+            Ok(false) => {
+                "BLOCKED_BY_RELAY_LOOP: failed to pin IPv6 relay exclude (fail-closed)".to_string()
+            }
             Err(error) => error,
         };
         // Could not pin an IPv6 relay endpoint — tearing the partial state

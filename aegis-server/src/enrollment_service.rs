@@ -78,6 +78,8 @@ enum EnrollmentCommand {
 #[serde(deny_unknown_fields)]
 pub struct AuthorityConfig {
     #[serde(default)]
+    pub kx_floor: Option<aegis_core::secure_channel::kx_floor_paths::FloorPaths>,
+    #[serde(default)]
     pub https_bridge: Option<aegis_core::https_bridge::ServerSettings>,
     pub listen: SocketAddr,
     pub outer_cert: PathBuf,
@@ -270,14 +272,14 @@ impl Prepared {
         Ok(Self {
             bridge,
             outer: tokio_rustls::TlsAcceptor::from(Arc::new(outer)),
-            inner: enrollment_tls::Authority::load(&config.inner_tls)?,
+            inner: crate::kx_floor::authority(config)?,
             issuer: Arc::new(Issuer::open(&config.issuer)?),
         })
     }
 }
 
 /// The authority's outer TLS 1.3, with the relay's key exchange.
-fn authority_outer_config(
+pub(crate) fn authority_outer_config(
     certs: Vec<CertificateDer<'static>>,
     key: PrivateKeyDer<'static>,
     bridge: bool,

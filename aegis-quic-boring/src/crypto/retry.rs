@@ -22,14 +22,29 @@ pub const TAG_LEN: usize = 16;
 /// Compute the Retry Integrity Tag for a Retry packet whose bytes (excluding
 /// the tag) are `retry_without_tag`, given the original destination CID.
 pub fn integrity_tag(orig_dst_cid: &[u8], retry_without_tag: &[u8]) -> [u8; TAG_LEN] {
+    integrity_tag_for_version(orig_dst_cid, retry_without_tag, super::version::Version::V1)
+}
+
+pub fn integrity_tag_for_version(
+    orig_dst_cid: &[u8],
+    retry_without_tag: &[u8],
+    version: super::version::Version,
+) -> [u8; TAG_LEN] {
+    let (retry_key, retry_nonce) = match version {
+        super::version::Version::V1 => (RETRY_KEY_V1, RETRY_NONCE_V1),
+        super::version::Version::V2 => (
+            quinn_proto::version::RETRY_KEY_V2,
+            quinn_proto::version::RETRY_NONCE_V2,
+        ),
+    };
     // Retry Pseudo-Packet = ODCID Len (1 byte) || ODCID || Retry packet w/o tag
     let mut pseudo = Vec::with_capacity(1 + orig_dst_cid.len() + retry_without_tag.len());
     pseudo.push(orig_dst_cid.len() as u8);
     pseudo.extend_from_slice(orig_dst_cid);
     pseudo.extend_from_slice(retry_without_tag);
 
-    let key = LessSafeKey::new(UnboundKey::new(&AES_128_GCM, &RETRY_KEY_V1).expect("16-byte key"));
-    let nonce = Nonce::assume_unique_for_key(RETRY_NONCE_V1);
+    let key = LessSafeKey::new(UnboundKey::new(&AES_128_GCM, &retry_key).expect("16-byte key"));
+    let nonce = Nonce::assume_unique_for_key(retry_nonce);
     let tag = key
         .seal_in_place_separate_tag(nonce, Aad::from(&pseudo), &mut [])
         .expect("aead seal over empty plaintext");
@@ -42,6 +57,15 @@ pub fn integrity_tag(orig_dst_cid: &[u8], retry_without_tag: &[u8]) -> [u8; TAG_
 /// Verify a Retry packet. `header` and `payload` are as quinn splits them; the
 /// last [`TAG_LEN`] bytes of `payload` are the integrity tag.
 pub fn is_valid(orig_dst_cid: &[u8], header: &[u8], payload: &[u8]) -> bool {
+    is_valid_for_version(orig_dst_cid, header, payload, super::version::Version::V1)
+}
+
+pub fn is_valid_for_version(
+    orig_dst_cid: &[u8],
+    header: &[u8],
+    payload: &[u8],
+    version: super::version::Version,
+) -> bool {
     if payload.len() < TAG_LEN {
         return false;
     }
@@ -50,7 +74,7 @@ pub fn is_valid(orig_dst_cid: &[u8], header: &[u8], payload: &[u8]) -> bool {
     without_tag.extend_from_slice(header);
     without_tag.extend_from_slice(body);
 
-    let expected = integrity_tag(orig_dst_cid, &without_tag);
+    let expected = integrity_tag_for_version(orig_dst_cid, &without_tag, version);
     // Constant-time compare: a timing oracle here would leak the tag.
     constant_time_eq(&expected, tag)
 }

@@ -1,0 +1,25 @@
+{
+  "description": "Опись новых компонентов лабораторного клиента Firefox. Не квалификация и не опись выпуска.",
+  "components": [
+    {
+      "crate": "ruzstd",
+      "version": "0.9.1",
+      "license": "MIT",
+      "source": "https://static.crates.io/crates/ruzstd/ruzstd-0.9.1.crate",
+      "archive_sha256": "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5",
+      "license_path": "third_party/ruzstd/LICENSE",
+      "license_sha256": "d715eb0d9cfe1cc0cc22577e387436aa568b31ca272a7c837004dc0cdde925b5",
+      "scope": "browser-family-firefox, только клиент; twox-hash нужен для контрольной суммы zstd"
+    },
+    {
+      "crate": "twox-hash",
+      "version": "2.1.5",
+      "license": "MIT",
+      "source": "https://static.crates.io/crates/twox-hash/twox-hash-2.1.5.crate",
+      "archive_sha256": "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2",
+      "license_path": "third_party/twox-hash/LICENSE.txt",
+      "license_sha256": "f59bcb1c02654665f78a5f290bae76b6358137675f6459f51e6d474a4623d8ea",
+      "scope": "browser-family-firefox, только клиент; twox-hash нужен для контрольной суммы zstd"
+    }
+  ]
+}

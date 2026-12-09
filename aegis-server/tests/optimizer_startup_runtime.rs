@@ -82,6 +82,7 @@ fn fixture() -> (tempfile::TempDir, ServerConfig) {
     cfg.limits.shutdown_grace_ms = 1000;
     cfg.transport.quic_listen = Some("127.0.0.1:0".into());
     cfg.transport.inner_tls = Some(ServerSettings {
+        kx_floor: None,
         cert: inner_cert_path,
         key: inner_key_path,
         client_ca: ca_path,

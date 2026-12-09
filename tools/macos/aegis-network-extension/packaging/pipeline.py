@@ -35,10 +35,10 @@ signs, uploads, staples, installs or changes trust/keychain state.
   against its own `deactivation_result=` line and exit-code table.
 - filter-outcome: the same for the S20b filter verbs (`--enable-filter`,
   `--remove-filter`, `--filter-status`) against their `filter_result=` line.
-- latest-uninstalled: the most recently moved AEGIS.app.uninstalled-<version>-
+- latest-uninstalled: the most recently moved Frivane.app.uninstalled-<version>-
   <utc>[.N] copy of a directory, by its UTC stamp and retry suffix (never
   by a text sort of the name, where version 10 sorts before 9).
-- disarm-weak-host: a kept (replaced or uninstalled) AEGIS.app whose host
+- disarm-weak-host: a kept (replaced or uninstalled) Frivane.app whose host
   has the S20b filter verbs but not the v30 password-only leak-guard right
   (FILTER_MIN_PRIOR < CFBundleVersion < LEAK_GUARD_PASSWORD_MIN: v25 has no
   prompt, v26 to v29 one that offers Touch ID) loses its host executable,
@@ -429,7 +429,7 @@ def cmd_ping_identity(args):
     print(f'identity_present={present} container_admitted={"true" if admitted else "false"}')
 
 
-UNINSTALLED_COPY_RE = re.compile(r'AEGIS\.app\.uninstalled-(?:' + VERSION_RE.pattern
+UNINSTALLED_COPY_RE = re.compile(r'(?:AEGIS|Frivane)\.app\.uninstalled-(?:' + VERSION_RE.pattern
                                  + r')-(?P<utc>\d{8}T\d{6}Z)(?:\.(?P<n>[1-9][0-9]{0,8}))?')
 
 

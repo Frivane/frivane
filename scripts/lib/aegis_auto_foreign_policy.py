@@ -162,7 +162,7 @@ _ABSENT_ERRNOS = (None, errno.ENODEV, errno.ENXIO)
 def interface_index(name):
     """Kernel ifindex of `name`, or None when no interface has that name.
 
-    Absence needs both signals (CHG-2026-11-14-21, reviewer_a review 14 Nov): an
+    Absence needs both signals (CHG-2026-11-14-21, Reviewer_a review 14 Nov): an
     if_nametoindex() error whose errno says "no such device" (or the errno-less
     form of CPython <= 3.13) AND a kernel interface list (if_nameindex) that
     does not name the interface. A listed name, any other errno and a failed

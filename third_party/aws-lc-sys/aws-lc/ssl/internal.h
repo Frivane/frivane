@@ -1,4 +1,5 @@
-// Modified by AEGIS: declare signature GREASE and retained ClientHello order state.
+// Modified by AEGIS: declare signature GREASE and retained ClientHello order state;
+// a third client key share and shared-X25519 key shares (Firefox family, A4).
 // See ../../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
 // Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
 // Copyright (c) 1998-2007 The OpenSSL Project.  All rights reserved.
@@ -1159,6 +1160,15 @@ class SSLKeyShare {
   virtual bool DeserializePrivateKey(CBS *in) { return false; }
 };
 
+// AEGIS (Firefox family, A4; ssl_key_share.cc). Key shares whose X25519 part
+// uses the caller's 32-byte private key, so an X25519 share and the X25519
+// half of an X25519MLKEM768 share can carry one key, as NSS sends them. Each
+// returns nullptr on error. Only the opt-in A4 key-share list calls them.
+UniquePtr<SSLKeyShare> AegisCreateX25519KeyShareWithPrivate(
+    const uint8_t private_key[32]);
+UniquePtr<SSLKeyShare> AegisCreateHybridKeyShareWithX25519Private(
+    uint16_t group_id, const uint8_t private_key[32]);
+
 struct NamedGroup {
   int nid;
   uint16_t group_id;
@@ -1963,7 +1973,13 @@ struct SSL_HANDSHAKE {
   // key_shares are the current key exchange instances. The second is only used
   // as a client if we believe that we should offer two key shares in a
   // ClientHello.
-  UniquePtr<SSLKeyShare> key_shares[2];
+  // AEGIS (Firefox family, A4): a third slot, filled only by the opt-in
+  // |AEGIS_SSL_set_key_share_groups| list; upstream never touches it. The
+  // slot exists in every build, so |SSL_HANDSHAKE| is one pointer larger and
+  // the members after it move. The type is private to this library (not in
+  // include/openssl, not in the Rust bindings, never serialized), so no wire
+  // byte, handoff or hint encoding depends on it.
+  UniquePtr<SSLKeyShare> key_shares[3];
 
   // transcript is the current handshake transcript.
   SSLTranscript transcript;

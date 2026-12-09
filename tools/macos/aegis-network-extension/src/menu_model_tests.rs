@@ -80,14 +80,14 @@ fn with_status(status: isize, since: u64) -> Observation {
 const LISTING: &str = "35 extension(s)\n\
 --- com.apple.system_extension.network_extension (Go to 'System Settings > General > Login Items & Extensions > Network Extensions' to modify these system extension(s))\n\
 enabled\tactive\tteamID\tbundleID (version)\tname\t[state]\n\
-\t\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/36)\tAEGIS\t[terminated waiting to uninstall on reboot]\n\
-*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/38)\tAEGIS\t[activated enabled]\n\
-\t\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/8)\tAEGIS\t[terminated waiting to uninstall on reboot]\n";
+\t\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/36)\tFrivane\t[terminated waiting to uninstall on reboot]\n\
+*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/38)\tFrivane\t[activated enabled]\n\
+\t\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/8)\tFrivane\t[terminated waiting to uninstall on reboot]\n";
 
 fn listing(rows: &[(&str, &str, &str)]) -> String {
     let mut text = String::from("enabled\tactive\tteamID\tbundleID (version)\tname\t[state]\n");
     for (team, id, state) in rows {
-        text.push_str(&format!("*\t*\t{team}\t{id}\tAEGIS\t[{state}]\n"));
+        text.push_str(&format!("*\t*\t{team}\t{id}\tFrivane\t[{state}]\n"));
     }
     text
 }

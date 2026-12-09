@@ -22,7 +22,7 @@ and actual callers rather than duplicating implementation instructions globally.
 | [tools/macos-utun-lab](../../tools/macos-utun-lab/README.md) | Explicit macOS lab controller | Signed NetworkExtension acceptance |
 | [tools/windows/aegis-winctl](../../tools/windows/aegis-winctl/README.md) | Package verification, client/service/native lifecycle orchestration | A publisher certificate, signing provider or universal host acceptance |
 | [scripts](../../scripts/README.md) / [packaging](../../packaging/README.md) | Host/build wrappers and package/service templates | Production algorithm decisions outside their Rust owner |
-| [.github](../../.github/REPOSITORY-FILES.md) | Target-specific source/build/contract workflows | Manual release approval or installed field acceptance |
+| .github | Target-specific source/build/contract workflows | Manual release approval or installed field acceptance |
 
 ## Shared boundaries
 
@@ -46,9 +46,9 @@ and actual callers rather than duplicating implementation instructions globally.
 | Cross-module contract / event ownership | `docs/architecture/` |
 | Build/review/language/cache workflow | `docs/development/` |
 | Native OS behavior or install profile | `docs/platforms/<os>/` / operator guide |
-| Enrollment, relay, delivery or privileged operational procedure | private notes (not included) |
+| Enrollment, relay, delivery or privileged operational procedure | `docs/operations/` |
 | Model premises, algorithms and controlled research | `docs/research/` |
 | Exact dated result | Existing audit/artifact path; preserve original bytes |
-| Superseded status/spec | private archive (not included), with its date and original scope |
+| Superseded status/spec | `docs/archive/`, with its date and original scope |
 
 Parent: [documentation](../README.md).

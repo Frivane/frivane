@@ -13,6 +13,7 @@ fn authenticated() -> RelaySettings {
     relay.transport_priority = vec![TunnelTransportFamily::GrpcStream];
     relay.udp_transport_priority = Some(vec![]);
     relay.inner_tls = Some(secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: "inner.example".into(),
         server_ca: PathBuf::from("inner-ca.pem"),
         cert: PathBuf::from("device.pem"),

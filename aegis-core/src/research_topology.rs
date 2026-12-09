@@ -661,6 +661,7 @@ pub use live::{LiveAdmissionTrace, LiveDependencyPolicy, LivePruneStage, Prepare
 mod snapshot;
 pub use snapshot::{
     canonical_graph_digest, canonical_pool_digest, inspect_snapshot_envelope,
-    seal_operator_envelope, verify_snapshot, GraphDigest, PoolDigest, RequiredTopologySnapshot,
-    SnapshotBody, SnapshotError, TopologyTrust, VerifiedTopologySnapshot, OPERATOR_BUNDLE_ORIGIN,
+    seal_operator_envelope, seal_operator_envelope_v2, verify_snapshot, GraphDigest, PoolDigest,
+    RequiredTopologySnapshot, SnapshotBody, SnapshotError, TopologyTrust, VerifiedTopologySnapshot,
+    OPERATOR_BUNDLE_ORIGIN,
 };

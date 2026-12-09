@@ -891,7 +891,7 @@ class WideDisable(unittest.TestCase):
                 self.assertIn("redirect guard-release", calls)
 
     def test_a_missing_inspector_is_never_already_disabled(self):
-        # reviewer_a review of f6d6b392: the fast path skipped an absent nft,
+        # The reviewer review of f6d6b392: the fast path skipped an absent nft,
         # iptables-save, ip6tables-save or systemctl, so a host whose nft
         # binary is gone while the kernel guard table remains reported
         # "already disabled" before any teardown. Every inspector must be

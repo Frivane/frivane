@@ -1,4 +1,5 @@
 use super::{util, StreamDependency, StreamId};
+use crate::client::PseudoHeaderOrder;
 use crate::ext::Protocol;
 use crate::frame::{Error, Frame, Head, Kind};
 use crate::hpack::{self, BytesStr};
@@ -32,6 +33,10 @@ pub struct Headers {
 
     /// The associated flags
     flags: HeadersFlag,
+
+    /// AEGIS (browser families): request pseudo-header order; `None` keeps
+    /// the fork's Chrome order in `Iter`.
+    aegis_pseudo_order: Option<PseudoHeaderOrder>,
 }
 
 #[derive(Copy, Clone, Eq, PartialEq)]
@@ -82,6 +87,9 @@ pub struct Iter {
     /// Pseudo headers
     pseudo: Option<Pseudo>,
 
+    /// AEGIS (browser families): explicit request pseudo-header order.
+    order: Option<PseudoHeaderOrder>,
+
     /// Header fields
     fields: header::IntoIter<HeaderValue>,
 }
@@ -128,6 +136,7 @@ impl Headers {
                 pseudo,
             },
             flags: HeadersFlag::default(),
+            aegis_pseudo_order: None,
         }
     }
 
@@ -145,6 +154,7 @@ impl Headers {
                 pseudo: Pseudo::default(),
             },
             flags,
+            aegis_pseudo_order: None,
         }
     }
 
@@ -210,6 +220,7 @@ impl Headers {
                 pseudo: Pseudo::default(),
             },
             flags,
+            aegis_pseudo_order: None,
         };
 
         Ok((headers, src))
@@ -254,6 +265,11 @@ impl Headers {
             exclusive,
         ));
         self.flags.set_priority();
+    }
+
+    /// AEGIS (browser families): write the request pseudo-headers in `order`.
+    pub fn set_aegis_pseudo_order(&mut self, order: PseudoHeaderOrder) {
+        self.aegis_pseudo_order = Some(order);
     }
 
     pub fn is_over_size(&self) -> bool {
@@ -302,7 +318,7 @@ impl Headers {
             .map(StreamDependency::headers_prefix);
 
         self.header_block
-            .into_encoding(encoder)
+            .into_encoding(encoder, self.aegis_pseudo_order)
             .encode(&head, dst, Some(encoder), |dst| {
                 if let Some(prefix) = priority {
                     dst.put_slice(&prefix);
@@ -527,7 +543,7 @@ impl PushPromise {
         let promised_id = self.promised_id;
 
         self.header_block
-            .into_encoding(encoder)
+            .into_encoding(encoder, None)
             .encode(&head, dst, Some(encoder), |dst| {
                 dst.put_u32(promised_id.into());
             })
@@ -737,6 +753,15 @@ impl Iterator for Iter {
         use crate::hpack::Header::*;
 
         if let Some(ref mut pseudo) = self.pseudo {
+            // AEGIS (browser families): an explicit order set per connection
+            // (`client::Builder::aegis_pseudo_header_order`) writes the four
+            // request fields first. Without it the order below is unchanged.
+            if let Some(order) = self.order {
+                if let Some(header) = order.take_next(pseudo) {
+                    return Some(header);
+                }
+            }
+
             if let Some(method) = pseudo.method.take() {
                 return Some(Method(method));
             }
@@ -979,7 +1004,7 @@ impl HeaderBlock {
                         }
                         if !self.is_over_size {
                             self.field_size += header_size;
-                            if let Err(_) = self.fields.try_append(name, value) {
+                            if self.fields.try_append(name, value).is_err() {
                                 // HeaderMap capacity exceeded — treat as over-size
                                 // so the stream is rejected downstream (RST_STREAM / 431)
                                 // instead of panicking on the 24,577th unique header.
@@ -1020,11 +1045,16 @@ impl HeaderBlock {
         Ok(())
     }
 
-    fn into_encoding(self, encoder: &mut hpack::Encoder) -> EncodingHeaderBlock {
+    fn into_encoding(
+        self,
+        encoder: &mut hpack::Encoder,
+        order: Option<PseudoHeaderOrder>,
+    ) -> EncodingHeaderBlock {
         let mut hpack = encoder.take_scratch();
         hpack.clear();
         let headers = Iter {
             pseudo: Some(self.pseudo),
+            order,
             fields: self.fields.into_iter(),
         };
 
@@ -1276,16 +1306,15 @@ mod test {
         let num_headers = 25_000;
 
         // Build the HPACK block
-        let mut hpack = Vec::new();
-
-        // Pseudo-headers
-        hpack.push(0x82u8); // :method GET (static index 2)
-        hpack.push(0x86); // :scheme http (static index 6)
-        hpack.push(0x84); // :path / (static index 4)
-
-        // :authority "localhost" — literal with incremental indexing
-        hpack.push(0x41); // literal with indexing, name index 1 (= ":authority")
-        hpack.push(0x09); // value length 9
+        let mut hpack = vec![
+            // Pseudo-headers
+            0x82u8, // :method GET (static index 2)
+            0x86,   // :scheme http (static index 6)
+            0x84,   // :path / (static index 4)
+            // :authority "localhost" — literal with incremental indexing
+            0x41, // literal with indexing, name index 1 (= ":authority")
+            0x09, // value length 9
+        ];
         hpack.extend_from_slice(b"localhost");
 
         // 25,000 unique headers: "literal without indexing, new name"

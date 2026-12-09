@@ -34,7 +34,7 @@ SHT_GNU_VERNEED = 0x6FFFFFFE
 def isolated_env(root):
     env = dict(os.environ)
     env["AEGIS_PACKAGING_LEDGER"] = str(pathlib.Path(root) / "ledger")
-    env["AEGIS_INSTALLED_APP"] = str(pathlib.Path(root) / "Applications" / "AEGIS.app")
+    env["AEGIS_INSTALLED_APP"] = str(pathlib.Path(root) / "Applications" / "Frivane.app")
     for key in ("AEGIS_SIGN_IDENTITY", "AEGIS_PACKAGING_ARTIFACTS", "AEGIS_CAPTURE_WINDOW"):
         env.pop(key, None)
     return env
@@ -183,7 +183,7 @@ class BundlePlacementTests(unittest.TestCase):
         bare = self.root / "bare"
         refused_assemble = self.assemble(bare, [])
         self.assertEqual(refused_assemble.returncode, 0, refused_assemble.stderr)
-        app = bare / "AEGIS.app"
+        app = bare / "Frivane.app"
         refused = pipeline("check-own-server", "--bundle", app)
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn("missing Contents/Frameworks/libaegis_provision.dylib", refused.stderr)
@@ -206,7 +206,7 @@ class BundlePlacementTests(unittest.TestCase):
             "--own-server-pub", str(pub),
         ])
         self.assertEqual(accepted_assemble.returncode, 0, accepted_assemble.stderr)
-        app = sealed / "AEGIS.app"
+        app = sealed / "Frivane.app"
         missing_cli = pipeline("check-own-server", "--bundle", app)
         self.assertNotEqual(missing_cli.returncode, 0)
         self.assertIn("requires --provision-cli", missing_cli.stderr)
@@ -362,7 +362,7 @@ class ShellOwnServerTests(unittest.TestCase):
         self.assertEqual(len(data["own_server_x86_64_sha256"]), 64)
         self.assertEqual(len(data["own_server_aarch64_sha256"]), 64)
         self.assertEqual(len(data["provision_dylib_sha256"]), 64)
-        app = pathlib.Path(data["run_dir"]) / "bundle/AEGIS.app"
+        app = pathlib.Path(data["run_dir"]) / "bundle/Frivane.app"
         self.assertTrue((app / "Contents/Frameworks/libaegis_provision.dylib").is_file())
         signed = self.script("--stages", "sign", "--dry-run", "--run-dir", data["run_dir"],
                              "--identity", self.signer, "--provision-cli", cli)
@@ -450,7 +450,7 @@ class ShellOwnServerTests(unittest.TestCase):
         self.assertEqual(data["server_aarch64_glibc"], "2.34")
         self.assertEqual(data["installer_source_sha256"], sha256_file(INSTALLER))
         self.assertNotIn("lab.key", json.dumps(data))
-        app = pathlib.Path(data["run_dir"]) / "bundle/AEGIS.app"
+        app = pathlib.Path(data["run_dir"]) / "bundle/Frivane.app"
         self.assertEqual((app / "Contents/Resources/own-server-x86_64.aegis").read_bytes(),
                          b"AEGISOWN1\nx86_64\n")
         self.assertEqual((app / "Contents/Resources/own-server-aarch64.aegis").read_bytes(),

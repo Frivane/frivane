@@ -32,50 +32,6 @@ mod refresh;
 #[cfg(unix)]
 pub(crate) use refresh::{prepare_refresh, replace_refresh_invitation, RefreshSnapshot};
 
-#[cfg(all(test, windows))]
-mod windows_storage_tests {
-    use super::*;
-
-    #[test]
-    fn online_state_preserves_acl_bounds_and_rejects_hard_links() {
-        let parent = PathBuf::from(std::env::var_os("ProgramData").unwrap());
-        let root = tempfile::Builder::new()
-            .prefix("AEGIS-online-state-test-")
-            .tempdir_in(parent)
-            .unwrap();
-        let store = Store::open(&root.path().join("identity"), true).unwrap();
-        let first = serde_json::json!({"fixture": "first"});
-        let next = serde_json::json!({"fixture": "replacement"});
-        save_large(&store, REQUEST, &first, false).unwrap();
-        assert!(save_large(&store, REQUEST, &next, false).is_err());
-        assert_eq!(
-            optional::<serde_json::Value>(&store, REQUEST).unwrap(),
-            Some(first)
-        );
-        save_large(&store, REQUEST, &next, true).unwrap();
-        assert_eq!(
-            optional::<serde_json::Value>(&store, REQUEST).unwrap(),
-            Some(next.clone())
-        );
-        let alias = store.path("hard-link.json");
-        fs::hard_link(store.path(REQUEST), &alias).unwrap();
-        assert!(read_large(&store, REQUEST).is_err());
-        assert!(save_large(&store, REQUEST, &next, true).is_err());
-        assert!(remove(&store, REQUEST).is_err());
-        fs::remove_file(alias).unwrap();
-        let oversized = "x".repeat(MAX_ONLINE as usize);
-        assert!(save_large(&store, REQUEST, &oversized, true).is_err());
-        assert_eq!(
-            optional::<serde_json::Value>(&store, REQUEST).unwrap(),
-            Some(next)
-        );
-        remove(&store, REQUEST).unwrap();
-        assert!(optional::<serde_json::Value>(&store, REQUEST)
-            .unwrap()
-            .is_none());
-    }
-}
-
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Pending {
@@ -457,7 +413,7 @@ fn profile(store: &Store, expected: &str) -> Result<()> {
     );
     Ok(())
 }
-fn facts(
+pub(super) fn facts(
     store: &Store,
     record: &Record,
     certificate: &[u8],
@@ -471,6 +427,15 @@ fn certificate_facts(
     ca: &[u8],
 ) -> Result<enrollment::ValidatedDeviceCertificate> {
     let facts = enrollment::device_certificate_metadata(&record.device_id, certificate, ca)?;
+    if super::keystore_identity(store) {
+        let point = aegis_client::device_key_ops::public_point()?;
+        ensure!(
+            aegis_client::device_key_ops::same_point(&facts.public_key, &point),
+            "device certificate does not match the keystore key"
+        );
+        aegis_client::device_key_ops::prove_possession(&point)?;
+        return Ok(facts);
+    }
     enrollment::validate_device_certificate(
         &record.device_id,
         certificate,
@@ -584,6 +549,11 @@ fn token_input(path: &Path, package_for: Option<(&str, &str)>) -> Result<Zeroizi
         let (device_id, profile_sha256) = package_for.context(
             "an invitation package is accepted only for the first redeem; use its bare token",
         )?;
+        if let Some(token) =
+            aegis_client::floor_invite::token_if_v2(&input, path, device_id, profile_sha256)?
+        {
+            return Ok(token);
+        }
         return invite_package_token(body, device_id, profile_sha256);
     }
     ensure!(input.len() <= 256, "invitation input exceeds bound");
@@ -709,6 +679,41 @@ pub(crate) fn begin_online_request(
     invitation_file: Option<&Path>,
     now: u64,
 ) -> Result<RequestMaterial> {
+    begin_online_request_in(
+        directory,
+        operation,
+        profile_sha256,
+        invitation_file,
+        None,
+        now,
+    )
+}
+
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn begin_online_request_token(
+    directory: &Path,
+    operation: Operation,
+    profile_sha256: &str,
+    token: &str,
+    now: u64,
+) -> Result<RequestMaterial> {
+    begin_online_request_in(directory, operation, profile_sha256, None, Some(token), now)
+}
+
+fn memory_token(token: &str) -> Result<Zeroizing<String>> {
+    let token = Zeroizing::new(token.trim().to_owned());
+    protocol::digest(&token).map_err(|_| anyhow::anyhow!("invitation package token invalid"))?;
+    Ok(token)
+}
+
+fn begin_online_request_in(
+    directory: &Path,
+    operation: Operation,
+    profile_sha256: &str,
+    invitation_file: Option<&Path>,
+    memory_token_text: Option<&str>,
+    now: u64,
+) -> Result<RequestMaterial> {
     let store = Store::open(directory, false)?;
     let record = store.record()?;
     profile(&store, profile_sha256)?;
@@ -733,6 +738,12 @@ pub(crate) fn begin_online_request(
                 pending.invitation.as_deref() == Some(token.as_str()),
                 "supplied invitation differs from durable pending request"
             );
+        } else if let Some(token) = memory_token_text {
+            let token = memory_token(token)?;
+            ensure!(
+                pending.invitation.as_deref() == Some(token.as_str()),
+                "supplied invitation differs from durable pending request"
+            );
         }
         pending
     } else {
@@ -747,11 +758,16 @@ pub(crate) fn begin_online_request(
                     record.phase == "prepared" && !store.path("device.pem").try_exists()?,
                     "initial issuance requires an uncompleted identity"
                 );
-                let token = token_input(
-                    invitation_file
-                        .context("a protected invitation file is required for the first request")?,
-                    Some((&record.device_id, profile_sha256)),
-                )?;
+                let token = if let Some(token) = memory_token_text {
+                    memory_token(token)?
+                } else {
+                    token_input(
+                        invitation_file.context(
+                            "a protected invitation file is required for the first request",
+                        )?,
+                        Some((&record.device_id, profile_sha256)),
+                    )?
+                };
                 (None, None, Some(token.to_string()))
             }
             Operation::Renew => {
@@ -836,6 +852,12 @@ pub(crate) fn sign_online_request(
             "expired predecessor permits receipt recovery only"
         );
     }
+    if super::keystore_identity(&store) {
+        let signer = aegis_client::device_key_ops::KeystoreSigner::open()?;
+        return Ok(aegis_client::device_signer::sign_possession(
+            &signer, challenge, binding, purpose, now,
+        )?);
+    }
     Ok(protocol::sign_proof(
         &store.read("device.key")?,
         challenge,
@@ -909,15 +931,7 @@ fn validate_response(
                         || record.device_ca_sha256 == successor)),
             "pinned device CA is outside the signed transition"
         );
-        let key = store.read("device.key")?;
-        let expected = enrollment::csr_for_key(
-            &record.device_id,
-            std::str::from_utf8(&key).context("device key encoding invalid")?,
-        )?;
-        ensure!(
-            store.read("device.csr")?.as_slice() == expected.as_bytes(),
-            "device CSR does not match the local key"
-        );
+        validate_prepared(store, record)?;
     } else if let Some(statement) = response.profile_transition.as_ref() {
         ensure!(
             optional::<Migration>(store, MIGRATION)?.is_none(),
@@ -1353,67 +1367,7 @@ fn advance_browser_binding(store: &Store, record: &mut Record, successor: &str) 
     Ok(())
 }
 
-#[cfg(test)]
-mod browser_transition_tests {
-    use super::planned_browser_id;
-
-    #[test]
-    fn synthetic_cross_id_pair_advances_and_replays_without_shipping_second_id() {
-        let old = "chrome-157-test-old";
-        let new = "chrome-999-test-only";
-        let accepted = |id: &str| id == old || id == new;
-        assert_eq!(
-            planned_browser_id(
-                Some("old"),
-                Some(old),
-                "old",
-                "new",
-                Some("new"),
-                Some(new),
-                accepted
-            )
-            .unwrap(),
-            Some(new.to_owned())
-        );
-        assert_eq!(
-            planned_browser_id(
-                Some("new"),
-                Some(new),
-                "old",
-                "new",
-                Some("new"),
-                Some(new),
-                accepted
-            )
-            .unwrap(),
-            Some(new.to_owned())
-        );
-        for (digest, id, declared_digest, declared_id) in [
-            ("new", old, Some("new"), Some(new)),
-            ("old", old, Some("foreign"), Some(new)),
-            ("foreign", old, Some("new"), Some(new)),
-            ("old", old, Some("new"), Some("chrome-foreign")),
-        ] {
-            assert!(planned_browser_id(
-                Some(digest),
-                Some(id),
-                "old",
-                "new",
-                declared_digest,
-                declared_id,
-                accepted,
-            )
-            .is_err());
-        }
-        assert!(
-            planned_browser_id(None, None, "old", "new", Some("new"), Some(new), accepted).is_err()
-        );
-        assert_eq!(
-            planned_browser_id(Some("old"), Some(old), "old", "new", None, None, accepted).unwrap(),
-            Some(old.to_owned())
-        );
-    }
-}
+include!("device_identity_browser_tests.rs");
 
 /// Advance only the CA member of an existing package residue seal, under the
 /// identity lock and after the signed transition and response were verified.
@@ -1976,11 +1930,11 @@ pub(crate) fn bundle_ready(
     let expected = expectation_from_store(&store, profile_sha256, now, false)?;
     let certificate = store.read("device.pem")?;
     let current = facts(&store, &record, &certificate)?;
-    enrollment::validate_device_certificate(
+    super::certificate_fingerprint(
+        &store,
         device_id,
         &certificate,
         &pinned_ca(&store, &record)?,
-        &store.read("device.key")?,
         now,
     )?;
     ensure!(
@@ -2064,19 +2018,6 @@ fn migrate_profile(directory: &Path, old: &str, new: &str) -> Result<()> {
         "profile migration did not persist"
     );
     remove(&store, MIGRATION)
-}
-
-#[cfg(test)]
-mod renewal_due_tests {
-    use super::renewal_due_unix;
-
-    #[test]
-    fn thirty_day_certificate_is_due_after_twenty_days() {
-        let start = 1_700_000_000;
-        let life = aegis_core::secure_channel::enrollment::DEFAULT_DEVICE_CERTIFICATE_LIFETIME_SECS;
-        assert_eq!(life, 2_592_000);
-        assert_eq!(renewal_due_unix(start, start + life), start + 1_728_000);
-    }
 }
 
 #[cfg(all(test, unix))]

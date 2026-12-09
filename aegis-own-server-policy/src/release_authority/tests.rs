@@ -46,6 +46,7 @@ fn pinned_x_accepts_only_x_signed_package_identity() {
     let y = test_pair();
     let id = key_id(&public(&x));
     let keys = [ReleaseKey {
+        mldsa65: None,
         public: public(&x),
         fingerprint: &id,
     }];
@@ -59,6 +60,7 @@ fn pinned_x_accepts_only_x_signed_package_identity() {
     );
     let id_y = key_id(&public(&y));
     let y_keys = [ReleaseKey {
+        mldsa65: None,
         public: public(&y),
         fingerprint: &id_y,
     }];
@@ -74,6 +76,7 @@ fn laboratory_build_refuses_even_a_pinned_x_and_a_valid_signature() {
     let x = test_pair();
     let id = key_id(&public(&x));
     let keys = [ReleaseKey {
+        mldsa65: None,
         public: public(&x),
         fingerprint: &id,
     }];
@@ -90,11 +93,13 @@ fn wrong_fingerprint_zero_and_duplicate_rosters_fail_closed() {
     let x = public(&test_pair());
     let id = key_id(&x);
     let valid = ReleaseKey {
+        mldsa65: None,
         public: x,
         fingerprint: &id,
     };
     assert!(require_key(
         &[ReleaseKey {
+            mldsa65: None,
             public: x,
             fingerprint: "wrong"
         }],
@@ -104,6 +109,7 @@ fn wrong_fingerprint_zero_and_duplicate_rosters_fail_closed() {
     assert!(default_key(&[valid, valid]).is_err());
     let zero_id = key_id(&[0; 32]);
     assert!(default_key(&[ReleaseKey {
+        mldsa65: None,
         public: [0; 32],
         fingerprint: &zero_id
     }])
@@ -117,10 +123,12 @@ fn rotation_new_first_and_removal_rejects_old_identity() {
     let old_id = key_id(&public(&old));
     let new_id = key_id(&public(&new));
     let old_key = ReleaseKey {
+        mldsa65: None,
         public: public(&old),
         fingerprint: &old_id,
     };
     let new_key = ReleaseKey {
+        mldsa65: None,
         public: public(&new),
         fingerprint: &new_id,
     };

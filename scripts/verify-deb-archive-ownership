@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+if [ -n "${AEGIS_DEB_OWNERSHIP_BINARY:-}" ]; then
+  exec "$AEGIS_DEB_OWNERSHIP_BINARY" "$@"
+fi
+if [ -x /usr/share/aegis/scripts/verify-deb-archive-ownership ]; then
+  exec /usr/share/aegis/scripts/verify-deb-archive-ownership "$@"
+fi
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec cargo run --locked -q --manifest-path "$SCRIPT_DIR/../Cargo.toml" \
+  -p aegis-measure --bin aegis-deb-ownership -- "$@"

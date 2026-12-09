@@ -1,5 +1,9 @@
 # Install, update and remove the Linux client
 
+> Detailed Linux reference. For the short path start with the
+> [client guide](../client-guide.en.md) ([RU](../client-guide.ru.md)) and
+> [server guide](../server-guide.en.md) ([RU](../server-guide.ru.md)).
+
 There is no central AEGIS service: the server/authority is on **your VPS**.
 Project relays are only a temporary beta test stand. First complete
 [own VPS → invitation/bundle → client](../self-hosted.md); “operator” below
@@ -24,6 +28,43 @@ selects `full-wide-tun` or `wide-redirect-safe`, including a rotation resume of
 those two modes and the automatic next-boot assessment. Automatic `socks-only`
 skips it. An explicit `wide-redirect-safe` profile that is not the automatic
 planner does not run it. See [recovery](recovery.md).
+
+## Ubuntu and other Linux guests in a virtual machine
+
+The installer (including `--assess-only`) and client automatically inspect
+local systemd/DMI, default-route adapters, drivers, MTU and guest tools. Run
+`aegis-client vm-assess` for JSON facts and an English/Russian explanation.
+VirtualBox, VMware, QEMU/KVM, Hyper-V, Parallels and UTM guests are recognized;
+missing facts remain unknown. **Full-wide protects traffic inside the VM only.
+To protect your main PC, install the client on the host operating system.**
+
+Guest tunnels automatically use MTU 1280 in both the kernel and userspace stack,
+including the privilege-separated capture owner. The guest tries admitted H2
+and WS carriers before outer UDP, before applying the attempt budget. No new
+carrier or trust permission is added. Real QUIC handshakes provide peer-specific
+UDP observations; legacy MASQUE timeouts cool down that peer for 30 seconds.
+Signed enrolled carriers retain their existing failover rules. PMTU is read
+from the kernel route without sending test traffic. TCP carriers segment the
+outer stream independently of the inner IPv6 MTU.
+
+DHCP stays restricted to the admitted network manager, uplink and lease-server
+pin. Queries to hypervisor resolvers such as `10.0.2.3` use the existing DNS
+capture and configured remote upstream; they get no native DNS exception.
+Captured TCP DNS to private guest resolvers also targets that upstream, so
+large replies can fall back to TCP without asking the remote relay to reach
+the hypervisor-local resolver. The IPv6 TUN applies the same rule to TCP/UDP.
+After a guest uplink/address/MTU change or detected resume, the client revokes
+forwarding, closes capture and returns failure. The installed service restarts
+through normal admission and rebuilds sockets, routes and MTU while the separate
+kill-switch remains armed. Existing connections may need application retry.
+
+Application UDP needs an admitted TCP datagram carrier to work when outer UDP
+is unavailable. A UDP-only signed profile cannot safely acquire a new TCP
+carrier locally. Private addresses and e1000/virtio/vmxnet3 drivers alone do
+not prove NAT or blocked UDP. Host-only networking needs an external uplink to
+reach any relay. Guest additions and shared folders are reported as facts;
+file/clipboard sharing with the host is outside guest IP capture. Boot, trust,
+enrollment and firewall admission still apply.
 
 ## Cloud images with cloud-init (full-wide only)
 
@@ -390,15 +431,13 @@ sudo aegis-client profile show
 ```
 
 These are configuration observations, not installed acceptance. For full-wide,
-the checks below inspect the TUN, DNS, IPv4/IPv6 reachability and guard.
-Set `IPV4_TEST_URL` and `IPV6_TEST_URL` to HTTPS endpoints you control that are
-reachable over the respective address families:
+the checks below inspect the TUN, DNS, IPv4/IPv6 reachability and guard:
 
 ```sh
 ip link show aegis-tun0
 getent ahostsv4 example.com
-curl --noproxy '*' -4 --fail --max-time 20 "$IPV4_TEST_URL" >/dev/null
-curl --noproxy '*' -6 --fail --max-time 20 "$IPV6_TEST_URL" >/dev/null
+curl --noproxy '*' -4 --fail --max-time 20 https://1.1.1.1/ >/dev/null
+curl --noproxy '*' -6 --fail --max-time 20 'https://[2606:4700:4700::1111]/' >/dev/null
 sudo nft list table inet aegis_device_guard
 ```
 
@@ -965,3 +1004,31 @@ Keep the current deny while selecting a supported Aegis/vendor combination or
 performing the protected rollback/removal procedure. Package holding and local
 hash acceptance are never performed automatically. The journal record contains
 only the fixed refusal code and recovery action.
+
+### Guests and authenticated TCP fallback
+
+In a Linux VM, full-wide caps its tunnel MTU at 1280 and tries the profile's
+admitted TCP carriers before outer UDP. This includes Hyper-V synthetic NICs
+and guests whose uplink is an SR-IOV VF; a private subnet does not prove NAT.
+DHCP and DNS addresses come from the active guest lease and profile, rather
+than a fixed Hyper-V subnet. A changed guest route, address, NIC or MTU causes
+forwarding to close and the service to repeat admission.
+
+An enrolled QUIC carrier program must also grant direct H2. The own-server
+`quic` profile already issues both routes and binds them in the profile digest.
+Changing a UDP-only legacy configuration into such a profile requires the
+operator to offer the TCP listener and issue a new authenticated bundle. Editing
+installed signed bytes or treating a QUIC certificate as TCP permission does
+not grant that permission. No keys are needed to inspect this source contract.
+
+Selected relay Geneva uses the same pre-SYN MSS cap (1160). Its signed recipe
+is evaluated unchanged. A whole generated batch that exceeds guest MTU or
+advertises a larger outbound SYN MSS is refused before emission; selected
+Geneva never falls back to an unprotected socket.
+
+Hyper-V detection does not bypass boot admission. The reviewed Debian 13
+cloud kernels bind both SCSI and virtual Fibre Channel in `hv_storvsc` and
+require `scsi_transport_fc`. B-02 continues to refuse that initrd closure.
+Supporting that root device needs a reviewed local-only storage driver/kernel
+or an equally strong early binding restriction and reboot acceptance. Generic
+FC admission or removing just the module alias is insufficient.

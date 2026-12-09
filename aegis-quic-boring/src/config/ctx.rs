@@ -167,7 +167,7 @@ unsafe fn configure_trust(ctx: NonNull<aws_lc_sys::SSL_CTX>, trust: &Trust) -> R
         };
         super::windows_trust::load(ctx, ca, system)
     }
-    #[cfg(unix)]
+    #[cfg(all(unix, not(target_os = "android")))]
     {
         match trust {
             Trust::Verifier(_) => unreachable!("handled above"),
@@ -194,6 +194,24 @@ unsafe fn configure_trust(ctx: NonNull<aws_lc_sys::SSL_CTX>, trust: &Trust) -> R
                 {
                     return Err(Error::Ssl("load CA bundle"));
                 }
+            }
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "android")]
+    {
+        match trust {
+            Trust::Verifier(_) => unreachable!("handled above"),
+            Trust::CaFile(path) => {
+                let c = cstring_path(path)?;
+                if aws_lc_sys::SSL_CTX_load_verify_locations(ctx.as_ptr(), c.as_ptr(), ptr::null())
+                    != 1
+                {
+                    return Err(Error::Ssl("load CA bundle"));
+                }
+            }
+            Trust::System | Trust::SystemAndCaFile(_) => {
+                return Err(Error::Ssl("system trust store is not used"));
             }
         }
         Ok(())

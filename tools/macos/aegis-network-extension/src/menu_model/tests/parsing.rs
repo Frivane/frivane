@@ -15,10 +15,10 @@ fn only_a_launchservices_start_without_a_verb_is_the_menu_app() {
 fn only_the_installed_executable_is_in_applications() {
     assert!(in_applications(INSTALLED_EXECUTABLE));
     assert!(!in_applications(
-        "/srv/someone/Downloads/AEGIS.app/Contents/MacOS/aegis-ne-host"
+        "/Users/someone/Downloads/Frivane.app/Contents/MacOS/aegis-ne-host"
     ));
     assert!(!in_applications(
-        "/private/var/folders/ab/cd/T/AppTranslocation/X/d/AEGIS.app/Contents/MacOS/aegis-ne-host"
+        "/private/var/folders/ab/cd/T/AppTranslocation/X/d/Frivane.app/Contents/MacOS/aegis-ne-host"
     ));
 }
 

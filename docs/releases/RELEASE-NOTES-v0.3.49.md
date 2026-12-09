@@ -1,6 +1,6 @@
 # AEGIS v0.3.49
 
-> **Editorial correction — 11 October 2026:** Unreleased candidate notes, retained for historical reference. “Ships here” below describes intended candidate contents, not publication or acceptance. Current scope belongs to [README](../../README.md).
+> **Editorial correction — 11 October 2026:** Unreleased candidate notes, superseded by the 0.3.50 snapshot. “Ships here” below describes intended candidate contents, not publication or acceptance. Current scope belongs to [README](../../README.md).
 
 Thirteen commits since **v0.3.47**, the last release that actually reached
 `aegis-release`. Note that **v0.3.48 was never published**: the tag exists, but

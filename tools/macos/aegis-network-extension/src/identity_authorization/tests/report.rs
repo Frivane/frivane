@@ -278,7 +278,7 @@ fn identity_authorization_report_names_the_failed_fields_and_raw_values() {
                     "default-prompt",
                     Prompts(&[
                         ("", "change the AEGIS VPN device identity"),
-                        ("en", "change the AEGIS VPN device identitx"),
+                        ("en", "change the Frivane VPN device identitx"),
                     ]),
                 )],
             ),
@@ -301,9 +301,9 @@ fn identity_authorization_report_names_the_failed_fields_and_raw_values() {
             &["malformed_keys=timeout ", "timeout=absent"],
         ),
         (
-            drop_keys(&["default-prompt"], vec![("default-prompt", Prompts(&[("", "ändern: «AEGIS» identity\n")]))]),
+            drop_keys(&["default-prompt"], vec![("default-prompt", Prompts(&[("", "ändern: «Frivane» identity\n")]))]),
             "failed=default-prompt:other ",
-            &["default-prompt=other:ändern?_«AEGIS»_identity_"],
+            &["default-prompt=other:ändern?_«Frivane»_identity_"],
         ),
     ];
     for ((definition, shape), failed, needles) in cases {

@@ -9,7 +9,9 @@ use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use super::header::{aes256_hp_mask, aes_hp_mask, chacha_hp_mask};
-use super::initial::{client_initial, server_initial, InitialKeyMaterial};
+#[cfg(test)]
+use super::initial::client_initial;
+use super::initial::InitialKeyMaterial;
 use super::packet;
 use super::secrets;
 use super::suite::Suite;
@@ -185,7 +187,15 @@ impl HeaderKey for QuicHeaderKey {
 
 /// Build the packet + header key for one direction from a TLS traffic secret.
 pub fn keys_from_secret(suite: Suite, secret: &[u8]) -> (AeadPacketKey, QuicHeaderKey) {
-    let material = secrets::derive(suite, secret);
+    keys_from_secret_for_version(suite, secret, super::version::Version::V1)
+}
+
+pub fn keys_from_secret_for_version(
+    suite: Suite,
+    secret: &[u8],
+    version: super::version::Version,
+) -> (AeadPacketKey, QuicHeaderKey) {
+    let material = secrets::derive_for_version(suite, secret, version);
     (
         AeadPacketKey::new(suite, &material.key, material.iv),
         QuicHeaderKey::new(suite, &material.hp),
@@ -194,7 +204,15 @@ pub fn keys_from_secret(suite: Suite, secret: &[u8]) -> (AeadPacketKey, QuicHead
 
 /// Build only the packet key (used on key update, where header keys are reused).
 pub fn packet_key_from_secret(suite: Suite, secret: &[u8]) -> AeadPacketKey {
-    let material = secrets::derive(suite, secret);
+    packet_key_from_secret_for_version(suite, secret, super::version::Version::V1)
+}
+
+pub fn packet_key_from_secret_for_version(
+    suite: Suite,
+    secret: &[u8],
+    version: super::version::Version,
+) -> AeadPacketKey {
+    let material = secrets::derive_for_version(suite, secret, version);
     AeadPacketKey::new(suite, &material.key, material.iv)
 }
 
@@ -213,8 +231,16 @@ fn material_to_keys(local: &InitialKeyMaterial, remote: &InitialKeyMaterial) -> 
 
 /// Build the RFC 9001 Initial `Keys` for the given DCID and side.
 pub fn initial_keys(dcid: &[u8], side: quinn_proto::Side) -> Keys {
-    let client = client_initial(dcid);
-    let server = server_initial(dcid);
+    initial_keys_for_version(dcid, side, super::version::Version::V1)
+}
+
+pub fn initial_keys_for_version(
+    dcid: &[u8],
+    side: quinn_proto::Side,
+    version: super::version::Version,
+) -> Keys {
+    let client = super::initial::derive_for_version(b"client in", dcid, version);
+    let server = super::initial::derive_for_version(b"server in", dcid, version);
     match side {
         quinn_proto::Side::Client => material_to_keys(&client, &server),
         quinn_proto::Side::Server => material_to_keys(&server, &client),

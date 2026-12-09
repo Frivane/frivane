@@ -89,7 +89,7 @@ pub fn provider_service_failure_text(code: &str) -> String {
              Tunnel readiness is not established."
         ),
         "stale_aegis_provider" => format!(
-            "Activation completed but an older AEGIS provider is still registered ({code}). \
+            "Activation completed but an older Frivane provider is still registered ({code}). \
              Restart the Mac, then choose Finish Setup again. \
              Tunnel readiness is not established."
         ),
@@ -1428,7 +1428,7 @@ mod service_readiness_tests {
         assert_eq!(older, Err("stale_aegis_provider"));
         assert_eq!(calls.get(), 1);
         let older_text = provider_service_failure_text("stale_aegis_provider");
-        assert!(older_text.contains("older AEGIS"), "{older_text}");
+        assert!(older_text.contains("older Frivane"), "{older_text}");
         assert!(older_text.contains("Restart the Mac"), "{older_text}");
         assert!(!older_text.contains("does not replace"), "{older_text}");
 
@@ -1889,7 +1889,7 @@ mod tests {
             "1.",
             ".1",
             "1..2",
-            "203.0.113.59",
+            "1.2.3.4",
             "+1",
             "-1",
             " 1",
@@ -2061,7 +2061,7 @@ mod tests {
             &["--emergency-stop", p],
             &["--emergency-stop", p, "GEN-1", "192.0.2.1"],
             &["--request-activation"],
-            &["--import-identity", "/srv/a/Aegis"],
+            &["--import-identity", "/Users/a/Aegis"],
             &["--forget-identity", "/a"],
             &["--profile-terms", p],
             &["--profile-terms", p, "GEN-1", "192.0.2.1"],
@@ -2249,16 +2249,16 @@ exclude_device=true enforce_routes=false"
             })
         };
         assert_eq!(
-            parse_host_args(&argv(&["--import", "/srv/a/Aegis"])),
-            import("/srv/a/Aegis", false)
+            parse_host_args(&argv(&["--import", "/Users/a/Aegis"])),
+            import("/Users/a/Aegis", false)
         );
         assert_eq!(
-            parse_host_args(&argv(&["--import", "/srv/a/Aegis", "--remove-source"])),
-            import("/srv/a/Aegis", true)
+            parse_host_args(&argv(&["--import", "/Users/a/Aegis", "--remove-source"])),
+            import("/Users/a/Aegis", true)
         );
         assert_eq!(
-            parse_host_args(&argv(&["--import", "--remove-source", "/srv/a/Aegis"])),
-            import("/srv/a/Aegis", true)
+            parse_host_args(&argv(&["--import", "--remove-source", "/Users/a/Aegis"])),
+            import("/Users/a/Aegis", true)
         );
         for (args, code) in [
             (&["--import"][..], "import_dir_required"),

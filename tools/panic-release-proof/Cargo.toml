@@ -8,3 +8,7 @@ publish = false
 [[bin]]
 name = "aegis-panic-release-proof"
 path = "src/main.rs"
+
+[[bin]]
+name = "aegis-release-path-proof"
+path = "src/path_proof.rs"

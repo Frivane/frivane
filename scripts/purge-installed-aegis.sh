@@ -1134,7 +1134,7 @@ fs_purge() {
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re
@@ -2445,7 +2445,7 @@ erase_client_secrets() {
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re
@@ -3180,7 +3180,7 @@ if [[ "${PREFLIGHT_ONLY}" == 0 && "${FORCE}" -eq 0 && "${PURGE_ROOT}" == / && "$
 else
   preflight_fs_targets
   # CHG-2026-11-14-32: the final secret erase is checked and inspected now,
-  # before the first deletion of the role purge (reviewer_a 12:49Z).
+  # before the first deletion of the role purge (Reviewer_a 12:49Z).
   if [[ "${ROLE}" != server ]]; then
     erase_client_secrets "${PURGE_ROOT}" "${FS_PURGE_TABLE}" check
   fi

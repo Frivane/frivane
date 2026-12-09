@@ -1,10 +1,10 @@
 use super::{
     format_authority_host, local_session_pre_open_aborted, policy, transport_authority_for_host,
 };
-use crate::ingress::UdpSessionControl;
 use crate::runtime_event_stream as runtime_jsonl;
 use crate::runtime_events::RuntimeEventCode;
 use crate::socks5::{self, ConnectTarget, UdpAssociateSourcePolicy, UdpPacket};
+use aegis_client::relay_session_control::UdpSessionControl;
 use aegis_core::tunnel::{open_tunnel_response, seal_tunnel_request, TunnelRequest, TunnelStatus};
 use aegis_core::{build_connect_udp_path, RelaySettings};
 use anyhow::Context;
@@ -523,30 +523,16 @@ fn masque_client_endpoint(
     server_addr: SocketAddr,
     settings: &RelaySettings,
 ) -> anyhow::Result<quinn::Endpoint> {
-    let config = masque_endpoint_config_for_settings(settings)?.unwrap_or_default();
+    let mut config = masque_endpoint_config_for_settings(settings)?.unwrap_or_default();
+    config.supported_versions(vec![1]);
     aegis_client::vm_runtime::connectivity::prepare(server_addr)?;
     let runtime =
         quinn::default_runtime().ok_or_else(|| std::io::Error::other("no async runtime found"))?;
     let socket = quinn::Runtime::wrap_udp_socket(
         &*runtime,
-        bind_quic_client_socket(quic_client_bind_addr(server_addr))?,
+        super::quic_socket::bind_quic_client_socket(quic_client_bind_addr(server_addr))?,
     )?;
     Ok(masque_client_endpoint_over(config, socket, runtime)?)
-}
-
-/// The socket `quinn::Endpoint::client` binds: the unspecified address of the
-/// relay's family, port 0, a dual-stack attempt for IPv6, no reuse options.
-fn bind_quic_client_socket(addr: SocketAddr) -> std::io::Result<std::net::UdpSocket> {
-    let socket = socket2::Socket::new(
-        socket2::Domain::for_address(addr),
-        socket2::Type::DGRAM,
-        Some(socket2::Protocol::UDP),
-    )?;
-    if addr.is_ipv6() {
-        let _ = socket.set_only_v6(false);
-    }
-    socket.bind(&addr.into())?;
-    Ok(socket.into())
 }
 
 fn masque_client_endpoint_over(

@@ -184,6 +184,7 @@ impl Fixture {
             relay_address,
             edge_address,
             config: enrollment_service::AuthorityConfig {
+                kx_floor: None,
                 https_bridge,
                 listen,
                 outer_cert: cert.clone(),
@@ -930,3 +931,6 @@ mod fronted;
 #[cfg(target_os = "macos")]
 #[path = "macos_worker_runtime_online_tests.rs"]
 mod macos_worker_runtime;
+
+#[path = "device_enrollment_floor_tests.rs"]
+mod floor;

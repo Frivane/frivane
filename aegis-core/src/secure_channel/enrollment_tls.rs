@@ -3,7 +3,7 @@
 //! invitation/current-device proof in the enrollment protocol. This module
 //! cannot create a registry lease or open a traffic target.
 
-use super::{certificates, invalid, key, load_trust_roots, provider};
+use super::{certificates, invalid, key, provider};
 use rustls::pki_types::ServerName;
 use serde::Deserialize;
 use std::io;
@@ -25,6 +25,8 @@ const MAX_SESSIONS: usize = 32;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientSettings {
+    #[serde(default)]
+    pub kx_floor: Option<super::kx_floor_paths::FloorPaths>,
     pub server_name: String,
     pub server_ca: PathBuf,
 }
@@ -38,24 +40,33 @@ pub struct AuthoritySettings {
 
 #[derive(Clone)]
 pub struct Client {
+    kx_floor: super::kx_floor_gate::Gate,
     config: Arc<rustls::ClientConfig>,
     server_name: ServerName<'static>,
 }
 
 impl Client {
+    /// Use the authority CA snapshot pinned by this enrollment client.
+    pub fn with_kx_floor_path(mut self, path: PathBuf) -> Self {
+        self.kx_floor = self.kx_floor.with_path(path);
+        self
+    }
+
     pub fn load(settings: &ClientSettings) -> io::Result<Self> {
         let server_name = ServerName::try_from(settings.server_name.clone())
             .map_err(|_| invalid("invalid enrollment TLS server name"))?;
+        let ca_pem = super::credential(&settings.server_ca, false)?;
         let mut config = rustls::ClientConfig::builder_with_provider(provider())
             .with_protocol_versions(&[&rustls::version::TLS13])
             .map_err(|_| invalid("enrollment TLS 1.3 unavailable"))?
-            .with_root_certificates(load_trust_roots(&settings.server_ca)?)
+            .with_root_certificates(super::trust_roots_from_pem(&ca_pem)?)
             .with_no_client_auth();
         config.alpn_protocols = vec![ALPN.to_vec()];
         config.resumption = rustls::client::Resumption::disabled();
         config.enable_early_data = false;
         config.key_log = Arc::new(rustls::NoKeyLog);
         Ok(Self {
+            kx_floor: super::kx_floor_gate::Gate::configured(&ca_pem, settings.kx_floor.as_ref())?,
             config: Arc::new(config),
             server_name,
         })
@@ -80,17 +91,44 @@ impl Client {
         if stream.get_ref().1.alpn_protocol() != Some(ALPN) {
             return Err(invalid("enrollment TLS protocol was not negotiated"));
         }
+        self.kx_floor.check(stream.get_ref().1)?;
         Ok(Session::new(stream, None))
     }
 }
 
 #[derive(Clone)]
 pub struct Authority {
+    kx_floor_configured: bool,
+    kx_floor: super::kx_floor_gate::Gate,
     config: Arc<rustls::ServerConfig>,
     sessions: Arc<Semaphore>,
 }
 
 impl Authority {
+    pub fn with_kx_floor_paths(
+        mut self,
+        paths: super::kx_floor_paths::FloorPaths,
+        ca_pem: &[u8],
+    ) -> io::Result<Self> {
+        if self.kx_floor_configured {
+            return Err(invalid("enrollment floor already configured"));
+        }
+        self.kx_floor = super::kx_floor_gate::Gate::configured(ca_pem, Some(&paths))?;
+        self.kx_floor_configured = true;
+        Ok(self)
+    }
+
+    /// `ca_pem` is the device CA pinned by the authority owner (not a peer input).
+    /// Bootstrap TLS itself has no client-CA store. Configure once before cloning.
+    pub fn with_kx_floor_path(mut self, path: PathBuf, ca_pem: &[u8]) -> io::Result<Self> {
+        if self.kx_floor_configured {
+            return Err(invalid("enrollment floor already configured"));
+        }
+        self.kx_floor = super::kx_floor_gate::Gate::pinned(ca_pem).with_path(path);
+        self.kx_floor_configured = true;
+        Ok(self)
+    }
+
     pub fn load(settings: &AuthoritySettings) -> io::Result<Self> {
         let mut config = rustls::ServerConfig::builder_with_provider(provider())
             .with_protocol_versions(&[&rustls::version::TLS13])
@@ -108,6 +146,8 @@ impl Authority {
         config.max_early_data_size = 0;
         config.key_log = Arc::new(rustls::NoKeyLog);
         Ok(Self {
+            kx_floor: super::kx_floor_gate::Gate::default(),
+            kx_floor_configured: false,
             config: Arc::new(config),
             sessions: Arc::new(Semaphore::new(MAX_SESSIONS)),
         })
@@ -138,6 +178,7 @@ impl Authority {
         if stream.get_ref().1.alpn_protocol() != Some(ALPN) {
             return Err(invalid("enrollment TLS protocol was not negotiated"));
         }
+        self.kx_floor.check(stream.get_ref().1)?;
         Ok(Session::new(stream, Some(permit)))
     }
 }

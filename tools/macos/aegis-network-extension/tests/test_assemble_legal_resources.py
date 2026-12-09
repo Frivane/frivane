@@ -29,16 +29,8 @@ class LegalResources(unittest.TestCase):
             for name in names:
                 shutil.copyfile(project / name, root / name)
             (script.parent / "resources").mkdir()
-            # Artwork is distributed separately. Bind a synthetic test icon in
-            # the temporary assembler; production pins remain untouched.
-            icon_bytes = b"icns" + (24).to_bytes(4, "big") + b"synthetic-icon!! "
-            (script.parent / "resources/AppIcon.icns").write_bytes(icon_bytes)
-            import re
-            text = script.read_text()
-            text, count = re.subn(r"APP_ICON_SHA256 = '[0-9a-f]{64}'",
-                                 "APP_ICON_SHA256 = '" + hashlib.sha256(icon_bytes).hexdigest() + "'", text)
-            self.assertEqual(count, 1)
-            script.write_text(text)
+            shutil.copyfile(source.parent / "resources/AppIcon.icns",
+                            script.parent / "resources/AppIcon.icns")
             (script.parent / "legal").mkdir()
             for name in native_names:
                 shutil.copyfile(source.parent / "legal" / name,
@@ -58,16 +50,16 @@ class LegalResources(unittest.TestCase):
             self.assertEqual(ok.returncode, 0, ok.stderr)
             manifest = json.loads((first / "assembly.json").read_text())
             for name in names:
-                actual = (first / "AEGIS.app/Contents/Resources/Legal" / name).read_bytes()
+                actual = (first / "Frivane.app/Contents/Resources/Legal" / name).read_bytes()
                 self.assertEqual(actual, (root / name).read_bytes())
                 self.assertEqual(hashlib.sha256(actual).hexdigest(), manifest["legal_resources"][name])
             for name in native_names:
-                native_file = first / "AEGIS.app/Contents/Resources/Legal" / name
+                native_file = first / "Frivane.app/Contents/Resources/Legal" / name
                 self.assertTrue(native_file.is_file(), name)
                 actual_native = native_file.read_bytes()
                 self.assertEqual(actual_native, (script.parent / "legal" / name).read_bytes())
                 self.assertEqual(hashlib.sha256(actual_native).hexdigest(), manifest["legal_resources"][name])
-            app = first / "AEGIS.app/Contents"
+            app = first / "Frivane.app/Contents"
             info = plistlib.loads((app / "Info.plist").read_bytes())
             self.assertEqual(info["CFBundleIconFile"], "AppIcon")
             self.assertEqual((app / "Resources/AppIcon.icns").read_bytes(),

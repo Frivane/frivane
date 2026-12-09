@@ -33,8 +33,8 @@ impl WindowsPathRoots {
         Self {
             program_files: env_path("ProgramFiles", r"C:\Program Files"),
             program_data: env_path("ProgramData", r"C:\ProgramData"),
-            app_data: env_path("APPDATA", r"C:\ProgramData\Default\AppData\Roaming"),
-            local_app_data: env_path("LOCALAPPDATA", r"C:\ProgramData\Default\AppData\Local"),
+            app_data: env_path("APPDATA", r"C:\Users\Default\AppData\Roaming"),
+            local_app_data: env_path("LOCALAPPDATA", r"C:\Users\Default\AppData\Local"),
         }
     }
 }
@@ -104,8 +104,8 @@ mod tests {
         WindowsPathRoots {
             program_files: PathBuf::from(r"C:\Program Files"),
             program_data: PathBuf::from(r"C:\ProgramData"),
-            app_data: PathBuf::from(r"C:\ProgramData\alice\AppData\Roaming"),
-            local_app_data: PathBuf::from(r"C:\ProgramData\alice\AppData\Local"),
+            app_data: PathBuf::from(r"C:\Users\alice\AppData\Roaming"),
+            local_app_data: PathBuf::from(r"C:\Users\alice\AppData\Local"),
         }
     }
 
@@ -149,13 +149,13 @@ mod tests {
 
         assert_eq!(
             layout.bin_dir,
-            PathBuf::from(r"C:\ProgramData\alice\AppData\Local")
+            PathBuf::from(r"C:\Users\alice\AppData\Local")
                 .join("AEGIS")
                 .join("bin")
         );
         assert_eq!(
             layout.config_dir,
-            PathBuf::from(r"C:\ProgramData\alice\AppData\Roaming")
+            PathBuf::from(r"C:\Users\alice\AppData\Roaming")
                 .join("AEGIS")
                 .join("config")
         );
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(layout.ca_cert_path, layout.config_dir.join("ca.pem"));
         assert_eq!(
             layout.state_dir,
-            PathBuf::from(r"C:\ProgramData\alice\AppData\Local")
+            PathBuf::from(r"C:\Users\alice\AppData\Local")
                 .join("AEGIS")
                 .join("state")
         );
@@ -177,7 +177,7 @@ mod tests {
         );
         assert_eq!(
             layout.log_dir,
-            PathBuf::from(r"C:\ProgramData\alice\AppData\Local")
+            PathBuf::from(r"C:\Users\alice\AppData\Local")
                 .join("AEGIS")
                 .join("logs")
         );

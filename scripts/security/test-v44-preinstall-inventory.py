@@ -26,7 +26,7 @@ class StagedPreinstallScope(unittest.TestCase):
             run = root / 'artifacts' / 'runs' / ('v44-test-' + source[:12])
             receipt_path = root / 'artifacts' / 'receipts' / (run.name + '.json')
             receipt_path.parent.mkdir(parents=True)
-            bundle = run / 'bundle' / 'AEGIS.app'
+            bundle = run / 'bundle' / 'Frivane.app'
             archive = run / 'stapled.zip'
             row = {'commit': source, 'source_dirty': False,
                    'binaries_source': 'build-stage', 'stapled_zip_sha256': 'b' * 64,

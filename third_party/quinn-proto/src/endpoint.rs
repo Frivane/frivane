@@ -357,13 +357,19 @@ impl Endpoint {
 
         let ch = ConnectionHandle(self.connections.vacant_key());
         let loc_cid = self.new_cid(ch);
-        let params = TransportParameters::new(
+        let mut params = TransportParameters::new(
             &config.transport,
             &self.config,
             self.local_cid_generator.as_ref(),
             loc_cid,
             None,
             &mut self.rng,
+        );
+        crate::version::configure(
+            &mut params,
+            config.version,
+            &self.config.supported_versions,
+            Side::Client,
         );
         let tls = config
             .crypto
@@ -388,7 +394,7 @@ impl Endpoint {
             config.transport,
             SideArgs::Client {
                 token_store: config.token_store,
-                server_name: server_name.into(),
+                server_name: crate::version::token_namespace(server_name, config.version),
             },
         );
         Ok((ch, conn))
@@ -631,6 +637,12 @@ impl Endpoint {
             Some(&server_config),
             &mut self.rng,
         );
+        crate::version::configure(
+            &mut params,
+            version,
+            &self.config.supported_versions,
+            Side::Server,
+        );
         params.stateless_reset_token = Some(ResetToken::new(&*self.config.reset_key, loc_cid));
         params.original_dst_cid = Some(incoming.token.orig_dst_cid);
         params.retry_src_cid = incoming.token.retry_src_cid;
@@ -769,7 +781,8 @@ impl Endpoint {
             orig_dst_cid: incoming.packet.header.dst_cid,
             issued: server_config.time_source.now(),
         };
-        let token = Token::new(payload, &mut self.rng).encode(&*server_config.token_key);
+        let token = Token::new(payload, &mut self.rng)
+            .encode_for_version(&*server_config.token_key, incoming.packet.header.version);
 
         let header = Header::Retry {
             src_cid: loc_cid,

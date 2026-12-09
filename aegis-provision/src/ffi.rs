@@ -403,6 +403,7 @@ fn remove_ffi(
         lab_fault: None,
         invite_only: false,
         carriers: None,
+        cancel: None,
     };
     #[cfg(test)]
     if let Some(stub) = REMOVE_STUB.with(|slot| slot.take()) {
@@ -608,6 +609,7 @@ fn install_ffi(
         lab_fault: parsed.lab_fault,
         invite_only: parsed.invite_only,
         carriers,
+        cancel: None,
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

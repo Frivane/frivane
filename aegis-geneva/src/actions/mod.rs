@@ -8,3 +8,4 @@ pub mod duplicate;
 pub mod fragment;
 pub mod payload;
 pub mod tamper;
+pub mod tls_record_split;

@@ -12,7 +12,7 @@ use bytes::{Buf, Bytes};
 use std::future::Future;
 use std::io::{self, ErrorKind};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::task::Poll;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
@@ -47,6 +47,12 @@ const INNER_HANDSHAKE_BUDGET: std::time::Duration = std::time::Duration::from_se
 /// keep that timeout for the whole dial.
 const QUIC_CRYPTO_BUDGET: std::time::Duration = std::time::Duration::from_secs(10);
 
+/// When the last stream ended. A PING does not move this: the RTT probe
+/// shares the traffic connection and must not keep a dead mapping alive.
+struct Quiet {
+    since: Option<tokio::time::Instant>,
+}
+
 /// One established outer HTTP/2 connection. Streams clone `sender`; dropping
 /// a stream does not abort `driver`. The pool and any live stream share this.
 struct SharedOuter {
@@ -57,7 +63,6 @@ struct SharedOuter {
     sender: std::sync::Mutex<h2::client::SendRequest<Bytes>>,
     state: std::sync::Arc<std::sync::atomic::AtomicU8>,
     ping: std::sync::Mutex<Option<h2::PingPong>>,
-    monitor: pool_liveness::Monitor,
     /// Streams this side has opened and not yet dropped. Compared with the
     /// server's SETTINGS_MAX_CONCURRENT_STREAMS so a new stream never waits
     /// in h2's `ready` queue.
@@ -65,24 +70,39 @@ struct SharedOuter {
     /// h2 refused another POST because this connection is already at its
     /// stream cap. Cleared when a stream ends and a slot may exist again.
     saturated: std::sync::Arc<AtomicBool>,
-    /// Last byte the peer sent on this connection. An idle connection older
-    /// than [`IDLE_REUSE`] is dropped instead of taking another POST.
-    last_recv: std::sync::Arc<std::sync::Mutex<tokio::time::Instant>>,
+    quiet: std::sync::Arc<std::sync::Mutex<Quiet>>,
+    /// Time from a stream's request to its response headers. The RTT probe
+    /// reads this instead of sending a PING when the connection is busy or
+    /// liveness holds the PING handle.
+    traffic_rtt: std::sync::Mutex<Option<std::time::Duration>>,
     /// Set before that drop. The HTTP/2 task may still be polled; writes then
     /// stop at the TLS boundary, so the close sends no GOAWAY and no
     /// close_notify.
     silent: std::sync::Arc<AtomicBool>,
+    /// One failover liveness loop for this connection. Each session
+    /// subscribes; the loop sends a single PING per interval.
+    liveness: std::sync::Mutex<Option<std::sync::Arc<ConnectionLiveness>>>,
 }
 
 /// Decrements [`SharedOuter::active`] when the stream is dropped.
 struct StreamPermit {
     active: std::sync::Arc<AtomicUsize>,
     saturated: std::sync::Arc<AtomicBool>,
+    quiet: std::sync::Arc<std::sync::Mutex<Quiet>>,
 }
 
 impl Drop for StreamPermit {
     fn drop(&mut self) {
-        self.active.fetch_sub(1, Ordering::AcqRel);
+        if self.active.fetch_sub(1, Ordering::AcqRel) == 1 {
+            let mut quiet = self.quiet.lock().unwrap_or_else(|error| error.into_inner());
+            // The stream that opened first can close last. Matching it to
+            // the newest reservation left `since` unset, so the connection
+            // was reused after any pause. A reservation that already won
+            // the race has incremented `active`; idle checks refuse that.
+            if self.active.load(Ordering::Acquire) == 0 {
+                quiet.since = Some(tokio::time::Instant::now());
+            }
+        }
         self.saturated.store(false, Ordering::Release);
     }
 }
@@ -93,6 +113,14 @@ impl SharedOuter {
     fn silence(&self) {
         self.silent.store(true, Ordering::Release);
     }
+}
+
+fn note_traffic_rtt(shared: &SharedOuter, started: tokio::time::Instant) {
+    let elapsed = started.elapsed();
+    *shared
+        .traffic_rtt
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner()) = Some(elapsed);
 }
 
 impl Drop for SharedOuter {
@@ -146,6 +174,7 @@ pub(crate) struct CarrierDriver {
     /// Enrolled QUIC connection, so the inner handshake can see relay ACKs.
     /// Other carriers leave this empty and count bytes on the byte stream.
     quic: Option<quinn::Connection>,
+    datagrams: Option<secure_channel::quic_datagram::Binding>,
     /// One counted stream on a pooled connection. Other carriers have none.
     permit: Option<StreamPermit>,
     /// Set for a pooled HTTP/2 stream. Empty for QUIC, WebSocket and enrollment.
@@ -165,6 +194,7 @@ impl CarrierDriver {
             ping: None,
             state: std::sync::Arc::new(std::sync::atomic::AtomicU8::new(CONNECTION_RUNNING)),
             quic: None,
+            datagrams: None,
             permit: None,
             admission: None,
             quic_endpoint: None,
@@ -182,6 +212,7 @@ impl CarrierDriver {
             ping: None,
             state,
             quic: None,
+            datagrams: None,
             permit: None,
             admission: None,
             quic_endpoint: None,
@@ -201,6 +232,7 @@ impl CarrierDriver {
             ping: None,
             state,
             quic: None,
+            datagrams: None,
             permit: Some(permit),
             admission: Some(admission),
             quic_endpoint: None,
@@ -262,29 +294,17 @@ pub(super) use aegis_client::carrier_session::{
 #[error("secure carrier session frozen: {}", .0.as_str())]
 pub(crate) struct CarrierFrozen(pub(crate) aegis_core::brain::carrier_failover::CarrierSignal);
 
-fn outer_handshake_failure(error: std::io::Error) -> anyhow::Error {
-    use std::io::ErrorKind;
-    if matches!(
-        error.kind(),
-        ErrorKind::ConnectionReset
-            | ErrorKind::ConnectionAborted
-            | ErrorKind::UnexpectedEof
-            | ErrorKind::BrokenPipe
-            | ErrorKind::NotConnected
-    ) {
-        OuterHandshakeInterrupted::new(error).into()
-    } else {
-        error.into()
-    }
-}
+mod handshake_failure;
+use handshake_failure::outer_handshake_failure;
 
 /// Retry only before device authentication. Certificate, ECH and identity
 /// failures are not retries. See `aegis_client::carrier_session`.
 pub(super) fn retryable_pre_auth_failure(error: &anyhow::Error) -> bool {
-    matches!(
-        aegis_client::carrier_session::classify_carrier_failure(error),
-        aegis_core::brain::carrier_failover::CarrierEstablishDecision::Switch(_)
-    )
+    !super::fleet::authentication_seen()
+        && matches!(
+            aegis_client::carrier_session::classify_carrier_failure(error),
+            aegis_core::brain::carrier_failover::CarrierEstablishDecision::Switch(_)
+        )
 }
 
 pub(super) fn pre_auth_signal(
@@ -311,140 +331,399 @@ async fn watch_liveness(
     }
 }
 
-/// Bounded setup marks for the loopback bench. Production builds omit this.
-/// Sixty-four names are enough for one establishment; nothing past that is kept.
-#[cfg(test)]
-pub(crate) mod phase_marks {
-    use std::sync::Mutex;
-    use std::time::Instant;
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LivenessNote {
+    Quiet,
+    Collapse(u64),
+    Freeze,
+}
 
-    const CAP: usize = 64;
-    static START: Mutex<Option<Instant>> = Mutex::new(None);
-    static MARKS: Mutex<Vec<(&'static str, u128)>> = Mutex::new(Vec::new());
+struct ConnectionLiveness {
+    subscribers: AtomicUsize,
+    notes: tokio::sync::watch::Sender<LivenessNote>,
+    watch: tokio::sync::watch::Receiver<LivenessNote>,
+    /// Highest collapse generation already given to the failover controller.
+    reported_collapse: AtomicU64,
+    /// Freeze is recorded once; later sessions still close, without a second count.
+    reported_freeze: AtomicBool,
+}
 
-    tokio::task_local! {
-        static EPOCH: u64;
-    }
+struct LivenessSub {
+    hub: std::sync::Arc<ConnectionLiveness>,
+}
 
-    struct EpochSlot {
-        start: Option<Instant>,
-        marks: Vec<(&'static str, u128)>,
-    }
-
-    /// One establishment's marks. The process-global log is shared by every
-    /// carrier test, so a parallel `begin` would erase a flow that is still
-    /// being read. A flow that allocates an epoch keeps its own slot.
-    static EPOCHS: Mutex<Vec<Option<EpochSlot>>> = Mutex::new(Vec::new());
-
-    pub(crate) fn record(marks: &mut Vec<(&'static str, u128)>, name: &'static str, us: u128) {
-        if marks.len() < CAP {
-            marks.push((name, us));
-        }
-    }
-
-    pub(crate) fn alloc_epoch() -> u64 {
-        let Ok(mut epochs) = EPOCHS.lock() else {
-            return 0;
-        };
-        epochs.push(Some(EpochSlot {
-            start: None,
-            marks: Vec::new(),
-        }));
-        epochs.len() as u64
-    }
-
-    pub(crate) async fn within<T>(epoch: u64, fut: impl std::future::Future<Output = T>) -> T {
-        EPOCH.scope(epoch, fut).await
-    }
-
-    fn epoch_slot(reset: bool, name: Option<&'static str>) {
-        let Ok(epoch) = EPOCH.try_with(|epoch| *epoch) else {
-            return;
-        };
-        if epoch == 0 {
-            return;
-        }
-        let Ok(mut epochs) = EPOCHS.lock() else {
-            return;
-        };
-        let Some(slot) = epochs.get_mut(epoch as usize - 1).and_then(Option::as_mut) else {
-            return;
-        };
-        if reset {
-            slot.start = Some(Instant::now());
-            slot.marks.clear();
-            return;
-        }
-        let (Some(name), Some(start)) = (name, slot.start) else {
-            return;
-        };
-        let us = start.elapsed().as_micros();
-        record(&mut slot.marks, name, us);
-    }
-
-    pub(crate) fn begin() {
-        if let Ok(mut start) = START.lock() {
-            *start = Some(Instant::now());
-        }
-        if let Ok(mut marks) = MARKS.lock() {
-            marks.clear();
-        }
-        epoch_slot(true, None);
-    }
-
-    pub(crate) fn clear() {
-        if let Ok(mut start) = START.lock() {
-            *start = None;
-        }
-        if let Ok(mut marks) = MARKS.lock() {
-            marks.clear();
-        }
-    }
-
-    pub(crate) fn stamp(name: &'static str) {
-        let Some(start) = START.lock().ok().and_then(|guard| *guard) else {
-            epoch_slot(false, Some(name));
-            return;
-        };
-        let us = start.elapsed().as_micros();
-        if let Ok(mut marks) = MARKS.lock() {
-            record(&mut marks, name, us);
-        }
-        epoch_slot(false, Some(name));
-    }
-
-    pub(crate) fn marks() -> Vec<(&'static str, u128)> {
-        MARKS.lock().map(|marks| marks.clone()).unwrap_or_default()
-    }
-
-    pub(crate) fn take(epoch: u64) -> Vec<(&'static str, u128)> {
-        if epoch == 0 {
-            return Vec::new();
-        }
-        EPOCHS
-            .lock()
-            .ok()
-            .and_then(|mut epochs| {
-                epochs
-                    .get_mut(epoch as usize - 1)
-                    .and_then(|slot| slot.take())
-            })
-            .map(|slot| slot.marks)
-            .unwrap_or_default()
-    }
-
-    #[test]
-    fn record_keeps_sixty_four_marks_in_order() {
-        let mut marks = Vec::new();
-        for i in 0..100u128 {
-            record(&mut marks, "tcp", i);
-        }
-        assert_eq!(marks.len(), 64);
-        assert_eq!(marks[0], ("tcp", 0));
-        assert_eq!(marks[63], ("tcp", 63));
-        assert!(marks.windows(2).all(|pair| pair[0].1 <= pair[1].1));
+impl Drop for LivenessSub {
+    fn drop(&mut self) {
+        self.hub.subscribers.fetch_sub(1, Ordering::AcqRel);
     }
 }
+
+fn subscribe_connection_liveness(
+    shared: &std::sync::Arc<SharedOuter>,
+    policy: super::carrier_failover::Liveness,
+) -> (tokio::sync::watch::Receiver<LivenessNote>, LivenessSub) {
+    let mut slot = shared
+        .liveness
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    if let Some(hub) = slot.as_ref() {
+        hub.subscribers.fetch_add(1, Ordering::AcqRel);
+        return (
+            hub.watch.clone(),
+            LivenessSub {
+                hub: std::sync::Arc::clone(hub),
+            },
+        );
+    }
+    let (notes, watch) = tokio::sync::watch::channel(LivenessNote::Quiet);
+    let hub = std::sync::Arc::new(ConnectionLiveness {
+        subscribers: AtomicUsize::new(1),
+        notes,
+        watch: watch.clone(),
+        reported_collapse: AtomicU64::new(0),
+        reported_freeze: AtomicBool::new(false),
+    });
+    *slot = Some(std::sync::Arc::clone(&hub));
+    drop(slot);
+    let weak = std::sync::Arc::downgrade(shared);
+    let task_hub = std::sync::Arc::clone(&hub);
+    tokio::spawn(async move {
+        run_connection_liveness(weak, task_hub, policy).await;
+    });
+    (watch, LivenessSub { hub })
+}
+
+fn clear_liveness_slot(
+    weak: &std::sync::Weak<SharedOuter>,
+    hub: &std::sync::Arc<ConnectionLiveness>,
+) {
+    let Some(shared) = weak.upgrade() else {
+        return;
+    };
+    let mut slot = shared
+        .liveness
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    if slot
+        .as_ref()
+        .is_some_and(|current| std::sync::Arc::ptr_eq(current, hub))
+    {
+        *slot = None;
+    }
+}
+
+async fn run_connection_liveness(
+    weak: std::sync::Weak<SharedOuter>,
+    hub: std::sync::Arc<ConnectionLiveness>,
+    policy: super::carrier_failover::Liveness,
+) {
+    let mut collapse_gen = 0u64;
+    loop {
+        tokio::time::sleep(policy.interval).await;
+        if hub.subscribers.load(Ordering::Acquire) == 0 {
+            let Some(shared) = weak.upgrade() else {
+                return;
+            };
+            let mut slot = shared
+                .liveness
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            if hub.subscribers.load(Ordering::Acquire) == 0 {
+                if slot
+                    .as_ref()
+                    .is_some_and(|current| std::sync::Arc::ptr_eq(current, &hub))
+                {
+                    *slot = None;
+                }
+                return;
+            }
+        }
+        let Some(shared) = weak.upgrade() else {
+            return;
+        };
+        // No open stream: a PING here would be traffic on an idle carrier.
+        if shared.active.load(Ordering::Acquire) == 0 {
+            continue;
+        }
+        let Some(ping) = take_shared_ping(&shared) else {
+            continue;
+        };
+        let mut loan = PingLoan {
+            shared: std::sync::Arc::clone(&shared),
+            ping: Some(ping),
+        };
+        let started = tokio::time::Instant::now();
+        let outcome = tokio::time::timeout(
+            policy.timeout,
+            loan.ping.as_mut().expect("loan").ping(h2::Ping::opaque()),
+        )
+        .await;
+        drop(loan);
+        drop(shared);
+        match outcome {
+            Ok(Ok(_)) => {
+                if started.elapsed() >= policy.collapse {
+                    collapse_gen = collapse_gen.saturating_add(1);
+                    let _ = hub.notes.send(LivenessNote::Collapse(collapse_gen));
+                }
+            }
+            Ok(Err(_)) => {
+                clear_liveness_slot(&weak, &hub);
+                return;
+            }
+            // Timeout: subscribers learn Freeze before the driver is aborted.
+            Err(_) => {
+                if let Some(shared) = weak.upgrade() {
+                    pool_liveness::publish_freeze(
+                        &hub.notes,
+                        &shared.state,
+                        &shared.driver.0.abort_handle(),
+                    );
+                } else {
+                    pool_liveness::note_freeze(&hub.notes);
+                }
+                clear_liveness_slot(&weak, &hub);
+                return;
+            }
+        }
+    }
+}
+
+async fn follow_connection_liveness(
+    mut watch: tokio::sync::watch::Receiver<LivenessNote>,
+    guard: LivenessSub,
+    ticket: super::carrier_failover::Ticket,
+) -> aegis_core::brain::carrier_failover::CarrierSignal {
+    use aegis_core::brain::carrier_failover::CarrierSignal;
+    // A subscriber starts at the note already published. Replaying it would
+    // count one old PONG again for every session that joins later.
+    let mut seen = match *watch.borrow_and_update() {
+        LivenessNote::Collapse(gen) => gen,
+        LivenessNote::Freeze => {
+            note_shared_freeze(&guard, &ticket);
+            return CarrierSignal::SessionFreeze;
+        }
+        LivenessNote::Quiet => 0,
+    };
+    loop {
+        if watch.changed().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+        match *watch.borrow_and_update() {
+            LivenessNote::Collapse(gen) if gen != seen => {
+                seen = gen;
+                let record = guard.hub.reported_collapse.fetch_max(gen, Ordering::AcqRel) < gen;
+                ticket.note_shared_liveness(CarrierSignal::ThroughputCollapse, record);
+            }
+            LivenessNote::Freeze => {
+                note_shared_freeze(&guard, &ticket);
+                return CarrierSignal::SessionFreeze;
+            }
+            _ => {}
+        }
+    }
+}
+
+/// One freeze record for the connection. Every session is marked degraded
+/// so a clean close cannot clear that record, and every session still ends.
+fn note_shared_freeze(guard: &LivenessSub, ticket: &super::carrier_failover::Ticket) {
+    use aegis_core::brain::carrier_failover::CarrierSignal;
+    let record = !guard.hub.reported_freeze.swap(true, Ordering::AcqRel);
+    ticket.note_shared_liveness(CarrierSignal::SessionFreeze, record);
+}
+
+fn session_liveness(
+    driver: &mut CarrierDriver,
+    ticket: &super::carrier_failover::Ticket,
+) -> Option<
+    std::pin::Pin<
+        Box<
+            dyn std::future::Future<Output = aegis_core::brain::carrier_failover::CarrierSignal>
+                + Send,
+        >,
+    >,
+> {
+    let policy = ticket.liveness()?;
+    let ticket = ticket.clone();
+    if let Some(shared) = driver.kept.clone() {
+        let (watch, guard) = subscribe_connection_liveness(&shared, policy);
+        Some(Box::pin(follow_connection_liveness(watch, guard, ticket)))
+    } else {
+        Some(Box::pin(watch_liveness(
+            driver.take_ping()?,
+            policy,
+            ticket,
+        )))
+    }
+}
+
+/// One RTT sample from a pooled traffic connection that is carrying a stream.
+/// Shaping owns the wire schedule, so the probe is off. An idle connection
+/// is not pinged. A live stream contributes the time to its response headers,
+/// or one PING when that sample does not exist yet and liveness is not using
+/// the handle. The PING handle is always put back, including on error.
+#[cfg(any(target_os = "android", test))]
+pub(crate) async fn watch_outer_ping(
+    settings: &RelaySettings,
+    stop: &AtomicBool,
+    mut on_sample: impl FnMut(std::time::Duration),
+    mut on_fail: impl FnMut(&'static str),
+) {
+    if settings.authenticated_shaping.is_some() {
+        until_stop(stop).await;
+        return;
+    }
+    let ping_ok = settings
+        .carrier_failover
+        .as_ref()
+        .is_none_or(|policy| !policy.liveness_enabled());
+    while !stop.load(Ordering::Acquire) {
+        let Some(shared) = pooled_for_ping(settings).await else {
+            if !wait_for_stop(stop, std::time::Duration::from_secs(1)).await {
+                break;
+            }
+            continue;
+        };
+        if shared.active.load(Ordering::Acquire) == 0 {
+            drop(shared);
+            if !wait_for_stop(stop, std::time::Duration::from_millis(200)).await {
+                break;
+            }
+            continue;
+        }
+        let sample = shared
+            .traffic_rtt
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .as_ref()
+            .copied();
+        let outcome = if let Some(elapsed) = sample {
+            drop(shared);
+            Ok(elapsed)
+        } else if ping_ok {
+            let pending = ping_once(std::sync::Arc::clone(&shared));
+            drop(shared);
+            tokio::pin!(pending);
+            tokio::select! {
+                result = pending.as_mut() => result,
+                () = until_stop(stop) => break,
+            }
+        } else {
+            drop(shared);
+            Err(anyhow::anyhow!("liveness holds the outer ping"))
+        };
+        match outcome {
+            Ok(elapsed) => {
+                on_sample(elapsed);
+                while !stop.load(Ordering::Acquire) {
+                    if !wait_for_stop(stop, std::time::Duration::from_millis(200)).await {
+                        return;
+                    }
+                    let Some(again) = pooled_for_ping(settings).await else {
+                        break;
+                    };
+                    if again.active.load(Ordering::Acquire) == 0 {
+                        break;
+                    }
+                }
+            }
+            Err(_) => {
+                on_fail("ping");
+                if !wait_for_stop(stop, std::time::Duration::from_millis(400)).await {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn pooled_for_ping(settings: &RelaySettings) -> Option<std::sync::Arc<SharedOuter>> {
+    let key = outer_pool_key(settings);
+    let pool = outer_pool().lock().await;
+    let set = pool.get(&key)?;
+    set.live
+        .iter()
+        .filter(|conn| conn.state.load(Ordering::Acquire) == CONNECTION_RUNNING)
+        .max_by_key(|conn| conn.active.load(Ordering::Acquire))
+        .cloned()
+}
+
+fn take_shared_ping(shared: &SharedOuter) -> Option<h2::PingPong> {
+    shared
+        .ping
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .take()
+}
+
+fn restore_shared_ping(shared: &SharedOuter, ping: h2::PingPong) {
+    let mut slot = shared
+        .ping
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    if slot.is_none() {
+        *slot = Some(ping);
+    }
+}
+
+/// Puts the PING handle back if the round trip is cancelled.
+struct PingLoan {
+    shared: std::sync::Arc<SharedOuter>,
+    ping: Option<h2::PingPong>,
+}
+
+impl Drop for PingLoan {
+    fn drop(&mut self) {
+        if let Some(ping) = self.ping.take() {
+            restore_shared_ping(&self.shared, ping);
+        }
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn ping_once(shared: std::sync::Arc<SharedOuter>) -> anyhow::Result<std::time::Duration> {
+    let mut loan = PingLoan {
+        shared: std::sync::Arc::clone(&shared),
+        ping: Some(take_shared_ping(&shared).context("outer ping handle missing")?),
+    };
+    let started = tokio::time::Instant::now();
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        loan.ping.as_mut().expect("loan").ping(h2::Ping::opaque()),
+    )
+    .await;
+    drop(loan);
+    match result {
+        Ok(Ok(_)) => Ok(started.elapsed()),
+        Ok(Err(_)) => Err(anyhow::anyhow!("outer ping refused")),
+        Err(_) => Err(anyhow::anyhow!("outer ping timed out")),
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn until_stop(stop: &AtomicBool) {
+    while !stop.load(Ordering::Acquire) {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+async fn wait_for_stop(stop: &AtomicBool, total: std::time::Duration) -> bool {
+    let step = std::time::Duration::from_millis(100);
+    let mut left = total;
+    while !left.is_zero() {
+        if stop.load(Ordering::Acquire) {
+            return false;
+        }
+        let slice = if left < step { left } else { step };
+        tokio::time::sleep(slice).await;
+        left = left.saturating_sub(slice);
+    }
+    !stop.load(Ordering::Acquire)
+}
+
+include!("secure/phase_marks.rs");
 
 type SecureStream = tokio_rustls::client::TlsStream<GrpcIo<OuterH2>>;
 trait CarrierIo: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send {}
@@ -750,26 +1029,6 @@ impl tokio::io::AsyncWrite for StreamProgress {
     }
 }
 
-/// The enrolled QUIC client socket for `peer`: the same bind as the MASQUE
-/// paths' `quinn::Endpoint::client(masque::quic_client_bind_addr(peer))`,
-/// owned here so that its received bytes can be counted. An IPv4 relay gets
-/// an IPv4 socket (a dual-stack one could share the port of live IPv4 relay
-/// egress on Darwin); an IPv6 relay keeps quinn's dual-stack IPv6 bind.
-fn enrolled_client_socket(peer: std::net::SocketAddr) -> std::io::Result<std::net::UdpSocket> {
-    let addr = super::masque::quic_client_bind_addr(peer);
-    let socket = socket2::Socket::new(
-        socket2::Domain::for_address(addr),
-        socket2::Type::DGRAM,
-        Some(socket2::Protocol::UDP),
-    )?;
-    if addr.is_ipv6() {
-        let _ = socket.set_only_v6(false);
-    }
-    socket.set_nonblocking(true)?;
-    socket.bind(&addr.into())?;
-    Ok(socket.into())
-}
-
 /// The enrolled QUIC client endpoint over `udp`: the Chrome-shaped endpoint
 /// config, and the bytes received before the handshake completes counted
 /// into `rx_bytes` for the progress budget. Like each MASQUE session, each
@@ -814,27 +1073,9 @@ fn explicit_outer_tls(settings: &RelaySettings) -> anyhow::Result<OuterConnector
     Ok(aegis_client::prepared_outer_tls::enrolled_outer_connector(settings, roots, false)?.0)
 }
 
-#[derive(Clone, PartialEq, Eq, Hash)]
-struct OuterPoolKey {
-    server: String,
-    server_name: String,
-    ca_cert: Option<std::path::PathBuf>,
-    bridge_authority: Option<String>,
-    bridge_path: Option<String>,
-    bridge_credential: Option<std::path::PathBuf>,
-}
-
-fn outer_pool_key(settings: &RelaySettings) -> OuterPoolKey {
-    let bridge = settings.https_bridge.as_ref();
-    OuterPoolKey {
-        server: settings.server.clone(),
-        server_name: settings.server_name.clone(),
-        ca_cert: settings.ca_cert.clone(),
-        bridge_authority: bridge.map(|bridge| bridge.authority.clone()),
-        bridge_path: bridge.map(|bridge| bridge.path(Purpose::Traffic).to_string()),
-        bridge_credential: bridge.map(|bridge| bridge.credential_file.clone()),
-    }
-}
+#[path = "secure/pool_partition.rs"]
+mod pool_partition;
+use pool_partition::{outer_pool_key, OuterPoolKey};
 
 tokio::task_local! {
     static REUSE_OUTER: ();
@@ -869,6 +1110,80 @@ const OUTER_POOL_CAP: usize = 4;
 /// stream still open, is dropped. The drop aborts the local driver and closes
 /// the socket; it does not write a PING or GOAWAY.
 pub(super) const IDLE_REUSE: std::time::Duration = std::time::Duration::from_millis(15_000);
+
+/// Unsigned profiles, an HTTPS bridge and a fronted route stay at
+/// [`IDLE_REUSE`]. An explicit `carrier_idle_ms` of 15 s..120 s replaces it
+/// only for a direct relay. 120 s is the longest window that leaves 30 s
+/// under the relay's opt-in post-auth hold. The product bundle does not
+/// deliver this value.
+pub(super) fn reuse_window(settings: &RelaySettings) -> std::time::Duration {
+    if !direct_carrier_idle(settings) {
+        return IDLE_REUSE;
+    }
+    let max = aegis_core::config_types::DIRECT_CARRIER_IDLE_MS;
+    match settings.carrier_idle_ms {
+        Some(ms) if (15_000..=max).contains(&ms) => std::time::Duration::from_millis(ms),
+        _ => IDLE_REUSE,
+    }
+}
+
+fn direct_carrier_idle(settings: &RelaySettings) -> bool {
+    if settings.https_bridge.is_some() {
+        return false;
+    }
+    let Some(program) = settings.carrier_program.as_ref() else {
+        return true;
+    };
+    let fronted = program.routes.iter().any(|route| {
+        matches!(
+            route.channel,
+            CarrierChannel::FrontedH2
+                | CarrierChannel::GrpcDatagramFronted
+                | CarrierChannel::OwnHttpsBridge
+                | CarrierChannel::WebResponse
+        )
+    });
+    let direct = program.routes.iter().any(|route| {
+        matches!(
+            route.channel,
+            CarrierChannel::DirectH2 | CarrierChannel::GrpcDatagramDirect
+        )
+    });
+    direct && !fronted
+}
+
+/// The relay admits this many concurrent device handshakes per client
+/// address (`AdmissionLimits::max_handshakes_per_peer`, 16 by default) and
+/// resets the stream of every one past it. A page opens about twenty
+/// connections at once, and on a 250-400 ms mobile path all of them are in
+/// their handshake together: the excess flows were lost and the browser saw
+/// resets. Each flow now takes a slot for its relay before the outer dial and
+/// keeps it until the Open ACK. The relay sends that ACK only after it has
+/// released its own handshake permit, so this client never has more
+/// handshakes in flight at the relay than it holds here. Four slots stay free
+/// for another device behind the same address.
+fn handshakes_in_flight() -> usize {
+    aegis_core::secure_channel::AdmissionLimits::default()
+        .max_handshakes_per_peer
+        .saturating_sub(4)
+        .max(1)
+}
+
+fn handshake_slots(server: &str) -> std::sync::Arc<tokio::sync::Semaphore> {
+    type Slots = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Semaphore>>;
+    static SLOTS: std::sync::LazyLock<std::sync::Mutex<Slots>> =
+        std::sync::LazyLock::new(Default::default);
+    let limit = handshakes_in_flight();
+    let mut slots = SLOTS.lock().unwrap_or_else(|error| error.into_inner());
+    if slots.len() >= 64 {
+        // Keep only relays with a handshake in flight.
+        slots.retain(|_, slot| slot.available_permits() < limit);
+    }
+    slots
+        .entry(server.to_owned())
+        .or_insert_with(|| std::sync::Arc::new(tokio::sync::Semaphore::new(limit)))
+        .clone()
+}
 
 #[derive(Default)]
 struct OuterSet {
@@ -998,9 +1313,17 @@ fn try_reserve(shared: &SharedOuter) -> Option<StreamPermit> {
             Ordering::Acquire,
         ) {
             Ok(_) => {
+                {
+                    let mut quiet = shared
+                        .quiet
+                        .lock()
+                        .unwrap_or_else(|error| error.into_inner());
+                    quiet.since = None;
+                }
                 return Some(StreamPermit {
                     active: std::sync::Arc::clone(&shared.active),
                     saturated: std::sync::Arc::clone(&shared.saturated),
+                    quiet: std::sync::Arc::clone(&shared.quiet),
                 });
             }
             Err(current) => active = current,
@@ -1008,23 +1331,23 @@ fn try_reserve(shared: &SharedOuter) -> Option<StreamPermit> {
     }
 }
 
-fn connection_is_idle(shared: &SharedOuter) -> bool {
+fn connection_is_idle(shared: &SharedOuter, window: std::time::Duration) -> bool {
     if shared.active.load(Ordering::Acquire) != 0 {
         return false;
     }
-    let last = shared
-        .last_recv
+    let quiet = shared
+        .quiet
         .lock()
         .unwrap_or_else(|error| error.into_inner());
-    last.elapsed() > IDLE_REUSE
+    quiet.since.is_some_and(|at| at.elapsed() > window)
 }
 
 /// Remove connections that have been silent too long. The caller drops the
 /// returned Arcs after releasing the pool lock, which closes them.
-fn take_idle(set: &mut OuterSet) -> Vec<std::sync::Arc<SharedOuter>> {
+fn take_idle(set: &mut OuterSet, window: std::time::Duration) -> Vec<std::sync::Arc<SharedOuter>> {
     let mut retired = Vec::new();
     set.live.retain(|conn| {
-        if connection_is_idle(conn) {
+        if connection_is_idle(conn, window) {
             conn.silence();
             retired.push(std::sync::Arc::clone(conn));
             false
@@ -1099,6 +1422,8 @@ pub(crate) struct OuterH2 {
     /// Any HTTP response, including a non-200, counts. A later refusal is not
     /// a pre-response redial.
     headers_seen: std::sync::Arc<AtomicBool>,
+    /// Set for a reused POST, whose headers arrive on the first read.
+    rtt: Option<(std::sync::Arc<SharedOuter>, tokio::time::Instant)>,
 }
 
 impl OuterH2 {
@@ -1114,6 +1439,7 @@ impl OuterH2 {
             write_reserved: 0,
             state,
             headers_seen,
+            rtt: None,
         }
     }
 
@@ -1122,6 +1448,7 @@ impl OuterH2 {
         response: h2::client::ResponseFuture,
         state: std::sync::Arc<std::sync::atomic::AtomicU8>,
         headers_seen: std::sync::Arc<AtomicBool>,
+        rtt: Option<(std::sync::Arc<SharedOuter>, tokio::time::Instant)>,
     ) -> Self {
         Self {
             send: Some(send),
@@ -1130,6 +1457,7 @@ impl OuterH2 {
             write_reserved: 0,
             state,
             headers_seen,
+            rtt,
         }
     }
 
@@ -1154,6 +1482,9 @@ impl OuterH2 {
                 // Includes non-200. That refusal is the server's answer, not a
                 // missed POST, so the caller must not redial it.
                 self.headers_seen.store(true, Ordering::Release);
+                if let Some((shared, started)) = self.rtt.take() {
+                    note_traffic_rtt(&shared, started);
+                }
                 response
             }
             Err(error) => {
@@ -1355,6 +1686,7 @@ async fn open_h2_stream(
         .clone();
     // Never `ready().await`: that waits until some other stream ends. A POST
     // the connection cannot accept is a miss, and the caller dials.
+    let started = tokio::time::Instant::now();
     let (response, body) = match send.send_request(request, false) {
         Ok(opened) => opened,
         Err(error) if h2_at_stream_cap(&error) => {
@@ -1384,6 +1716,7 @@ async fn open_h2_stream(
                 response,
                 shared.state.clone(),
                 headers_seen,
+                Some((std::sync::Arc::clone(shared), started)),
             )),
             driver,
         )));
@@ -1391,6 +1724,7 @@ async fn open_h2_stream(
     let response = match response.await {
         Ok(response) => {
             admission.headers_seen.store(true, Ordering::Release);
+            note_traffic_rtt(shared, started);
             response
         }
         Err(_) => {
@@ -1446,7 +1780,7 @@ async fn reuse_outer(
                 return Ok(None);
             };
             sweep(set);
-            let retired = take_idle(set);
+            let retired = take_idle(set, reuse_window(settings));
             let next = if let Some((shared, permit)) = take_room(set) {
                 Next::Room(shared, permit)
             } else if let Some(inflight) = set.inflight.clone() {
@@ -1516,13 +1850,13 @@ async fn schedule_warm(settings: &RelaySettings, connector: OuterConnector) {
         return;
     };
     let settings = settings.clone();
-    tokio::spawn(async move {
+    tokio::spawn(pool_partition::inherit(async move {
         let marker = AtomicBool::new(false);
         if let Ok(shared) = establish_shared(&settings, connector, &marker).await {
             remember_outer(&settings, shared).await;
         }
         drop(slot);
-    });
+    }));
 }
 
 /// Counts bytes the peer sends. Idle retirement reads that instant. Once
@@ -1530,6 +1864,7 @@ async fn schedule_warm(settings: &RelaySettings, connector: OuterConnector) {
 /// HTTP/2 task must not emit a GOAWAY or a TLS close_notify.
 struct RecvMark<IO> {
     inner: IO,
+    /// Last byte the peer sent, including a PONG. Idle retirement uses Quiet.
     last_recv: std::sync::Arc<std::sync::Mutex<tokio::time::Instant>>,
     silent: std::sync::Arc<AtomicBool>,
 }
@@ -1628,8 +1963,14 @@ async fn establish_shared(
             // name and returned retry configs. Nothing but the outer
             // ClientHello was sent. Redial exactly once with the admitted
             // configs; a second rejection fails closed and clears them.
-            if record_rejection(settings, &error) != EchRejection::RetryAdmitted {
-                return Err(outer_handshake_failure(error));
+            match record_rejection(settings, &error) {
+                EchRejection::RetryAdmitted => {}
+                EchRejection::Refused => {
+                    return Err(outer_handshake_failure(error).context(
+                        "required ECH was refused; no usable authenticated retry configs",
+                    ))
+                }
+                EchRejection::NotEch => return Err(outer_handshake_failure(error)),
             }
             let connector = explicit_outer_tls(settings)?;
             let tcp = super::geneva_outer::connect(settings)
@@ -1682,12 +2023,15 @@ async fn establish_shared(
             sender: std::sync::Mutex::new(client),
             state,
             ping: std::sync::Mutex::new(ping),
-            monitor: pool_liveness::Monitor::default(),
             driver,
             active: std::sync::Arc::new(AtomicUsize::new(0)),
             saturated: std::sync::Arc::new(AtomicBool::new(false)),
-            last_recv,
             silent,
+            quiet: std::sync::Arc::new(std::sync::Mutex::new(Quiet {
+                since: Some(tokio::time::Instant::now()),
+            })),
+            traffic_rtt: std::sync::Mutex::new(None),
+            liveness: std::sync::Mutex::new(None),
         }))
     }
     .await
@@ -1978,7 +2322,13 @@ async fn outer_web_response(
     );
     // The carrier operator chooses the request window (2..=16) and the
     // descriptor repeats it; every client follows it, the NE included.
-    let limits = WebLimits::default();
+    let limits = WebLimits {
+        tcp_rotation: aegis_client::tcp_rotation::effective(
+            &private.authority,
+            &private.tcp_rotation,
+        ),
+        ..WebLimits::default()
+    };
     #[cfg(not(test))]
     let connector = aegis_web_carrier::Connector::from(connector);
     #[cfg(test)]
@@ -2074,195 +2424,14 @@ async fn outer_web_response(
     ))
 }
 
-/// The enrolled QUIC handshake failed. A TLS refusal raised by this client
-/// stops the session like an outer TLS certificate or ECH refusal on TCP. A
-/// lost, refused or timed-out handshake, and a close or a malformed message
-/// before the peer is authenticated, is a dial failure that may try the next
-/// carrier.
-fn enrolled_quic_connect_failure(error: quinn::ConnectionError, chrome: bool) -> anyhow::Error {
-    #[cfg(feature = "chrome-like-quic")]
-    if chrome {
-        if let Some(refusal) = aegis_client::chrome_enrolled_quic::refusal(&error) {
-            return anyhow::Error::new(refusal)
-                .context(format!("enrolled QUIC TLS refused: {error}"));
-        }
-    }
-    let _ = chrome;
-    if aegis_client::enrolled_quic_failure::tls_refused_here(&error) {
-        return anyhow::Error::new(error).context("enrolled QUIC TLS refused");
-    }
-    DialFailure::quic(error).into()
-}
+mod enrolled_refusal;
+use enrolled_refusal::{enrolled_quic_connect_failure, enrolled_quic_unavailable};
 
-/// The enrolled QUIC outer TLS is the device identity, and its 1-RTT close
-/// cannot be forged on path. When the authenticated server closes the
-/// connection before its 200 (an unlisted or revoked device is closed
-/// without a reason, by design) or TLS refuses after the handshake, the
-/// session stops. A connection lost or reset in that window stays a carrier
-/// outage that may try the next carrier.
-fn enrolled_quic_unavailable(conn: &quinn::Connection, error: anyhow::Error) -> anyhow::Error {
-    match conn.close_reason() {
-        Some(
-            quinn::ConnectionError::ApplicationClosed(_)
-            | quinn::ConnectionError::ConnectionClosed(_),
-        ) => error.context("enrolled QUIC server refused this device"),
-        Some(reason) if aegis_client::enrolled_quic_failure::tls_refused_here(&reason) => {
-            error.context("enrolled QUIC TLS refused")
-        }
-        _ => CarrierUnavailable::new(error).into(),
-    }
-}
-
-/// Direct H3 CONNECT carries opaque enrolled TLS bytes. No legacy MASQUE
-/// credential or target address is sent in the outer request.
-///
-/// `budget` is `(connect_timeout, Chrome crypto ceiling)`. `None` leaves the
-/// caller's absolute deadline in charge (an endpoint or Liu ticket).
-async fn outer_enrolled_quic(
-    settings: &RelaySettings,
-    established: &AtomicBool,
-    budget: Option<(std::time::Duration, std::time::Duration)>,
-) -> anyhow::Result<(TrafficCarrier, CarrierDriver)> {
-    let watch = std::sync::Arc::new(QuicWatch {
-        udp_rx: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
-        conn: std::sync::Mutex::new(None),
-    });
-    let opening = dial_enrolled_quic(settings, established, std::sync::Arc::clone(&watch));
-    tokio::pin!(opening);
-    if let Some((silence, cap)) = budget {
-        wait_for_relay_progress(
-            opening,
-            || watch.sample(),
-            silence,
-            cap,
-            |elapsed| {
-                if established.load(Ordering::Relaxed) {
-                    CarrierUnavailable::new(anyhow::Error::new(elapsed)).into()
-                } else {
-                    let _ = elapsed;
-                    DialFailure::quic(quinn::ConnectionError::TimedOut).into()
-                }
-            },
-        )
-        .await
-    } else {
-        opening.await
-    }
-}
-
-async fn dial_enrolled_quic(
-    settings: &RelaySettings,
-    established: &AtomicBool,
-    watch: std::sync::Arc<QuicWatch>,
-) -> anyhow::Result<(TrafficCarrier, CarrierDriver)> {
-    super::check_browser_profile_attempt(
-        settings,
-        aegis_core::TunnelTransportFamily::MasqueDerived,
-    )?;
-    let authority = super::transport_authority_for_host(&settings.server_name, "server_name")?;
-    let mut config = super::masque_crypto::enrolled_h3_client_config(settings, &authority)?;
-    config.transport_config(super::masque::masque_transport_config(settings, None)?);
-    let peer: std::net::SocketAddr = settings.server.parse().context("signed QUIC socket")?;
-    let runtime: std::sync::Arc<dyn quinn::Runtime> = std::sync::Arc::new(quinn::TokioRuntime);
-    let udp = runtime.wrap_udp_socket(enrolled_client_socket(peer)?)?;
-    // The signed catalog selects the endpoint recipe (composite); the fresh
-    // socket still holds segmentation back for its handshake (F20 stage 4).
-    let mut endpoint = enrolled_quic_endpoint_over(
-        aegis_client::prepared_enrolled_quic::enrolled_quic_endpoint_config_for_selection(
-            settings.browser_profile_id.as_deref(),
-        )?,
-        udp,
-        runtime,
-        std::sync::Arc::clone(&watch.udp_rx),
-    )?;
-    let endpoint_guard = super::masque::CloseEndpointOnDrop(endpoint.clone());
-    endpoint.set_default_client_config(config);
-    let chrome = settings.tls_backend == aegis_core::RelayTlsBackend::ChromeLikeExperimental
-        && cfg!(feature = "chrome-like-quic");
-    let conn = endpoint
-        .connect(peer, &authority.authority_host)?
-        .await
-        .map_err(|error| enrolled_quic_connect_failure(error, chrome))?;
-    *watch
-        .conn
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(conn.clone());
-    established.store(true, Ordering::Relaxed);
-    let quic = h3_quinn::Connection::new(conn.clone());
-    let mut builder = h3::client::builder();
-    builder.enable_extended_connect(true);
-    let (h3_owner, mut requests) = builder
-        .build::<_, _, Bytes>(quic)
-        .await
-        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
-    let request = http::Request::builder()
-        .method(http::Method::CONNECT)
-        .uri(format!(
-            "https://{}",
-            aegis_core::carrier_program::SECURE_QUIC_AUTHORITY
-        ))
-        .body(())?;
-    let mut stream = requests
-        .send_request(request)
-        .await
-        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
-    let response = stream
-        .recv_response()
-        .await
-        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
-    if response.status() != http::StatusCode::OK {
-        // Unlike a fronted carrier's HTTP error, this response is from the
-        // authenticated enrolled server after outer device mTLS. Its refusal
-        // is terminal even when the response beats CONNECTION_CLOSE to us.
-        anyhow::bail!("enrolled QUIC server refused this device");
-    }
-    let (app, wire) = tokio::io::duplex(64 * 1024);
-    let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(CONNECTION_RUNNING));
-    let observed = state.clone();
-    let progress = conn.clone();
-    let custody = endpoint.clone();
-    let driver = Driver(super::association_workers::spawn_in_scope(async move {
-        let _endpoint = endpoint;
-        let _close_on_drop = endpoint_guard;
-        let connection = conn;
-        let _h3_owner = h3_owner;
-        let (mut send, mut recv) = stream.split();
-        let (mut local_read, mut local_write) = tokio::io::split(wire);
-        let uplink = async {
-            let mut bytes = [0u8; 16 * 1024];
-            loop {
-                let n = local_read.read(&mut bytes).await?;
-                if n == 0 {
-                    send.finish().await?;
-                    break;
-                }
-                send.send_data(Bytes::copy_from_slice(&bytes[..n])).await?;
-            }
-            anyhow::Ok(())
-        };
-        let downlink = async {
-            while let Some(mut frame) = recv.recv_data().await? {
-                let body = frame.copy_to_bytes(frame.remaining());
-                local_write.write_all(&body).await?;
-            }
-            local_write.shutdown().await?;
-            anyhow::Ok(())
-        };
-        // Only the QUIC connection itself failing is a carrier failure, as
-        // for the H2 connection driver. A local half that went away (the
-        // session already ended) or a reset of this one stream leaves the
-        // connection open and is not remembered against the carrier.
-        if tokio::try_join!(uplink, downlink).is_err() && connection.close_reason().is_some() {
-            observed.store(CONNECTION_FAILED, Ordering::Release);
-        }
-    }));
-    Ok((
-        Box::new(app),
-        CarrierDriver::with_connection_state(driver, state)
-            .with_quic(progress)
-            .with_quic_endpoint(custody),
-    ))
-}
+#[path = "secure/enrolled.rs"]
+mod enrolled;
+#[cfg(test)]
+use enrolled::dial_enrolled_quic;
+use enrolled::outer_enrolled_quic;
 
 async fn outer_traffic(
     settings: &RelaySettings,
@@ -2312,290 +2481,18 @@ async fn liu_cold_preparation_delay() {
 mod establishment;
 mod pool_establishment;
 mod pool_liveness;
+mod quic_v2;
 use establishment::open_with_endpoint;
 
 type EnrollmentStream = secure_channel::enrollment_tls::Session<SecureStream>;
 
-/// Confirm a live, currently authorized device certificate without opening a
-/// traffic target. This is distinct from an authority issuance receipt.
-pub(crate) async fn policy_ack(
-    settings: &RelaySettings,
-    expected: &aegis_client::online_expectation::OnlineExpectation,
-) -> anyhow::Result<tokio::time::Instant> {
-    // The per-attempt copy intentionally drops the route program. Admit the
-    // complete signed pool before selecting any endpoint or bridge key.
-    settings
-        .validate_inner_tls_transport()
-        .map_err(anyhow::Error::msg)?;
-    let mut last = None;
-    let pool = super::effective_relay_endpoints(settings);
-    // The same failover order as traffic: a carrier known to be blocked on
-    // this network is tried last, and pre-authentication blocks are learned.
-    let carriers = super::carrier_failover::Session::prepare(settings, &pool)?;
-    let order: Vec<usize> = match &carriers {
-        Some(session) => session.order().to_vec(),
-        None => (0..pool.len()).collect(),
-    };
-    for index in order {
-        let ticket = carriers.as_ref().map(|session| session.ticket(index));
-        let selected = super::relay_settings_for_endpoint(settings, &pool[index]);
-        match policy_ack_endpoint(&selected, expected, pool[index].channel).await {
-            Ok(deadline) => {
-                if let Some(ticket) = &ticket {
-                    ticket.opened();
-                }
-                return Ok(deadline);
-            }
-            Err(error) if retryable_pre_auth_failure(&error) => {
-                if let Some(ticket) = &ticket {
-                    ticket.failed_before_open(&error);
-                }
-                last = Some(error)
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    Err(last.unwrap_or_else(|| anyhow::anyhow!("device policy relay pool is empty")))
-}
-
-async fn policy_ack_endpoint(
-    settings: &RelaySettings,
-    expected: &aegis_client::online_expectation::OnlineExpectation,
-    channel: Option<CarrierChannel>,
-) -> anyhow::Result<tokio::time::Instant> {
-    let liu_origin = settings
-        .authenticated_shaping
-        .as_ref()
-        .and_then(|s| s.liu_channel.as_ref())
-        .map(|_| tokio::time::Instant::now());
-    settings
-        .validate_inner_tls_transport()
-        .map_err(anyhow::Error::msg)?;
-    let liu_deadline = liu_origin.map(|o| o + std::time::Duration::from_secs(5));
-    let liu_admission = if let Some(origin) = liu_origin {
-        #[cfg(test)]
-        liu_cold_preparation_delay().await;
-        let profile = settings
-            .authenticated_shaping
-            .as_ref()
-            .context("Liu profile missing")?;
-        let context = profile
-            .liu_channel
-            .as_ref()
-            .context("Liu settings missing")?
-            .policy_context()?;
-        Some(
-            secure_channel::relay_shaping::prepare_liu_admission(
-                profile,
-                context,
-                origin,
-                liu_deadline.context("Liu clock missing")?,
-            )
-            .await?,
-        )
-    } else {
-        None
-    };
-    let identity = secure_channel::Client::load(
-        settings
-            .inner_tls
-            .as_ref()
-            .context("device inner TLS required")?,
-    )?;
-    let connector = explicit_outer_tls(settings)?;
-    let inner_started = AtomicBool::new(false);
-    let deadline = liu_deadline
-        .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_secs(5));
-    let result = tokio::time::timeout_at(deadline, async {
-        let mut same_carrier_retry = true;
-        let (inner, _driver) = loop {
-            let tcp_established = AtomicBool::new(false);
-            let (carrier, driver) =
-                outer_traffic(settings, connector.clone(), &tcp_established, channel).await?;
-            inner_started.store(true, Ordering::Relaxed);
-            match identity.connect(carrier).await {
-                Ok(inner) => break (inner, driver),
-                Err(error) => {
-                    let retry = same_carrier_retry && driver.reused_refused_before_headers();
-                    if driver.reused_refused_before_headers() {
-                        driver.fail_pooled();
-                    }
-                    drop(driver);
-                    if retry {
-                        same_carrier_retry = false;
-                        inner_started.store(false, Ordering::Relaxed);
-                        continue;
-                    }
-                    return Err(carried_outer_response_error(error));
-                }
-            }
-        };
-        let mut inner = if matches!(
-            channel,
-            Some(CarrierChannel::WebResponse | CarrierChannel::MasqueQuic)
-        ) {
-            aegis_core::carrier_runtime::shape_authenticated(
-                inner,
-                settings.authenticated_shaping.as_ref(),
-            )?
-        } else {
-            secure_channel::relay_shaping::client_admitted(
-                inner,
-                settings.authenticated_shaping.as_ref(),
-                deadline,
-                liu_admission,
-            )
-            .await?
-        };
-        aegis_client::policy_ack_exchange::exchange_on_authenticated_stream(
-            &mut inner,
-            expected.binding(),
-            liu_origin.is_some(),
-        )
-        .await
-    })
-    .await;
-    match result {
-        Ok(_) if liu_origin.is_some() && tokio::time::Instant::now() >= deadline => Err(
-            anyhow::anyhow!("Liu PolicyAck completed after original deadline"),
-        ),
-        Ok(result) => result,
-        Err(error) if !inner_started.load(Ordering::Relaxed) => {
-            Err(CarrierUnavailable::new(anyhow::Error::new(error)).into())
-        }
-        Err(error) => Err(error.into()),
-    }
-}
-
+mod control;
 #[cfg(any(target_os = "linux", all(test, unix)))]
-/// A gateway's single long-lived authenticated PolicyAck stream: one outer
-/// connection and one inner device TLS session for every refresh. Dropping
-/// it closes both; nothing reconnects behind the caller's back.
-pub(crate) struct PolicyRefreshSession {
-    stream:
-        aegis_client::policy_ack_exchange::RefreshStream<aegis_core::carrier_runtime::OwnedCarrier>,
-    _driver: CarrierDriver,
-}
-
+pub(crate) use super::fleet::open_policy_refresh;
+pub(crate) use super::fleet::policy_ack;
+pub(crate) use control::{fetch_fleet, fetch_floor, policy_ack as policy_ack_server};
 #[cfg(any(target_os = "linux", all(test, unix)))]
-impl PolicyRefreshSession {
-    /// One fresh-nonce ACK on the same stream; the caller bounds the wait.
-    pub(crate) async fn refresh(
-        &mut self,
-        expected: &aegis_client::online_expectation::OnlineExpectation,
-    ) -> anyhow::Result<tokio::time::Instant> {
-        self.stream.refresh(expected.binding()).await
-    }
-}
-
-#[cfg(any(target_os = "linux", all(test, unix)))]
-/// Open the gateway's refresh stream and return its first ACK. Shaped
-/// sessions (and the Liu half-close channel) end after one request, so they
-/// are refused here rather than degraded to per-connection ACKs.
-pub(crate) async fn open_policy_refresh(
-    settings: &RelaySettings,
-    expected: &aegis_client::online_expectation::OnlineExpectation,
-) -> anyhow::Result<(PolicyRefreshSession, tokio::time::Instant)> {
-    settings
-        .validate_inner_tls_transport()
-        .map_err(anyhow::Error::msg)?;
-    anyhow::ensure!(
-        settings.authenticated_shaping.is_none(),
-        "PolicyAck refresh stream requires an unshaped authenticated session"
-    );
-    let mut last = None;
-    let pool = super::effective_relay_endpoints(settings);
-    let carriers = super::carrier_failover::Session::prepare(settings, &pool)?;
-    let order: Vec<usize> = match &carriers {
-        Some(session) => session.order().to_vec(),
-        None => (0..pool.len()).collect(),
-    };
-    for index in order {
-        let ticket = carriers.as_ref().map(|session| session.ticket(index));
-        let selected = super::relay_settings_for_endpoint(settings, &pool[index]);
-        match policy_refresh_endpoint(&selected, expected, pool[index].channel).await {
-            Ok(opened) => {
-                if let Some(ticket) = &ticket {
-                    ticket.opened();
-                }
-                return Ok(opened);
-            }
-            Err(error) if retryable_pre_auth_failure(&error) => {
-                if let Some(ticket) = &ticket {
-                    ticket.failed_before_open(&error);
-                }
-                last = Some(error)
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    Err(last.unwrap_or_else(|| anyhow::anyhow!("device policy relay pool is empty")))
-}
-
-#[cfg(any(target_os = "linux", all(test, unix)))]
-async fn policy_refresh_endpoint(
-    settings: &RelaySettings,
-    expected: &aegis_client::online_expectation::OnlineExpectation,
-    channel: Option<CarrierChannel>,
-) -> anyhow::Result<(PolicyRefreshSession, tokio::time::Instant)> {
-    let identity = secure_channel::Client::load(
-        settings
-            .inner_tls
-            .as_ref()
-            .context("device inner TLS required")?,
-    )?;
-    let connector = explicit_outer_tls(settings)?;
-    let inner_started = AtomicBool::new(false);
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
-    let result = tokio::time::timeout_at(deadline, async {
-        // Same pooled-outer handling as the one-shot ACK: a reused outer H2
-        // connection refused before headers is failed out of the pool and
-        // the open is retried once on a fresh carrier.
-        let mut same_carrier_retry = true;
-        let (inner, driver) = loop {
-            let tcp_established = AtomicBool::new(false);
-            let (carrier, driver) =
-                outer_traffic(settings, connector.clone(), &tcp_established, channel).await?;
-            inner_started.store(true, Ordering::Relaxed);
-            match identity.connect(carrier).await {
-                Ok(inner) => break (inner, driver),
-                Err(error) => {
-                    let retry = same_carrier_retry && driver.reused_refused_before_headers();
-                    if driver.reused_refused_before_headers() {
-                        driver.fail_pooled();
-                    }
-                    drop(driver);
-                    if retry {
-                        same_carrier_retry = false;
-                        inner_started.store(false, Ordering::Relaxed);
-                        continue;
-                    }
-                    return Err(carried_outer_response_error(error));
-                }
-            }
-        };
-        let inner =
-            secure_channel::relay_shaping::client_admitted(inner, None, deadline, None).await?;
-        let (stream, first) =
-            aegis_client::policy_ack_exchange::RefreshStream::open(inner, expected.binding())
-                .await?;
-        anyhow::Ok((
-            PolicyRefreshSession {
-                stream,
-                _driver: driver,
-            },
-            first,
-        ))
-    })
-    .await;
-    match result {
-        Ok(result) => result,
-        Err(error) if !inner_started.load(Ordering::Relaxed) => {
-            Err(CarrierUnavailable::new(anyhow::Error::new(error)).into())
-        }
-        Err(error) => Err(error.into()),
-    }
-}
+pub(crate) use control::{open_policy_refresh as open_policy_refresh_server, PolicyRefreshSession};
 
 /// The H2 driver remains owned for the entire enrollment session; cancellation
 /// drops both the bounded inner TLS stream and its outer connection task.
@@ -2653,13 +2550,17 @@ pub(super) async fn run_with_endpoint(
     channel: Option<CarrierChannel>,
     carrier: Option<&super::carrier_failover::Ticket>,
 ) -> anyhow::Result<()> {
-    let (inner, mut driver) = open_with_endpoint(
-        settings,
-        target_host,
-        target_port,
-        secure_channel::Transport::Tcp,
-        endpoint,
+    let (inner, mut driver) = quic_v2::open(
+        carrier,
         channel,
+        open_with_endpoint(
+            settings,
+            target_host,
+            target_port,
+            secure_channel::Transport::Tcp,
+            endpoint,
+            channel,
+        ),
     )
     .await?;
     counters.mark_opened();
@@ -2667,7 +2568,7 @@ pub(super) async fn run_with_endpoint(
     if let Some(ticket) = carrier {
         ticket.opened();
     }
-    let watch = pool_liveness::watch(&mut driver, carrier);
+    let watch = carrier.and_then(|ticket| session_liveness(&mut driver, ticket));
     let mut inner = super::byte_progress::ByteProgress::with_endpoint(inner, counters, endpoint);
     #[cfg(test)]
     phase_marks::stamp("ready");
@@ -2685,13 +2586,7 @@ pub(super) async fn run_with_endpoint(
         .await?;
         anyhow::Ok(())
     };
-    let result = match watch {
-        Some(watch) => tokio::select! {
-            result = session => result,
-            signal = watch => Err(CarrierFrozen(signal).into()),
-        },
-        None => session.await,
-    };
+    let result = pool_liveness::finish_with_liveness(watch, session).await;
     // Release the stream first so a healthy outer connection can finish.
     drop(inner);
     if let Some(ticket) = carrier {
@@ -2715,13 +2610,17 @@ pub(super) async fn udp_once_with_endpoint(
     channel: Option<aegis_core::carrier_program::CarrierChannel>,
 ) -> anyhow::Result<Vec<u8>> {
     use secure_channel::datagram;
-    let (mut inner, mut driver) = open_with_endpoint(
-        settings,
-        target.host.clone(),
-        target.port,
-        secure_channel::Transport::Udp,
-        endpoint,
+    let (mut inner, mut driver) = quic_v2::open(
+        carrier,
         channel,
+        open_with_endpoint(
+            settings,
+            target.host.clone(),
+            target.port,
+            secure_channel::Transport::Udp,
+            endpoint,
+            channel,
+        ),
     )
     .await?;
     if let Some(ticket) = carrier {
@@ -2774,19 +2673,23 @@ pub(super) async fn udp_flow_with_endpoint(
     channel: Option<aegis_core::carrier_program::CarrierChannel>,
 ) -> anyhow::Result<()> {
     use secure_channel::datagram;
-    let (inner, mut driver) = open_with_endpoint(
-        settings,
-        target.host.clone(),
-        target.port,
-        secure_channel::Transport::Udp,
-        endpoint,
+    let (inner, mut driver) = quic_v2::open(
+        carrier,
         channel,
+        open_with_endpoint(
+            settings,
+            target.host.clone(),
+            target.port,
+            secure_channel::Transport::Udp,
+            endpoint,
+            channel,
+        ),
     )
     .await?;
     if let Some(ticket) = carrier {
         ticket.opened();
     }
-    let watch = pool_liveness::watch(&mut driver, carrier);
+    let watch = carrier.and_then(|ticket| session_liveness(&mut driver, ticket));
     let (mut reader, mut writer) = tokio::io::split(inner);
     let committed = AtomicBool::new(false);
     let responded = AtomicBool::new(false);
@@ -2827,17 +2730,14 @@ pub(super) async fn udp_flow_with_endpoint(
     // Each direction owns its frame future until completion. Dropping either
     // cancels the entire flow; no select branch restarts a partial frame read.
     // A frozen carrier ends the flow; its datagrams are never replayed.
-    let frozen = async {
-        match watch {
-            Some(watch) => Err(anyhow::Error::from(CarrierFrozen(watch.await))),
-            None => std::future::pending().await,
+    // Freeze wins when it is ready together with a stream error.
+    let result = pool_liveness::finish_with_liveness(watch, async {
+        tokio::select! {
+            result = sending => result,
+            result = receiving => result,
         }
-    };
-    let result = tokio::select! {
-        result = sending => result,
-        result = receiving => result,
-        result = frozen => result,
-    };
+    })
+    .await;
     drop((reader, writer));
     if let Some(ticket) = carrier {
         if let Err(error) = &result {
@@ -2885,3 +2785,17 @@ pub(super) mod outer_key_tests;
 #[cfg(all(test, feature = "chrome-like-quic"))]
 #[path = "secure/hybrid_kx_quic_tests.rs"]
 mod hybrid_kx_quic_tests;
+
+#[cfg(all(test, feature = "chrome-like-quic", feature = "chrome-like-tls"))]
+#[path = "secure/external_keystore_tests.rs"]
+mod external_keystore_tests;
+#[cfg(all(test, feature = "chrome-like-tls", unix))]
+#[path = "secure/own_server_ech_tests.rs"]
+mod own_server_ech_tests;
+
+#[cfg(all(test, unix, feature = "chrome-like-quic", feature = "chrome-like-tls"))]
+#[path = "secure/quic_driver_lifetime_tests.rs"]
+mod quic_driver_lifetime_tests;
+#[cfg(all(test, feature = "udp-quic-datagram"))]
+#[path = "secure/voice_datagram_tests.rs"]
+mod voice_datagram_tests;

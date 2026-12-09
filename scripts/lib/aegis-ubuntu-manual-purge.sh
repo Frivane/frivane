@@ -10,12 +10,15 @@
 detect_install_method() {
     # apt-managed if dpkg knows about aegis-client. A co-located server is not
     # evidence of a client install and must never expand this script's scope.
-    if [[ -z "${ROOT_PREFIX}" ]] && command -v dpkg >/dev/null 2>&1; then
+    if [[ -z "${ROOT_PREFIX}" ]] && ! native_rpm_system && command -v dpkg >/dev/null 2>&1; then
         if dpkg -s aegis-client >/dev/null 2>&1; then
             echo "apt"
             return 0
         fi
     fi
+    # A native RPM host never falls through to a manual/source sweep just
+    # because its database is unavailable or the package was already removed.
+    if native_rpm_system; then echo "rpm"; return 0; fi
     if [[ -z "${ROOT_PREFIX}" ]] && /usr/bin/rpm -q aegis-client >/dev/null 2>&1; then echo "rpm"; return 0; fi
     # bootstrap-install.sh leaves an install-manifest.json.
     # /var/lib/aegis/install-manifest.json belongs to the SERVER role.
@@ -86,12 +89,18 @@ purge_via_apt() {
 purge_via_rpm() {
     local dropin=/etc/systemd/system/aegis-auto-gateway-identity.service.d
     echo "method=rpm action=purge"
+    if ! /usr/bin/rpm -q aegis-client >/dev/null 2>&1 && ! residue_rpm_client_absent; then
+        echo 'ERROR: RPM database state is unmeasured; removal refused.' >&2
+        return 1
+    fi
     package_boot_policy_end || return 1
     teardown_wide_before_purge || return 1
     stop_client_before_log_cleanup || return 1
     cleanup_auto_runtime_logs delete || return 1
-    # An interrupted upgrade leaves two versions; the ledger names the newer, so the older goes first.
-    /usr/bin/rpm -q --qf '%{INSTALLTID} %{NEVRA}\n' aegis-client | sort -n | cut -d' ' -f2 | xargs -r -n 1 /usr/bin/rpm -e 2>&1 | sed 's/^/  rpm: /' || return 1
+    # DNF owns dependency ordering and scriptlets; keep unrelated dependencies.
+    /usr/bin/dnf -y --setopt=clean_requirements_on_remove=False remove aegis-client 2>&1 \
+        | sed 's/^/  rpm: /' || return 1
+    residue_rpm_client_absent || return 1
     RPM_ERASED=1
     purge_manual && { [[ ! -d "${dropin}" ]] || rmdir -- "${dropin}"; }
 }
@@ -212,7 +221,7 @@ list_killed_quarantines() { local entry dir
         done
     done
 }
-# CHG-2026-11-14-32 (reviewer_a P1-b): every leftover and every secret-erase target
+# CHG-2026-11-14-32 (Reviewer_a P1-b): every leftover and every secret-erase target
 # of the sweep, root-relative. The purge preflights them before its first
 # deletion, the AUTO runtime log cleanup included.
 purge_fs_targets() {
@@ -241,7 +250,7 @@ preflight_purge_fs_targets() {
 
 purge_manual() {
     echo "method=source action=purge (manual sweep)"
-    # Before teardown, unit stops and the runtime log cleanup (reviewer_a P1-b).
+    # Before teardown, unit stops and the runtime log cleanup (Reviewer_a P1-b).
     preflight_purge_fs_targets || return 1
     package_boot_policy_end || return 1
     [[ "${RPM_ERASED:-0}" == 1 ]] || teardown_wide_before_purge || return 1
@@ -309,7 +318,7 @@ residue_rpm_client_absent() {
         return
     fi
     [[ -x /usr/bin/rpm ]] || return 1
-    out="$(/usr/bin/rpm -q aegis-client 2>&1)"
+    out="$(LC_ALL=C /usr/bin/rpm -q aegis-client 2>&1)"
     rc=$?
     [[ ${rc} -eq 1 && "${out}" == 'package aegis-client is not installed' ]]
 }

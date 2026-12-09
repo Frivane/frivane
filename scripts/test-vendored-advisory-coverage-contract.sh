@@ -13,12 +13,20 @@ jq -e '
     "src/proto/streams/streams.rs", "src/proto/streams/recv.rs",
     "src/server.rs", "src/proto/mod.rs", "src/proto/connection.rs",
     "src/proto/streams/mod.rs", "src/proto/streams/prioritize.rs",
-    "src/proto/streams/counts.rs"] and
-  (.local_patches | keys == ["Cargo.lock", "src/client.rs", "src/frame/headers.rs",
-    "src/frame/priority.rs", "src/proto/connection.rs", "src/proto/mod.rs",
+    "src/proto/streams/counts.rs", "src/proto/streams/send.rs",
+    "src/hpack/table.rs", "src/proto/streams/store.rs",
+    "src/proto/streams/stream.rs", "src/frame/data.rs",
+    "src/proto/streams/state.rs"] and
+  (.local_patches | keys == ["Cargo.lock", "src/client.rs", "src/frame/data.rs",
+    "src/frame/headers.rs", "src/frame/priority.rs", "src/hpack/table.rs",
+    "src/proto/connection.rs", "src/proto/mod.rs",
     "src/proto/streams/counts.rs", "src/proto/streams/mod.rs",
     "src/proto/streams/prioritize.rs", "src/proto/streams/recv.rs",
-    "src/proto/streams/streams.rs", "src/server.rs", "src/share.rs"])
+    "src/proto/streams/send.rs", "src/proto/streams/state.rs",
+    "src/proto/streams/store.rs", "src/proto/streams/stream.rs",
+    "src/proto/streams/streams.rs", "src/server.rs", "src/share.rs"]) and
+  ((.local_additions // {}) | keys == ["src/aegis_request_shape.rs",
+    "src/aegis_request_shape_tests.rs"])
 ' "$ROOT/third_party/h2/UPSTREAM.json" > /dev/null
 grep -Fq 'version = "0.4.16"' "$ROOT/third_party/h2/Cargo.toml"
 python3 -I - "$ROOT" <<'PY'
@@ -96,8 +104,10 @@ for name, spec in specs.items():
     if proof["local_metadata_sha256"].get("AEGIS-PATCH.md") != hashlib.sha256(document).hexdigest():
         raise SystemExit(f"{name} AEGIS-PATCH.md hash drifted")
 # The AWS-LC fork for the Chrome 157 TCP ClientHello: exactly three patched
-# ssl files plus the source-only build script, no additions, the crate's own
-# license text.
+# ssl files plus the source-only build script, plus the opt-in Firefox-family
+# files (ECH GREASE parameters, AEGIS-PATCH-5; key shares, AEGIS-PATCH-6 and
+# -7), and the reviewed record-size-limit header and feature build controls.
+# The crate keeps its own license text.
 name = "aws-lc-sys"
 vendor = root / "third_party" / name
 if f"third_party/{name}" not in supply:
@@ -106,7 +116,11 @@ if f"third_party/{name}/Cargo.toml" not in sbom:
     raise SystemExit(f"{name} manifest is not an SBOM input")
 proof = json.loads((vendor / "UPSTREAM.json").read_text())
 modifications = ["aws-lc/ssl/internal.h", "aws-lc/ssl/extensions.cc",
-                 "aws-lc/ssl/custom_extensions.cc", "builder/main.rs"]
+                 "aws-lc/ssl/custom_extensions.cc", "builder/main.rs",
+                 "aws-lc/ssl/encrypted_client_hello.cc",
+                 "aws-lc/ssl/ssl_key_share.cc", "aws-lc/ssl/tls13_client.cc",
+                 "aws-lc/ssl/handshake_client.cc", "aws-lc/ssl/tls_record.cc",
+                 "Cargo.toml", "builder/cmake_builder.rs"]
 license_digest = "728536b4160e051f86d7c9c388f704866b3d512cd7df97ac3516c65279523c4e"
 if (proof.get("name") != name or proof.get("version") != "0.44.0" or
         proof.get("registry") != "https://github.com/rust-lang/crates.io-index" or
@@ -114,9 +128,12 @@ if (proof.get("name") != name or proof.get("version") != "0.44.0" or
         "f09fae7be8bb3174e05c6afdb34199e6dc0c7c04ba9fa237b1967adfbde27483" or
         proof.get("local_modifications") != modifications or
         set(proof.get("local_patches", {})) != set(modifications) or
-        proof.get("local_additions", {}) != {} or
+        set(proof.get("local_additions", {})) != {"aws-lc/ssl/aegis_record_size_limit.h"} or
         set(proof.get("local_metadata_sha256", {})) != {"AEGIS-PATCH.md"}):
     raise SystemExit(f"{name} provenance does not match the reviewed crate")
+addition = "aws-lc/ssl/aegis_record_size_limit.h"
+if proof["local_additions"][addition] != hashlib.sha256((vendor / addition).read_bytes()).hexdigest():
+    raise SystemExit(f"{name} local addition hash drifted")
 for patch in proof["local_patches"].values():
     if patch.get("documentation") != "AEGIS-PATCH.md":
         raise SystemExit(f"{name} patch is not tied to AEGIS-PATCH.md")

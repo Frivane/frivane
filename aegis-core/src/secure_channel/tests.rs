@@ -50,12 +50,14 @@ pub(super) fn fixture() -> Fixture {
     }
     Fixture {
         client: ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path.clone(),
             cert: identities[1].0.clone(),
             key: identities[1].1.clone(),
         },
         server: ServerSettings {
+            kx_floor: None,
             device_registry: None,
             cert: identities[0].0.clone(),
             key: identities[0].1.clone(),
@@ -809,4 +811,11 @@ async fn inner_tls_current_device_still_gets_x25519_from_a_classic_relay() {
         Some(rustls::HandshakeKind::Full)
     );
     exchange_one_message(&mut client_tls, &mut server_tls).await;
+}
+
+#[test]
+fn omitted_inner_idle_matches_a_browser_keep_alive() {
+    let settings: ServerSettings =
+        toml::from_str("cert = \"c.pem\"\nkey = \"k.pem\"\nclient_ca = \"ca.pem\"\n").unwrap();
+    assert_eq!(settings.idle_timeout_ms, 300_000);
 }

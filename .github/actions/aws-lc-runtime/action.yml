@@ -1,0 +1,12 @@
+name: AWS-LC SSL runtime admission
+description: Inspect every SSL object from the vendored package; reject C++ runtime references.
+runs:
+  using: composite
+  steps:
+    - if: runner.os != 'Windows'
+      shell: bash
+      run: python3 -I -B scripts/qa/aws-lc-libstdcxx-guard/test_binary_check.py
+    - shell: bash
+      run: |
+        python3 -I -B scripts/qa/aws-lc-libstdcxx-guard/check.py --mutations
+        python3 -I -B scripts/qa/aws-lc-libstdcxx-guard/binary_check.py

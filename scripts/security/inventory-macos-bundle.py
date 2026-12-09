@@ -277,14 +277,14 @@ def inspect(bundle, archive_path, archive_pin, receipt_path, receipt_pin, source
             need(run.is_absolute() and run.parent == receipt_path.parent.parent / 'runs' and
                  run.name.startswith('v44-') and run.name.endswith('-' + source[:12]) and
                  receipt_path == receipt_path.parent / (run.name + '.json') and
-                 bundle == run / 'bundle' / 'AEGIS.app' and
+                 bundle == run / 'bundle' / 'Frivane.app' and
                  archive_path == Path(receipt['stapled_zip']) and
                  receipt.get('installed') is False,
                  'staged_preinstall_receipt_and_bundle_path')
         else:
             need(receipt.get('installed') is True and
                  bundle == Path(receipt.get('installed_path', '')) and
-                 bundle == Path('/Applications/AEGIS.app') and
+                 bundle == Path('/Applications/Frivane.app') and
                  archive_path == Path(receipt['stapled_zip']) and
                  receipt.get('installed_zip_sha256') == archive_pin,
                  'installed_bundle_receipt_and_path')

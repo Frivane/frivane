@@ -50,12 +50,14 @@ fn fixture() -> Fixture {
     }
     Fixture {
         client: ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path.clone(),
             cert: identities[1].0.clone(),
             key: identities[1].1.clone(),
         },
         server: ServerSettings {
+            kx_floor: None,
             device_registry: None,
             cert: identities[0].0.clone(),
             key: identities[0].1.clone(),

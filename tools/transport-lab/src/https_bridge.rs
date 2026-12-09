@@ -486,6 +486,7 @@ mod tests {
             write_private(&dir.path().join(name), key.serialize_pem().as_bytes());
         }
         let inner_server = Server::load(&ServerSettings {
+            kx_floor: None,
             cert: dir.path().join("inner.pem"),
             key: dir.path().join("inner.key"),
             client_ca: dir.path().join("ca.pem"),
@@ -498,6 +499,7 @@ mod tests {
         .unwrap();
         let load_client = |prefix: &str| {
             Client::load(&ClientSettings {
+                kx_floor: None,
                 server_name: "inner.test".into(),
                 server_ca: dir.path().join("ca.pem"),
                 cert: dir.path().join(format!("{prefix}.pem")),

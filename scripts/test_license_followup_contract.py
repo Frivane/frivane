@@ -6,11 +6,13 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCHED = ('aws-lc/ssl/extensions.cc', 'aws-lc/ssl/internal.h',
-           'aws-lc/ssl/custom_extensions.cc', 'builder/main.rs')
+           'aws-lc/ssl/custom_extensions.cc', 'builder/main.rs',
+           'aws-lc/ssl/encrypted_client_hello.cc', 'aws-lc/ssl/ssl_key_share.cc',
+           'aws-lc/ssl/tls13_client.cc', 'aws-lc/ssl/handshake_client.cc')
 
 
 class Followup(unittest.TestCase):
-    def test_all_four_modified_sources_have_prominent_notices(self):
+    def test_all_modified_sources_have_prominent_notices(self):
         for relative in PATCHED:
             header = '\n'.join((ROOT / 'third_party/aws-lc-sys' / relative).read_text().splitlines()[:5])
             self.assertTrue('Modified by AEGIS' in header, relative)

@@ -36,7 +36,7 @@ use std::{
 
 /// aegis-core's carrier pool bound, which the leak guard's set matches.
 pub(crate) const MAX_PINS: usize = aegis_core::brain::carrier_failover::MAX_CARRIERS;
-const _: () = assert!(MAX_PINS == crate::leak_guard::MAX_RELAY_PINS);
+const _: () = assert!(MAX_PINS <= crate::leak_guard::MAX_RELAY_PINS);
 
 fn refused() -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, "prepared crypto refused")

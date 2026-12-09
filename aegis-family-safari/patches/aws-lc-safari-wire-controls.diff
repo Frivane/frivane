@@ -1,0 +1,234 @@
+--- a/third_party/aws-lc-sys/aws-lc/ssl/extensions.cc
++++ b/third_party/aws-lc-sys/aws-lc/ssl/extensions.cc
+@@ -975,8 +975,175 @@
+   }
+   return CBB_add_u16(out,
+                      ssl_get_grease_value(hs, ssl_grease_signature_algorithm));
++}
++
++// AEGIS (Safari family): two opt-in u16 lists kept in SSL ex_data, so the
++// struct layout does not change (same scheme as the Firefox family's
++// settings). Without the setters nothing changes: the Chrome ClientHello is
++// byte-identical. See docs/browsers/safari-fork-patches.md.
++//
++// * Wire signature list: the exact signature_algorithms entries, repeats
++//   allowed (Safari repeats 0x0805). With it the Chrome TCP signature GREASE
++//   is not written. Removing repeats must give the verify list in order, so
++//   nothing is advertised that would not be verified.
++// * Advertise-only ciphers: TLS 1.2 values written after the configured
++//   suites and never negotiated (Safari's 3DES). A ServerHello selecting one
++//   already fails in do_read_server_hello with SSL_R_WRONG_CIPHER_RETURNED:
++//   the value is unknown to SSL_get_cipher_by_value or not in SSL_get_ciphers.
++struct AegisU16List {
++  size_t count;
++  uint16_t values[32];
++};
++
++static void aegis_u16_list_free(void *parent, void *ptr, CRYPTO_EX_DATA *ad,
++                                int index, long argl, void *argp) {
++  OPENSSL_free(ptr);
++}
++
++static int aegis_wire_sigalgs_index() {
++  static const int index =
++      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, aegis_u16_list_free);
++  return index;
++}
++
++static int aegis_advertise_only_index() {
++  static const int index =
++      SSL_get_ex_new_index(0, nullptr, nullptr, nullptr, aegis_u16_list_free);
++  return index;
++}
++
++static const AegisU16List *aegis_u16_list(const SSL *ssl, int index) {
++  if (index < 0) {
++    return nullptr;
++  }
++  const auto *list =
++      static_cast<const AegisU16List *>(SSL_get_ex_data(ssl, index));
++  return list != nullptr && list->count != 0 ? list : nullptr;
++}
++
++static int aegis_set_u16_list(SSL *ssl, int index, const uint16_t *values,
++                              size_t count) {
++  if (ssl == nullptr || index < 0 || count > 32 ||
++      (count != 0 && values == nullptr)) {
++    return 0;
++  }
++  AegisU16List *list = nullptr;
++  if (count != 0) {
++    list = static_cast<AegisU16List *>(OPENSSL_zalloc(sizeof(AegisU16List)));
++    if (list == nullptr) {
++      return 0;
++    }
++    list->count = count;
++    OPENSSL_memcpy(list->values, values, count * sizeof(uint16_t));
++  }
++  void *old = SSL_get_ex_data(ssl, index);
++  if (!SSL_set_ex_data(ssl, index, list)) {
++    OPENSSL_free(list);
++    return 0;
++  }
++  OPENSSL_free(old);
++  return 1;
+ }
+ 
++static bool aegis_is_grease(uint16_t value) {
++  return (value & 0x0f0f) == 0x0a0a && (value >> 8) == (value & 0xff);
++}
++
++static bool aegis_add_wire_sigalgs(const SSL_HANDSHAKE *hs,
++                                   const AegisU16List *wire, CBB *out) {
++  Span<const uint16_t> verify = tls12_get_verify_sigalgs(hs);
++  size_t next = 0;
++  for (size_t i = 0; i < wire->count; i++) {
++    bool repeat = false;
++    for (size_t j = 0; j < i; j++) {
++      repeat = repeat || wire->values[j] == wire->values[i];
++    }
++    if (!repeat) {
++      if (next >= verify.size() || verify[next] != wire->values[i]) {
++        OPENSSL_PUT_ERROR(SSL, SSL_R_INVALID_SIGNATURE_ALGORITHM);
++        return false;
++      }
++      next++;
++    }
++    if (!CBB_add_u16(out, wire->values[i])) {
++      return false;
++    }
++  }
++  if (next != verify.size()) {
++    OPENSSL_PUT_ERROR(SSL, SSL_R_INVALID_SIGNATURE_ALGORITHM);
++    return false;
++  }
++  return true;
++}
++
++// Called from ssl_write_client_cipher_list (handshake_client.cc) after the
++// configured TLS 1.2 suites. A value that is also a configured suite would be
++// negotiable, so that configuration is refused rather than sent.
++bool aegis_add_advertise_only_ciphers(const SSL *ssl, CBB *out) {
++  const AegisU16List *list = aegis_u16_list(ssl, aegis_advertise_only_index());
++  if (list == nullptr) {
++    return true;
++  }
++  for (size_t i = 0; i < list->count; i++) {
++    const SSL_CIPHER *cipher = SSL_get_cipher_by_value(list->values[i]);
++    if (cipher != nullptr &&
++        sk_SSL_CIPHER_find_awslc(SSL_get_ciphers(ssl), nullptr, cipher)) {
++      OPENSSL_PUT_ERROR(SSL, SSL_R_NO_CIPHER_MATCH);
++      return false;
++    }
++    if (!CBB_add_u16(out, list->values[i])) {
++      return false;
++    }
++  }
++  return true;
++}
++
++// AEGIS (Safari family): set the exact ClientHello signature list, 1..32
++// entries, repeats allowed, no GREASE; count 0 removes it. Returns 1 on
++// success, 0 on an invalid argument (the connection is then unchanged).
++extern "C" int AEGIS_SSL_set_wire_sigalgs(SSL *ssl, const uint16_t *values,
++                                          size_t count);
++extern "C" int AEGIS_SSL_set_wire_sigalgs(SSL *ssl, const uint16_t *values,
++                                          size_t count) {
++  for (size_t i = 0; i < count && values != nullptr; i++) {
++    if (aegis_is_grease(values[i])) {
++      return 0;
++    }
++  }
++  return aegis_set_u16_list(ssl, aegis_wire_sigalgs_index(), values, count);
++}
++
++// AEGIS (Safari family): set the advertise-only TLS 1.2 suites, 1..32
++// entries: no GREASE, no TLS 1.3 suite (0x13xx), no 0x00ff or 0x5600, no
++// repeats; count 0 removes them. Returns 1 on success, 0 otherwise.
++extern "C" int AEGIS_SSL_set_advertise_only_ciphers(SSL *ssl,
++                                                    const uint16_t *values,
++                                                    size_t count);
++extern "C" int AEGIS_SSL_set_advertise_only_ciphers(SSL *ssl,
++                                                    const uint16_t *values,
++                                                    size_t count) {
++  for (size_t i = 0; i < count && values != nullptr; i++) {
++    uint16_t id = values[i];
++    if (aegis_is_grease(id) || (id >> 8) == 0x13 || id == 0x00ff ||
++        id == 0x5600) {
++      return 0;
++    }
++    for (size_t j = 0; j < i; j++) {
++      if (values[j] == id) {
++        return 0;
++      }
++    }
++  }
++  return aegis_set_u16_list(ssl, aegis_advertise_only_index(), values, count);
++}
++
++// AEGIS (Safari family): link-time marker; the Safari apply module refuses a
++// library without it. The Chrome marker is unchanged: Chrome output is too.
++extern "C" const char *AEGIS_aws_lc_sys_safari_wire_patch(void);
++extern "C" const char *AEGIS_aws_lc_sys_safari_wire_patch(void) {
++  return "aegis-aws-lc-sys-0.44.0-safari-wire-r1";
++}
++
+ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+                                         CBB *out_compressible,
+                                         ssl_client_hello_type_t type) {
+@@ -987,14 +1154,20 @@
+   CBB contents, sigalgs_cbb;
+   if (!CBB_add_u16(out_compressible, TLSEXT_TYPE_signature_algorithms) ||
+       !CBB_add_u16_length_prefixed(out_compressible, &contents) ||
+-      !CBB_add_u16_length_prefixed(&contents, &sigalgs_cbb) ||
+-      !aegis_add_tcp_sigalg_grease(hs, &sigalgs_cbb) ||
+-      !tls12_add_verify_sigalgs(hs, &sigalgs_cbb) ||
+-      !CBB_flush(out_compressible)) {
++      !CBB_add_u16_length_prefixed(&contents, &sigalgs_cbb)) {
+     return false;
+   }
+-
+-  return true;
++  const AegisU16List *wire =
++      aegis_u16_list(hs->ssl, aegis_wire_sigalgs_index());
++  if (wire != nullptr) {
++    if (!aegis_add_wire_sigalgs(hs, wire, &sigalgs_cbb)) {
++      return false;
++    }
++  } else if (!aegis_add_tcp_sigalg_grease(hs, &sigalgs_cbb) ||
++             !tls12_add_verify_sigalgs(hs, &sigalgs_cbb)) {
++    return false;
++  }
++  return CBB_flush(out_compressible);
+ }
+ 
+ static bool ext_sigalgs_parse_clienthello(SSL_HANDSHAKE *hs, uint8_t *out_alert,
+--- a/third_party/aws-lc-sys/aws-lc/ssl/handshake_client.cc
++++ b/third_party/aws-lc-sys/aws-lc/ssl/handshake_client.cc
+@@ -1,3 +1,5 @@
++// Modified by AEGIS: advertise-only TLS 1.2 cipher suites (Safari family).
++// See ../../AEGIS-PATCH.md for the local delta and preserved upstream provenance.
+ // Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
+ // Copyright (c) 1998-2007 The OpenSSL Project. All rights reserved.
+ // Copyright 2002 Sun Microsystems, Inc. ALL RIGHTS RESERVED.
+@@ -108,6 +110,9 @@
+   return true;
+ }
+ 
++// AEGIS (Safari family): defined in extensions.cc next to its setter.
++bool aegis_add_advertise_only_ciphers(const SSL *ssl, CBB *out);
++
+ static bool ssl_write_client_cipher_list(const SSL_HANDSHAKE *hs, CBB *out,
+                                          ssl_client_hello_type_t type) {
+   const SSL *const ssl = hs->ssl;
+@@ -138,6 +143,10 @@
+       OPENSSL_PUT_ERROR(SSL, SSL_R_NO_CIPHERS_AVAILABLE);
+       return false;
+     }
++
++    if (!aegis_add_advertise_only_ciphers(ssl, &child)) {
++      return false;
++    }
+   } else if (hs->max_version >= TLS1_3_VERSION) {
+     // Only TLS 1.3 ciphers
+     STACK_OF(SSL_CIPHER) *ciphers = (ssl->config && ssl->config->tls13_cipher_list) ?

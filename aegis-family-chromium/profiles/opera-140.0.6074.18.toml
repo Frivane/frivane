@@ -1,0 +1,163 @@
+# Opera 140.0.6074.18, measured 2026-11-16, headless, macOS arm64.
+# Fresh ClientHellos carried 0xca34 and not 0x12e0. QUIC 0x3128 was ORIG.
+# engine_version is the bundle's Chromium version, not a ClientHello field.
+# Session resumption was not captured.
+schema = 2
+family = "opera"
+version = "140.0.6074.18"
+measured_on = "2026-11-16"
+qualified = false
+engine_version = "157.0.8103.39"
+engine_version_source = "bundle-not-wire"
+not_captured = ["h3", "d6_webrtc", "android", "ios", "windows_clienthello", "linux_clienthello", "non_headless_user_agent", "windows_user_agent", "linux_user_agent", "headed_sec_ch_ua", "field_experiments", "accept_language_other_locales", "session_resumption", "wire_chromium_full_version"]
+
+[identity]
+major = 140
+accept_language = "en-US,en;q=0.9"
+accept_encoding = "gzip, deflate, br, zstd"
+brands = [
+  { name = "Not-A.Brand", version = "99" },
+  { name = "Opera", version = "140" },
+  { name = "Chromium", version = "157" }
+]
+
+[[identity.user_agents]]
+os = "macos"
+form = "headless"
+value = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36 OPR/140.0.0.0"
+
+[tls]
+carrier_alpn_http11 = ["http/1.1"]
+carrier_alpn_h2 = ["h2"]
+
+[tls.hello]
+tls13_ciphers = ["TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"]
+tls12_ciphers = [
+  { name = "ECDHE-ECDSA-AES128-GCM-SHA256", support = "negotiable" },
+  { name = "ECDHE-RSA-AES128-GCM-SHA256", support = "negotiable" },
+  { name = "ECDHE-ECDSA-AES256-GCM-SHA384", support = "negotiable" },
+  { name = "ECDHE-RSA-AES256-GCM-SHA384", support = "negotiable" },
+  { name = "ECDHE-ECDSA-CHACHA20-POLY1305", support = "negotiable" },
+  { name = "ECDHE-RSA-CHACHA20-POLY1305", support = "negotiable" },
+  { name = "ECDHE-RSA-AES128-SHA", support = "negotiable" },
+  { name = "ECDHE-RSA-AES256-SHA", support = "negotiable" },
+  { name = "AES128-GCM-SHA256", support = "negotiable" },
+  { name = "AES256-GCM-SHA384", support = "negotiable" },
+  { name = "AES128-SHA", support = "negotiable" },
+  { name = "AES256-SHA", support = "negotiable" }
+]
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384"]
+key_shares = ["X25519MLKEM768", "X25519"]
+# No group was advertise-only. The last 32 bytes of the X25519MLKEM768 share
+# did not equal the separate X25519 share (TCP 24/24, QUIC 10/10).
+advertise_only_groups = []
+x25519_shared_with_hybrid = false
+signature_algorithms = [0x0904, 0x0905, 0x0906, 0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601]
+grease = { cipher = true, extensions = 2, group = true, version = true, key_share = true, signature_algorithm = true, quic_transport_param = false }
+extension_order = "permute"
+# The capture confirms stack_default. kdf_aead is 00010001 (HKDF-SHA256 and
+# AES-128-GCM), enc is 32 bytes, and the payload lengths are 144, 176, 208
+# and 240. The outer extension 0xfe0d body is that payload plus 42 bytes, so
+# its lengths are 186, 218, 250 and 282. Those body lengths are not another plan.
+ech_grease = "stack_default"
+alpn = ["h2", "http/1.1"]
+alps = { new_codepoint = true, protocols = ["h2"] }
+cert_compression = ["brotli"]
+ocsp_stapling = true
+signed_cert_timestamps = true
+session_ticket = true
+delegated_credentials = []
+opaque_extensions = [
+  { id = 0xca34, body = "00b80582df1302010582df1302060582df13020d0582df13020e0582df13020f0582df1302120582df1302130582df13021408839a648c9b2d010708839a648c9b2d010808839a648c9b2d010908839a648c9b2d010a08839a648c9b2d010b08839a648c9b2d010c08839a648c9b2d010d08839a648c9b2d011208839a648c9b2d011304d679090104d679090404d679090504d679090604d679090704d679090804d679090a04d679090b04d679090c04d679090d04d679090f" }
+]
+
+[quic.hello]
+tls13_ciphers = ["TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"]
+tls12_ciphers = []
+groups = ["X25519MLKEM768", "X25519", "P-256", "P-384"]
+key_shares = ["X25519MLKEM768", "X25519"]
+# No group was advertise-only. The last 32 bytes of the X25519MLKEM768 share
+# did not equal the separate X25519 share (TCP 24/24, QUIC 10/10).
+advertise_only_groups = []
+x25519_shared_with_hybrid = false
+signature_algorithms = [0x0403, 0x0804, 0x0401, 0x0503, 0x0805, 0x0501, 0x0806, 0x0601, 0x0201]
+# quic_transport_param = false is a plan: this profile does not add its own
+# GREASE parameter. Every Initial still carried one GREASE parameter of length
+# 0-15; that is grease_params = "stack", which the v1 agreement allows.
+grease = { cipher = false, extensions = 0, group = false, version = false, key_share = false, signature_algorithm = false, quic_transport_param = false }
+extension_order = "permute"
+# The capture confirms stack_default. kdf_aead is 00010001 (HKDF-SHA256 and
+# AES-128-GCM), enc is 32 bytes, and the payload lengths are 144, 176, 208
+# and 240. The outer extension 0xfe0d body is that payload plus 42 bytes, so
+# its lengths are 186, 218, 250 and 282. Those body lengths are not another plan.
+ech_grease = "stack_default"
+alpn = ["h3"]
+alps = { new_codepoint = true, protocols = ["h3"] }
+cert_compression = ["brotli"]
+ocsp_stapling = false
+signed_cert_timestamps = false
+session_ticket = false
+delegated_credentials = []
+opaque_extensions = [
+  { id = 0xca34, body = "00b80582df1302010582df1302060582df13020d0582df13020e0582df13020f0582df1302120582df1302130582df13021408839a648c9b2d010708839a648c9b2d010808839a648c9b2d010908839a648c9b2d010a08839a648c9b2d010b08839a648c9b2d010c08839a648c9b2d010d08839a648c9b2d011208839a648c9b2d011304d679090104d679090404d679090504d679090604d679090704d679090804d679090a04d679090b04d679090c04d679090d04d679090f" }
+]
+
+[quic.transport]
+apply = true
+max_idle_timeout_ms = { value = 30000 }
+# Every fresh Initial carried 1472. Param<u64> can record { value = 1472 }.
+# "stack" is the plan, and it is right only if the stack writes 1472.
+max_udp_payload_size = "stack"
+initial_max_data = 15728640
+initial_max_stream_data_bidi_local = 6291456
+initial_max_stream_data_bidi_remote = 6291456
+initial_max_stream_data_uni = 6291456
+initial_max_streams_bidi = { value = 100 }
+initial_max_streams_uni = { value = 103 }
+max_ack_delay_ms = "absent"
+active_connection_id_limit = "absent"
+min_ack_delay = "absent"
+grease_quic_bit = false
+# Plan, not a measurement. Parameter 0x3127 was absent on every Initial,
+# including the same-day Chrome control. "stack" is right only if the stack
+# does not write 0x3127.
+google_initial_rtt = "stack"
+max_datagram_frame_size = 65536
+version_information = { chosen = 1, available = ["v1", "grease"], shuffle_available = true }
+google_connection_options = "ORIG"
+grease_params = "stack"
+extra = []
+extra_tail = []
+order = "shuffle"
+
+[quic.initial]
+dcid_len = { fixed = 8 }
+scid_len = 0
+first_packet_number = { fixed = 1 }
+datagram_size = 1250
+padding = "padding_frames"
+crypto_layout = "chromium_chaos"
+
+[http2]
+settings = [[1, 65536], [2, 0], [4, 6291456], [6, 262144]]
+connection_window_increment = 15663105
+first_stream_id = 1
+pseudo_header_order = ["method", "authority", "scheme", "path"]
+
+[[http2.requests]]
+kind = "navigation"
+header_order = ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest", "accept-encoding", "accept-language", "priority"]
+priority = { exclusive = true, dependency = 0, weight = 255 }
+accept = "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+
+[[http2.requests]]
+kind = "fetch_post"
+header_order = ["content-length", "sec-ch-ua-platform", "user-agent", "sec-ch-ua", "content-type", "sec-ch-ua-mobile", "accept", "origin", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "referer", "accept-encoding", "accept-language", "priority"]
+priority = { exclusive = true, dependency = 0, weight = 219 }
+accept = "*/*"
+
+[[http2.requests]]
+kind = "image"
+header_order = ["sec-ch-ua-platform", "user-agent", "sec-ch-ua", "sec-ch-ua-mobile", "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "referer", "accept-encoding", "accept-language", "priority"]
+priority = { exclusive = true, dependency = 0, weight = 219 }
+accept = "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"

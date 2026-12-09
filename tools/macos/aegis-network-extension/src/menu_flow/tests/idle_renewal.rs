@@ -120,7 +120,7 @@ fn refresh_fixture(at: u64) -> Fake {
         ("status", status()),
     ]);
     fake.extension = ok_run(
-        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/39)\tAEGIS\t[activated enabled]\n",
+        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/39)\tFrivane\t[activated enabled]\n",
     );
     fake
 }

@@ -80,6 +80,8 @@ repository = "https://github.com/aws/aws-lc-rs"
 commit-hash = "991e67ff4cf04df4dd89e407f8b920c6936cb56a"
 
 [features]
+# AEGIS: client-only RFC 8449 support.
+browser-family-firefox = ["ssl"]
 all-bindings = []
 asan = []
 bindgen = ["dep:bindgen"]

@@ -71,7 +71,7 @@ class PrivateBindSealTests(unittest.TestCase):
                 patch.object(guardian,'_bind_peer'),patch.object(guardian,'_held_lock',return_value=(1,2)),
                 patch.object(guardian,'_claimed_private_unit'),patch.object(guardian,'record',side_effect=record),
                 patch.object(guardian,'regular',return_value=state),
-                patch.object(Path,'lstat',return_value=SimpleNamespace(st_ino=123)),
+                patch.object(Path,'stat',return_value=SimpleNamespace(st_ino=123)),
                 patch.object(Path,'exists',return_value=False),
                 patch.object(guardian,'verified_module',return_value=foreign),
                 patch.object(guardian,'seal_policy_receipt',return_value=sealed),

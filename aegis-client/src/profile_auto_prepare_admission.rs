@@ -738,7 +738,7 @@ mod tests {
     }
     #[test]
     fn actual_passwd_shape_and_closed_service_names_are_required() {
-        let users=passwd(b"root:x:0:0:root:/root:/bin/sh\naegis:x:991:991:aegis:/var/lib/aegis:/usr/sbin/nologin\noperator:x:1000:1000:user:/srv/operator:/bin/sh\n").unwrap();
+        let users=passwd(b"root:x:0:0:root:/root:/bin/sh\naegis:x:991:991:aegis:/var/lib/aegis:/usr/sbin/nologin\noperator:x:1000:1000:user:/home/operator:/bin/sh\n").unwrap();
         assert_eq!(closed_service(&users, 0).unwrap(), 0);
         assert_eq!(closed_service(&users, 991).unwrap(), 991);
         assert!(closed_service(&users, 1000).is_err());

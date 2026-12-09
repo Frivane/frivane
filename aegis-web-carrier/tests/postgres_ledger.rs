@@ -670,6 +670,7 @@ async fn run_process_child() {
     tls.alpn_protocols = vec![b"h2".to_vec()];
     let inner = Arc::new(
         InnerServer::load(&InnerSettings {
+            kx_floor: None,
             cert: PathBuf::from(b08_env("AEGIS_B08_INNER_CERT")),
             key: PathBuf::from(b08_env("AEGIS_B08_INNER_KEY")),
             client_ca: PathBuf::from(b08_env("AEGIS_B08_INNER_CA")),
@@ -794,6 +795,7 @@ fn b08_certificates(
         }
     }
     let client = InnerClient::load(&ClientSettings {
+        kx_floor: None,
         server_name: "inner.test".into(),
         server_ca: dir.join("inner-ca.pem"),
         cert: dir.join("allowed.test.pem"),

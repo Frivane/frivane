@@ -47,6 +47,17 @@ fn f49_standalone_render_requires_fresh_local_auth_without_changing_public_profi
     render(&args).unwrap();
     let cfg: aegis_core::Settings =
         toml::from_str(&fs::read_to_string(&args.output).unwrap()).unwrap();
+    assert_eq!(cfg.socks.listen.ip().to_string(), "127.0.0.1");
+    assert_ne!(cfg.socks.listen.port(), 0);
+    let _available = std::net::TcpListener::bind(cfg.socks.listen).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&args.output).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
     let path = cfg.socks.auth_file.as_ref().expect("private SOCKS record");
     assert_eq!(path, &args.identity_dir.join("socks-auth.json"));
     let auth = aegis_core::local_socks_auth::LocalSocksAuth::load(path).unwrap();
@@ -114,21 +125,16 @@ async fn device_socks_auth_rejects_no_credentials_at_real_listener() {
     let server = tokio::spawn(async move { backend.accept().await });
     let mut client = TcpStream::connect(addr).await.unwrap();
     client.write_all(&[5, 1, 0]).await.unwrap();
-    let mut method = [0; 2];
-    client.read_exact(&mut method).await.unwrap();
-    // On the vulnerable baseline this produces a tunnel CONNECT intent.
-    if method == [5, 0] {
-        client
-            .write_all(&[5, 1, 0, 1, 192, 0, 2, 1, 1, 187])
+    let mut closed = [0; 1];
+    assert_eq!(
+        tokio::time::timeout(std::time::Duration::from_secs(2), client.read(&mut closed))
             .await
-            .unwrap();
-    }
-    let admitted = server.await.unwrap().is_ok();
-    assert!(
-        !admitted,
-        "unauthenticated device profile reached tunnel admission"
+            .unwrap()
+            .unwrap(),
+        0,
+        "no SOCKS bytes may be returned to a no-auth client"
     );
-    assert_eq!(method, [5, 255]);
+    assert!(server.await.unwrap().is_err());
 }
 
 #[test]

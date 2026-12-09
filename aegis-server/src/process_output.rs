@@ -658,7 +658,7 @@ mod tests {
         );
         assert_eq!(
             location_file(
-                "/srv/builder/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.47.1/src/runtime/park.rs"
+                "/home/builder/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.47.1/src/runtime/park.rs"
             ),
             "tokio-1.47.1/src/runtime/park.rs"
         );
@@ -666,7 +666,7 @@ mod tests {
             location_file("/rustc/0123abcd/library/core/src/result.rs"),
             "library/core/src/result.rs"
         );
-        assert_eq!(location_file("/srv/builder/private/build.rs"), "build.rs");
-        assert_eq!(location_file("C:\\ProgramData\\builder\\x\\y.rs"), "y.rs");
+        assert_eq!(location_file("/home/builder/private/build.rs"), "build.rs");
+        assert_eq!(location_file("C:\\Users\\builder\\x\\y.rs"), "y.rs");
     }
 }

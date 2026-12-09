@@ -103,8 +103,8 @@ SERVER_HELPER_PATHS=(
   "usr/share/aegis/scripts/setup-wide-linux-redirect.sh"
   "usr/share/aegis/scripts/setup-wide-linux-tproxy.sh"
   "usr/share/aegis/scripts/validate-debian-package-host.sh"
-  "usr/share/aegis/scripts/verify-deb-archive-ownership.py"
-  "usr/share/aegis/scripts/verify-split-deb-package-set.py"
+  "usr/share/aegis/scripts/verify-deb-archive-ownership"
+  "usr/share/aegis/scripts/verify-split-deb-package-set"
   "usr/share/aegis/scripts/build-ubuntu-controlled-pilot-playbook.sh"
   "usr/share/aegis/scripts/build-ubuntu-operator-reapply-canary.sh"
   "usr/share/aegis/scripts/build-ubuntu-controlled-pilot-bundle.sh"
@@ -261,7 +261,7 @@ write_control() {
   local dependencies="systemd, ca-certificates, bash, coreutils, iproute2, iptables, nftables, util-linux, python3"
   dependencies="${dependencies} (>= 3.10)"
   if [[ "${package_name}" == "aegis-server" ]]; then
-    dependencies="${dependencies}, openssl"
+    dependencies="${dependencies}, openssl, xz-utils"
   fi
   dependencies="$(python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" \
     --stage "$(dirname "$(dirname "${path}")")" --arch "${DEB_ARCH}" --base "${dependencies}")" || return 1
@@ -975,7 +975,7 @@ FAIL_CLOSED_REMOVAL = r'''# >>> AEGIS fail-closed tree removal (CHG-2026-11-14-2
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re
@@ -1714,7 +1714,7 @@ def purge_client_installation(plan=None):
 # boot-policy-end' before its guard recovery. The helper only goes forward: a refusal after its
 # first deletion says so.
 #
-# Ownership evidence never depends on the manifest alone (reviewer_a review, 14
+# Ownership evidence never depends on the manifest alone (Reviewer_a review, 14
 # Nov): every path a dracut or classic generation owns, AEGIS candidates and
 # quarantined images in /boot, and private initrd copies. Material without an
 # owner manifest cannot be uninstalled or reverse-checked, so prerm (before any
@@ -3629,10 +3629,10 @@ EOF
 # purge-installed-aegis.sh purge_server_role: config, state, the bundle-token
 # store, and the shared `aegis` system account only while no client role
 # remains (a redirect-family client may run as `aegis`).
-# Round 3 (reviewer_a re-review, 14 Nov): fail closed. Every tree is inspected
+# Round 3 (Reviewer_a re-review, 14 Nov): fail closed. Every tree is inspected
 # before the first deletion; links, other devices and mount points at or below
 # a tree refuse with exit 1, delete nothing and keep the account.
-# CHG-2026-11-14-30 (reviewer_a P1, 12:08Z): the mount table is read to its end
+# CHG-2026-11-14-30 (Reviewer_a P1, 12:08Z): the mount table is read to its end
 # under a 16 MiB cap; a larger, incomplete or unparsable table refuses. The
 # routine is shared byte for byte with the release purge and the uninstall.
 write_server_purge_state() {
@@ -3665,7 +3665,7 @@ aegis_server_purge_state() {
 # quarantine on the same device, compared there with the held identity and
 # only then deleted; a substitute is renamed back with RENAME_NOREPLACE (or
 # kept in the quarantine and reported) and the removal refuses
-# (CHG-2026-11-14-32, reviewer_a P1-a).
+# (CHG-2026-11-14-32, Reviewer_a P1-a).
 import os
 import pwd
 import re
@@ -4598,7 +4598,7 @@ EOF
   local unverified_deb="${UNVERIFIED_DIR}/${deb_name}"
   release_dpkg_deb --root-owner-group --build -Zxz "${stage_dir}" "${unverified_deb}" >/dev/null
   drop_shared_parent_entries "${unverified_deb}" "${shared_parents}"
-  python3 -I -B "${ROOT}/scripts/verify-deb-archive-ownership.py" "${unverified_deb}" >/dev/null
+  bash "${ROOT}/scripts/verify-deb-archive-ownership" "${unverified_deb}" >/dev/null
 
   cargo run --locked -q -p aegis-measure -- write-archive-sha256 \
     --archive "${unverified_deb}" \
@@ -4648,7 +4648,7 @@ cargo run --locked -q -p aegis-measure -- build-split-deb-manifest \
   --output-dir "${UNVERIFIED_DIR}" \
   --version "${VERSION}" \
   --deb-arch "${DEB_ARCH}"
-python3 -I -B "${ROOT}/scripts/verify-split-deb-package-set.py" \
+"${ROOT}/scripts/verify-split-deb-package-set" \
   "${UNVERIFIED_DIR}" --arch "${DEB_ARCH}" --version "${VERSION}" >/dev/null
 # The packaged ELFs, not only the build tree: right e_machine, no GLIBC_PRIVATE,
 # and libm from DT_NEEDED libm.so.6 (arm64 r1178 shipped static libm).

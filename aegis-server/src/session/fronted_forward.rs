@@ -260,3 +260,7 @@ async fn pump(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "fronted_forward_pq_tests.rs"]
+mod pq_audit_tests;

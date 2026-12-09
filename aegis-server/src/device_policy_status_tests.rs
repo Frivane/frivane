@@ -34,6 +34,7 @@ pub(super) fn fixture(dir: &Path) -> (Server, registry::DeviceRegistry) {
     let registry = registry::DeviceRegistry::new(registry::unix_now().unwrap(), 30).unwrap();
     registry::publish_snapshot(&dir.join("registry.json"), &registry).unwrap();
     let server = Server::load(&ServerSettings {
+        kx_floor: None,
         cert: dir.join("cert.pem"),
         key: dir.join("key.pem"),
         client_ca: dir.join("cert.pem"),

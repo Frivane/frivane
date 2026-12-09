@@ -16,10 +16,10 @@ from unittest import mock
 
 # Inert operator-site parameters for these fixtures (public export D-09).
 os.environ['AEGIS_QA_GUEST_USER'] = 'qa-guest'
-os.environ['AEGIS_QA_OPERATOR_HOME'] = '/srv/qa-operator'
+os.environ['AEGIS_QA_OPERATOR_HOME'] = '/home/qa-operator'
 QA_GUEST_USER = 'qa-guest'
-QA_GUEST_HOME = '/srv/qa-guest.guest'
-QA_HOME = '/srv/qa-operator'
+QA_GUEST_HOME = '/home/qa-guest.guest'
+QA_HOME = '/home/qa-operator'
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "run-lane-r10.py"

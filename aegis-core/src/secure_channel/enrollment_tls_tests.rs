@@ -1,3 +1,4 @@
+use super::super::load_trust_roots;
 use super::*;
 use rcgen::{
     BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, KeyPair, KeyUsagePurpose,
@@ -35,6 +36,7 @@ fn fixture() -> Fixture {
     }
     Fixture {
         client: ClientSettings {
+            kx_floor: None,
             server_name: "enroll.test".into(),
             server_ca: ca_path,
         },
@@ -113,10 +115,12 @@ async fn substituted_ca_and_authority_name_fail_before_application_io() {
     let other = fixture();
     for settings in [
         ClientSettings {
+            kx_floor: None,
             server_ca: other.client.server_ca.clone(),
             ..f.client.clone()
         },
         ClientSettings {
+            kx_floor: None,
             server_name: "wrong.test".into(),
             ..f.client.clone()
         },
@@ -149,6 +153,7 @@ async fn bootstrap_identity_cannot_get_a_data_plane_lease() {
     let f = fixture();
     let client = Client::load(&f.client).unwrap();
     let server = super::super::Server::load(&super::super::ServerSettings {
+        kx_floor: None,
         cert: f.authority.cert.clone(),
         key: f.authority.key.clone(),
         client_ca: f.client.server_ca.clone(),
@@ -274,6 +279,7 @@ async fn enrollment_tls_negotiates_x25519mlkem768_and_keeps_x25519_for_classic_p
     let classic_client = Client {
         config: Arc::new(classic),
         server_name: current_client.server_name.clone(),
+        ..current_client.clone()
     };
     let mut classic = rustls::ServerConfig::builder_with_provider(classic_inner_provider())
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -288,6 +294,7 @@ async fn enrollment_tls_negotiates_x25519mlkem768_and_keeps_x25519_for_classic_p
     let classic_authority = Authority {
         config: Arc::new(classic),
         sessions: Arc::new(Semaphore::new(MAX_SESSIONS)),
+        ..current_authority.clone()
     };
     for (pair, client, authority, expected) in [
         (

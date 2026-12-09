@@ -1,6 +1,5 @@
 //! First-flight conformance properties, not a saved browser packet replay.
-#[path = "quic_first_flight_decode_tests.rs"]
-mod decode;
+use crate::quic_first_flight_decode_tests as decode;
 use decode::{Frame, Packet};
 use std::{
     collections::BTreeMap,

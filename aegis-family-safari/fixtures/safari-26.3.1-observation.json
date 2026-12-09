@@ -1,0 +1,68 @@
+{
+ "ios_simulator_26_5_matches_macos_tcp_plan": {
+  "t13d2013h2_a09f3c656075_7f0f34a4126d": 8,
+  "t13i2012h2_a09f3c656075_7f0f34a4126d": 8
+ },
+ "not_captured": [
+  "h3",
+  "safari_user_agent",
+  "safari_http2",
+  "safari_quic",
+  "ios",
+  "quic_tp_rotation_distribution",
+  "tls_resumption",
+  "alt_svc_quic_trigger"
+ ],
+ "quic": {
+  "q13d0311h3_55b375c5d22e_f2a83c8e78ae": 5
+ },
+ "quic_tp_rotations": [
+  0,
+  4,
+  5,
+  4,
+  5
+ ],
+ "schema": "aegis_safari_observation_v2",
+ "tcp": {
+  "apple-urlsession-26.3.1-tcp-clienthellos.hex": {
+   "t13d2013h2_a09f3c656075_7f0f34a4126d": {
+    "handshake_len": 1523,
+    "ja3_md5": "ecdf4f49dd59effc439639da29186671",
+    "records": 10
+   },
+   "t13i2012h2_a09f3c656075_7f0f34a4126d": {
+    "handshake_len": 1505,
+    "ja3_md5": "0ca3c3ef30e6e88f75aeb1fb33433d14",
+    "records": 1
+   }
+  },
+  "apple-wkwebview-26.3.1-tcp-clienthellos.hex": {
+   "t13d2013h2_a09f3c656075_7f0f34a4126d": {
+    "handshake_len": 1523,
+    "ja3_md5": "ecdf4f49dd59effc439639da29186671",
+    "records": 5
+   },
+   "t13i2012h2_a09f3c656075_7f0f34a4126d": {
+    "handshake_len": 1505,
+    "ja3_md5": "0ca3c3ef30e6e88f75aeb1fb33433d14",
+    "records": 1
+   }
+  },
+  "safari-26.3.1-tcp-clienthellos-ip.hex": {
+   "t13i2012h2_a09f3c656075_7f0f34a4126d": {
+    "handshake_len": 1505,
+    "ja3_md5": "0ca3c3ef30e6e88f75aeb1fb33433d14",
+    "records": 2
+   }
+  },
+  "safari-26.3.1-tcp-clienthellos-sni.hex": {
+   "t13d2013h2_a09f3c656075_7f0f34a4126d": {
+    "handshake_len": 1523,
+    "ja3_md5": "ecdf4f49dd59effc439639da29186671",
+    "records": 10
+   }
+  }
+ },
+ "toml_sha256": "afdde8a57d3ae18514de7603b0e3ddb7e0fff18e408318cb3e3962f7e907a9d0"
+}

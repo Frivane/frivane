@@ -460,6 +460,7 @@ mod policy_tests {
         s.relay.udp_transport_priority = Some(vec![crate::TunnelTransportFamily::GrpcDatagram]);
         s.relay.tls_backend = crate::RelayTlsBackend::Rustls;
         s.relay.inner_tls = Some(crate::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "relay.test".into(),
             server_ca: "inner-ca.pem".into(),
             cert: "identity.pem".into(),

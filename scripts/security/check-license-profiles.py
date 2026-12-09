@@ -22,7 +22,8 @@ def profiles(root):
         rows.extend(((f'linux-{arch}-client', root/'Cargo.toml', target,
                       'raw-socket,chrome-like-tls,chrome-like-quic'),
                      (f'linux-{arch}-server', root/'Cargo.toml', target, ''),
-                     (f'linux-{arch}-provision', root/'Cargo.toml', target, '')))
+                     (f'linux-{arch}-provision', root/'Cargo.toml', target, ''),
+                     (f'linux-{arch}-desktop', root/'Cargo.toml', target, '')))
         rows.extend(((f'linux-{arch}-measure', root/'Cargo.toml', target, ''),
                      (f'linux-{arch}-transport-lab', root/'Cargo.toml', target, ''),
                      (f'linux-{arch}-geneva-bridge', root/'Cargo.toml', target, 'aegis-geneva/live-linux'),

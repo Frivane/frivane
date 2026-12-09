@@ -629,6 +629,7 @@ impl Flow {
             let response = response.await?;
             ensure!(response.status().is_success(), "secure carrier HTTP status");
             let client = Client::load(&ClientSettings {
+                kx_floor: None,
                 server_name: format!("relay-{}.test", relay.id),
                 server_ca: relay.directory.join("ca.pem"),
                 cert: device.cert.clone(),

@@ -3,7 +3,7 @@
 Статус: дизайн G-04/OS-10; исходники этапа (1)–(3) подготовлены для сборки,
 не Rust/native acceptance. Реализация, границы и команды сборщику.
 База lifecycle: 5e61b1287174e0b07e8df6993b2f8a8f474ea405; согласованный
-wire-контракт — private wire-contract notes (not included).
+wire-контракт — `e09c0077:docs/operations/ownserver-wire-20261116.md`.
 **Автоматическая ротация листа и явная миграция legacy теперь обязательны до
 выпуска. Предупреждения сами по себе этот release gate не закрывают.**
 G-06/G-07/G-08 принадлежат другой линии: descriptor policy, target policy и

@@ -88,7 +88,7 @@ fn transparent_syn_retains_foreign_destination_after_poll() {
         let (source, destination) = (source.parse().unwrap(), destination.parse().unwrap());
         let (mut iface, mut phy, mut sockets) = interface();
         let mut listeners = HashMap::new();
-        ensure_tcp_listeners(&mut sockets, &mut listeners, 443);
+        ensure_tcp_listeners(&mut sockets, &mut listeners, 443, LISTENERS_PER_PORT);
         phy.input.push_back(syn(source, destination));
         iface.poll(SmolInstant::from_millis(1), &mut phy, &mut sockets);
         let accepted: Vec<_> = listeners[&443]
@@ -121,7 +121,7 @@ fn transparent_syn_with_bad_checksum_never_opens_a_socket() {
     ] {
         let (mut iface, mut phy, mut sockets) = interface();
         let mut listeners = HashMap::new();
-        ensure_tcp_listeners(&mut sockets, &mut listeners, 443);
+        ensure_tcp_listeners(&mut sockets, &mut listeners, 443, LISTENERS_PER_PORT);
         let mut packet = syn(source.parse().unwrap(), destination.parse().unwrap());
         packet[header_len + 16] ^= 1;
         phy.input.push_back(packet);

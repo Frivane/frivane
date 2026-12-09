@@ -48,6 +48,7 @@ fn relay() -> RelaySettings {
         transport_priority: vec![TunnelTransportFamily::GrpcStream],
         udp_transport_priority: Some(vec![]),
         inner_tls: Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: "/fixture/inner-ca".into(),
             cert: "/fixture/device".into(),
@@ -63,6 +64,7 @@ fn relay() -> RelaySettings {
         masque_server_name: None,
     });
     r.web_response = Some(WebResponseSettings {
+        tcp_rotation: Default::default(),
         authority: r.server_name.clone(),
         descriptor_path: "/descriptor".into(),
         allowed_ingress_ips: vec!["192.0.2.10".parse().unwrap()],

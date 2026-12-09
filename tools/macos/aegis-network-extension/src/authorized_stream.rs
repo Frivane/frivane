@@ -129,6 +129,14 @@ pub(crate) struct AuthorizedRecordStream {
 }
 
 impl AuthorizedRecordStream {
+    #[cfg(feature = "enrolled-quic")]
+    pub(crate) fn datagrams(io: OwnedCarrier) -> Self {
+        Self {
+            io: Some(StreamIo::Shaped(io)),
+            cleanup: None,
+        }
+    }
+
     pub(crate) fn raw(inner: InnerCarrier) -> Self {
         Self {
             io: Some(StreamIo::Raw(inner)),

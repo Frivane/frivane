@@ -2,7 +2,7 @@
   "meta.title": "AEGIS — traffic that looks like an ordinary browser",
   "meta.description": "AEGIS is a Rust client and server for reaching the internet from networks where traffic is filtered. Your own server on your own VPS, and a connection dressed as an ordinary browser.",
   "skip": "Skip to content",
-  "brand.alt": "AEGIS mark: a hexagon with the letter A",
+  "brand.alt": "Frivane",
   "lang.label": "Language",
   "nav.label": "Page sections",
   "nav.menu": "Menu",

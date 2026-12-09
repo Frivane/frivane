@@ -167,7 +167,7 @@ cargo test --offline -p aegis-transport-lab --test fleet_inventory_cli
 `tests/source_regressions.rs` also includes the actual product shaping,
 Chrome HTTP identity, request-header and traffic-score source files. The relay
 files are mounted under one parent module because they name each other through
-`super::`; a new sibling dependency of `aegis-client/src/relay/policy.rs` must be mounted there
+`super::`; a new sibling dependency of `relay/policy.rs` must be mounted there
 too. Native `aegis-client` and `aegis-measure` tests and exact-commit workspace
 CI remain required; this harness does not replace them.
 

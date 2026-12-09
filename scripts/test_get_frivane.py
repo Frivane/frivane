@@ -9,8 +9,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -42,8 +44,13 @@ cp -- "${url#file://}" "$destination"''')
         self.stub('apt-get', 'printf "apt %s\\n" "$*" >> "$FIXTURE_CALLS"')
         self.stub('dnf', 'printf "dnf %s\\n" "$*" >> "$FIXTURE_CALLS"')
         real_ssl = shutil.which('openssl')
-        if not real_ssl or not shutil.which('jq'):
-            self.fail('OpenSSL and jq required for this contract')
+        real_jq = shutil.which('jq')
+        hash_args = ('shasum', '-a', '256') if sys.platform == 'darwin' else ('sha256sum',)
+        real_hash = shutil.which(hash_args[0])
+        if not all((real_ssl, real_jq, real_hash)):
+            self.fail('OpenSSL, jq and a SHA-256 tool required for this contract')
+        (self.bin / 'jq').symlink_to(real_jq)
+        self.stub('sha256sum', f'exec {shlex.join([real_hash, *hash_args[1:]])} "$@"')
         self.stub('openssl', f'''if [[ $1 == pkeyutl ]]; then
   [[ $FIXTURE_SIGNATURE == accepted ]] || exit 1
   exit 0
@@ -62,16 +69,16 @@ exec {real_ssl} "$@"''')
         self.os.write_text(f'ID="{osid}"\nVERSION_ID="{version}"\n')
         deb_arch = 'amd64' if arch == 'x86_64' else 'arm64'
         if distro == 'almalinux98':
-            names = [f'aegis-client-0.3.50-16410.el9.{arch}.rpm', f'aegis-desktop-0.3.50-16410.el9.{arch}.rpm']
+            names = [f'aegis-client-0.3.51-16411.el9.{arch}.rpm', f'aegis-desktop-0.3.51-16411.el9.{arch}.rpm']
         else:
-            names = [f'aegis-client_0.3.50-16410_{deb_arch}.deb', f'aegis-desktop_0.3.50-16410_{deb_arch}.{distro}.deb']
+            names = [f'aegis-client_0.3.51-16411_{deb_arch}.deb', f'aegis-desktop_0.3.51-16411_{deb_arch}.{distro}.deb']
         artifacts = []
         for name in names:
             data = b'inert package fixture\n'
             (self.mirror / name).write_bytes(data)
             artifacts.append({'file': name, 'sha256': hashlib.sha256(data).hexdigest()})
         now = int(time.time())
-        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.50', 'tag': 'v0.3.50',
+        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.51', 'tag': 'v0.3.51',
                          'sequence': 1, 'issued_at_unix': now - 60, 'expires_at_unix': now + 3600,
                          'packages': [{'distro': distro, 'arch': arch, 'client': artifacts[0], 'desktop': artifacts[1]}]}
         self.names = names

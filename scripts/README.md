@@ -47,7 +47,7 @@ Run repository wrappers from the repository root unless their usage says otherwi
 
 `audit.sh` runs broad formatter/compiler/test checks; it is not a documentation check. Some shell contracts build binaries, use root networking or require a disposable OS. Use the actual job in [CI](../.github/workflows/README.md) to understand the relevant lane instead of running all scripts indiscriminately. Preserve failed artifacts and give retries distinct output locations.
 
-The product is Rust-first. Python files here include disposable-VM controllers, capture parsers and contract helpers; their presence does not mean the client data path has moved to Python. Follow [orchestration ownership](../docs/development/shell-orchestration-policy.md), candidate acceptance, full-wide acceptance and [release operations](../docs/operator-guides/release-runbook.md). Public archives, private device access, signing inputs and provider administration remain separate. Never copy credentials, invitations or private keys into reports, public bundles or mirrors. Local/source checks do not establish release signing, installed lifecycle, restricted-network behavior, DPI resistance or beta exit.
+The product is Rust-first. Python files here include disposable-VM controllers, capture parsers and contract helpers; their presence does not mean the client data path has moved to Python. Follow [orchestration ownership](../docs/development/shell-orchestration-policy.md), [candidate acceptance](../docs/operations/device-candidate-acceptance.md), full-wide acceptance and [release operations](../docs/operator-guides/release-runbook.md). Public archives, private device access, signing inputs and provider administration remain separate. Never copy credentials, invitations or private keys into reports, public bundles or mirrors. Local/source checks do not establish release signing, installed lifecycle, restricted-network behavior, DPI resistance or beta exit.
 
 ## Server upgrade and client purge scope
 
@@ -117,8 +117,8 @@ local archives and inert OS tools avoid starting services or modifying the real
 Keychain or proxy. Darwin CI checks and runs all eight existing CA tests and six
 private-filesystem descriptor regressions before this contract, retaining its
 10-minute bound. Root UID0, native installed lifecycle, cross-filesystem mounts
-and release authenticity are separate gates. See CA installation and evidence
-limits and
+and release authenticity are separate gates. See [CA installation and evidence
+limits](../docs/operations/masque-association-testing.md) and
 [project-text packaging](../packaging/README.md#authored-project-license-texts).
 
 ## Dependency security

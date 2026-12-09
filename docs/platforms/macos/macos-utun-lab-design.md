@@ -123,13 +123,13 @@ remains `LAB_BLOCKED_BY_ROOTED_UTUN_PROOF_MISSING`.
 
 ## Historical evidence (3 May 2026)
 
-- W0 helper/FD loop: private archive (not included)
-- W1 controlled IPv4 route: private archive (not included)
-- W2 TCP header adapter: private archive (not included)
-- W2.1 stateful TCP edge: private archive (not included)
-- W3 local relay bridge: private archive (not included)
-- W4 policy cleanup matrix: private archive (not included)
-- W5 controlled external relay path: private archive (not included)
+- W0 helper/FD loop: `evidence-archive/live/2026-05-03/macos-utun-helper-fd-loop-lab/`
+- W1 controlled IPv4 route: `evidence-archive/live/2026-05-03/macos-utun-w1-controlled-route-proof-lab/`
+- W2 TCP header adapter: `evidence-archive/live/2026-05-03/macos-utun-w2-tcp-flow-adapter-proof-lab/`
+- W2.1 stateful TCP edge: `evidence-archive/live/2026-05-03/macos-utun-w2-stateful-tcp-edge-proof-lab/`
+- W3 local relay bridge: `evidence-archive/live/2026-05-03/macos-utun-w3-local-relay-bridge-proof-lab/`
+- W4 policy cleanup matrix: `evidence-archive/live/2026-05-03/macos-utun-w4-policy-cleanup-matrix-lab/`
+- W5 controlled external relay path: `evidence-archive/live/2026-05-03/macos-utun-w5-controlled-external-relay-path-lab/`
 
 These artifacts keep `default_route_claim`, `broad_system_wide_claim`,
 `dns_claimed`, `udp_claimed`, `ipv6_claimed`, and `network_extension_claimed`

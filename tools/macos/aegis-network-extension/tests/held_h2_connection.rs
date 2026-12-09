@@ -22,6 +22,7 @@ fn settings() -> RelaySettings {
         server_name: "localhost".into(),
         ca_cert: Some("/private/tmp/no-such-outer-ca".into()),
         inner_tls: Some(ClientSettings {
+            kx_floor: None,
             server_name: "origin.test".into(),
             server_ca: "/private/tmp/no-such-inner-ca".into(),
             cert: "/private/tmp/no-such-device-pem".into(),

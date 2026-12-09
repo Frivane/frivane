@@ -1,5 +1,7 @@
-//! Device-local enrollment state. The only private key is an immutable file in
-//! the final identity directory, outside bundle and config recovery trees.
+//! Device-local enrollment state. A desktop identity keeps one immutable
+//! private-key file. An Android identity keeps no private key file: the
+//! non-exportable key lives in Android Keystore and `keystore.alias` only
+//! names it. Neither key is inside the bundle or config recovery trees.
 use super::{CompleteArgs, PrepareArgs};
 use aegis_client::device_bundle_profile::online::BrowserProfileBinding;
 #[cfg(any(test, target_os = "macos"))]
@@ -15,8 +17,16 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
+#[cfg(any(target_os = "android", all(test, unix)))]
+#[path = "device_identity_admission.rs"]
+mod admission;
+#[cfg(target_os = "android")]
+pub(crate) use admission::certificate_admission;
+
 #[path = "device_identity_online.rs"]
 mod online;
+#[cfg(any(target_os = "android", test))]
+pub(crate) use online::begin_online_request_token;
 pub(crate) use online::{
     accept_online_response, accept_signed_ca_transition,
     accept_signed_profile_transition_for_bundle, begin_online_request,
@@ -296,7 +306,11 @@ impl Store {
             device_id: record.device_id,
             phase: record.phase,
             csr_path: self.path("device.csr"),
-            key_path: self.path("device.key"),
+            key_path: if self.path(aegis_client::device_key_ops::MARKER).is_file() {
+                self.path(aegis_client::device_key_ops::MARKER)
+            } else {
+                self.path("device.key")
+            },
             certificate_path: self.path("device.pem"),
             device_ca_path: self.path("device-ca.pem"),
         }
@@ -396,8 +410,71 @@ fn pinned_ca(store: &Store, record: &Record) -> Result<Vec<u8>> {
     Ok(ca.to_vec())
 }
 
+fn keystore_identity(store: &Store) -> bool {
+    aegis_client::device_key_ops::external_requested()
+        || store.path(aegis_client::device_key_ops::MARKER).is_file()
+}
+
+fn ensure_keystore_alias(store: &Store) -> Result<()> {
+    match store.read(aegis_client::device_key_ops::MARKER) {
+        Ok(existing) => ensure!(
+            existing.as_slice() == aegis_client::device_key_ops::ALIAS_FILE,
+            "device keystore alias mismatch"
+        ),
+        Err(error) if is_missing(&error) => store.save(
+            aegis_client::device_key_ops::MARKER,
+            aegis_client::device_key_ops::ALIAS_FILE,
+            false,
+        )?,
+        Err(error) => return Err(error),
+    }
+    Ok(())
+}
+
+fn validate_keystore_csr(store: &Store) -> Result<()> {
+    let csr = store.read("device.csr")?;
+    let text = std::str::from_utf8(&csr).context("device CSR encoding invalid")?;
+    let proof = enrollment::protocol::csr_public_key(text)?;
+    let point = aegis_client::device_key_ops::public_point()?;
+    if aegis_client::device_key_ops::same_point(&proof, &point) {
+        Ok(())
+    } else {
+        bail!("device CSR does not match the local key")
+    }
+}
+
+fn certificate_fingerprint(
+    store: &Store,
+    device_id: &str,
+    certificate: &[u8],
+    ca: &[u8],
+    now: u64,
+) -> Result<String> {
+    if keystore_identity(store) {
+        let facts =
+            enrollment::validate_device_certificate_public(device_id, certificate, ca, now)?;
+        let point = aegis_client::device_key_ops::public_point()?;
+        ensure!(
+            aegis_client::device_key_ops::same_point(&facts.public_key, &point),
+            "device certificate does not match the keystore key"
+        );
+        aegis_client::device_key_ops::prove_possession(&point)?;
+        return Ok(facts.fingerprint);
+    }
+    Ok(enrollment::validate_device_certificate(
+        device_id,
+        certificate,
+        ca,
+        &store.read("device.key")?,
+        now,
+    )?)
+}
+
 fn validate_prepared(store: &Store, record: &Record) -> Result<()> {
     pinned_ca(store, record)?;
+    if keystore_identity(store) {
+        return validate_keystore_csr(store);
+    }
     let key = store.read("device.key")?;
     let expected = enrollment::csr_for_key(
         &record.device_id,
@@ -412,11 +489,11 @@ fn validate_prepared(store: &Store, record: &Record) -> Result<()> {
 
 fn validate_ready(store: &Store, record: &Record) -> Result<()> {
     validate_prepared(store, record)?;
-    let fingerprint = enrollment::validate_device_certificate(
+    let fingerprint = certificate_fingerprint(
+        store,
         &record.device_id,
         &store.read("device.pem")?,
         &pinned_ca(store, record)?,
-        &store.read("device.key")?,
         registry::unix_now()?,
     )?;
     ensure!(
@@ -493,18 +570,28 @@ pub(super) fn prepare(args: &PrepareArgs) -> Result<Status> {
         "device identity or CA differs from the pending enrollment"
     );
     if record.phase == "initializing" {
+        let keystore = keystore_identity(&store);
         for entry in fs::read_dir(&store.directory)? {
             let name = entry?.file_name();
-            ensure!(
-                [
+            let allowed: &[&str] = if keystore {
+                &[
+                    ".lock",
+                    "identity.json",
+                    "device-ca.pem",
+                    "device.csr",
+                    aegis_client::device_key_ops::MARKER,
+                ]
+            } else {
+                &[
                     ".lock",
                     "identity.json",
                     "device-ca.pem",
                     "device.key",
-                    "device.csr"
+                    "device.csr",
                 ]
-                .iter()
-                .any(|allowed| name == *allowed),
+            };
+            ensure!(
+                allowed.iter().any(|allowed| name == *allowed),
                 "interrupted enrollment has unrecognized files; operator recovery is required"
             );
         }
@@ -516,31 +603,53 @@ pub(super) fn prepare(args: &PrepareArgs) -> Result<Status> {
             Err(error) if is_missing(&error) => store.save("device-ca.pem", &ca, false)?,
             Err(error) => return Err(error),
         }
-        match store.read("device.key") {
-            Ok(_) => {}
-            Err(error) if is_missing(&error) => {
-                ensure!(
-                    !store.path("device.csr").try_exists()?
-                        && !store.path("device.pem").try_exists()?,
-                    "a previous device key is missing; automatic replacement is forbidden"
-                );
-                let material = enrollment::generate_csr(&record.device_id)?;
-                store.create_key(material.private_key_pem.as_bytes())?;
+        if keystore {
+            ensure!(
+                !store.path("device.key").try_exists()?,
+                "a file private key cannot be combined with the device keystore"
+            );
+            ensure_keystore_alias(&store)?;
+            match store.read("device.csr") {
+                Ok(_) => validate_keystore_csr(&store)?,
+                Err(error) if is_missing(&error) => {
+                    ensure!(
+                        !store.path("device.pem").try_exists()?,
+                        "a previous device key is missing; automatic replacement is forbidden"
+                    );
+                    let csr = aegis_client::device_key_ops::csr_pem(&record.device_id)?;
+                    store.save("device.csr", csr.as_bytes(), false)?;
+                }
+                Err(error) => return Err(error),
             }
-            Err(error) => return Err(error),
-        }
-        let key = store.read("device.key")?;
-        let csr = enrollment::csr_for_key(
-            &record.device_id,
-            std::str::from_utf8(&key).context("device key encoding invalid")?,
-        )?;
-        match store.read("device.csr") {
-            Ok(existing) => ensure!(
-                existing.as_slice() == csr.as_bytes(),
-                "device CSR does not match the local key"
-            ),
-            Err(error) if is_missing(&error) => store.save("device.csr", csr.as_bytes(), false)?,
-            Err(error) => return Err(error),
+        } else {
+            match store.read("device.key") {
+                Ok(_) => {}
+                Err(error) if is_missing(&error) => {
+                    ensure!(
+                        !store.path("device.csr").try_exists()?
+                            && !store.path("device.pem").try_exists()?,
+                        "a previous device key is missing; automatic replacement is forbidden"
+                    );
+                    let material = enrollment::generate_csr(&record.device_id)?;
+                    store.create_key(material.private_key_pem.as_bytes())?;
+                }
+                Err(error) => return Err(error),
+            }
+            let key = store.read("device.key")?;
+            let csr = enrollment::csr_for_key(
+                &record.device_id,
+                std::str::from_utf8(&key).context("device key encoding invalid")?,
+            )?;
+            match store.read("device.csr") {
+                Ok(existing) => ensure!(
+                    existing.as_slice() == csr.as_bytes(),
+                    "device CSR does not match the local key"
+                ),
+                Err(error) if is_missing(&error) => {
+                    store.save("device.csr", csr.as_bytes(), false)?
+                }
+                Err(error) => return Err(error),
+            }
         }
         record.phase = "prepared".into();
         store.save_record(&record, true)?;
@@ -574,11 +683,11 @@ pub(super) fn complete(args: &CompleteArgs) -> Result<Status> {
         supplied_ca == ca,
         "certificate response cannot replace the pinned device CA"
     );
-    let fingerprint = enrollment::validate_device_certificate(
+    let fingerprint = certificate_fingerprint(
+        &store,
         &record.device_id,
         &certificate,
         &ca,
-        &store.read("device.key")?,
         registry::unix_now()?,
     )?;
     match store.read("device.pem") {

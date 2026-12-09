@@ -1,5 +1,5 @@
 //! v39 (B-06 menu-bar app, source only; not yet run installed): the AEGIS
-//! menu-bar app, started when AEGIS.app is opened from Finder (no verb, no
+//! menu-bar app, started when Frivane.app is opened from Finder (no verb, no
 //! terminal: `menu_model::launched_as_app`).
 //!
 //! The app is a thin shell. One worker thread runs every tunnel action as a
@@ -20,16 +20,16 @@
 //! child never reads a privacy-protected folder) and runs
 //! `--enroll COPY --remove-source` as a child, showing each progress step.
 //! After a join it offers to delete the chosen file. Every menu string is
-//! English or Russian, following the system language (`menu_l10n`).
+//! English, Spanish or Russian, following the system language (`menu_l10n`).
 //!
 //! "Save Diagnostics…" (in More) asks first, then writes one new file
-//! `AEGIS-диагностика-<date>.txt` on the Desktop. It does not follow a
+//! `Frivane-диагностика-<date>.txt` on the Desktop. It does not follow a
 //! symlink and does not replace a file that is already there. A second
 //! confirmation while that write is still running does not start another
 //! one, and the write does not refresh the extension first.
 
 use crate::appkit::{
-    NSAlert, NSApplication, NSImage, NSMenu, NSMenuItem, NSOpenPanel, NSPasteboard, NSStatusBar,
+    NSAlert, NSApplication, NSMenu, NSMenuItem, NSOpenPanel, NSPasteboard, NSStatusBar,
     NSStatusItem, NSWorkspace, ACTIVATION_POLICY_ACCESSORY, ALERT_FIRST_BUTTON,
     ALERT_STYLE_INFORMATIONAL, ALERT_STYLE_WARNING, IMAGE_ONLY, MODAL_RESPONSE_OK,
     PASTEBOARD_TYPE_STRING, VARIABLE_STATUS_ITEM_LENGTH,
@@ -56,6 +56,9 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+#[path = "fleet_menu.rs"]
+mod fleet_menu;
 
 /// A full refresh (extension list, certificate, leak guard) at least this
 /// often; light refreshes between.
@@ -91,6 +94,9 @@ fn info() -> &'static AppInfo {
 /// has its own lane, so a Desktop write cannot sit ahead of a stop.
 #[derive(Clone, Debug)]
 enum Job {
+    Fleet {
+        path: PathBuf,
+    },
     Lan {
         generation: String,
         lan_access: aegis_network_extension::configuration::LanAccess,
@@ -371,6 +377,7 @@ enum Kind {
 
 fn run_job(runner: &mut ProcessRunner, job: Job) {
     let (kind, wizard, outcome) = match job {
+        Job::Fleet { path } => return fleet_menu::run_job(path, runner),
         Job::Lan {
             generation,
             lan_access,
@@ -612,6 +619,11 @@ define_class!(
             join_dialog(self.mtm(), false);
         }
 
+        #[unsafe(method(pasteAddresses:))]
+        fn paste_addresses(&self, _sender: Option<&AnyObject>) { fleet_menu::dialog(self.mtm(), true); }
+        #[unsafe(method(updateFleet:))]
+        fn update_fleet(&self, _sender: Option<&AnyObject>) { fleet_menu::dialog(self.mtm(), false); }
+
         #[unsafe(method(ownServer:))]
         fn own_server(&self, _sender: Option<&AnyObject>) {
             super::own_server_window::open(self.mtm());
@@ -727,7 +739,7 @@ fn notify(mtm: MainThreadMarker, warning: bool, title: &str, text: &str) {
 }
 
 fn cancel() -> &'static str {
-    tr("Cancel", "Отменить")
+    tr("Cancel", "Отмена")
 }
 
 /// The folder picker: one existing folder, or `None`.
@@ -739,8 +751,8 @@ fn choose_folder(mtm: MainThreadMarker) -> Option<PathBuf> {
         panel.setAllowsMultipleSelection(false);
         panel.setCanCreateDirectories(false);
         panel.setMessage(Some(&NSString::from_str(tr(
-            "Choose the AEGIS folder you received. It contains the folders bundle and identity.",
-            "Выберите полученную папку AEGIS. В ней лежат папки bundle и identity.",
+            "Choose the Frivane folder you received. It contains the folders bundle and identity.",
+            "Выберите полученную папку Frivane. В ней лежат папки bundle и identity.",
         ))));
         panel.setPrompt(Some(&NSString::from_str(tr("Import", "Импортировать"))));
         if panel.runModal() != MODAL_RESPONSE_OK {
@@ -815,22 +827,18 @@ fn draw_icon(mtm: MainThreadMarker, ui: &Ui, view: &MenuView) {
     let Some(button) = ui.item.button() else {
         return;
     };
-    let label = NSString::from_str(&format!("AEGIS: {}", view.title));
-    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-        mtm,
-        &NSString::from_str(view.symbol),
-        Some(&label),
-    );
+    let label = NSString::from_str(&format!("Frivane: {}", view.title));
+    let image = crate::menu_brand::image(mtm, view.symbol);
     match image {
         Some(image) => {
-            image.setTemplate(true);
+            image.setAccessibilityDescription(Some(&label));
             button.setImage(Some(&image));
             button.setTitle(&NSString::from_str(""));
             button.setImagePosition(IMAGE_ONLY);
         }
         None => {
             button.setImage(None);
-            button.setTitle(&NSString::from_str("AEGIS"));
+            button.setTitle(&NSString::from_str("Frivane"));
         }
     }
     button.setToolTip(Some(&label));
@@ -874,7 +882,7 @@ fn setup_title(step: SetupStep, primary: Primary) -> &'static str {
             "Завершить настройку после разрешения…",
         ),
         (SetupStep::UpdateExtension, _) => tr("Finish Update…", "Завершить обновление…"),
-        (SetupStep::ActivateExtension, _) => tr("Set Up AEGIS…", "Настроить AEGIS…"),
+        (SetupStep::ActivateExtension, _) => tr("Set Up Frivane…", "Настроить Frivane…"),
         (SetupStep::ImportIdentity, _) => {
             tr("Join with Invitation…", "Присоединиться по приглашению…")
         }
@@ -886,7 +894,7 @@ fn draw_menu(mtm: MainThreadMarker, ui: &Ui, view: &MenuView) {
     let menu = &ui.menu;
     let target: &AnyObject = &ui.controller;
     menu.removeAllItems();
-    info_item(mtm, menu, &format!("AEGIS: {}", view.title));
+    info_item(mtm, menu, &format!("Frivane: {}", view.title));
     for detail in &view.details {
         info_item(mtm, menu, detail);
     }
@@ -936,6 +944,16 @@ fn draw_menu(mtm: MainThreadMarker, ui: &Ui, view: &MenuView) {
             actions.join,
         );
     }
+    item(
+        menu_l10n::fleet::text(menu_l10n::fleet::Text::PasteAddresses),
+        sel!(pasteAddresses:),
+        true,
+    );
+    item(
+        menu_l10n::fleet::text(menu_l10n::fleet::Text::UpdateList),
+        sel!(updateFleet:),
+        true,
+    );
     item(tr("Own Server…", "Свой сервер…"), sel!(ownServer:), true);
     let more = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(tr("More", "Ещё")));
     let lan = NSMenuItem::initWithTitle_action_keyEquivalent(
@@ -1021,12 +1039,12 @@ fn draw_menu(mtm: MainThreadMarker, ui: &Ui, view: &MenuView) {
         sel!(copyDiagnostics:),
         true,
     );
-    info_item(mtm, menu, &format!("AEGIS {}", info().version));
+    info_item(mtm, menu, &format!("Frivane {}", info().version));
     action_item(
         mtm,
         menu,
         target,
-        tr("Quit AEGIS", "Завершить AEGIS"),
+        tr("Quit Frivane", "Завершить Frivane"),
         sel!(quit:),
         true,
         "q",
@@ -1038,15 +1056,15 @@ fn draw_menu(mtm: MainThreadMarker, ui: &Ui, view: &MenuView) {
 
 fn move_text() -> &'static str {
     tr(
-        "AEGIS works only from the Applications folder. Quit AEGIS, drag AEGIS into Applications in Finder, and open it from there.",
-        "AEGIS работает только из папки «Программы». Завершите AEGIS, перетащите AEGIS в «Программы» в Finder и откройте его оттуда.",
+        "Frivane works only from the Applications folder. Quit Frivane, drag Frivane into Applications in Finder, and open it from there.",
+        "Frivane работает только из папки «Программы». Завершите Frivane, перетащите Frivane в «Программы» в Finder и откройте его оттуда.",
     )
 }
 
 fn move_title() -> &'static str {
     tr(
-        "Move AEGIS to Applications",
-        "Переместите AEGIS в «Программы»",
+        "Move Frivane to Applications",
+        "Переместите Frivane в «Программы»",
     )
 }
 
@@ -1059,10 +1077,10 @@ fn welcome_dialog(mtm: MainThreadMarker) {
     let choice = alert(
         mtm,
         false,
-        tr("Welcome to AEGIS", "Добро пожаловать в AEGIS"),
+        tr("Welcome to Frivane", "Добро пожаловать в Frivane"),
         tr(
-            "AEGIS lives in the menu bar: look for the shield icon at the top of the screen.\n\nSetting it up takes four steps: turning on the AEGIS network extension, turning on the leak guard, joining with the invitation file you received and adding the VPN configuration. macOS asks you to approve some of them.",
-            "AEGIS живёт в строке меню: ищите значок щита вверху экрана.\n\nНастройка займёт четыре шага: включить сетевое расширение AEGIS, включить защиту от утечек, присоединиться по полученному файлу приглашения и добавить конфигурацию VPN. Некоторые шаги macOS попросит подтвердить.",
+            "Frivane lives in the menu bar: look for the Frivane icon at the top of the screen.\n\nSetting it up takes four steps: turning on the Frivane network extension, turning on the leak guard, joining with the invitation file you received and adding the VPN configuration. macOS asks you to approve some of them.",
+            "Frivane живёт в строке меню: ищите знак Frivane вверху экрана.\n\nНастройка займёт четыре шага: включить сетевое расширение Frivane, включить защиту от утечек, присоединиться по полученному файлу приглашения и добавить конфигурацию VPN. Некоторые шаги macOS попросит подтвердить.",
         ),
         &[tr("Set Up Now", "Настроить сейчас"), tr("Later", "Позже")],
     );
@@ -1074,13 +1092,13 @@ fn welcome_dialog(mtm: MainThreadMarker) {
 fn approval_text() -> &'static str {
     if info().macos_major >= 15 {
         tr(
-            "macOS needs your permission to turn on the AEGIS network extension.\n\nIn System Settings, open General > Login Items & Extensions, find Network Extensions (click the ⓘ button next to it) and switch AEGIS on. You may need your password.\n\nAEGIS waits up to two minutes. If it stops waiting, choose Finish Setup again.",
-            "macOS нужно ваше разрешение, чтобы включить сетевое расширение AEGIS.\n\nВ Системных настройках откройте «Основные» > «Объекты входа и расширения», найдите «Сетевые расширения» (нажмите кнопку ⓘ рядом) и включите AEGIS. Может понадобиться пароль.\n\nAEGIS ждёт до двух минут. Если ожидание закончится, снова выберите «Завершить настройку…».",
+            "macOS needs your permission to turn on the Frivane network extension.\n\nIn System Settings, open General > Login Items & Extensions, find Network Extensions (click the ⓘ button next to it) and switch Frivane on. You may need your password.\n\nFrivane waits up to two minutes. If it stops waiting, choose Finish Setup again.",
+            "macOS нужно ваше разрешение, чтобы включить сетевое расширение Frivane.\n\nВ Системных настройках откройте «Основные» > «Объекты входа и расширения», найдите «Сетевые расширения» (нажмите кнопку ⓘ рядом) и включите Frivane. Может понадобиться пароль.\n\nFrivane ждёт до двух минут. Если ожидание закончится, снова выберите «Завершить настройку…».",
         )
     } else {
         tr(
-            "macOS needs your permission to turn on the AEGIS network extension.\n\nIn System Settings, open Privacy & Security, scroll down to Security and click Allow next to the message about AEGIS. You may need your password.\n\nAEGIS waits up to two minutes. If it stops waiting, choose Finish Setup again.",
-            "macOS нужно ваше разрешение, чтобы включить сетевое расширение AEGIS.\n\nВ Системных настройках откройте «Конфиденциальность и безопасность», прокрутите до раздела «Безопасность» и нажмите «Разрешить» рядом с сообщением об AEGIS. Может понадобиться пароль.\n\nAEGIS ждёт до двух минут. Если ожидание закончится, снова выберите «Завершить настройку…».",
+            "macOS needs your permission to turn on the Frivane network extension.\n\nIn System Settings, open Privacy & Security, scroll down to Security and click Allow next to the message about Frivane. You may need your password.\n\nFrivane waits up to two minutes. If it stops waiting, choose Finish Setup again.",
+            "macOS нужно ваше разрешение, чтобы включить сетевое расширение Frivane.\n\nВ Системных настройках откройте «Конфиденциальность и безопасность», прокрутите до раздела «Безопасность» и нажмите «Разрешить» рядом с сообщением об Frivane. Может понадобиться пароль.\n\nFrivane ждёт до двух минут. Если ожидание закончится, снова выберите «Завершить настройку…».",
         )
     }
 }
@@ -1109,8 +1127,8 @@ fn approval_help(mtm: MainThreadMarker, check_again: bool) {
         mtm,
         false,
         tr(
-            "Allow AEGIS in System Settings",
-            "Разрешите AEGIS в Системных настройках",
+            "Allow Frivane in System Settings",
+            "Разрешите Frivane в Системных настройках",
         ),
         approval_text(),
         &buttons,
@@ -1134,10 +1152,10 @@ fn run_setup(mtm: MainThreadMarker) {
         None if view.actions.connect => notify(
             mtm,
             false,
-            tr("AEGIS is set up", "AEGIS настроен"),
+            tr("Frivane is set up", "Frivane настроен"),
             tr(
-                "Choose Connect in the AEGIS menu to start the tunnel.",
-                "Выберите «Подключить» в меню AEGIS, чтобы запустить туннель.",
+                "Choose Connect in the Frivane menu to start the tunnel.",
+                "Выберите «Подключить» в меню Frivane, чтобы запустить туннель.",
             ),
         ),
         None => {}
@@ -1149,21 +1167,21 @@ fn run_setup(mtm: MainThreadMarker) {
         Some(step @ (SetupStep::ActivateExtension | SetupStep::UpdateExtension)) => {
             let (title, text) = if step == SetupStep::UpdateExtension {
                 (
-                    tr("Finish updating AEGIS", "Завершите обновление AEGIS"),
+                    tr("Finish updating Frivane", "Завершите обновление Frivane"),
                     tr(
-                        "AEGIS replaces its network extension with the new version. This takes a few seconds and usually needs no approval.",
-                        "AEGIS заменит своё сетевое расширение новой версией. Это займёт несколько секунд и обычно не требует разрешения.",
+                        "Frivane replaces its network extension with the new version. This takes a few seconds and usually needs no approval.",
+                        "Frivane заменит своё сетевое расширение новой версией. Это займёт несколько секунд и обычно не требует разрешения.",
                     ),
                 )
             } else {
                 (
                     tr(
-                        "Turn on the AEGIS network extension",
-                        "Включите сетевое расширение AEGIS",
+                        "Turn on the Frivane network extension",
+                        "Включите сетевое расширение Frivane",
                     ),
                     tr(
-                        "AEGIS sends your traffic through its network extension. macOS will ask you to allow it in System Settings; AEGIS shows you where.",
-                        "AEGIS направляет трафик через своё сетевое расширение. macOS попросит разрешить его в Системных настройках; AEGIS покажет, где.",
+                        "Frivane sends your traffic through its network extension. macOS will ask you to allow it in System Settings; Frivane shows you where.",
+                        "Frivane направляет трафик через своё сетевое расширение. macOS попросит разрешить его в Системных настройках; Frivane покажет, где.",
                     ),
                 )
             };
@@ -1178,12 +1196,12 @@ fn run_setup(mtm: MainThreadMarker) {
                 mtm,
                 false,
                 tr(
-                    "Add the AEGIS VPN configuration",
-                    "Добавьте конфигурацию VPN AEGIS",
+                    "Add the Frivane VPN configuration",
+                    "Добавьте конфигурацию VPN Frivane",
                 ),
                 tr(
-                    "macOS will ask whether AEGIS may add VPN configurations: click Allow (you may need your password or Touch ID). Answer within 30 seconds.",
-                    "macOS спросит, может ли AEGIS добавлять конфигурации VPN: нажмите «Разрешить» (может понадобиться пароль или Touch ID). Ответьте в течение 30 секунд.",
+                    "macOS will ask whether Frivane may add VPN configurations: click Allow (you may need your password or Touch ID). Answer within 30 seconds.",
+                    "macOS спросит, может ли Frivane добавлять конфигурации VPN: нажмите «Разрешить» (может понадобиться пароль или Touch ID). Ответьте в течение 30 секунд.",
                 ),
                 &[continue_, cancel()],
             );
@@ -1200,8 +1218,8 @@ fn confirm_enable_guard(mtm: MainThreadMarker, wizard: bool) {
         false,
         tr("Turn on the leak guard", "Включите защиту от утечек"),
         tr(
-            "While the tunnel runs, the leak guard stops apps from sending traffic outside it. macOS will ask whether AEGIS may filter network content: click Allow.",
-            "Пока работает туннель, защита от утечек не даёт программам отправлять трафик мимо него. macOS спросит, может ли AEGIS фильтровать сетевой контент: нажмите «Разрешить».",
+            "While the tunnel runs, the leak guard stops apps from sending traffic outside it. macOS will ask whether Frivane may filter network content: click Allow.",
+            "Пока работает туннель, защита от утечек не даёт программам отправлять трафик мимо него. macOS спросит, может ли Frivane фильтровать сетевой контент: нажмите «Разрешить».",
         ),
         &[tr("Continue", "Продолжить"), cancel()],
     );
@@ -1318,8 +1336,8 @@ fn confirm_force_stop(mtm: MainThreadMarker) {
         true,
         tr("Force stop the tunnel?", "Принудительно остановить туннель?"),
         tr(
-            "AEGIS asks macOS to stop every AEGIS VPN connection. The Mac then uses its normal network, without the tunnel. The leak guard stays on.",
-            "AEGIS попросит macOS остановить все VPN-подключения AEGIS. После этого Mac будет работать через обычную сеть, без туннеля. Защита от утечек останется включённой.",
+            "Frivane asks macOS to stop every Frivane VPN connection. The Mac then uses its normal network, without the tunnel. The leak guard stays on.",
+            "Frivane попросит macOS остановить все VPN-подключения Frivane. После этого Mac будет работать через обычную сеть, без туннеля. Защита от утечек останется включённой.",
         ),
         &[tr("Stop Tunnel", "Остановить туннель"), cancel()],
     );
@@ -1334,8 +1352,8 @@ fn disconnect_first(mtm: MainThreadMarker) {
         false,
         tr("Disconnect first", "Сначала отключитесь"),
         tr(
-            "AEGIS changes its identity only while the tunnel is off. Choose Disconnect, then try again.",
-            "AEGIS меняет удостоверение только при выключенном туннеле. Выберите «Отключить» и повторите.",
+            "Frivane changes its identity only while the tunnel is off. Choose Disconnect, then try again.",
+            "Frivane меняет удостоверение только при выключенном туннеле. Выберите «Отключить» и повторите.",
         ),
     );
 }
@@ -1351,8 +1369,8 @@ fn import_dialog(mtm: MainThreadMarker, wizard: bool) {
         false,
         tr("Import an invitation folder", "Импорт папки приглашения"),
         tr(
-            "Choose the AEGIS folder you received from the person who invited you. It contains two folders, bundle and identity; do not change anything inside it.\n\nmacOS then asks for an administrator's name and password: AEGIS needs them to install your identity.",
-            "Выберите папку AEGIS, полученную от пригласившего. В ней две папки, bundle и identity; ничего в ней не меняйте.\n\nЗатем macOS попросит имя и пароль администратора: они нужны AEGIS, чтобы установить ваше удостоверение.",
+            "Choose the Frivane folder you received from the person who invited you. It contains two folders, bundle and identity; do not change anything inside it.\n\nmacOS then asks for an administrator's name and password: Frivane needs them to install your identity.",
+            "Выберите папку Frivane, полученную от пригласившего. В ней две папки, bundle и identity; ничего в ней не меняйте.\n\nЗатем macOS попросит имя и пароль администратора: они нужны Frivane, чтобы установить ваше удостоверение.",
         ),
         &[tr("Choose Folder…", "Выбрать папку…"), cancel()],
     );
@@ -1370,8 +1388,8 @@ fn import_dialog(mtm: MainThreadMarker, wizard: bool) {
             "Удалить папку после импорта?",
         ),
         tr(
-            "The folder holds your private key. After a successful import AEGIS can remove it from this Mac, after checking that nothing in it changed. Keep it if you may need to set up AEGIS again on this Mac.",
-            "В папке лежит ваш закрытый ключ. После успешного импорта AEGIS может удалить её с этого Mac, проверив, что в ней ничего не изменилось. Оставьте её, если вам может понадобиться снова настроить AEGIS на этом Mac.",
+            "The folder holds your private key. After a successful import Frivane can remove it from this Mac, after checking that nothing in it changed. Keep it if you may need to set up Frivane again on this Mac.",
+            "В папке лежит ваш закрытый ключ. После успешного импорта Frivane может удалить её с этого Mac, проверив, что в ней ничего не изменилось. Оставьте её, если вам может понадобиться снова настроить Frivane на этом Mac.",
         ),
         &[
             tr("Import and Keep Folder", "Импортировать и оставить папку"),
@@ -1403,8 +1421,8 @@ fn join_dialog(mtm: MainThreadMarker, wizard: bool) {
         false,
         tr("Join with your invitation", "Присоединение по приглашению"),
         tr(
-            "Choose the invitation file you received from the person who invited you (its name ends in .aegis-invite).\n\nAEGIS then creates this Mac's key, contacts its server and asks for an administrator password to install your identity. It takes under a minute.",
-            "Выберите файл приглашения, полученный от пригласившего (его имя оканчивается на .aegis-invite).\n\nЗатем AEGIS создаст ключ этого Mac, свяжется со своим сервером и попросит пароль администратора, чтобы установить ваше удостоверение. Это займёт меньше минуты.",
+            "Choose the invitation file you received from the person who invited you (its name ends in .aegis-invite).\n\nFrivane then creates this Mac's key, contacts its server and asks for an administrator password to install your identity. It takes under a minute.",
+            "Выберите файл приглашения, полученный от пригласившего (его имя оканчивается на .aegis-invite).\n\nЗатем Frivane создаст ключ этого Mac, свяжется со своим сервером и попросит пароль администратора, чтобы установить ваше удостоверение. Это займёт меньше минуты.",
         ),
         &[tr("Choose File…", "Выбрать файл…"), cancel()],
     );
@@ -1460,12 +1478,12 @@ fn join_file(mtm: MainThreadMarker, original: PathBuf, wizard: bool, own_server:
             mtm,
             true,
             tr(
-                "Replace this Mac's AEGIS identity?",
-                "Заменить удостоверение AEGIS на этом Mac?",
+                "Replace this Mac's Frivane identity?",
+                "Заменить удостоверение Frivane на этом Mac?",
             ),
             tr(
-                "This Mac already has an AEGIS identity that may still work. Joining with this invitation replaces it. Continue only if the person who invited you asked you to.",
-                "На этом Mac уже есть удостоверение AEGIS, которое может ещё работать. Присоединение по этому приглашению заменит его. Продолжайте, только если вас об этом попросил пригласивший.",
+                "This Mac already has an Frivane identity that may still work. Joining with this invitation replaces it. Continue only if the person who invited you asked you to.",
+                "На этом Mac уже есть удостоверение Frivane, которое может ещё работать. Присоединение по этому приглашению заменит его. Продолжайте, только если вас об этом попросил пригласивший.",
             ),
             &[tr("Replace", "Заменить"), cancel()],
         );
@@ -1522,7 +1540,7 @@ fn joined(
         notify(
             mtm,
             false,
-            tr("You joined AEGIS", "Вы присоединились к AEGIS"),
+            tr("You joined Frivane", "Вы присоединились к Frivane"),
             &outcome.message,
         );
         if wizard {
@@ -1533,7 +1551,7 @@ fn joined(
     let delete = alert(
         mtm,
         false,
-        tr("You joined AEGIS", "Вы присоединились к AEGIS"),
+        tr("You joined Frivane", "Вы присоединились к Frivane"),
         &format!(
             "{}\n\n{}",
             outcome.message,
@@ -1553,8 +1571,8 @@ fn joined(
             false,
             tr("The file was kept", "Файл сохранён"),
             tr(
-                "AEGIS could not delete the invitation file because it changed or moved. Move it to the Trash yourself.",
-                "AEGIS не удалось удалить файл приглашения: он изменился или был перемещён. Переместите его в Корзину сами.",
+                "Frivane could not delete the invitation file because it changed or moved. Move it to the Trash yourself.",
+                "Frivane не удалось удалить файл приглашения: он изменился или был перемещён. Переместите его в Корзину сами.",
             ),
         );
     }
@@ -1571,16 +1589,22 @@ fn finished(mtm: MainThreadMarker, kind: Kind, wizard: bool, outcome: &Outcome) 
         }
         let title = match kind {
             Kind::Lan => menu_l10n::local_network(),
-            Kind::Connect => tr("AEGIS could not connect", "AEGIS не удалось подключиться"),
-            Kind::Disconnect => tr("AEGIS could not disconnect", "AEGIS не удалось отключиться"),
+            Kind::Connect => tr(
+                "Frivane could not connect",
+                "Frivane не удалось подключиться",
+            ),
+            Kind::Disconnect => tr(
+                "Frivane could not disconnect",
+                "Frivane не удалось отключиться",
+            ),
             Kind::ForceStop => tr(
-                "AEGIS could not stop the tunnel",
-                "AEGIS не удалось остановить туннель",
+                "Frivane could not stop the tunnel",
+                "Frivane не удалось остановить туннель",
             ),
             Kind::EnableGuard => tr("The leak guard is not on", "Защита от утечек не включена"),
             Kind::Activate => tr(
-                "The AEGIS network extension is not on",
-                "Сетевое расширение AEGIS не включено",
+                "The Frivane network extension is not on",
+                "Сетевое расширение Frivane не включено",
             ),
             Kind::Import => tr(
                 "The invitation was not imported",
@@ -1638,8 +1662,8 @@ fn confirm_save_diagnostics(mtm: MainThreadMarker) {
             "Сохранить диагностику на Рабочий стол?",
         ),
         tr(
-            "AEGIS writes one file on the Desktop. Its name starts with AEGIS-диагностика- and ends with .txt. The file contains the app version and build, the macOS version, the architecture, the state of the extension and the leak guard, the certificate state and dates, and the last tunnel and carrier error codes. It does not contain IP addresses, Wi-Fi names, keys or the full device identifier. Send the file to the person who invited you.",
-            "AEGIS запишет на Рабочий стол один файл. Имя начинается с AEGIS-диагностика- и заканчивается на .txt. В файле версия и сборка приложения, версия macOS, архитектура, состояние расширения и защиты от утечек, состояние и сроки сертификата и последние коды ошибок туннеля и носителей. В нём нет IP-адресов, имён сетей Wi-Fi, ключей и полного идентификатора устройства. Отправьте файл тому, кто вас пригласил.",
+            "Frivane writes one file on the Desktop. Its name starts with Frivane-диагностика- and ends with .txt. The file contains the app version and build, the macOS version, the architecture, the state of the extension and the leak guard, the certificate state and dates, and the last tunnel and carrier error codes. It does not contain IP addresses, Wi-Fi names, keys or the full device identifier. Send the file to the person who invited you.",
+            "Frivane запишет на Рабочий стол один файл. Имя начинается с Frivane-диагностика- и заканчивается на .txt. В файле версия и сборка приложения, версия macOS, архитектура, состояние расширения и защиты от утечек, состояние и сроки сертификата и последние коды ошибок туннеля и транспорта. В нём нет IP-адресов, имён сетей Wi-Fi, ключей и полного идентификатора устройства. Отправьте файл тому, кто вас пригласил.",
         ),
         &[tr("Save", "Сохранить"), cancel()],
     ) == Some(0)
@@ -1667,8 +1691,8 @@ fn show_save_result(mtm: MainThreadMarker, name: &str, result: Result<(), SaveEr
             true,
             tr("Diagnostics not saved", "Диагностика не сохранена"),
             tr(
-                "A file with today's name is already on the Desktop. AEGIS did not overwrite it.",
-                "Файл с сегодняшним именем уже есть на Рабочем столе. AEGIS его не перезаписал.",
+                "A file with today's name is already on the Desktop. Frivane did not overwrite it.",
+                "Файл с сегодняшним именем уже есть на Рабочем столе. Frivane его не перезаписал.",
             ),
         ),
         Err(SaveError::Symlink) => notify(
@@ -1676,8 +1700,8 @@ fn show_save_result(mtm: MainThreadMarker, name: &str, result: Result<(), SaveEr
             true,
             tr("Diagnostics not saved", "Диагностика не сохранена"),
             tr(
-                "That name on the Desktop is a link. AEGIS did not follow it and wrote nothing.",
-                "Это имя на Рабочем столе — ссылка. AEGIS по ней не перешёл и ничего не записал.",
+                "That name on the Desktop is a link. Frivane did not follow it and wrote nothing.",
+                "Это имя на Рабочем столе — ссылка. Frivane по ней не перешёл и ничего не записал.",
             ),
         ),
         Err(SaveError::DesktopUnavailable | SaveError::BadName | SaveError::WriteFailed) => notify(
@@ -1685,8 +1709,8 @@ fn show_save_result(mtm: MainThreadMarker, name: &str, result: Result<(), SaveEr
             true,
             tr("Diagnostics not saved", "Диагностика не сохранена"),
             tr(
-                "AEGIS could not write the file on the Desktop and left nothing there.",
-                "AEGIS не смог записать файл на Рабочий стол и ничего там не оставил.",
+                "Frivane could not write the file on the Desktop and left nothing there.",
+                "Frivane не смог записать файл на Рабочий стол и ничего там не оставил.",
             ),
         ),
     }
@@ -1740,7 +1764,7 @@ fn quit_dialog(mtm: MainThreadMarker) {
         if alert(
             mtm,
             true,
-            tr("AEGIS is still working", "AEGIS ещё работает"),
+            tr("Frivane is still working", "Frivane ещё работает"),
             &text,
             &[tr("Quit", "Завершить"), cancel()],
         ) == Some(0)
@@ -1753,10 +1777,10 @@ fn quit_dialog(mtm: MainThreadMarker) {
         Some(NativeStatus::Connected) => match alert(
             mtm,
             false,
-            tr("Quit AEGIS?", "Завершить AEGIS?"),
+            tr("Quit Frivane?", "Завершить Frivane?"),
             tr(
-                "The tunnel and the leak guard keep protecting this Mac after the menu closes. To disconnect later, open AEGIS again from the Applications folder.",
-                "Туннель и защита от утечек продолжат защищать этот Mac после закрытия меню. Чтобы отключиться позже, снова откройте AEGIS из папки «Программы».",
+                "The tunnel and the leak guard keep protecting this Mac after the menu closes. To disconnect later, open Frivane again from the Applications folder.",
+                "Туннель и защита от утечек продолжат защищать этот Mac после закрытия меню. Чтобы отключиться позже, снова откройте Frivane из папки «Программы».",
             ),
             &[
                 tr("Quit and Stay Connected", "Завершить и остаться подключённым"),
@@ -1799,12 +1823,12 @@ fn quit_after_disconnect(mtm: MainThreadMarker, down: bool) {
         mtm,
         true,
         tr(
-            "AEGIS could not confirm the disconnect",
-            "AEGIS не удалось подтвердить отключение",
+            "Frivane could not confirm the disconnect",
+            "Frivane не удалось подтвердить отключение",
         ),
         tr(
             "macOS has not reported the tunnel as disconnected yet. Stay open to watch it, or quit anyway.",
-            "macOS ещё не сообщила об отключении туннеля. Оставьте AEGIS открытым, чтобы проследить, или всё равно завершите.",
+            "macOS ещё не сообщила об отключении туннеля. Оставьте Frivane открытым, чтобы проследить, или всё равно завершите.",
         ),
         &[
             tr("Stay Open", "Оставить открытым"),
@@ -1894,7 +1918,7 @@ pub fn run() -> ! {
     let app = NSApplication::sharedApplication(mtm);
     let _ = app.setActivationPolicy(ACTIVATION_POLICY_ACCESSORY);
     let item = NSStatusBar::systemStatusBar(mtm).statusItemWithLength(VARIABLE_STATUS_ITEM_LENGTH);
-    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("AEGIS"));
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Frivane"));
     menu.setAutoenablesItems(false);
     let controller: Retained<MenuController> =
         unsafe { msg_send![MenuController::alloc(mtm), init] };

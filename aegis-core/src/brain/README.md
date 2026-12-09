@@ -94,3 +94,9 @@ LRU-bounded per-network memory keyed by an opaque salted digest. It does not
 add carriers, choose transport families, authorize targets or produce a
 native-egress outcome. Runtime glue and the signal mapping live in the client
 relay module; see [the design](../../../docs/transports/brain-failover-design.md).
+
+
+Уточнение от 04.12.2026: прочитанный из файла удачный носитель получает одно
+стартовое предпочтение; далее действует прежняя recovery probe. Срок памяти
+учитывает время простоя. Состав и пределы проверки описаны в
+[документе памяти сети](../../../docs/architecture/brain-network-memory.md).

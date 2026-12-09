@@ -2385,3 +2385,6 @@ fn renewal_after_rotation_with(
         .exists());
     assert!(!f.args.identity_dir.join(RESPONSE).exists());
 }
+
+#[path = "floor_receipt_tests.rs"]
+mod floor_receipt;

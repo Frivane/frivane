@@ -1,0 +1,29 @@
+--- a/aws-lc/ssl/tls_record.cc
++++ b/aws-lc/ssl/tls_record.cc
+@@ -16,6 +16,11 @@
+ 
+ 
+ BSSL_NAMESPACE_BEGIN
++
++#if defined(AEGIS_FIREFOX_CLIENT)
++// AEGIS: RFC 8449 limit after negotiation, before stripping TLS 1.3 padding.
++size_t aegis_record_size_limit(SSL *ssl, size_t plaintext_len);
++#endif
+ 
+ // kMaxEmptyRecords is the number of consecutive, empty records that will be
+ // processed. Without this limit an attacker could send empty records at a
+@@ -212,6 +217,14 @@
+   // extra room for the inner content type.
+   size_t plaintext_limit =
+       has_padding ? SSL3_RT_MAX_PLAIN_LENGTH + 1 : SSL3_RT_MAX_PLAIN_LENGTH;
++#if defined(AEGIS_FIREFOX_CLIENT)
++  if (!ssl->s3->aead_read_ctx->is_null_cipher()) {
++    const size_t negotiated = aegis_record_size_limit(ssl, out->size());
++    if (negotiated != 0) {
++      plaintext_limit = std::min(plaintext_limit, negotiated);
++    }
++  }
++#endif
+   if (out->size() > plaintext_limit) {
+     OPENSSL_PUT_ERROR(SSL, SSL_R_DATA_LENGTH_TOO_LONG);
+     *out_alert = SSL_AD_RECORD_OVERFLOW;

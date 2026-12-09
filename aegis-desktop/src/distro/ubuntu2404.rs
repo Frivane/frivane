@@ -16,8 +16,8 @@ impl Distro for Ubuntu2404 {
     }
     fn client_package_file(&self, arch: &str) -> String {
         match arch {
-            "amd64" | "x86_64" => "aegis-client_0.3.50-16410_amd64.deb".into(),
-            "arm64" | "aarch64" => "aegis-client_0.3.50-16410_arm64.deb".into(),
+            "amd64" | "x86_64" => "aegis-client_0.3.51-16411_amd64.deb".into(),
+            "arm64" | "aarch64" => "aegis-client_0.3.51-16411_arm64.deb".into(),
             _ => String::new(),
         }
     }

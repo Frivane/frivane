@@ -216,6 +216,12 @@ fn report_sfu_refusal(phase: &str) {
     tracing::warn!(phase = stage, "sfu_attempt_refused");
 }
 
+#[path = "webrtc_broker_tls.rs"]
+mod broker_tls;
+
+#[cfg(test)]
+#[path = "webrtc_broker_tls_tests.rs"]
+mod broker_tls_tests;
 #[cfg(test)]
 #[path = "webrtc_local_auth_tests.rs"]
 mod local_auth_tests;
@@ -319,22 +325,13 @@ fn load_with_profile(
     let name = rustls::pki_types::ServerName::try_from(cfg.signaling_name.clone())
         .map_err(|_| anyhow::anyhow!("signaling authority rejected"))?;
     let _ = name;
-    let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])?
-    .with_root_certificates(if selected_id.is_some() {
-        // The explicit installed owner replaces this inert connector with
-        // the signed held snapshot before any local listener or network dial.
+    let roots = if selected_id.is_some() {
+        // The installed owner replaces this inert connector with held trust.
         rustls::RootCertStore::empty()
     } else {
         secure_channel::load_trust_roots(&cfg.signaling_ca)?
-    })
-    .with_no_client_auth();
-    tls.resumption = rustls::client::Resumption::disabled();
-    tls.enable_early_data = false;
-    tls.key_log = Arc::new(rustls::NoKeyLog);
-    Ok((cfg, key, tokio_rustls::TlsConnector::from(Arc::new(tls))))
+    };
+    Ok((cfg, key, broker_tls::from_roots(roots)?))
 }
 
 #[cfg(feature = "sfu-media-vp8")]
@@ -661,17 +658,9 @@ pub async fn run(args: &Args) -> anyhow::Result<()> {
     let (cfg, key, connector) = if let Some(owner) = owner.as_ref() {
         let (mut cfg, key, _) = load_with_profile(&args.config, Some(&owner.browser_profile_id))?;
         let trust = bind_installed_sfu_config(&cfg, owner)?;
-        let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_protocol_versions(&[&rustls::version::TLS13])?
-        .with_root_certificates(secure_channel::trust_roots_from_pem(&trust.broker_ca_pem)?)
-        .with_no_client_auth();
-        tls.resumption = rustls::client::Resumption::disabled();
-        tls.enable_early_data = false;
-        tls.key_log = Arc::new(rustls::NoKeyLog);
+        let connector = broker_tls::from_held_pem(&trust.broker_ca_pem)?;
         cfg.signed_sfu_ca_pem = Some(trust.media_ca_pem);
-        (cfg, key, tokio_rustls::TlsConnector::from(Arc::new(tls)))
+        (cfg, key, connector)
     } else {
         load(&args.config)?
     };

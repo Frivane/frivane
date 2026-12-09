@@ -1,3 +1,5 @@
+// Modified by AEGIS: a HelloRetryRequest may not name any of the up to three
+// offered key-share groups (Firefox family, A4). See ../../AEGIS-PATCH.md.
 // Copyright (c) 2016, Google Inc.
 // SPDX-License-Identifier: ISC
 
@@ -276,7 +278,9 @@ static enum ssl_hs_wait_t do_read_hello_retry_request(SSL_HANDSHAKE *hs) {
     // Check that the HelloRetryRequest does not request a key share that was
     // provided in the initial ClientHello.
     if (hs->key_shares[0]->GroupID() == group_id ||
-        (hs->key_shares[1] && hs->key_shares[1]->GroupID() == group_id)) {
+        (hs->key_shares[1] && hs->key_shares[1]->GroupID() == group_id) ||
+        // AEGIS (A4): the third share of the opt-in key-share list.
+        (hs->key_shares[2] && hs->key_shares[2]->GroupID() == group_id)) {
       ssl_send_alert(ssl, SSL3_AL_FATAL, SSL_AD_ILLEGAL_PARAMETER);
       OPENSSL_PUT_ERROR(SSL, SSL_R_WRONG_CURVE);
       return ssl_hs_error;

@@ -10,5 +10,8 @@ pub const RELEASE_KEYS: &[ReleaseKey<'static>] = &[ReleaseKey {
         0xb9, 0xda, 0x17, 0x69, 0x68, 0xeb, 0x5c, 0x98, 0x81, 0xbc, 0x68, 0x51, 0xc2, 0x7e, 0xd8,
         0x7b, 0xdd,
     ],
+    // Решение владельца: закрепить независимо созданный открытый ML-DSA-65
+    // ключ здесь, вместе с Ed25519. Секретный ключ сюда не попадает.
+    mldsa65: None,
     fingerprint: "1b16de3ea75bb78aa15ab39ea0727194bf99d59cf1c721c45c9c57b41171e0fa",
 }];

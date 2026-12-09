@@ -29,8 +29,8 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let get = |key| options.get(key).copied().ok_or("missing manifest option");
     let tag = get("--tag")?;
-    if tag != "v0.3.50" {
-        return Err("desktop release tag must match package version v0.3.50".into());
+    if tag != "v0.3.51" {
+        return Err("desktop release tag must match package version v0.3.51".into());
     }
     let sequence = get("--sequence")?.parse::<u64>()?;
     let issued = get("--issued")?.parse::<u64>()?;
@@ -56,17 +56,17 @@ pub fn run(args: &[String]) -> Result<()> {
             let client = distro.client_package_file(arch);
             let desktop = match distro.package_kind() {
                 PackageKind::Deb => format!(
-                    "aegis-desktop_0.3.50-16410_{}.{}.deb",
+                    "aegis-desktop_0.3.51-16411_{}.{}.deb",
                     if arch == "x86_64" { "amd64" } else { "arm64" },
                     distro.id()
                 ),
-                PackageKind::Rpm => format!("aegis-desktop-0.3.50-16410.el9.{arch}.rpm"),
+                PackageKind::Rpm => format!("aegis-desktop-0.3.51-16411.el9.{arch}.rpm"),
             };
             entries.push(json!({"distro": distro.id(), "arch": arch,
                 "client": artifact(root, &client)?, "desktop": artifact(root, &desktop)?}));
         }
     }
-    let value = json!({"schema": "aegis_desktop_release_manifest_v1", "version": "0.3.50", "tag": tag,
+    let value = json!({"schema": "aegis_desktop_release_manifest_v1", "version": "0.3.51", "tag": tag,
         "sequence": sequence, "issued_at_unix": issued, "expires_at_unix": expires, "packages": entries});
     let mut file = fs::OpenOptions::new()
         .write(true)

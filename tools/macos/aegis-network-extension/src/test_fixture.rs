@@ -137,6 +137,8 @@ pub(crate) struct ReadyTree {
 /// enrollment authority its signed profile names.
 #[derive(Clone, Copy)]
 pub(crate) struct Issuance {
+    /// Fleet tests require a signing outer CA rather than a pinned leaf.
+    pub(crate) fleet_ca: bool,
     pub(crate) authority: SocketAddr,
     /// None: now.
     pub(crate) not_before: Option<u64>,
@@ -150,6 +152,7 @@ pub(crate) struct Issuance {
 impl Default for Issuance {
     fn default() -> Self {
         Self {
+            fleet_ca: false,
             authority: "127.0.0.1:8443".parse().unwrap(),
             not_before: None,
             lifetime_secs: 24 * 3600,
@@ -160,6 +163,19 @@ impl Default for Issuance {
 }
 
 impl ReadyTree {
+    pub(crate) fn for_fleet(relay: SocketAddr) -> Self {
+        Self::build(
+            relay,
+            true,
+            None,
+            Issuance {
+                fleet_ca: true,
+                ..Default::default()
+            },
+            &[],
+        )
+    }
+
     /// The issued fixture: a Redeem `online-completed.json` receipt is
     /// persisted, so the Store reports an issuance floor (generation 7) for
     /// the device certificate. Only an issued identity is admitted (S22).
@@ -346,7 +362,13 @@ impl ReadyTree {
         let policy = FullWide::new(relay.ip(), dns.clone(), 1280)
             .or_else(|_| FullWide::for_test_loopback(relay.ip(), dns.clone(), 1280))
             .unwrap();
-        let outer = rcgen::generate_simple_self_signed(vec![OUTER_NAME.into()]).unwrap();
+        let (outer, outer_root) = if issuance.fleet_ca {
+            crate::test_fleet_fixture::outer(OUTER_NAME)
+        } else {
+            let outer = rcgen::generate_simple_self_signed(vec![OUTER_NAME.into()]).unwrap();
+            let root = outer.cert.pem().into_bytes();
+            (outer, root)
+        };
         let (inner_ca, inner_ca_key) = signing_ca();
         let (device_ca, device_ca_key) = signing_ca_until(issuance.ca_not_after);
         let device_id = issuance.device_id;
@@ -368,7 +390,7 @@ impl ReadyTree {
         amend(&mut profile);
         let public: [Vec<u8>; 4] = [
             serde_json::to_vec(&profile).unwrap(),
-            outer.cert.pem().into_bytes(),
+            outer_root,
             inner_ca.pem().into_bytes(),
             device_ca_pem.clone().into_bytes(),
         ];

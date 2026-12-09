@@ -97,8 +97,8 @@ pub fn no_prompt(approval: Approval, code: Option<&str>) -> Option<String> {
             return Some(format!(
                 "{} {outcome} {retry} {}",
                 tr(
-                    "The administrator password was accepted, but macOS did not confirm the approval to the AEGIS network extension,",
-                    "Пароль администратора принят, но macOS не подтвердила это одобрение сетевому расширению AEGIS,",
+                    "The administrator password was accepted, but macOS did not confirm the approval to the Frivane network extension,",
+                    "Пароль администратора принят, но macOS не подтвердила это одобрение сетевому расширению Frivane,",
                 ),
                 tr(
                     "copy the diagnostics and send them to the person who invited you.",
@@ -107,12 +107,12 @@ pub fn no_prompt(approval: Approval, code: Option<&str>) -> Option<String> {
             ));
         }
         Refusal::Rule => tr(
-            "AEGIS could not ask for the administrator password because this Mac's system authorization rule for AEGIS is not in the expected state,",
-            "AEGIS не удалось запросить пароль администратора: системное правило авторизации для AEGIS на этом Mac не в ожидаемом состоянии,",
+            "Frivane could not ask for the administrator password because this Mac's system authorization rule for Frivane is not in the expected state,",
+            "Frivane не удалось запросить пароль администратора: системное правило авторизации для Frivane на этом Mac не в ожидаемом состоянии,",
         ),
         Refusal::Service => tr(
-            "AEGIS could not ask for the administrator password because the macOS authorization service failed,",
-            "AEGIS не удалось запросить пароль администратора: служба авторизации macOS дала сбой,",
+            "Frivane could not ask for the administrator password because the macOS authorization service failed,",
+            "Frivane не удалось запросить пароль администратора: служба авторизации macOS дала сбой,",
         ),
     };
     let mut text = format!(
@@ -154,29 +154,29 @@ pub fn with_rule(message: &str, rule_line: Option<&str>) -> String {
 /// or no such error) is.
 pub fn activation(exit: Option<i32>, service_error: Option<&str>) -> String {
     match exit {
-        Some(0) => tr("The AEGIS network extension is on.", "Сетевое расширение AEGIS включено.").into(),
+        Some(0) => tr("The Frivane network extension is on.", "Сетевое расширение Frivane включено.").into(),
         Some(10) => tr(
-            "macOS finishes turning on the AEGIS network extension after a restart. Restart the Mac, then open AEGIS again.",
-            "macOS завершит включение сетевого расширения AEGIS после перезагрузки. Перезагрузите Mac и снова откройте AEGIS.",
+            "macOS finishes turning on the Frivane network extension after a restart. Restart the Mac, then open Frivane again.",
+            "macOS завершит включение сетевого расширения Frivane после перезагрузки. Перезагрузите Mac и снова откройте Frivane.",
         )
         .into(),
         Some(11) => with_diagnostics(
-            "macOS could not turn on the AEGIS network extension.",
-            "macOS не удалось включить сетевое расширение AEGIS.",
+            "macOS could not turn on the Frivane network extension.",
+            "macOS не удалось включить сетевое расширение Frivane.",
         ),
         Some(12) => tr(
-            "The request to turn on the AEGIS network extension was cancelled.",
-            "Запрос на включение сетевого расширения AEGIS отменён.",
+            "The request to turn on the Frivane network extension was cancelled.",
+            "Запрос на включение сетевого расширения Frivane отменён.",
         )
         .into(),
         Some(13) => tr(
-            "A newer or equal version of the AEGIS network extension is already installed. Install the newest AEGIS app and try again.",
-            "Уже установлена такая же или более новая версия сетевого расширения AEGIS. Установите самую новую версию AEGIS и повторите попытку.",
+            "A newer or equal version of the Frivane network extension is already installed. Install the newest Frivane app and try again.",
+            "Уже установлена такая же или более новая версия сетевого расширения Frivane. Установите самую новую версию Frivane и повторите попытку.",
         )
         .into(),
         Some(14) => tr(
-            "macOS is waiting for you to allow AEGIS in System Settings. Switch AEGIS on there, then choose Finish Setup again.",
-            "macOS ждёт, пока вы разрешите AEGIS в Системных настройках. Включите там AEGIS и снова выберите «Завершить настройку…».",
+            "macOS is waiting for you to allow Frivane in System Settings. Switch Frivane on there, then choose Finish Setup again.",
+            "macOS ждёт, пока вы разрешите Frivane в Системных настройках. Включите там Frivane и снова выберите «Завершить настройку…».",
         )
         .into(),
         Some(15)
@@ -188,14 +188,14 @@ pub fn activation(exit: Option<i32>, service_error: Option<&str>) -> String {
             ) =>
         {
             tr(
-                "macOS completed the activation request, but the extension that answered is not this AEGIS build. Restarting the Mac does not replace it.",
-                "macOS завершила запрос на включение, но ответило не это сетевое расширение AEGIS. Перезагрузка не поможет.",
+                "macOS completed the activation request, but the extension that answered is not this Frivane build. Restarting the Mac does not replace it.",
+                "macOS завершила запрос на включение, но ответило не это сетевое расширение Frivane. Перезагрузка не поможет.",
             )
             .into()
         }
         Some(15) => tr(
-            "macOS completed the activation request, but the new AEGIS network extension is not ready. Restart the Mac, then choose Finish Setup again.",
-            "macOS завершила запрос на включение, но новое сетевое расширение AEGIS ещё не готово. Перезагрузите Mac, затем снова выберите «Завершить настройку…».",
+            "macOS completed the activation request, but the new Frivane network extension is not ready. Restart the Mac, then choose Finish Setup again.",
+            "macOS завершила запрос на включение, но новое сетевое расширение Frivane ещё не готово. Перезагрузите Mac, затем снова выберите «Завершить настройку…».",
         )
         .into(),
         Some(75) | None => tr(
@@ -215,8 +215,8 @@ pub fn enable_filter(outcome: Option<&str>) -> String {
     match outcome {
         Some("ok") => tr("The leak guard is on.", "Защита от утечек включена.").into(),
         Some("permission_denied") => tr(
-            "The leak guard needs your permission. Choose Turn On Leak Guard again and click Allow when macOS asks whether AEGIS may filter network content.",
-            "Защите от утечек нужно ваше разрешение. Снова выберите «Включить защиту от утечек…» и нажмите «Разрешить», когда macOS спросит, может ли AEGIS фильтровать сетевой контент.",
+            "The leak guard needs your permission. Choose Turn On Leak Guard again and click Allow when macOS asks whether Frivane may filter network content.",
+            "Защите от утечек нужно ваше разрешение. Снова выберите «Включить защиту от утечек…» и нажмите «Разрешить», когда macOS спросит, может ли Frivane фильтровать сетевой контент.",
         )
         .into(),
         Some("timeout") => tr(
@@ -236,8 +236,8 @@ pub fn import(exit: Option<i32>, code: Option<&str>) -> String {
     match (exit, code) {
         (Some(0), _) => tr("Your invitation was imported.", "Приглашение импортировано.").into(),
         (Some(66), Some("import_source_missing")) => tr(
-            "This folder is incomplete. Choose the AEGIS folder you received: it holds exactly two folders, bundle and identity, with your enrolled identity.",
-            "Папка неполная. Выберите полученную папку AEGIS: в ней ровно две папки, bundle и identity, с вашим удостоверением.",
+            "This folder is incomplete. Choose the Frivane folder you received: it holds exactly two folders, bundle and identity, with your enrolled identity.",
+            "Папка неполная. Выберите полученную папку Frivane: в ней ровно две папки, bundle и identity, с вашим удостоверением.",
         )
         .into(),
         (Some(66), Some("import_source_not_private" | "import_source_not_owned")) => tr(
@@ -246,7 +246,7 @@ pub fn import(exit: Option<i32>, code: Option<&str>) -> String {
         )
         .into(),
         (Some(66), Some("import_source_unexpected_entry")) => tr(
-            "This folder holds an item AEGIS does not expect. It must hold only the bundle and identity folders it came with. Finder may have added a hidden .DS_Store file: in Finder press Shift-Command-Period to show hidden files, move .DS_Store to the Trash, and try again.",
+            "This folder holds an item Frivane does not expect. It must hold only the bundle and identity folders it came with. Finder may have added a hidden .DS_Store file: in Finder press Shift-Command-Period to show hidden files, move .DS_Store to the Trash, and try again.",
             "В папке есть лишний объект: в ней должны быть только папки bundle и identity. Finder мог добавить скрытый файл .DS_Store: нажмите в Finder Shift-Command-точка, чтобы показать скрытые файлы, переместите .DS_Store в Корзину и повторите.",
         )
         .into(),
@@ -256,8 +256,8 @@ pub fn import(exit: Option<i32>, code: Option<&str>) -> String {
         )
         .into(),
         (Some(66), _) => tr(
-            "AEGIS could not read this folder as an invitation. Choose the AEGIS folder you received and try again.",
-            "AEGIS не удалось прочитать эту папку как приглашение. Выберите полученную папку AEGIS и повторите.",
+            "Frivane could not read this folder as an invitation. Choose the Frivane folder you received and try again.",
+            "Frivane не удалось прочитать эту папку как приглашение. Выберите полученную папку Frivane и повторите.",
         )
         .into(),
         (Some(67), code) => no_prompt(Approval::Import, code).unwrap_or_else(|| {
@@ -273,13 +273,13 @@ pub fn import(exit: Option<i32>, code: Option<&str>) -> String {
         )
         .into(),
         (Some(65), _) => tr(
-            "The AEGIS network extension refused this invitation. Ask the person who invited you for a new one.",
-            "Сетевое расширение AEGIS отклонило это приглашение. Попросите у пригласившего новое.",
+            "The Frivane network extension refused this invitation. Ask the person who invited you for a new one.",
+            "Сетевое расширение Frivane отклонило это приглашение. Попросите у пригласившего новое.",
         )
         .into(),
         (Some(69), _) => tr(
-            "The AEGIS network extension is not running. Choose Finish Setup first.",
-            "Сетевое расширение AEGIS не запущено. Сначала выберите «Завершить настройку…».",
+            "The Frivane network extension is not running. Choose Finish Setup first.",
+            "Сетевое расширение Frivane не запущено. Сначала выберите «Завершить настройку…».",
         )
         .into(),
         (Some(73), _) => tr(
@@ -292,13 +292,13 @@ pub fn import(exit: Option<i32>, code: Option<&str>) -> String {
             "Приглашение импортировано, но прежнее удостоверение не удалось удалить полностью.",
         ),
         (Some(76), _) => tr(
-            "AEGIS could not confirm what was imported. Your folder was kept. Try again.",
-            "AEGIS не удалось подтвердить, что именно импортировано. Папка сохранена. Повторите попытку.",
+            "Frivane could not confirm what was imported. Your folder was kept. Try again.",
+            "Frivane не удалось подтвердить, что именно импортировано. Папка сохранена. Повторите попытку.",
         )
         .into(),
         (Some(75 | 77), _) | (None, _) => tr(
-            "AEGIS could not confirm the import. Your folder was kept. Try the import again.",
-            "AEGIS не удалось подтвердить импорт. Папка сохранена. Повторите импорт.",
+            "Frivane could not confirm the import. Your folder was kept. Try the import again.",
+            "Frivane не удалось подтвердить импорт. Папка сохранена. Повторите импорт.",
         )
         .into(),
         (Some(_), _) => with_diagnostics("The import failed.", "Импорт не удался."),
@@ -323,18 +323,18 @@ pub fn invitation_file(code: Option<&str>) -> String {
             "invite_not_owned" | "invite_linked" | "invite_writable_by_others"
             | "invite_not_canonical_path",
         ) => tr(
-            "AEGIS cannot use the invitation file where it is. Move it to your Downloads folder and try again.",
-            "AEGIS не может использовать файл приглашения в этом месте. Переместите его в папку «Загрузки» и повторите.",
+            "Frivane cannot use the invitation file where it is. Move it to your Downloads folder and try again.",
+            "Frivane не может использовать файл приглашения в этом месте. Переместите его в папку «Загрузки» и повторите.",
         )
         .into(),
         Some("invite_missing" | "invite_unreadable") => tr(
-            "AEGIS could not read the invitation file. Choose it again.",
-            "AEGIS не удалось прочитать файл приглашения. Выберите его снова.",
+            "Frivane could not read the invitation file. Choose it again.",
+            "Frivane не удалось прочитать файл приглашения. Выберите его снова.",
         )
         .into(),
         _ => tr(
-            "This file is not a valid AEGIS invitation, or it was changed. Ask the person who invited you to send it again.",
-            "Этот файл — не действующее приглашение AEGIS, или он был изменён. Попросите пригласившего прислать его снова.",
+            "This file is not a valid Frivane invitation, or it was changed. Ask the person who invited you to send it again.",
+            "Этот файл — не действующее приглашение Frivane, или он был изменён. Попросите пригласившего прислать его снова.",
         )
         .into(),
     }
@@ -344,23 +344,23 @@ pub fn invitation_file(code: Option<&str>) -> String {
 pub fn join(exit: Option<i32>, code: Option<&str>) -> String {
     match (exit, code) {
         (Some(0), _) => tr(
-            "You joined AEGIS. Choose Connect to start the tunnel.",
-            "Вы присоединились к AEGIS. Выберите «Подключить», чтобы запустить туннель.",
+            "You joined Frivane. Choose Connect to start the tunnel.",
+            "Вы присоединились к Frivane. Выберите «Подключить», чтобы запустить туннель.",
         )
         .into(),
         (Some(73), _) => tr(
-            "You joined AEGIS, but some temporary files could not be removed. Choose Connect to start the tunnel.",
-            "Вы присоединились к AEGIS, но часть временных файлов не удалось удалить. Выберите «Подключить», чтобы запустить туннель.",
+            "You joined Frivane, but some temporary files could not be removed. Choose Connect to start the tunnel.",
+            "Вы присоединились к Frivane, но часть временных файлов не удалось удалить. Выберите «Подключить», чтобы запустить туннель.",
         )
         .into(),
         (Some(74), _) => with_diagnostics(
-            "You joined AEGIS, but the previous identity could not be removed completely.",
-            "Вы присоединились к AEGIS, но прежнее удостоверение не удалось удалить полностью.",
+            "You joined Frivane, but the previous identity could not be removed completely.",
+            "Вы присоединились к Frivane, но прежнее удостоверение не удалось удалить полностью.",
         ),
         (Some(40), code) => invitation_file(code),
         (Some(41), _) => tr(
-            "This Mac already has a working AEGIS identity. Join with another invitation only if the person who invited you asked you to.",
-            "На этом Mac уже есть рабочее удостоверение AEGIS. Присоединяйтесь по другому приглашению, только если вас об этом попросил пригласивший.",
+            "This Mac already has a working Frivane identity. Join with another invitation only if the person who invited you asked you to.",
+            "На этом Mac уже есть рабочее удостоверение Frivane. Присоединяйтесь по другому приглашению, только если вас об этом попросил пригласивший.",
         )
         .into(),
         (Some(42), _) | (Some(65), Some("session_live")) => tr(
@@ -374,8 +374,8 @@ pub fn join(exit: Option<i32>, code: Option<&str>) -> String {
         )
         .into(),
         (Some(44), _) => tr(
-            "AEGIS could not reach its server. Check the internet connection, then try again with the same invitation file.",
-            "AEGIS не удалось связаться со своим сервером. Проверьте подключение к интернету и повторите с тем же файлом приглашения.",
+            "Frivane could not reach its server. Check the internet connection, then try again with the same invitation file.",
+            "Frivane не удалось связаться со своим сервером. Проверьте подключение к интернету и повторите с тем же файлом приглашения.",
         )
         .into(),
         (Some(45), Some("enroll_certificate_expired")) => tr(
@@ -389,17 +389,17 @@ pub fn join(exit: Option<i32>, code: Option<&str>) -> String {
         )
         .into(),
         (Some(45), Some("enroll_busy")) => tr(
-            "AEGIS is already joining with this invitation. Wait a minute, then try again.",
-            "AEGIS уже присоединяется по этому приглашению. Подождите минуту и повторите.",
+            "Frivane is already joining with this invitation. Wait a minute, then try again.",
+            "Frivane уже присоединяется по этому приглашению. Подождите минуту и повторите.",
         )
         .into(),
         (Some(45 | 66), _) => with_diagnostics(
-            "AEGIS could not prepare this Mac for joining.",
-            "AEGIS не удалось подготовить этот Mac к присоединению.",
+            "Frivane could not prepare this Mac for joining.",
+            "Frivane не удалось подготовить этот Mac к присоединению.",
         ),
         (Some(46), _) => with_diagnostics(
-            "The AEGIS server cannot accept this Mac until the person who invited you fixes it there.",
-            "Сервер AEGIS не примет этот Mac, пока пригласивший не исправит это на сервере.",
+            "The Frivane server cannot accept this Mac until the person who invited you fixes it there.",
+            "Сервер Frivane не примет этот Mac, пока пригласивший не исправит это на сервере.",
         ),
         (Some(67), code) => no_prompt(Approval::Join, code).unwrap_or_else(|| {
             tr(
@@ -409,23 +409,23 @@ pub fn join(exit: Option<i32>, code: Option<&str>) -> String {
             .into()
         }),
         (Some(69), _) => tr(
-            "The AEGIS network extension is not running. Choose Set Up AEGIS first.",
-            "Сетевое расширение AEGIS не запущено. Сначала выберите «Настроить AEGIS…».",
+            "The Frivane network extension is not running. Choose Set Up Frivane first.",
+            "Сетевое расширение Frivane не запущено. Сначала выберите «Настроить Frivane…».",
         )
         .into(),
         (Some(65), _) => with_diagnostics(
-            "The AEGIS network extension refused the new identity.",
-            "Сетевое расширение AEGIS отклонило новое удостоверение.",
+            "The Frivane network extension refused the new identity.",
+            "Сетевое расширение Frivane отклонило новое удостоверение.",
         ),
         (Some(75..=77), _) | (None, _) => tr(
-            "AEGIS could not confirm the result. Try again with the same invitation file.",
-            "AEGIS не удалось подтвердить результат. Повторите с тем же файлом приглашения.",
+            "Frivane could not confirm the result. Try again with the same invitation file.",
+            "Frivane не удалось подтвердить результат. Повторите с тем же файлом приглашения.",
         )
         .into(),
         (Some(crate::host_lifecycle::EXIT_ENROLL_PROFILE_DEFERRED), code) => with_code(
             tr(
-                "Your AEGIS identity is ready. Choose Connect.",
-                "Удостоверение AEGIS готово. Выберите «Подключить».",
+                "Your Frivane identity is ready. Choose Connect.",
+                "Удостоверение Frivane готово. Выберите «Подключить».",
             ),
             code,
         ),
@@ -443,18 +443,18 @@ pub fn join(exit: Option<i32>, code: Option<&str>) -> String {
 pub fn provider(exit: Option<i32>) -> String {
     match exit {
         Some(65) => tr(
-            "The AEGIS network extension refused the request. If you have not joined with your invitation yet, do that first; otherwise copy the diagnostics and send them to the person who invited you.",
-            "Сетевое расширение AEGIS отклонило запрос. Если вы ещё не присоединились по приглашению, сначала сделайте это; иначе скопируйте диагностику и отправьте её тому, кто вас пригласил.",
+            "The Frivane network extension refused the request. If you have not joined with your invitation yet, do that first; otherwise copy the diagnostics and send them to the person who invited you.",
+            "Сетевое расширение Frivane отклонило запрос. Если вы ещё не присоединились по приглашению, сначала сделайте это; иначе скопируйте диагностику и отправьте её тому, кто вас пригласил.",
         )
         .into(),
         Some(69) => tr(
-            "The AEGIS network extension is not running. Choose Finish Setup first.",
-            "Сетевое расширение AEGIS не запущено. Сначала выберите «Завершить настройку…».",
+            "The Frivane network extension is not running. Choose Finish Setup first.",
+            "Сетевое расширение Frivane не запущено. Сначала выберите «Завершить настройку…».",
         )
         .into(),
         _ => tr(
-            "The AEGIS network extension did not answer in time. Try again.",
-            "Сетевое расширение AEGIS не ответило вовремя. Повторите попытку.",
+            "The Frivane network extension did not answer in time. Try again.",
+            "Сетевое расширение Frivane не ответило вовремя. Повторите попытку.",
         )
         .into(),
     }
@@ -482,8 +482,8 @@ pub fn profile(code: Option<&str>) -> String {
         )
         .into(),
         Some("multiple_provider_profiles_refused" | "exact_owned_profile_required") => tr(
-            "More than one AEGIS VPN configuration exists. Remove the extra ones in System Settings > VPN, then try again.",
-            "Есть несколько конфигураций VPN AEGIS. Удалите лишние в «Системные настройки» > VPN и повторите.",
+            "More than one Frivane VPN configuration exists. Remove the extra ones in System Settings > VPN, then try again.",
+            "Есть несколько конфигураций VPN Frivane. Удалите лишние в «Системные настройки» > VPN и повторите.",
         )
         .into(),
         Some("operation_expired") => tr(
@@ -497,8 +497,8 @@ pub fn profile(code: Option<&str>) -> String {
         )
         .into(),
         Some("profile_relay_mismatch") => tr(
-            "Your invitation names a different relay than the VPN configuration. Try again; AEGIS updates the configuration.",
-            "Ваше приглашение указывает другой сервер, чем конфигурация VPN. Повторите — AEGIS обновит конфигурацию.",
+            "Your invitation names a different relay than the VPN configuration. Try again; Frivane updates the configuration.",
+            "Ваше приглашение указывает другой сервер, чем конфигурация VPN. Повторите — Frivane обновит конфигурацию.",
         )
         .into(),
         Some("provider_start_refused") => with_diagnostics(

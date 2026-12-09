@@ -2,47 +2,66 @@
 //! This executable is excluded from ordinary builds by `qa-h3-offline` and
 //! can only emit an unqualified, digest-only claim.
 
+#[cfg(any(target_os = "linux", test))]
 use aegis_quic_boring::crypto::suite::Suite;
+#[cfg(any(target_os = "linux", test))]
 use aegis_quic_boring::fingerprint::clienthello;
+#[cfg(any(target_os = "linux", test))]
 use aegis_quic_boring::fingerprint::initial_packet::{
     decode_coalesced_client_initials, decode_server_initial, CryptoStream, InitialPacket,
 };
+#[cfg(any(target_os = "linux", test))]
 use aegis_quic_boring::fingerprint::one_rtt_packet::{
     client_hello_random, final_short_packet, selected_h3_frame_witness, selected_keylog_secrets,
     stream_fragments, PacketDirection, SelectedOneRttFlow, SelectedUdpTuple, StreamReassembly,
 };
+#[cfg(any(target_os = "linux", test))]
 use serde_json::{json, Value};
+#[cfg(any(target_os = "linux", test))]
 use sha2::{Digest, Sha256};
+#[cfg(any(target_os = "linux", test))]
 use std::collections::BTreeMap;
+#[cfg(any(target_os = "linux", test))]
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 #[cfg(target_os = "linux")]
 use zeroize::Zeroizing;
 
+#[cfg(any(target_os = "linux", test))]
 const MAX_PCAP: usize = 32 * 1024 * 1024;
+#[cfg(any(target_os = "linux", test))]
 const MAX_KEYLOG: usize = 64 * 1024;
+#[cfg(any(target_os = "linux", test))]
 const MAX_POST: usize = 8192;
+#[cfg(any(target_os = "linux", test))]
 const MAX_RECORDS: usize = 10_000;
+#[cfg(any(target_os = "linux", test))]
 const RELAY_IP: Ipv4Addr = Ipv4Addr::new(10, 0, 0, 1);
 
+#[cfg(any(target_os = "linux", test))]
 fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+#[cfg(any(target_os = "linux", test))]
 #[derive(Clone)]
+#[cfg(any(target_os = "linux", test))]
 struct Datagram {
     source: SocketAddr,
     destination: SocketAddr,
     payload: Vec<u8>,
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn be16(bytes: &[u8]) -> u16 {
     u16::from_be_bytes([bytes[0], bytes[1]])
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn le32(bytes: &[u8]) -> u32 {
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn parse_pcap(pcap: &[u8]) -> Result<Vec<Datagram>, String> {
     if !(25..=MAX_PCAP).contains(&pcap.len())
         || pcap.get(..24)
@@ -125,11 +144,13 @@ fn parse_pcap(pcap: &[u8]) -> Result<Vec<Datagram>, String> {
     Ok(datagrams)
 }
 
+#[cfg(any(target_os = "linux", test))]
 struct SelectedPost {
     peer_port: u16,
     dcid: Vec<u8>,
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn parse_post(post: &[u8]) -> Result<SelectedPost, String> {
     if post.is_empty() || post.len() > MAX_POST {
         return Err("H3 POST log size refused".into());
@@ -160,6 +181,7 @@ fn parse_post(post: &[u8]) -> Result<SelectedPost, String> {
     Ok(SelectedPost { peer_port, dcid })
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn take<'a>(bytes: &'a [u8], cursor: &mut usize, length: usize) -> Result<&'a [u8], String> {
     let end = cursor
         .checked_add(length)
@@ -170,6 +192,7 @@ fn take<'a>(bytes: &'a [u8], cursor: &mut usize, length: usize) -> Result<&'a [u
     Ok(part)
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn unique_tp_body(hello: &[u8]) -> Result<&[u8], String> {
     if hello.len() > 64 * 1024 || hello.first() != Some(&1) || hello.len() < 4 {
         return Err("H3 ClientHello length/type refused".into());
@@ -204,6 +227,7 @@ fn unique_tp_body(hello: &[u8]) -> Result<&[u8], String> {
     tp.ok_or_else(|| "H3 ClientHello transport parameters missing".into())
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn selected_initials(
     datagrams: &[Datagram],
     post: &SelectedPost,
@@ -282,7 +306,9 @@ fn selected_initials(
     Ok((client_initial, server_initial, hello))
 }
 
+#[cfg(any(target_os = "linux", test))]
 #[derive(Clone, Copy)]
+#[cfg(any(target_os = "linux", test))]
 struct SuiteInput<'a> {
     datagrams: &'a [Datagram],
     post: &'a SelectedPost,
@@ -296,6 +322,7 @@ struct SuiteInput<'a> {
     decoder_sha: &'a str,
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn try_suite(input: SuiteInput<'_>, suite: Suite) -> Result<Value, String> {
     let SuiteInput {
         datagrams,
@@ -406,6 +433,7 @@ fn try_suite(input: SuiteInput<'_>, suite: Suite) -> Result<Value, String> {
     }))
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn decode_selected(
     pcap: &[u8],
     keylog: &[u8],

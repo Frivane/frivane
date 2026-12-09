@@ -18,7 +18,7 @@ for role in('client','server'):
  (B/(new.name+'.sha256')).write_text(sha(new)+'  '+new.name+'\n')
 measure=A/'aegis-0.3.50-linux-aarch64/bin/aegis-measure'
 call('split-manifest',[str(measure),'build-split-deb-manifest','--output-dir',str(B),'--version','0.3.50-101','--deb-arch','arm64'])
-call('verify-split',['python3','-I','-B',str(source/'scripts/verify-split-deb-package-set.py'),str(B),'--arch','arm64','--version','0.3.50-101'])
+call('verify-split',[str(source/'scripts/verify-split-deb-package-set'),str(B),'--arch','arm64','--version','0.3.50-101'])
 bundle=B/'aegis-0.3.50-linux-aarch64';shutil.copytree(A/bundle.name,bundle)
 oldmeta=json.loads((bundle/'bundle.manifest.json').read_text())
 for leaf in('aegis-client_0.3.50-100_arm64.deb','aegis-client_0.3.50-100_arm64.deb.sha256','split-deb-packages.manifest.json'):(bundle/'packages'/leaf).unlink()

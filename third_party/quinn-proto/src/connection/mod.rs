@@ -39,6 +39,10 @@ use crate::{
 
 mod ack_frequency;
 pub(crate) mod chrome_initial;
+pub(crate) mod firefox_initial;
+
+#[cfg(feature = "browser-family-firefox")]
+mod firefox_transport;
 use ack_frequency::AckFrequencyState;
 
 mod assembler;
@@ -134,6 +138,8 @@ use timer::{Timer, TimerTable};
 pub struct Connection {
     /// Explicit client-only crypto-provider opt-in; never inferred from ALPN.
     chrome_initial: Option<chrome_initial::Flight>,
+    /// AEGIS (Firefox family, Q3): client-only opt-in first-flight layout.
+    firefox_initial: Option<firefox_initial::Flight>,
     endpoint_config: Arc<EndpointConfig>,
     config: Arc<TransportConfig>,
     rng: StdRng,
@@ -273,7 +279,10 @@ impl Connection {
         let side = connection_side.side();
         let chrome = side.is_client() && crypto.chrome_initial_flight();
         let config = chrome_initial::transport(config, chrome);
-        let initial_space = PacketSpace {
+        // AEGIS (Firefox family): neqo's random first Initial packet number.
+        let firefox = side.is_client() && !chrome && crypto.firefox_initial_flight();
+        let config = firefox_initial::transport(config, firefox);
+        let mut initial_space = PacketSpace {
             crypto: Some(crypto.initial_keys(&init_cid, side)),
             ..PacketSpace::new(now)
         };
@@ -283,8 +292,17 @@ impl Connection {
             client_hello: None,
         });
         let mut rng = StdRng::from_seed(rng_seed);
+        if firefox {
+            initial_space.next_packet_number = firefox_initial::first_packet_number(&mut rng);
+        }
+        #[cfg(feature = "browser-family-firefox")]
+        let rem_cids = CidQueue::new_client(
+            rem_cid,
+            side.is_client() && config.firefox_active_connection_id_limit,
+        );
         let mut this = Self {
             chrome_initial: chrome.then(chrome_initial::Flight::default),
+            firefox_initial: firefox.then(firefox_initial::Flight::default),
             endpoint_config,
             crypto,
             handshake_cid: loc_cid,
@@ -365,11 +383,16 @@ impl Connection {
             ),
             datagrams: DatagramState::default(),
             config,
+            #[cfg(not(feature = "browser-family-firefox"))]
             rem_cids: CidQueue::new(rem_cid),
+            #[cfg(feature = "browser-family-firefox")]
+            rem_cids,
             rng,
             stats: ConnectionStats::default(),
             version,
         };
+        #[cfg(feature = "browser-family-firefox")]
+        firefox_transport::configure(&mut this);
         if path_validated {
             this.on_path_validated();
         }
@@ -651,11 +674,13 @@ impl Connection {
 
                 // Finish current packet
                 if let Some(mut builder) = builder_storage.take() {
-                    if pad_datagram {
+                    // AEGIS (Firefox family, Q3): zeros after the packet, no PADDING.
+                    let neqo_zeros = firefox_initial::take_shaped(self.firefox_initial.as_mut());
+                    if pad_datagram && !neqo_zeros {
                         builder.pad_to(min_mtu);
                     }
 
-                    if num_datagrams > 1 || pad_datagram_to_mtu {
+                    if !neqo_zeros && (num_datagrams > 1 || pad_datagram_to_mtu) {
                         // If too many padding bytes would be required to continue the GSO batch
                         // after this packet, end the GSO batch here. Ensures that fixed-size frames
                         // with heterogeneous sizes (e.g. application datagrams) won't inadvertently
@@ -690,6 +715,9 @@ impl Connection {
                     }
 
                     builder.finish_and_track(now, self, sent_frames.take(), buf);
+                    if neqo_zeros {
+                        firefox_initial::zeros_after_packet(buf, datagram_start, buf_capacity);
+                    }
 
                     if num_datagrams == 1 {
                         // Set the segment size for this GSO batch to the size of the first UDP
@@ -914,6 +942,14 @@ impl Connection {
                 "SendableFrames was {can_send:?}, but only ACKs have been written"
             );
             pad_datagram |= sent.requires_padding;
+            // AEGIS (Firefox family, Q3): a first-flight Initial ends its datagram.
+            if self
+                .firefox_initial
+                .as_ref()
+                .is_some_and(firefox_initial::Flight::shaped)
+            {
+                coalesce = false;
+            }
 
             if sent.largest_acked.is_some() {
                 self.spaces[space_id].pending_acks.acks_sent();
@@ -930,7 +966,8 @@ impl Connection {
 
         // Finish the last packet
         if let Some(mut builder) = builder_storage {
-            if pad_datagram {
+            let neqo_zeros = firefox_initial::take_shaped(self.firefox_initial.as_mut());
+            if pad_datagram && !neqo_zeros {
                 builder.pad_to(min_mtu);
             }
 
@@ -939,12 +976,15 @@ impl Connection {
             // path MTU.
             // Loss probes are the only packets for which we might grow `buf_capacity`
             // by less than `segment_size`.
-            if pad_datagram_to_mtu && buf_capacity >= datagram_start + segment_size {
+            if !neqo_zeros && pad_datagram_to_mtu && buf_capacity >= datagram_start + segment_size {
                 builder.pad_to(segment_size as u16);
             }
 
             let last_packet_number = builder.exact_number;
             builder.finish_and_track(now, self, sent_frames, buf);
+            if neqo_zeros {
+                firefox_initial::zeros_after_packet(buf, datagram_start, buf_capacity);
+            }
             self.path
                 .congestion
                 .on_sent(now, buf.len() as u64, last_packet_number);
@@ -1794,7 +1834,8 @@ impl Connection {
             self.stats.path.lost_bytes += size_of_lost_packets;
             trace!(
                 "packets lost: {:?}, bytes lost: {}",
-                lost_packets, size_of_lost_packets
+                lost_packets,
+                size_of_lost_packets
             );
 
             for &packet in &lost_packets {
@@ -2287,6 +2328,7 @@ impl Connection {
         ecn: Option<EcnCodepoint>,
         partial_decode: PartialDecode,
     ) {
+        if !crate::version::accepts_packet(partial_decode.data(), self.version) { return; }
         if let Some(decoded) = packet_crypto::unprotect_header(
             partial_decode,
             &self.spaces,
@@ -3302,8 +3344,31 @@ impl Connection {
                 return sent;
             }
         };
+        // AEGIS (Firefox family, Q3): the first flight's CRYPTO per the neqo planner.
+        let firefox_crypto = !chrome_crypto
+            && match firefox_initial::write_frames(
+                self.firefox_initial.as_mut(),
+                space_id,
+                &mut space.pending.crypto,
+                buf,
+                max_size,
+                &mut self.stats.frame_tx,
+                &mut sent,
+            ) {
+                Ok(handled) => handled,
+                Err(()) => {
+                    self.kill(
+                        TransportError::INTERNAL_ERROR("Firefox Initial framing refused").into(),
+                    );
+                    return sent;
+                }
+            };
         // CRYPTO, unchanged for every other provider/space.
-        while !chrome_crypto && buf.len() + frame::Crypto::SIZE_BOUND < max_size && !is_0rtt {
+        while !chrome_crypto
+            && !firefox_crypto
+            && buf.len() + frame::Crypto::SIZE_BOUND < max_size
+            && !is_0rtt
+        {
             let mut frame = match space.pending.crypto.pop_front() {
                 Some(x) => x,
                 None => break,
@@ -3429,7 +3494,9 @@ impl Connection {
                 &mut self.rng,
             );
             let new_token = NewToken {
-                token: token.encode(&*server_config.token_key).into(),
+                token: token
+                    .encode_for_version(&*server_config.token_key, self.version)
+                    .into(),
             };
 
             if buf.len() + new_token.size() >= max_size {
@@ -3540,6 +3607,7 @@ impl Connection {
 
     /// Handle transport parameters received from the peer
     fn handle_peer_params(&mut self, params: TransportParameters) -> Result<(), TransportError> {
+        crate::version::validate(&params, self.version, self.side.side())?;
         if Some(self.orig_rem_cid) != params.initial_src_cid
             || (self.side.is_client()
                 && (Some(self.initial_dst_cid) != params.original_dst_cid

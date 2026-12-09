@@ -183,7 +183,7 @@ pub(crate) fn saved_payload_is_known(protocol: &NETunnelProviderProtocol) -> boo
         && config.len() == keys.len() + lan
 }
 /// The `localizedDescription` every saved AEGIS profile carries.
-pub const LOCALIZED_DESCRIPTION: &str = "AEGIS full-wide";
+pub const LOCALIZED_DESCRIPTION: &str = "Frivane full-wide";
 
 /// The only two flag forms (Block, Allow), paired with `lan_access` by
 /// `provider_shape_matches`. Each has six flags, in this order:

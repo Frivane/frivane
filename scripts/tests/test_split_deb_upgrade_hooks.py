@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from private_uninstall_fixture import private_uninstall
+from split_deb_builder_fixture import build_with_builder as build_package_fixture
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -294,7 +295,7 @@ class SplitDebUpgradeHooks(unittest.TestCase):
                                     time.monotonic() + 30)
 
     def test_revisioned_pair_is_bound_to_upstream_release_manifest(self):
-        source = ROOT / "scripts/verify-split-deb-package-set.py"
+        source = ROOT / "scripts/tests/fixtures/split_deb_package_set_legacy.py"
         spec = importlib.util.spec_from_file_location("split_deb_revision_test", source)
         verifier = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(verifier)
@@ -676,8 +677,6 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
         self.assertIn("retained_state=release-floor path=/var/lib/aegis-install/releases "
                       "status=present", out)
 
-    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
-                         "requires root for service-owned Linux purge fixtures")
     def test_service_owned_aegis_trees_require_the_exact_admitted_identity(self):
         identity = self.identity_snapshot()
         hook = generated_postrm(self.root)
@@ -694,8 +693,6 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
         self.assertEqual(run_verify(self.root)[0], 0)
         self.assert_kept()
 
-    @unittest.skipUnless(sys.platform == "linux" and os.geteuid() == 0,
-                         "requires root for service-owned Linux purge fixtures")
     def test_service_owned_aegis_svc_trees_are_fully_purged(self):
         hook = generated_postrm(self.root)
         self.set_service_tree_custody(hook, 38, 38)
@@ -735,7 +732,7 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
                                   pw_dir="/var/lib/aegis-client",
                                   pw_shell="/usr/sbin/nologin")
         alias = SimpleNamespace(pw_name="foreign-login", pw_uid=37, pw_gid=37,
-                                pw_dir="/srv/foreign-login", pw_shell="/bin/bash")
+                                pw_dir="/home/foreign-login", pw_shell="/bin/bash")
         group = SimpleNamespace(gr_name="aegis", gr_gid=37, gr_mem=[])
 
         def getpwnam(name):
@@ -1562,7 +1559,7 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
         return root, outside
 
     def assert_refused_before_any_deletion(self, done, root, *, keep=()):
-        """reviewer_a re-review (14 Nov 11:55Z): fail closed, nothing deleted."""
+        """executor re-review (14 Nov 11:55Z): fail closed, nothing deleted."""
         self.assertIn("AEGIS server purge refused", done.stderr)
         for name in (*self.SERVER_STATE, *keep):
             self.assertTrue(os.path.lexists(root / name), name)
@@ -1623,7 +1620,7 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
         self.mountinfo.write_text(ROOT_MOUNT)
 
     def test_a_mount_line_beyond_16_mib_refuses(self):
-        """reviewer_a P1 (14 Nov 12:08Z): the table was read to 16 MiB only, so a
+        """reviewer P1 (14 Nov 12:08Z): the table was read to 16 MiB only, so a
         bind mount listed after that boundary was missed and the purge deleted
         the nested receipt with exit 0."""
         hook = self.generated_server_hooks()
@@ -1864,68 +1861,7 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
 
 
 def build_with_builder(base, package, inert_hooks):
-    """Run the builder's real build_package for one package without Cargo.
-
-    The rootfs holds small stand-ins for every packaged file except the real THIRD-PARTY-NOTICES,
-    whose inventory the builder's pinned license helper parses. inert_hooks replaces the maintainer
-    scripts with no-ops (the client hooks need root and PID1); otherwise the real hooks are packaged.
-    """
-    source = BUILDER.read_text()
-    arrays = "".join(re.findall(r"^[A-Z][A-Z0-9_]*=\(\n.*?^\)\n", source, re.M | re.S))
-    scalars = "".join(re.findall(r'^[A-Z][A-Z0-9_]*="[^"$`\\]*"\n', source, re.M))
-    helpers = "".join(re.search(r"^" + name + r"\(\) \{\n.*?^\}\n", source, re.M | re.S).group(0)
-                      for name in ("copy_rootfs_file", "write_control"))
-    hooks = "\n".join(function(source, name) for name in (
-        "write_client_removal_hook", "write_client_preinst", "write_postinst", "write_prerm",
-        "write_postrm", "write_client_upgrade_roster"))
-    call = re.search(r'^build_package \\\n  "' + package + r'" \\\n(?:[^\n]*\\\n)*[^\n]*\n',
-                     source, re.M).group(0)
-    build_function = re.search(r"^build_package\(\) \{\n.*?^\}\n", source, re.M | re.S).group(0)
-    arch = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
-                          check=True).stdout.strip()
-    rootfs, work, out = base / "rootfs", base / "work", base / "out"
-    for path in (rootfs, work, out):
-        path.mkdir(parents=True)
-    listing = subprocess.run(["bash", "-eu", "-c", arrays + scalars +
-                              'build_package() { shift 2; printf "%s\\n" "$@"; }\n' + call],
-                             capture_output=True, text=True, timeout=30, check=True)
-    for relative in listing.stdout.split():
-        path = rootfs / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text((ROOT / path.name).read_text() if path.name == "THIRD-PARTY-NOTICES" else "#!/bin/sh\nexit 0\n")
-        path.chmod(0o755 if "/bin/" in relative else 0o644)
-    stubs = "write_md5sums() { :; }\ncargo() { :; }\n"
-    if inert_hooks:
-        stubs += textwrap.dedent("""
-            inert() { printf '#!/bin/sh\\nexit 0\\n' > "$1"; chmod 0755 "$1"; }
-            write_client_preinst() { inert "$1"; }
-            write_server_preinst() { inert "$1"; }
-            write_postinst() { inert "$1"; }
-            write_prerm() { inert "$1"; }
-            write_postrm() {
-              printf '%s\\n' '#!/bin/sh' 'set -e' \\
-                '# Inert test hook; the generated purge removes the install.sh copies.' \\
-                'if [ "${1:-}" = purge ]; then rm -f -- "${DPKG_ROOT:-}"/usr/local/bin/aegis-*.bak.*; fi' \\
-                'exit 0' > "$1"
-              chmod 0755 "$1"
-            }
-            write_client_upgrade_roster() { :; }
-            """)
-    script = ("set -euo pipefail\numask 022\n" +
-              "ROOT=%s\nROOTFS_DIR=%s\nTMP_DIR=%s\nUNVERIFIED_DIR=%s\nVERSION=0.3.50-1\n"
-              "DEB_ARCH=%s\n" % tuple(shlex.quote(str(value)) for value in
-                                     (ROOT, rootfs, work, out, arch)) + '. "${ROOT}/scripts/lib/release-path-remap.sh"\n' +
-              arrays + scalars + helpers + hooks + "\n" + builder_region() + build_function +
-              stubs + call)
-    # A file, not `bash -c`: the builder region exceeds Linux's 128 KiB limit
-    # for one argument (MAX_ARG_STRLEN) since CHG-2026-11-14-21.
-    script_path = base / "build-package.sh"
-    script_path.write_text(script)
-    built = subprocess.run(["bash", str(script_path)], capture_output=True, text=True, timeout=300,
-                           env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C"})
-    if built.returncode != 0:
-        raise AssertionError(built.stdout[-2000:] + built.stderr[-2000:])
-    return out / ("%s_0.3.50-1_%s.deb" % (package, arch))
+    return build_package_fixture(base, package, inert_hooks, ROOT, BUILDER, function, builder_region)
 
 
 def dpkg_in_root(case, root, stub=None):
@@ -2150,7 +2086,7 @@ class BootPolicyPurge(unittest.TestCase):
             self.assertTrue(os.path.lexists(self.root / name), name)
 
     def test_orphan_policy_without_manifest_refuses_prerm_before_any_change(self):
-        """reviewer_a review (14 Nov 11:01Z): a missing manifest let prerm skip the
+        """reviewer review (14 Nov 11:01Z): a missing manifest let prerm skip the
         helper copy while the drop-in and kernel hooks stayed active."""
         self.without_manifest()
         hook = self.hook()
@@ -2423,7 +2359,7 @@ class UninstallHandoffFailsClosed(unittest.TestCase):
 
 
 class RemovalHoldsIdentity(unittest.TestCase):
-    """reviewer_a P1-a (purge-fs2 80c76a91, 14:53Z): a file was stat-ed and then
+    """reviewer P1-a (purge-fs2 80c76a91, 14:53Z): a file was stat-ed and then
     unlinked by name with no held identity, so a swap between the two left the
     original outside the tree while the removal reported success. Nested
     directories also lacked an owner and mode check."""
@@ -2486,7 +2422,7 @@ class RemovalHoldsIdentity(unittest.TestCase):
             mock.patch.object(self.fs["os"], "unlink", unlink)
 
     def test_a_swap_between_the_last_check_and_the_removal_keeps_the_decoy(self):
-        """reviewer_a 15:12Z: the decoy swapped in right before the removal must
+        """executor 15:12Z: the decoy swapped in right before the removal must
         survive (put back under its name) and the removal must refuse."""
         swapped, rename, unlink = self.swapping()
         with rename, unlink:
@@ -2544,7 +2480,7 @@ class RemovalHoldsIdentity(unittest.TestCase):
         self.assertEqual(sorted(self.root.glob("var/lib/.aegis-quarantine-*")), [])
 
     def test_a_target_open_to_group_or_others_refuses(self):
-        """reviewer_a 15:12Z: the target's own owner and mode are constrained too."""
+        """executor 15:12Z: the target's own owner and mode are constrained too."""
         self.tree.chmod(0o777)
         with self.assertRaisesRegex(self.fs["Refused"], "aegis-client is not a directory of root"):
             self.remove()
@@ -2588,7 +2524,7 @@ class ProductConfigLinkException(unittest.TestCase):
             fs.get("release", lambda plan: os.close(plan[0]))(plan)
 
     def test_the_exact_link_is_unlinked_with_unlinkat_and_never_followed(self):
-        """Since reviewer_a 15:12Z the link is renamed (renameat) into the private
+        """Since executor 15:12Z the link is renamed (renameat) into the private
         quarantine and unlinked there (unlinkat); it is never followed."""
         link = self.root / "etc/aegis/client/aegis.toml"
         link.symlink_to("aegis-client.toml")

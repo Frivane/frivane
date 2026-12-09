@@ -4,9 +4,9 @@
   "files": [
     {
       "path": "THIRD-PARTY-NOTICES.txt",
-      "sha256": "e7a5dace51fc979ad99da178a5dfa725e7e08eafe5480688c1aea3257f95714e",
+      "sha256": "ab5f32426b2350e8cafa4fa1d41fedd2c55788d1d0f8af60be2bee0f5a9ab4c7",
       "class": "censor",
-      "count": 2250,
+      "count": 2070,
       "owner_decision": "2026-11-25"
     },
     {
@@ -74,14 +74,14 @@
     },
     {
       "path": "scripts/aegis-ubuntu-uninstall.sh",
-      "sha256": "b3579c1948c71814676056463bcd94cd4a376b899e648216ef1d91a271d8edc2",
+      "sha256": "752830c4f1b73eceabce64d73f2e989b4645ac1e7f4e6997182cccdb8f766317",
       "class": "disclosure_credential",
       "count": 4,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/aegis-ubuntu-uninstall.sh",
-      "sha256": "b3579c1948c71814676056463bcd94cd4a376b899e648216ef1d91a271d8edc2",
+      "sha256": "752830c4f1b73eceabce64d73f2e989b4645ac1e7f4e6997182cccdb8f766317",
       "class": "firewall",
       "count": 8,
       "owner_decision": "2026-11-25"
@@ -123,21 +123,21 @@
     },
     {
       "path": "scripts/lib/aegis-ubuntu-manual-purge.sh",
-      "sha256": "b5069acdd98ce6f330df5fc81f3b48c59615b38543f32a02b34e28a73fcfedc6",
+      "sha256": "bd91c13a7ebf050b4bb53714429d95a2ba8ec6778dd7a61021ef81632c9ac7f8",
       "class": "firewall",
       "count": 1,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/purge-installed-aegis.sh",
-      "sha256": "5f61d1d8c52ee00d073168b1d2136f729d1b8b3cbb828b99243f8e4b8433acb1",
+      "sha256": "d5b4fcf541a6f239edf6bcd51f8bbaa316060de0c73cf51998ab2f29708b0913",
       "class": "disclosure_credential",
       "count": 3,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/purge-installed-aegis.sh",
-      "sha256": "5f61d1d8c52ee00d073168b1d2136f729d1b8b3cbb828b99243f8e4b8433acb1",
+      "sha256": "d5b4fcf541a6f239edf6bcd51f8bbaa316060de0c73cf51998ab2f29708b0913",
       "class": "firewall",
       "count": 6,
       "owner_decision": "2026-11-25"
@@ -595,7 +595,7 @@
     {
       "path": "bin/aegis-client",
       "class": "disclosure_private_host",
-      "text": "<li><a href=\"http://ator\" aria-hidden=\"tru> <a href=\"http://malformed.example.org=\"javascript\" /option>",
+      "text": "<li><a href=\"http://ator\" aria-hidden=\"tru> <a href=\"http://www.language=\"javascript\" /option>",
       "count": 1,
       "owner_decision": "2026-11-25"
     },
@@ -1286,39 +1286,25 @@
       "class": "disclosure_private_ipv6",
       "text": "aegis_firewall_chains_presentoperator: cloudflare-fronted currently supports only grpc_stream; RFC 8441 https_ws and MASQUE do not pass the verified Cloudflare edge contouroperator: ipv6-tun-lab --controlled-prefix must be a ULA (fd00::/8) ",
       "count": 1,
-      "owner_decision": "2026-11-25"
+      "owner_decision": "2026-11-25",
+      "architectures": [
+        "aarch64"
+      ]
     },
     {
       "path": "bin/aegis-client",
       "class": "firewall",
       "text": "aegis_firewall_chains_presentoperator: cloudflare-fronted currently supports only grpc_stream; RFC 8441 https_ws and MASQUE do not pass the verified Cloudflare edge contouroperator: ipv6-tun-lab --controlled-prefix must be a ULA (fd00::/8) ",
       "count": 1,
-      "owner_decision": "2026-11-25"
+      "owner_decision": "2026-11-25",
+      "architectures": [
+        "aarch64"
+      ]
     },
     {
       "path": "bin/aegis-client",
       "class": "disclosure_private_host",
       "text": "ip6tables_presentnfqueue_availablesystemd_resolved_activerecorded_product_mode/var/lib/aegis-install/auto-clientAEGIS_STATE_DIR.local/state/aegisaegis_client_service_policy_v1capture-units requires --jsonSupported wide product modes:",
-      "count": 1,
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    },
-    {
-      "path": "bin/aegis-client",
-      "class": "disclosure_private_host",
-      "text": "bind_failedwide DNS preview socket is active for the current startup profilewide DNS preview socket is disabled because capture_dns is offwide DNS preview socket is unavailable for the configured listen familywide DNS preview socket could not be initialized; narrow DNS preview will stay inactive for this startup/proc/net/tcp/proc/net/tcp6.localsharedocan unexpected owner, mode or state was foundbundled public CA refusedidentity ancestry has a mounted aliasmount containing directory absentidentity mount is an alias, not the exact self-bindmount inventory malformedmount inventory bound refusedmount escape truncatedmount escape refusedrefresh recovery journal exceeds boundsaved response must be completed before invitation refreshrefresh CSR differs from pending bindingrefresh requires the exact pending Redeem profilepending request exceeds refresh boundrefresh requires an unissued prepared identityrefresh identity path must be canonicalrefresh recovery parent missingrefresh import root missingrefresh recovery ancestry changedrefresh recovery directory requires owner-only custodyrefresh recovery directory must be outside the exact import rootrefresh recovery output requires a clean absolute pathrefresh recovery original bytes invalidrefresh recovery journal conflicts with exact requestrefresh pending is neither archived original nor replacementrefresh postflight identity differsrefresh pending changed before recovery publicationrefresh token must differ from the original invitationrefresh pending changed after authenticated receipt queryrefresh identity, key, CSR or binding changedrefresh cannot replace an issued identity or saved responserefresh invitation aliases import root or recovery outputrefresh invitation path must be canonicalset Chrome TLS version rangepostroutedhcp4dhcp6postrouting",
-      "count": 1,
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    },
-    {
-      "path": "bin/aegis-client",
-      "class": "disclosure_private_host",
-      "text": "[internal exception] blocking task ran twice.internal error: entered unreachable code: splice should not return > 0 bytes on the fallback pathstruct FetchPostContractstruct GhostProfilestruct ResearchSettingsstruct Settingsstruct IngressSettingsstruct RelaySettingsstruct RelayEndpointSettingsstruct RelayPolicySettingsstruct WideIngressSettingsstruct SocksSettingsstruct DirectSettingsstruct RelayEndpointBanditSettingsstruct ClientSettingsstruct RelayOuterGenevaSettingsstruct OwnedPoissonPolicystruct WindowsTunnelSettingsstruct ExportConfigstruct Recordstruct CarrierRoutestruct CarrierProgramSettingsstruct BridgeDeclarationstruct WebResponseDeclarationstruct SfuDeclarationstruct PrivacySettingsstruct PacketCaptureRingLayoutstruct GraphInputstruct GatewayCaptureCapabilitystruct ExternalWitnessCalibrationstruct ExternalAdversarialCalibrationstruct ExternalKnowledgePriorstruct ExternalCalibrationVerdictstruct ExternalCalibrationSnapshotstruct WebResponseSettingsstruct StrategyStatsstruct CurrentClientBindingstruct PublicGuardPolicystruct DirectoryPinstruct ArchiveManifeststruct GuardTransitionIntentstruct OwnedGuardStatestruct PublicRequeststruct ProcessIdentitystruct SetupIntentstruct PublicTuplestruct Armstruct Retirestruct Deletestruct Retiredstruct Quiescedstruct TeardownRecordstruct OriginalGuardBindingstruct FilePinstruct Policystruct RuntimePolicyAckstruct ProfileTransitionstruct CaTransitionstruct EnrollmentReceiptstruct Profilestruct ClassMappingstruct LiuSettingsstruct CoverStreamSettingsstruct CoverEpochPlanstruct PublicEpochPlanstruct GaussianBudgetPolicystruct ClockDriftPolicystruct AdaptiveSettingsstruct Actionstruct ConditionalCoverSettingsstruct InsertionProfilestruct FramingBudgetstruct PrivacyPlanstruct PoissonPacingstruct BitTrapsSettingsstruct NetShaperConfigstruct LiveDependencyPolicystruct RequiredTopologySnapshotstruct Envelopestruct TopologyTruststruct RecentRoutesSettingsstruct CarrierMemoryFilestruct PersistedNetworkstruct PersistedBreakerstruct CarrierFailoverSettingsstruct StrategyKeystruct TransportStatsstruct StallProbeStatsstruct KeyObservationstruct StateSnapshotstruct StrategyStatsV2struct HybridRouteStatsstruct RequestBindingstruct ChallengeMessagestruct LiuAgreementstruct Rulesstruct variant FailSignal::SessionFreezean array of length 6shaper result already consumedan array of length 16OwnedSignedDataAuthenticatedEchRetryretry_configsSegmentationRefusalsOtherErrortopology snapshot malformedtopology snapshot signature rejectedtopology snapshot expiredtopology snapshot replayedtopology snapshot pool mismatchtopology snapshot version rollbacktopology snapshot would bypass the dependency graphstruct variant ExchangeResponse::Issuedstruct variant BoundContext::Trafficstruct variant AdaptiveObjective::MaximumInformationstruct variant PaperAlgorithm::SlidingWindowtypDHEECDHESignedDataEd25519LeafHandshakeFailureBeforeCertificateHandshakeSegmentGateinnerConnectionRefusedConnectionResetHostUnreachableNetworkUnreachableConnectionAbortedNotConnectedAddrInUseNetworkDownBrokenPipeAlreadyExistsWouldBlockNotADirectoryIsADirectoryDirectoryNotEmptyReadOnlyFilesystemFilesystemLoopStaleNetworkFileHandleInvalidInputInvalidDataWriteZeroStorageFullNotSeekableQuotaExceededFileTooLargeResourceBusyExecutableFileBusyCrossesDevicesTooManyLinksInvalidFilenameArgumentListTooLongInterruptedUnsupportedUnexpectedEofOutOfMemoryInProgressOtherUncategorizedrootsrevocation_check_depthunknown_revocation_policyrevocation_expiration_policysupportedWebPkiServerVerifierInsertionPhasestruct variant FailSignal::ExternalClassifierHintV18StreamCipherErrormacos_bpf backend is scaffolded but not yet implementedHpkeSymmetricCipherSuitekdf_idaead_idHpkeKeyConfigconfig_idkem_idpublic_keysymmetric_cipher_suitesEchConfigContentskey_configmaximum_name_lengthpublic_nameextensionsinvalid keyErrorowned poisson malformedowned poisson policy mismatchowned poisson deadline expiredowned poisson revokedowned poisson unowned egressowned poisson stoppedlinux_af_packet supports only IPv4 flowsUnexpectedFrameTypePayloadTooBigReleaseCapacityTooBigOverflowedStreamIdMissingUriSchemeAndAuthorityPollResetAfterSendResponseSendPingWhilePendingSendSettingsWhilePendingPeerDisabledServerPushInvalidInformationalStatusCodestruct variant ExchangeResponse::Failedstruct variant BoundContext::PolicyAckstruct variant AdaptiveObjective::MinimaxInformationstruct variant PaperAlgorithm::DiscountedResetGoAwayReasonIolinux_raw_basic supports only IPv4 flowsCloseFrameParametersClockArrivalBurstExceededServiceInvalidatedControlBinaryCloseFrameLibraryWrongHttpMethodMissingConnectionUpgradeHeaderMissingUpgradeWebSocketHeaderMissingSecWebSocketKeySecWebSocketAcceptKeyMismatchSecWebSocketSubProtocolErrorCustomResponseSuccessfulInvalidHeaderHandshakeIncompleteHttparseErrorReceivedAfterClosingNonZeroReservedBitsInvalidCompressedFrameUnmaskedFrameFromClientMaskedFrameFromServerFragmentedControlFrameControlFrameTooBigUnknownControlFrameTypeUnknownDataFrameTypeUnexpectedContinueFrameResetWithoutClosingHandshakeInvalidOpcodeInvalidCloseSequenceEcPointsExtensionRequiredExtendedMasterSecretExtensionRequiredIncorrectCertificateTypeExtensionKeyShareExtensionRequiredNamedGroupsExtensionRequiredNoCertificateRequestSignatureSchemesInCommonNoCipherSuitesInCommonNoEcPointFormatsInCommonNoKxGroupsInCommonNoSignatureSchemesInCommonNullCompressionRequiredServerDoesNotSupportTls12Or13ServerSentHelloRetryRequestWithUnknownExtensionServerTlsVersionIsDisabledByOurConfigSignatureAlgorithmsExtensionRequiredSupportedVersionsExtensionRequiredTls12NotOfferedTls12NotOfferedOrEnabledTls13RequiredForQuicUncompressedEcPointsRequiredUnsolicitedCertificateTypeExtensionServerRejectedEncryptedClientHelloa Display implementation returned an error unexpectedlyBadEncodingExpiredExpiredContextnot_afterNotValidYetNotValidYetContextnot_beforeRevokedUnhandledCriticalExtensionUnknownIssuerUnknownRevocationStatusExpiredRevocationListExpiredRevocationListContextnext_updateBadSignatureUnsupportedSignatureAlgorithmUnsupportedSignatureAlgorithmContextsignature_algorithm_idsupported_algorithmsUnsupportedSignatureAlgorithmForPublicKeyContextpublic_key_algorithm_idNotValidForNameNotValidForNameContextpresentedInvalidPurposeInvalidPurposeContextInvalidOcspResponseApplicationVerificationFailureaccountingTlsFeatureNotEnabledNoHostNameUnableToConnectUnsupportedUrlSchemeEmptyHostNameNoPathOrQueryDnsNameFailurePhaseClientAuthServerAuthInvalidRevokedCertSerialNumberIssuerInvalidForCrlParseErrorUnsupportedCrlVersionUnsupportedCriticalExtensionUnsupportedDeltaCrlUnsupportedIndirectCrlUnsupportedRevocationReasonInvalidDnsNameErrorInvalidConfigListNoCompatibleConfigSniRequiredassertion failed: fd >= 0AEGIS_TEST_RAW_TCP_STATEAEGIS_TEST_RAW_SEND_NOOPPoisonErrorchecksum_trickopcodeFrameHeaderOwnedGaussianBudgetReceiptrho_numeratorrho_denominatorHeaderNameHeaderValueNewLineStatusTokenTooManyHeadersVersionnumber of read bytes exceeds limitEndEntityChainOwnedCertRevocationListrevoked_certsissuerissuing_distribution_pointsigned_datanetwork-calculus parameter or local ceiling outside boundsnetwork-calculus arithmetic overflownonmonotonic or expired network-calculus arrival clockempty or excessive network-calculus arrivalnetwork-calculus arrival exceeds exact token balancenetwork-calculus service premise explicitly invalidatednetwork-calculus event/cumulative byte bound exhaustedAlreadyClosedWriteBufferFullAttackAttemptUrlHttpFormataegis-relay-retireBorrowedCertRevocationListInappropriateMessageexpect_typesInappropriateHandshakeMessageInvalidEncryptedClientHelloInvalidMessageNoCertificatesPresentedUnsupportedNameTypeDecryptErrorEncryptErrorPeerMisbehavedAlertReceivedInvalidCertificateInvalidCertRevocationListGeneralFailedToGetCurrentTimeFailedToGetRandomBytesHandshakeNotCompletePeerSentOversizedRecordNoApplicationProtocolBadMaxFragmentSizeIpSocketheaderMessageTooLongserial_numberrevocation_datereason_codeinvalidity_dateConfigLimitWriteStoppedUnspecifiedKeyCompromiseCaCompromiseAffiliationChangedSupersededCessationOfOperationCertificateHoldRemoveFromCrlPrivilegeWithdrawnAaCompromiseinvalid research export configurationresearch export byte limit reachedresearch export write failedresearch export stoppedAllowresearch export configuration rejectedresearch export capacity exhaustedresearch export state unavailableAddrParseErrororiginal_byteswire_recordswire_bytessource_eof_observedterminal_write_attemptedterminal_write_completedFailureRecordStateKeyMismatchInvalidConfigInvalidEventAlreadyConfiguredCertificatePayloadTooLargeHandshakePayloadTooLargeInvalidCcsInvalidContentTypeInvalidCertificateStatusTypeInvalidCertRequestInvalidDhParamsInvalidEmptyPayloadInvalidServerNameMessageTooLargeMessageTooShortMissingDataMissingKeyExchangeNoSignatureSchemesTrailingDataUnexpectedMessageUnknownProtocolVersionUnsupportedCompressionUnsupportedCurveTypeUnsupportedKeyExchangeAlgorithmIllegalEmptyValueDuplicateExtensionPreSharedKeyIsNotFinalExtensionUnknownHelloRetryRequestExtensionUnknownCertificateExtensionEnforceIgnoreNormalInvalidExtensionRestartAgainTlsBadGaussianReceiptoperational_transcriptServerSentSubProtocolNoneRequestedInvalidSubProtocolNoSubProtocolOwnedFailureRawWireEffectUncertifiedAttemptedDowngradeToTls12WhenTls13IsSupportedBadCertChainExtensionsCipherSuiteDifferedOnRetryDisallowedEncryptedExtensionDuplicateClientHelloExtensionsDuplicateEncryptedExtensionsDuplicateHelloRetryRequestExtensionsDuplicateNewSessionTicketExtensionsDuplicateServerHelloExtensionsDuplicateServerNameTypesEarlyDataAttemptedInSecondClientHelloEarlyDataExtensionWithoutResumptionEarlyDataOfferedWithVariedCipherSuiteEchAcceptanceVariedAfterRetryHandshakeHashVariedAfterRetryIllegalHelloRetryRequestWithEmptyCookieIllegalHelloRetryRequestWithNoChangesIllegalHelloRetryRequestWithOfferedGroupIllegalHelloRetryRequestWithUnofferedCipherSuiteIllegalHelloRetryRequestWithUnofferedNamedGroupIllegalHelloRetryRequestWithUnsupportedVersionIllegalHelloRetryRequestWithWrongSessionIdIllegalHelloRetryRequestWithInvalidEchIllegalTlsInnerPlaintextIncorrectBinderInvalidCertCompressionInvalidMaxEarlyDataSizeInvalidKeyShareKeyEpochWithPendingFragmentKeyUpdateReceivedInQuicConnectionMessageInterleavedWithHandshakeMessageMissingBinderInPskExtensionMissingKeyShareMissingPskExtensionInSecondClientHelloMissingPskModesExtensionMissingQuicTransportParametersOfferedDuplicateCertificateCompressionsOfferedDuplicateKeySharesOfferedEarlyDataWithOldProtocolVersionOfferedEmptyApplicationProtocolOfferedIncorrectCompressionsPskExtensionMustBeLastPskExtensionWithMismatchedIdsAndBindersRejectedEarlyDataInterleavedWithHandshakeMessageResumptionOfferedWithVariedCipherSuiteResumptionOfferedWithVariedEmsResumptionOfferedWithIncompatibleCipherSuiteSelectedDifferentCipherSuiteAfterRetrySelectedInvalidPskSelectedTls12UsingTls13VersionExtensionSelectedUnofferedApplicationProtocolSelectedUnofferedCipherSuiteSelectedUnofferedCompressionSelectedUnofferedKxGroupSelectedUnofferedPskSelectedUnusableCipherSuiteForVersionServerEchoedCompatibilitySessionIdServerHelloMustOfferUncompressedEcPointsServerNameDifferedOnRetrySignedKxWithWrongAlgorithmSignedHandshakeWithUnadvertisedSigSchemeTooManyEmptyFragmentsTooManyKeyUpdateRequestsTooManyRenegotiationRequestsTooManyWarningAlertsReceivedTooMuchEarlyDataReceivedUnexpectedCleartextExtensionUnsolicitedCertExtensionUnsolicitedEncryptedExtensionUnsolicitedSctListUnsolicitedServerHelloExtensionWrongGroupForKeyShareUnsolicitedEchExtensiondescription() is deprecated; use Displayfailed to write whole bufferfake RST sentraw_rst_sendraw_rst_contextfake_disorder requires at least two payload bytesfake_disorder_tail_mtu_planfake_disorder_tail_sendfake_disorder tail sentfake_disorder_head_mtu_planfake_disorder_head_sendfake_disorder head sentfake_disorder_head_buildfake_disorder_tail_buildfake_disorder_contextip_frag decoy sentip_frag_sendip_frag_planip_frag_buildttl_desync_mtu_planttl_desync_sendttl_desync decoy sentoverlap requires at least two payload bytesoverlap requires a non-empty overlapping windowoverlap_head_mtu_planoverlap_head_sendoverlap head sentoverlap_tail_mtu_planoverlap_tail_sendoverlap conflicting tail sentoverlap_tail_buildoverlap_head_buildoverlap_contextchecksum_trick_mtu_planchecksum_trick_sendchecksum_trick decoy sentchecksum_trick_patchchecksum_trick_buildttl_window_preface_mtu_planttl_window_preface_sendttl_window_preface decoy sentttl_window_preface_buildGeneva TCP fragment decoy cannot have an empty payloadgeneva_segment_mtu_plangeneva_segment_sendGeneva TCP fragment decoy sentgeneva_segment_buildgeneva_segment_contextttl_window_options_preface_mtu_planttl_window_options_preface_sendttl_window_options_preface decoy sentttl_window_negotiated_preface_mtu_planttl_window_negotiated_preface_sendttl_window_negotiated_options_preface decoy sentttl_window_negotiated_preface_build",
       "count": 1,
       "architectures": [
         "x86_64"
@@ -1348,47 +1334,7 @@
     {
       "path": "bin/aegis-client",
       "class": "disclosure_private_ipv6",
-      "text": "carrier worker panickedcarrier config rejectedsocks5_request_readUDP ASSOCIATE must declare its source portsocks5_udp_source_undeclaredService policy requires a valid, trusted client configurationno product mode recorded and none given; pass --mode <mode> (e.g. --mode full-wide-nfqueue)Capture units require a valid, trusted client configurationclient config contract unavailable or invalidprivate local copy failedverified local worker unavailableoperator: --mode is required (see `operator plan --help`)fd00:ae61::/64ipv4-wideipv6-blockipv6-observeipv6-controlled-tundns-captureudp-scopedudp-block-or-fallbackoperator switch: --from <mode> is requiredoperator switch: --to <mode> is requiredoperator: private bundle URL record refusedoperator: bundle archive pathname refused://handshake_completedhandshake_failed_after_clienthello_probebrowser_identical_claimedTLS handshake did not completeowned-application.binowned-control.bin",
-      "count": 1,
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    },
-    {
-      "path": "bin/aegis-client",
-      "class": "disclosure_private_ipv6",
       "text": "wide.dns_relay_upstreamrelay.serverrelay.masque_serverrelay.endpoints.serverrelay.endpoints.masque_serverrelay_excludewide tun smoltcp backend selected (controlled lab; not default route, not production)-Vfd00:ae61:5::1/128BLOCKED_BY_ROUTE_SETUP: dst equals relay exclusionobserved only; no smoltcp/relay in this layerwide tun smoltcp ipv6 packet observedwide nfqueue tcp flow observedwide nfqueue udp observedwide nfqueue dns observedwide nfqueue ipv6 observedwide nfqueue verdict emitted (drop)wide nfqueue backend errorobserve_onlyenforcewide nfqueue backend started# NOTE: applied only under ipv6-tun-default-guarded with explicit approval + watchdog# no relay excludes supplied ",
-      "count": 1,
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    },
-    {
-      "path": "bin/aegis-client",
-      "class": "disclosure_private_ipv6",
-      "text": " never a native UDP fallback)masque-udp-healthTUN_IPV6_ROUTE_LABControlled IPv6 TUN route lab: create an AEGIS-owned TUN, install ONE controlled /128 route to the given IPv6 dst (never a default route), observe one IPv6 packet, then clean up. Lab only; not a production backendtun-ipv6-route-labTUN_IPV6_TCP_ADAPTER_LABControlled IPv6 smoltcp TCP adapter lab: smoltcp owns the given /128 + listens; a real TCP handshake on a controlled flow establishes a userspace connection (echo). Lab only; not a production backend, no relay bridge. Use --tun-adapter-porttun-ipv6-tcp-adapter-labListen port for the smoltcp TCP adapter labTUN_IPV6_RELAY_BRIDGE_LABControlled IPv6 packet-to-relay bridge lab: smoltcp terminates a controlled IPv6 TCP flow and bridges it to the existing relay tunnel (needs --tun-relay-config + --tun-relay-target). Lab onlytun-ipv6-relay-bridge-labTUN_IPV6_UDP_RELAY_BRIDGE_LABControlled IPv6 UDP relay bridge lab: smoltcp captures an app IPv6 UDP datagram from the TUN, carries it over MASQUE direct to the target, and injects the response back through the TUN (bidirectional). Fail-closed on relay error (no native fallback). Needs --tun-relay-config + --tun-relay-target. Lab onlytun-ipv6-udp-relay-bridge-labRelay client config (TOML) providing relay settings for the bridge labRelay target host:port for the bridge lab (e.g. 1.1.1.1:80)TUN_RELAY_EXCLUDERelay/server IP kept on its normal route (excluded from the TUN)tun-relay-excludeTUN_IPV6_PREFIX_RELAY_LABControlled IPv6 prefix relay lab: install ONE controlled ULA prefix as a device route, prove peer1 relay egress + observe peer2 (multi-peer). Needs --tun-relay-config + --tun-relay-target + this prefix peer1 addrtun-ipv6-prefix-relay-labTUN_CONTROLLED_PREFIXControlled ULA prefix (CIDR) for the prefix relay lab, e.g. fd00:ae61::/64tun-controlled-prefixTUN_PEER2Second controlled peer inside the prefix (observed handshake)tun-peer2TUN_IPV6_DEFAULT_ROUTE_DRY_RUNGuarded IPv6 default-route DRY-RUN: print the planned ::/0 capture + relay-loop prevention + rollback. Applies NOTHING. Artifact-onlytun-ipv6-default-route-dry-runTUN_IPV6_DEFAULT_ROUTE_GUARDED_LABGUARDED live IPv6 ::/0 capture: temporarily install the ::/1 + 8000::/1 capture into the AEGIS TUN, relay this IPv6 target through the relay, then roll back (watchdog mandatory). Needs --guarded-default-route-confirm, --tun-relay-config, --tun-relay-target, --tun-max-runtime-secondstun-ipv6-default-route-guarded-labGUARDED_DEFAULT_ROUTE_CONFIRMExplicit confirmation for the guarded live ::/0 captureguarded-default-route-confirmTUN_MAX_RUNTIME_SECONDSHard cap (seconds) on the guarded capture window (watchdog). 1..=600tun-max-runtime-seconds120AEGIS local SOCKS5 nodeCopyStdinFetchINPUTCONNECT_SECONDSconnect-secondsTOTAL_SECONDStotal-secondsPINLOCAL_ONLYlocal-onlyProgramGATE_SHA256gate-sha256opcodeFrameHeaderWindowrelay_geneva_requestrelay_geneva_request_sha256relay_geneva_profile_manifestrelay_geneva_profile_sha256validate_onlythe following required argument was not provided: validate_onlyold_bundle_dirthe following required argument was not provided: old_bundle_dirOwnedInfeasibleCancelledNotConvergedUnobservedInputWrongModelEntropyUnavailableWideDisabledInConfigUnsupportedWideBackendWideBackendBoundaryOnlyRolloutProfilePrerequisitesHeaderNameHeaderValueNewLineTokenTooManyHeadersnumber of read bytes exceeds limitFinal protected configuration directory, not bundle stagingNew private staging file; existing output is never overwrittenRELAY_GENEVA_REQUESTPrivate host-local request; never a member of the public bundlerelay-geneva-requestRELAY_GENEVA_REQUEST_SHA256Exact lowercase SHA256 of the same private request bytes that are parsedrelay-geneva-request-sha256RELAY_GENEVA_PROFILE_MANIFESTPublic installed-role proposal; independently pinned before enrollmentrelay-geneva-profile-manifestRELAY_GENEVA_PROFILE_SHA256relay-geneva-profile-sha256VALIDATE_ONLYValidate planned configuration before enrollment, without pin/output writesvalidate-onlyPrepareArgsDevice issuer CA received through an independently trusted channelOLD_BUNDLE_DIRold-bundle-dirCarrierUnavailableEndEntityChainAttributesvaluesoptionParseIntErrorOwnedCertRevocationListrevoked_certsissuerissuing_distribution_pointsigned_dataInvalidStateUnaddressableAlreadyClosedWriteBufferFullAttackAttemptUrlHttpFormatbeforethe following required argument was not provided: beforeNoInitialCipherSuiteServicePolicyArgsOkAuthFailedBadTargetTransportUnavailableInspectBEFORE:internal error: entered unreachable code: weird lifecycle ",
-      "count": 1,
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    },
-    {
-      "path": "bin/aegis-client",
-      "class": "unexpected_public_ipv4_literal",
-      "text": "installed role verification requires rootrole pin must be canonicalrole file is not protected regular root filerole file changed while hashingrole argument path is not absoluterole argument resolution boundrole argument entry is not root ownedrole argument symlink boundrole argument alias changedrole argument entry is not protectedrole argument target changedrole argument target is not a protected regular filerole argument resolution custody changedrole path is not absoluterole path ancestor is not root protectedrole attestation deadlinerole metadata boundinstalled role attestation requires rootrole PID absentrole stat frameunified process cgroup absentprocess executable path is not canonicalprocess executable fd differs from protected canonical targetprocess executable identity changed while hashing opened fdrole argv framerole ticks typerole stat missing ticksforeign cgroup path/sys/fs/cgroupcgroup path is not canonicalcgroup ownership absentAUTO native deny manager binding changedAUTO wide mode lacks native deny leaseAUTO PID1 host identity changedAUTO PID1 identity changed after markerpermissionioclaim_oncecommitmentownerlaunch_leasedeny_leasejob_id_mismatchjob_path_mismatchjob_signal_budgetjob_unit_mismatchAUTO PID1 start requires recovery:private socket path invalidPID1 owned job signal binding changed/run/systemd/privateshort peer credentialssocket ancestor is not root owned and stablesocket ancestor is not a directorymanager pidfd terminal or unavailablemanager file ancestor not root protectedmanager proof requires rootmanager PID absentmanager pidfd open refusedmanager unit changed after pidfd openlocal account metadata boundlocal passwd protected FD identitylocal passwd changed during opened readlocal passwd file replacement or driftforeign manager cgroupmanager cgroup not canonicalmanager cgroup unownedmanager cgroup directory replaced at openmanager cgroup opened filesystem is not cgroup2manager executable differs from current protected diskmanager cgroup directory identity changed while observingopen ca_certparse ca pemsigned browser profile requires the compiled Chrome TLS backendenrolled H3 requires pinned direct QUIC and inner device TLSMASQUE is unavailable with inner TLS v1chrome-like QUIC crypto unavailable; falling back to rustls for MASQUErequired QUIC ECH has no chrome-like QUIC configsigned browser profile has no Chrome QUIC configrequired QUIC ECH requires the pinned relay DNS server_namesigned browser profile requires Chrome QUIC backendgrpc-accept-encodinggrpc-encodinggrpc-timeoutgrpc-message-typeendpoint establishment clock overflowendpoint public identity exceeded establishment deadlineendpoint admission exceeded establishment deadline before public identityendpoint bandit target context exceeds boundsendpoint bandit requires device TLSendpoint bandit requires outer CAendpoint bandit public certificate identity rejectedendpoint bandit profile exceeds bounded identity envelopedial_timeoutdial_refusedhandshake_resetestablishment_timeoutedge_refusedsession_freezethroughput_collapsesession_resetpost_authAEGIS_CARRIER_MEMORY_DIRcarrier-memorybuild grpc request urigrpc path must be absoluteselected profile has unsupported gRPC carrier ALPNrelay session startedrelay_session_kindrelay_tls_backendrelay_tls_backend_effectiverelay_tls_backend_degradedrelay_tls_backend_browser_identical_claimedattempts_totalplanned_transportsrelay transport failedattempt_indexrelay_failure_scoperelay_tunnel_statusrelay transport closed benignlyrelay session succeededsoft_wire_unknown_transportsoft_wire_udp_no_dimensions_appliedsoft_wire_udp_keep_alive_active_ttl_skipped_quinn_0_11soft_wire_udp_ttl_and_keep_alive_activesoft_wire_setsockopt_failedsoft_wire_socket_options_activesoft_wire_udp_keep_alivesoft_wire_ttl_nodelaymimicry_capability_wire_transport_kindmimicry_wire_soft_ip_ttlmimicry_wire_soft_nodelaymimicry_wire_soft_masque_keep_alive_msmimicry_wire_soft_burst_chunk_countmimicry_wire_soft_retry_pacing_jitter_msrelay soft-wire socket plan appliedstealth profile rotatedold_profile_idnew_profile_idsession_duration_secsrelay transport selectedsampled_profile_idchunk_range_summarydelay_range_summarypadding_policy_summarydirection_summaryrequest/response shaped per family transport constraintssurface_bias_appliedmorphology profile sampled for relay sessionrelay TCP session completed without confirmed response evidencenetworkcarriers_totalrelay carrier failover state changedprimary_endpoint_that_failedtime_to_recovery_ms_since_session_startfailed_transport_attempts_on_primaryrelay failover recovery observed (this endpoint succeeded after a previous endpoint exhausted its planned transports)failed_error_kindfirst_attempt_elapsed_mstransports_skipped_on_this_endpointfirst_tcp_unreachable_short_circuits_remaining_transportsrelay endpoint declared unreachable on first transport; remaining transports on this endpoint skippedrelay udp datagram stagerelay.masque_keep_alive_interval_ms must be smaller than the QUIC idle timeout (Chrome profile, capped by relay.masque_max_idle_timeout_ms)convert relay.masque_max_idle_timeout_ms to quinn idle timeoutrelay_quic_connectedsent_packetslost_packetsunsupported CONNECT-UDP context idselected relay Geneva forbids the unsupported QUIC outer carrierbrowser_like_balancedMozilla/5.0en-US,en;q=0.9same_authority_https15STunnelRequestsame_authoritybrowser_like_chattyMozilla/5.0 (X11; Linux x86_64)application/octet-stream,*/*;q=0.8en-US,en;q=0.820SSessionOpenRequestcli_https_compactcurl/8.7.1mobile_safari_tightMozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.110Sdesktop_chrome_streamingMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36application/octet-stream,*/*;q=0.9en-US,en;q=0.9,*;q=0.5gzip, identity30Senterprise_java_clientJava/17.0.860Smobile_wifiMozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36mobile_4gMozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/331.0.665268197 Mobile/15E148 Safari/604.1en-GB,en;q=0.912SMozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Slack/4.36.140 Chrome/120.0.0.0 Electron/28.2.6 Safari/537.3625Srealtime_websocketRealtime/1.0 (compatible; AnyHubClient/2.3)grpc-go/1.62.1 (linux/amd64)gzip, deflatenoisy_cafeMozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36max-age=300congested_hotelMozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15corp_middleboxMozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.2592.81iot_telemetryESP32-AsyncTCP/1.0.0 (FreeRTOS)video_stream_h264Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 OBS-Studio/30.1.2Go-http-client/1.1tablet_safariMozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1relay-soft-wirerelay-session-dynamicsrelay-sessionrelay-ws-pathrelay-grpc-pathrelay-masque-pathidle carrier closedexplicit outer TLS trust bundle requiredload explicit outer TLS trust bundleweb-response outer TLS refusedweb-response descriptor identity refusedenrolled QUIC TLS refusedsecure carrier rejected with HTTPselected browser legacy TLS ALPN is unsupportedrelay_surface_profile_idrelay_surface_websocket_pathrelay_surface_grpc_pathrelay_surface_masque_pathrelay_surface_accept_languagerelay_surface_cache_controlrelay_surface_websocket_originrelay_surface_grpc_accept_encodingrelay_surface_grpc_encodingrelay_surface_grpc_timeoutrelay_surface_grpc_message_typerelay_surface_masque_alt_usedrelay_surface_write_chunk_sizerelay_surface_inter_chunk_delay_msrelay_surface_write_chunk_size_range_minrelay_surface_write_chunk_size_range_maxrelay_surface_inter_chunk_delay_ms_range_minrelay_surface_inter_chunk_delay_ms_range_maxrelay_surface_inter_chunk_jitter_ms_windowrelay_surface_bias_appliedrelay_surface_padding_probability_millirelay_surface_padding_split_ratio_milli_range_minrelay_surface_padding_split_ratio_milli_range_maxrelay_surface_tls_profile_target_classrelay_surface_tls_profile_target_alpnrelay_surface_tls_wire_adapterunsupported_browser_profilerelay_surface_tls_wire_alpnrelay_surface_tls_wire_alpn_semanticslegacy_tls_defaultlegacy_tls_target_http11websocket_h2_extended_connect_offergrpc_h2_fixedgrpc_datagram_h2_fixedmasque_h3_fixedsigned browser profile requires browser TLS\"Linux\"\"Chromium\";v=\"157\", \"Not-A.Brand\";v=\"99\"?0sec-fetch-sitesame-originsec-fetch-modesec-fetch-destemptyChrome POST identity is not measured for this versiondirect-fingerprint-variantmultisplitoverlapttl_patternttl_desyncip_fragfake_disorderchecksum_trickpassthroughevery configured direct strategy needs capabilities this host lacks; the direct plan is terminal. An explicit fallback mode may hand the flow to a ready relay; otherwise it fails closed.direct_plan_empty_after_capability_filterplanner filtered unsupported direct strategydirect-fingerprint-profilebrowser_split_balanced",
-      "count": 1,
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    },
-    {
-      "path": "bin/aegis-client",
-      "class": "unexpected_public_ipv4_literal",
-      "text": " never a native UDP fallback)masque-udp-healthTUN_IPV6_ROUTE_LABControlled IPv6 TUN route lab: create an AEGIS-owned TUN, install ONE controlled /128 route to the given IPv6 dst (never a default route), observe one IPv6 packet, then clean up. Lab only; not a production backendtun-ipv6-route-labTUN_IPV6_TCP_ADAPTER_LABControlled IPv6 smoltcp TCP adapter lab: smoltcp owns the given /128 + listens; a real TCP handshake on a controlled flow establishes a userspace connection (echo). Lab only; not a production backend, no relay bridge. Use --tun-adapter-porttun-ipv6-tcp-adapter-labListen port for the smoltcp TCP adapter labTUN_IPV6_RELAY_BRIDGE_LABControlled IPv6 packet-to-relay bridge lab: smoltcp terminates a controlled IPv6 TCP flow and bridges it to the existing relay tunnel (needs --tun-relay-config + --tun-relay-target). Lab onlytun-ipv6-relay-bridge-labTUN_IPV6_UDP_RELAY_BRIDGE_LABControlled IPv6 UDP relay bridge lab: smoltcp captures an app IPv6 UDP datagram from the TUN, carries it over MASQUE direct to the target, and injects the response back through the TUN (bidirectional). Fail-closed on relay error (no native fallback). Needs --tun-relay-config + --tun-relay-target. Lab onlytun-ipv6-udp-relay-bridge-labRelay client config (TOML) providing relay settings for the bridge labRelay target host:port for the bridge lab (e.g. 1.1.1.1:80)TUN_RELAY_EXCLUDERelay/server IP kept on its normal route (excluded from the TUN)tun-relay-excludeTUN_IPV6_PREFIX_RELAY_LABControlled IPv6 prefix relay lab: install ONE controlled ULA prefix as a device route, prove peer1 relay egress + observe peer2 (multi-peer). Needs --tun-relay-config + --tun-relay-target + this prefix peer1 addrtun-ipv6-prefix-relay-labTUN_CONTROLLED_PREFIXControlled ULA prefix (CIDR) for the prefix relay lab, e.g. fd00:ae61::/64tun-controlled-prefixTUN_PEER2Second controlled peer inside the prefix (observed handshake)tun-peer2TUN_IPV6_DEFAULT_ROUTE_DRY_RUNGuarded IPv6 default-route DRY-RUN: print the planned ::/0 capture + relay-loop prevention + rollback. Applies NOTHING. Artifact-onlytun-ipv6-default-route-dry-runTUN_IPV6_DEFAULT_ROUTE_GUARDED_LABGUARDED live IPv6 ::/0 capture: temporarily install the ::/1 + 8000::/1 capture into the AEGIS TUN, relay this IPv6 target through the relay, then roll back (watchdog mandatory). Needs --guarded-default-route-confirm, --tun-relay-config, --tun-relay-target, --tun-max-runtime-secondstun-ipv6-default-route-guarded-labGUARDED_DEFAULT_ROUTE_CONFIRMExplicit confirmation for the guarded live ::/0 captureguarded-default-route-confirmTUN_MAX_RUNTIME_SECONDSHard cap (seconds) on the guarded capture window (watchdog). 1..=600tun-max-runtime-seconds120AEGIS local SOCKS5 nodeCopyStdinFetchINPUTCONNECT_SECONDSconnect-secondsTOTAL_SECONDStotal-secondsPINLOCAL_ONLYlocal-onlyProgramGATE_SHA256gate-sha256opcodeFrameHeaderWindowrelay_geneva_requestrelay_geneva_request_sha256relay_geneva_profile_manifestrelay_geneva_profile_sha256validate_onlythe following required argument was not provided: validate_onlyold_bundle_dirthe following required argument was not provided: old_bundle_dirOwnedInfeasibleCancelledNotConvergedUnobservedInputWrongModelEntropyUnavailableWideDisabledInConfigUnsupportedWideBackendWideBackendBoundaryOnlyRolloutProfilePrerequisitesHeaderNameHeaderValueNewLineTokenTooManyHeadersnumber of read bytes exceeds limitFinal protected configuration directory, not bundle stagingNew private staging file; existing output is never overwrittenRELAY_GENEVA_REQUESTPrivate host-local request; never a member of the public bundlerelay-geneva-requestRELAY_GENEVA_REQUEST_SHA256Exact lowercase SHA256 of the same private request bytes that are parsedrelay-geneva-request-sha256RELAY_GENEVA_PROFILE_MANIFESTPublic installed-role proposal; independently pinned before enrollmentrelay-geneva-profile-manifestRELAY_GENEVA_PROFILE_SHA256relay-geneva-profile-sha256VALIDATE_ONLYValidate planned configuration before enrollment, without pin/output writesvalidate-onlyPrepareArgsDevice issuer CA received through an independently trusted channelOLD_BUNDLE_DIRold-bundle-dirCarrierUnavailableEndEntityChainAttributesvaluesoptionParseIntErrorOwnedCertRevocationListrevoked_certsissuerissuing_distribution_pointsigned_dataInvalidStateUnaddressableAlreadyClosedWriteBufferFullAttackAttemptUrlHttpFormatbeforethe following required argument was not provided: beforeNoInitialCipherSuiteServicePolicyArgsOkAuthFailedBadTargetTransportUnavailableInspectBEFORE:internal error: entered unreachable code: weird lifecycle ",
       "count": 1,
       "architectures": [
         "x86_64"
@@ -1407,8 +1353,68 @@
     },
     {
       "path": "bin/aegis-client",
+      "class": "disclosure_private_host",
+      "text": ".localsharedoc",
+      "count": 1,
+      "architectures": [
+        "x86_64"
+      ],
+      "owner_decision": "2026-11-25"
+    },
+    {
+      "path": "bin/aegis-client",
       "class": "unexpected_public_ipv4_literal",
-      "text": ")/proc/cpuinfohypervisorkvmvmwareAEGIS_SHIELDstate_blocking_admission_saturatedBrain state latency semantics migrated; unrelated learning preservedClientHello length overflowClientHello offset overflowrecord len overflowextensions too largeshort handshake headertrailing ClientHello bytes outside extensionsClientHello must occupy one complete TLS recordClientHello field out of boundsa recorded socket inode still existsrecorded TUN remains; recovery refuses interface deletiontable inventory boundjournal table name used by different familyduplicate owned table inventoryrecovery-receipts/proc/net/tcp6socket inventory boundsocket inventory row refusedoriginal native owner is still alivetablesterminal journal contradicts residual kernel tablekernel tuple has no unresolved prior arm intentuntrusted recovery inputrecovery file replacementrecovery input boundrecovery journal changedjournal record count exceededjournal total bound exceededrecovery administrative lock refused0::/system.slice/aegis-client.servicerecovery must execute inside the selected client servicerecovery executable size bound/system.slice/aegis-client.servicejournal path/instance mismatchrecovery input driftrecovery namespace or boot changedowned policy drift before recoveryrecovery table deletion not confirmedjournal changed during recoveryunknown native evidence ownerrecovery administrative lock deadlineuntrusted recovery directoryauthorizereceiptredeemrenewenrollment challenge or key input invalidenrollment requires Ed25519enrollment requires ECDSA P-256enrollment proof signature invalidenrollment digest invalidenrollment digest or request identifier invalidinvalid finite cover control contractunauthenticated finite cover control recordfinite cover control original operation cutoffBIT-TRAPS frame admission refusedBIT-TRAPS original deadline expirednative archive entriesarchive path instance mismatcharchived owned table remainsarchived native path deptharchived instancearchived native aggregate boundarchived native instance boundowned table inventory driftold native policy remainsteardown executable pinnative root driftunknown native directorynative total archive boundnative archive instancemessageevent aegis-core/src/state_v2/persist.rs:98aegis_core::state_v2::persistevent_codestate_pathquarantine_pathaegis-core/src/state_v2/persist.rsevent aegis-core/src/brain/mod.rs:158aegis_core::brainerroraegis-core/src/brain/mod.rsevent aegis-core/src/packet_observer.rs:833aegis_core::packet_observeraegis-core/src/packet_observer.rsevent aegis-core/src/packet_observer.rs:509event aegis-core/src/strategies/geneva.rs:360aegis_core::strategies::genevastrategy_idemittedaegis-core/src/strategies/geneva.rslive Geneva TCP fragmentation requires a nonzero offset inside a bounded IP ttl replace decoy branchlive Geneva currently serializes TCP fragmentation exactly; IP fragment trees must use the dedicated ip_frag strategylive Geneva payload tamper requires an enclosing bounded IP ttl replace branchevent aegis-core/src/raw_engine.rs:153aegis_core::raw_enginefallback_mtuaegis-core/src/raw_engine.rsevent aegis-core/src/packet_observer.rs:410flow_localflow_remoteevent aegis-core/src/raw_engine.rs:223event aegis-core/src/raw_engine.rs:550ttltail_effectevent aegis-core/src/raw_engine.rs:566head_effectevent aegis-core/src/raw_engine.rs:499event aegis-core/src/raw_engine.rs:248effectevent aegis-core/src/raw_engine.rs:618event aegis-core/src/raw_engine.rs:634second_effectevent aegis-core/src/raw_engine.rs:666event aegis-core/src/raw_engine.rs:325windowevent aegis-core/src/raw_engine.rs:285seq_offsetevent aegis-core/src/raw_engine.rs:365event aegis-core/src/raw_engine.rs:407negotiated_profileevent aegis-core/src/shield/sentinel.rs:21aegis_core::shield::sentinelaegis-core/src/shield/sentinel.rsevent aegis-core/src/shield/sentinel.rs:30event aegis-core/src/shield/sentinel.rs:24event aegis-core/src/state_v2/persist.rs:422restampedrelay_means_invalidated9.9.9.9:53relay rejected encrypted client hellostate_native_keyring_not_supportedCREDENTIALS_DIRECTORYstate_systemd_credential_pathaegis-state-keystate_systemd_credential_key_mismatchfatal runtime error: thread local panicked on drop, aborting",
+      "text": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      "count": 3,
+      "architectures": [
+        "x86_64"
+      ],
+      "owner_decision": "2026-11-25"
+    },
+    {
+      "path": "bin/aegis-client",
+      "class": "unexpected_public_ipv4_literal",
+      "text": "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
+      "count": 1,
+      "architectures": [
+        "x86_64"
+      ],
+      "owner_decision": "2026-11-25"
+    },
+    {
+      "path": "bin/aegis-client",
+      "class": "unexpected_public_ipv4_literal",
+      "text": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Slack/4.36.140 Chrome/120.0.0.0 Electron/28.2.6 Safari/537.36",
+      "count": 1,
+      "architectures": [
+        "x86_64"
+      ],
+      "owner_decision": "2026-11-25"
+    },
+    {
+      "path": "bin/aegis-client",
+      "class": "unexpected_public_ipv4_literal",
+      "text": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      "count": 1,
+      "architectures": [
+        "x86_64"
+      ],
+      "owner_decision": "2026-11-25"
+    },
+    {
+      "path": "bin/aegis-client",
+      "class": "unexpected_public_ipv4_literal",
+      "text": "9.9.9.9:53",
+      "count": 1,
+      "architectures": [
+        "x86_64"
+      ],
+      "owner_decision": "2026-11-25"
+    },
+    {
+      "path": "bin/aegis-client",
+      "class": "firewall",
+      "text": "aegis_firewall_chains_present",
       "count": 1,
       "architectures": [
         "x86_64"
@@ -1416,17 +1422,5 @@
       "owner_decision": "2026-11-25"
     }
   ],
-  "machine_bytes": [
-    {
-      "path": "bin/aegis-client",
-      "class": "gfw",
-      "hex": "4b46770197467701674677017f4677014f467701af467701",
-      "count": 1,
-      "comment": "x86_64 compiler jump table in .rodata: signed rel32 control-flow targets, not text",
-      "architectures": [
-        "x86_64"
-      ],
-      "owner_decision": "2026-11-25"
-    }
-  ]
+  "machine_bytes": []
 }

@@ -1,4 +1,4 @@
-use super::{Frame, Reply, CANCEL, FIN, HEADER, OPEN, RESPONSE_HEADER};
+use super::{Frame, Reply, CANCEL, FIN, HEADER, OPEN, RESPONSE_HEADER, ROTATE};
 use bytes::Bytes;
 use proptest::prelude::*;
 
@@ -82,7 +82,7 @@ fn exercise_frame(body: &[u8], max: usize) {
     if let Ok(frame) = result {
         assert!(frame.data.len() <= max);
         assert_ne!(frame.id, [0; 32]);
-        assert_eq!(frame.flags & !(OPEN | FIN | CANCEL), 0);
+        assert_eq!(frame.flags & !(OPEN | FIN | CANCEL | ROTATE), 0);
     }
 }
 

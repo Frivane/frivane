@@ -72,7 +72,11 @@ pub fn configure(dsl: Option<&str>) -> aegis_geneva::Result<()> {
 
 /// The configured strategy, if any. `seed` varies the decoy set per session.
 pub fn configured_strategy(seed: u64) -> Option<GenevaStrategy> {
-    CONFIGURED.get()?.as_ref().map(|program| GenevaStrategy {
+    let configured = CONFIGURED.get().and_then(Option::as_ref);
+    if configured.is_none() {
+        super::geneva_explain::unavailable();
+    }
+    configured.map(|program| GenevaStrategy {
         program: program.clone(),
         engine: default_raw_engine(),
         seed,
@@ -95,6 +99,9 @@ fn validate_live_program(program: &GenevaProgram) -> aegis_geneva::Result<()> {
     fn validate_action(action: &Action, decoy_ttl: Option<u8>) -> aegis_geneva::Result<()> {
         match action {
             Action::Pass | Action::Drop => Ok(()),
+            Action::TlsRecordSplit { .. } => Err(aegis_geneva::Error::Syntax(
+                "TLS record split is laboratory-only and requires a TLS stream owner".into(),
+            )),
             Action::Duplicate { left, right } => {
                 validate_action(left, decoy_ttl)?;
                 validate_action(right, decoy_ttl)
@@ -344,7 +351,16 @@ impl Strategy for GenevaStrategy {
         _sni: Option<(usize, usize)>,
         ctx: &SendFirstContext,
     ) -> std::io::Result<()> {
-        self.validated_decoy_plan(data, ctx).map(|_| ())
+        self.validated_decoy_plan(data, ctx)
+            .map(|_| ())
+            .inspect_err(|_| {
+                aegis_explain::emit(
+                    aegis_explain::Module::Geneva,
+                    aegis_explain::Decision::Rejected,
+                    aegis_explain::Reason::PathRefused,
+                    aegis_explain::Metrics::default(),
+                );
+            })
     }
 
     async fn send_first(
@@ -356,6 +372,7 @@ impl Strategy for GenevaStrategy {
     ) -> std::io::Result<()> {
         let (original, emitted) = self.validated_decoy_plan(data, ctx)?;
         let baseline_ttl = original.ip.ttl;
+        let mut explanation = super::geneva_explain::Attempt::new(emitted.len());
 
         trace!(
             strategy_id = self.id(),
@@ -404,7 +421,9 @@ impl Strategy for GenevaStrategy {
 
         // The real data always goes out through the kernel socket: the decoys
         // above are for the middlebox, the connection is for the user.
-        stream.write_all(data).await
+        let result = stream.write_all(data).await;
+        explanation.finish(result.is_ok());
+        result
     }
 }
 

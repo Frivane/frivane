@@ -74,15 +74,15 @@ const HS_BROKEN: u32 = 4;
 #[cfg(not(target_os = "macos"))]
 const HANDSHAKE_LIMIT_NS: u128 = 30_000_000_000;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 const CHILD_GONE: &[u8] =
     b"aegis flock_fork: child exited or failed before closing tracked locks\n";
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 const CHILD_TIMEOUT: &[u8] =
     b"aegis flock_fork: timed out waiting for the child to close tracked locks\n";
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 const CHILD_BROKEN: &[u8] = b"aegis flock_fork: fork handshake failed before the child replied\n";
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 const CHILD_MISSING: &[u8] =
     b"aegis flock_fork: fork succeeded without a handshake result from the parent handler\n";
 #[cfg(not(target_os = "macos"))]
@@ -145,20 +145,29 @@ fn last_errno() -> i32 {
     unsafe {
         *libc::__errno_location()
     }
-    #[cfg(not(target_os = "linux"))]
+    // Bionic publishes `__errno`, not the glibc name.
+    #[cfg(target_os = "android")]
+    unsafe {
+        *libc::__errno()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     unsafe {
         *libc::__error()
     }
 }
 
 fn file_id(info: &libc::stat) -> (u64, u64) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         (info.st_dev, info.st_ino)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     {
         (info.st_dev as u64, info.st_ino)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+    {
+        (info.st_dev as u64, info.st_ino as u64)
     }
 }
 
@@ -180,7 +189,7 @@ fn fail_closed(msg: &[u8]) -> ! {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 fn handshake_message(hs: u32) -> &'static [u8] {
     match hs {
         HS_EOF => CHILD_GONE,
@@ -354,7 +363,7 @@ fn install() {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 fn on_fork_failed() {
     disarm_handshake();
     HANDSHAKE.store(HS_NONE, Ordering::Release);
@@ -363,7 +372,7 @@ fn on_fork_failed() {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 fn reap_briefly(pid: libc::pid_t) {
     let Some(start) = mono_ns() else {
         return;
@@ -387,7 +396,7 @@ fn reap_briefly(pid: libc::pid_t) {
 /// `fork` has returned in the parent or has failed. The parent handler
 /// already ran only if the libc called it. A failed `fork` must not abort:
 /// no child holds a copy. A successful `fork` without the byte must.
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", all(test, not(target_os = "macos"))))]
 fn note_fork_result(pid: libc::pid_t) -> libc::pid_t {
     if pid == 0 {
         return 0;

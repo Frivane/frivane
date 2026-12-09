@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=AEGIS Setup
-Name[ru]=Настройка AEGIS
+Name=Frivane Setup
+Name[ru]=Настройка Frivane
 Exec=/usr/bin/aegis-desktop --resume
 Icon=dev.aegis.desktop
 Terminal=false

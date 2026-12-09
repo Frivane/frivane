@@ -6,7 +6,7 @@ pub fn collect(state: &State) -> Result<String> {
     // lines, network addresses, unit command lines or user filenames.
     let status = tunnel::status(state)?;
     let mut text = format!(
-        "AEGIS desktop diagnostics\nstep={:?}\nservice={:?}\n",
+        "Frivane desktop diagnostics\nstep={:?}\nservice={:?}\n",
         status.step, status.service
     );
     for unit in [

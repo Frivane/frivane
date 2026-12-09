@@ -185,6 +185,10 @@ struct Engine {
 impl Engine {
     /// An engine over `map`, or over the process's own map (`None`).
     fn start(map: Option<Arc<FakeIpMap>>) -> Self {
+        Self::start_budget(map, 16, Duration::from_secs(30))
+    }
+
+    fn start_budget(map: Option<Arc<FakeIpMap>>, max_flows: usize, idle: Duration) -> Self {
         let wire = Wire::default();
         let stop = Arc::new(AtomicBool::new(false));
         let services = Arc::new(Hosts::default());
@@ -196,13 +200,13 @@ impl Engine {
                 let ready = move || ready_tx.send(()).unwrap();
                 let (settings, upstream) =
                     (RelaySettings::default(), "127.0.0.1:9".parse().unwrap());
-                let idle = Duration::from_secs(30);
                 match map {
                     Some(map) => run_ready_with_fake_ips(
-                        &mut wire, settings, services, stop, 16, idle, 1280, upstream, map, ready,
+                        &mut wire, settings, services, stop, max_flows, idle, 1280, upstream, map,
+                        ready,
                     ),
                     None => run_ready_with_services(
-                        &mut wire, settings, services, stop, 16, idle, 1280, upstream, ready,
+                        &mut wire, settings, services, stop, max_flows, idle, 1280, upstream, ready,
                     ),
                 }
             })
@@ -224,7 +228,10 @@ impl Engine {
     fn next<T>(&self, wanted: impl Fn(&[u8]) -> Option<T>) -> Option<T> {
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
-            let Some(packet) = self.wire.from_engine.lock().unwrap().pop_front() else {
+            // The engine thread delivers through this same mutex. Drop the guard
+            // before sleeping, or an unfair lock lets this loop starve the delivery.
+            let packet = self.wire.from_engine.lock().unwrap().pop_front();
+            let Some(packet) = packet else {
                 thread::sleep(Duration::from_millis(1));
                 continue;
             };
@@ -390,4 +397,223 @@ fn the_next_engine_run_never_gives_an_earlier_answer_to_another_name() {
     );
     assert_eq!(second.connect(ip, 41_011), "before-rebuild.example.test");
     second.stop();
+}
+
+/// Android's resolver uses a new source port per query, and each port is its
+/// own UDP flow. 129 of them inside the TCP idle (five minutes) must all be
+/// answered: the 128-slot table must not keep a finished DNS query.
+#[test]
+fn a_stream_of_dns_queries_from_new_ports_is_not_dropped() {
+    let map = Arc::new(FakeIpMap::new(FAKE_IP_POOL, FAKE_IP_RECYCLE_IDLE).unwrap());
+    let engine = Engine::start_budget(Some(map), 128, ANDROID_FLOW_IDLE);
+    let queries = 129u16;
+    for n in 0..queries {
+        let name = format!("q{n}.example.test");
+        let answered = engine.resolve(20_000 + n, 0x4000 + n, &name);
+        assert_ne!(
+            answered.0,
+            Ipv4Addr::UNSPECIFIED,
+            "DNS query {n} of {queries} was dropped inside the TCP idle"
+        );
+    }
+    engine.stop();
+}
+
+/// glibc sends A and AAAA from one socket, and c-ares keeps one socket per
+/// server. Freeing the resolver slot on the first answer aborts the job
+/// that still holds the second query.
+#[test]
+fn two_queries_from_one_port_are_both_answered() {
+    let map = Arc::new(FakeIpMap::new(FAKE_IP_POOL, FAKE_IP_RECYCLE_IDLE).unwrap());
+    let engine = Engine::start(Some(map));
+    let sport = 33_333u16;
+    engine.send(a_query(sport, 0x5001, "first.example.test"));
+    engine.send(a_query(sport, 0x5002, "second.example.test"));
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..2 {
+        let id = engine.next(|packet| {
+            let (proto, from, to, udp) = transport(packet)?;
+            if proto != 17 || from != 53 || to != sport {
+                return None;
+            }
+            let dns = udp.get(8..)?;
+            Some(u16::from_be_bytes([*dns.first()?, *dns.get(1)?]))
+        });
+        if let Some(id) = id {
+            seen.insert(id);
+        }
+    }
+    engine.stop();
+    assert_eq!(
+        seen.len(),
+        2,
+        "two queries from one port: answered ids {seen:x?}"
+    );
+}
+
+/// A resolver slot with a query still out must survive the 2 s answered-slot
+/// idle, and must not survive the ordinary UDP idle. `pending == 0` keeps
+/// the short idle.
+#[test]
+fn an_unanswered_resolver_query_survives_past_two_seconds() {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let src = IpEndpoint::new(
+        IpAddress::from(std::net::Ipv4Addr::new(198, 19, 255, 1)),
+        40_000,
+    );
+    let dst = IpEndpoint::new(IpAddress::from(ANCHOR_V4), 53);
+    let key = (src, dst);
+    let mut flows = std::collections::HashMap::new();
+    let insert =
+        |flows: &mut std::collections::HashMap<_, UdpFlow>, age: Duration, pending: u32| {
+            let (outbound_tx, _rx) = tokio::sync::mpsc::channel(1);
+            flows.insert(
+                key,
+                UdpFlow {
+                    outbound_tx,
+                    last_active: Instant::now().checked_sub(age).expect("age"),
+                    job: rt.spawn(std::future::pending::<()>()),
+                    generation: 1,
+                    pending,
+                    resolver: true,
+                },
+            );
+        };
+    insert(&mut flows, Duration::from_secs(3), 1);
+    reap(&mut flows, ANDROID_UDP_IDLE);
+    assert_eq!(
+        flows.len(),
+        1,
+        "an unanswered resolver query must stay past the 2 s idle"
+    );
+    flows.get_mut(&key).unwrap().pending = 0;
+    reap(&mut flows, ANDROID_UDP_IDLE);
+    assert!(
+        flows.is_empty(),
+        "a resolver slot with no query left still expires at 2 s"
+    );
+    insert(&mut flows, ANDROID_UDP_IDLE + Duration::from_secs(1), 1);
+    reap(&mut flows, ANDROID_UDP_IDLE);
+    assert!(
+        flows.is_empty(),
+        "an unanswered query must not outlive the 60 s UDP idle"
+    );
+}
+
+/// Relay services whose relayed DNS lookup takes 3 s and then fails. The
+/// engine still owes the app an answer; dropping the slot at 2 s cancels it.
+struct SlowRelayDns;
+impl EventSink for SlowRelayDns {
+    fn emit(&self, _: &'static str, _: EngineEvent, _: &'static str, _: serde_json::Value) {}
+}
+impl RelayServices for SlowRelayDns {
+    fn tcp<'a>(
+        &'a self,
+        _: TcpStream,
+        _: &'a RelaySettings,
+        _: String,
+        _: u16,
+    ) -> RelayWork<'a, ()> {
+        Box::pin(async { Ok(()) })
+    }
+    fn udp_once<'a>(
+        &'a self,
+        _: &'a RelaySettings,
+        _: ConnectTarget,
+        _: &'a [u8],
+    ) -> RelayWork<'a, Vec<u8>> {
+        Box::pin(async {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            Err(anyhow::anyhow!("slow relayed lookup"))
+        })
+    }
+    fn udp_flow<'a>(
+        &'a self,
+        _: &'a RelaySettings,
+        _: &'a str,
+        _: u16,
+        out: mpsc::Receiver<Vec<u8>>,
+        incoming: mpsc::Sender<UdpPacket>,
+    ) -> RelayWork<'a, ()> {
+        Box::pin(async move {
+            let _held = (out, incoming);
+            std::future::pending().await
+        })
+    }
+}
+
+fn txt_query(sport: u16, id: u16, name: &str) -> Vec<u8> {
+    let mut dns = id.to_be_bytes().to_vec();
+    dns.extend_from_slice(&[0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]);
+    for label in name.split('.') {
+        dns.push(u8::try_from(label.len()).unwrap());
+        dns.extend_from_slice(label.as_bytes());
+    }
+    dns.extend_from_slice(&[0, 0, 16, 0, 1]);
+    let mut u = vec![0u8; 8];
+    u[0..2].copy_from_slice(&sport.to_be_bytes());
+    u[2..4].copy_from_slice(&53u16.to_be_bytes());
+    u[4..6].copy_from_slice(&u16::try_from(8 + dns.len()).unwrap().to_be_bytes());
+    u.extend_from_slice(&dns);
+    ipv4(ANCHOR_V4.octets(), 17, u, 6)
+}
+
+/// A TXT lookup goes through the relay. A reply after 3 s must still reach
+/// the app: the resolver slot used to be reaped at 2 s while the query was
+/// unanswered, and the late reply was aborted with the job.
+#[test]
+fn a_slow_relayed_txt_still_reaches_the_app() {
+    let wire = Wire::default();
+    let stop = Arc::new(AtomicBool::new(false));
+    let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+    let thread = {
+        let (mut wire, stop) = (wire.clone(), stop.clone());
+        thread::spawn(move || {
+            let services: Arc<dyn RelayServices> = Arc::new(SlowRelayDns);
+            let ready = move || ready_tx.send(()).unwrap();
+            let map = Arc::new(FakeIpMap::new(FAKE_IP_POOL, FAKE_IP_RECYCLE_IDLE).unwrap());
+            run_ready_with_fake_ips(
+                &mut wire,
+                RelaySettings::default(),
+                services,
+                stop,
+                128,
+                ANDROID_FLOW_IDLE,
+                1280,
+                "127.0.0.1:9".parse().unwrap(),
+                map,
+                ready,
+            )
+        })
+    };
+    ready_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    let sport = 34_445u16;
+    wire.to_engine
+        .lock()
+        .unwrap()
+        .push_back(txt_query(sport, 0x6002, "slow.example.test"));
+    let deadline = Instant::now() + Duration::from_secs(8);
+    let mut answered = false;
+    while Instant::now() < deadline && !answered {
+        // Same mutex as the engine's delivery. Release it before sleeping.
+        let packet = wire.from_engine.lock().unwrap().pop_front();
+        match packet {
+            Some(packet) => {
+                if let Some((proto, from, to, _)) = transport(&packet) {
+                    answered = proto == 17 && from == 53 && to == sport;
+                }
+            }
+            None => thread::sleep(Duration::from_millis(5)),
+        }
+    }
+    stop.store(true, Ordering::SeqCst);
+    let _ = thread.join();
+    assert!(
+        answered,
+        "a relayed DNS answer slower than 2 s never reached the app"
+    );
 }

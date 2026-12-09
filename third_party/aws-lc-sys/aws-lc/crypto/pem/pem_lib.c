@@ -631,7 +631,7 @@ int PEM_read_bio(BIO *bp, char **name, char **header, unsigned char **data,
       goto err;
     }
     // To resolve following error:
-    // /srv/runner/work/aws-lc-rs/aws-lc-rs/aws-lc-sys/aws-lc/crypto/pem/pem_lib.c:707:11: error: 'strncmp' of strings of length 1 and 9 and bound of 9 evaluates to nonzero [-Werror=string-compare]
+    // /home/runner/work/aws-lc-rs/aws-lc-rs/aws-lc-sys/aws-lc/crypto/pem/pem_lib.c:707:11: error: 'strncmp' of strings of length 1 and 9 and bound of 9 evaluates to nonzero [-Werror=string-compare]
     //       707 |       if (strncmp(buf, "-----END ", 9) == 0) {
     //           |           ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
     if (CRYPTO_memcmp(buf, "-----END ", 9) == 0) {

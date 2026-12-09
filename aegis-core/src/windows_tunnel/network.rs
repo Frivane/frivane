@@ -418,7 +418,7 @@ mod tests {
     use super::*;
     #[test]
     fn native_sockaddr_roundtrips_both_families() {
-        for ip in ["203.0.113.59", "2001:db8::1234"] {
+        for ip in ["1.2.3.4", "2001:db8::1234"] {
             let ip: IpAddr = ip.parse().unwrap();
             assert_eq!(address(sockaddr(ip)), ip);
         }

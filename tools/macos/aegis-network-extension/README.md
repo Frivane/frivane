@@ -32,7 +32,7 @@ The initial SETTINGS stream window stays 131072; the connection window stays
 Both modes share the unchanged 7 MiB session growth budget; fixed adds at most
 128 KiB per stream, with the existing total receive bound below 40 MiB.
 
-This source change follows the v36 stand amendment.
+This source change follows the [v36 stand amendment](../../../docs/platforms/macos/v36-load-acceptance.md#bounded-fixed-growth-23-november-2026).
 The candidate's own winprobe run on 23 November compared the unchanged
 `afce76b0` policy with this branch's policy (runtime code `5bda7253`), over
 kernel TCP in isolated namespaces on linux-builder: cubic, 90 ms delay each way,
@@ -138,7 +138,7 @@ binary executed. The R9 formatting/alias changes do not relabel the eight
 executed R7 tests as R9 test execution. Earlier failures remain preserved.
 
 Evidence lives in the repository operations/testing journal under dated paths:
-private archive (not included),
+`evidence-archive/testing/2026-10-12/macos-NE-R7-native-locked-typecheck-r1/`,
 `macos-NE-R7-native-pure-regressions-r1/`, and
 `macos-NE-R7-native-strict-clippy-r1/`, and
 `macos-NE-R8-native-strict-clippy-r1/`. These are scoped engineering receipts,
@@ -319,7 +319,7 @@ Owner acceptance, **before any reboot**, on a fresh monotonically newer build:
 ## Remaining implementation and acceptance
 
 The B-06 provider owner gate (private receipt
-private archive (not included))
+`evidence-archive/testing/2026-10-13/B06-provider-owner-gate-r1/receipt.md`)
 keeps `AdmittedEngine` and its factory type private and removes the public
 registration function. An external crate cannot supply a bare `ThreadEngine`
 as a purported admitted tunnel session. The exact native arm64 source passed
@@ -349,7 +349,7 @@ These are the current source boundaries:
 | `aegis-client/src/ingress/wide/packet_engine_services.rs` (`ClientRelayServices`) | Move the actual TCP, single-datagram and UDP-flow adapters with their existing relay selection, TLS and events into the shared library. The public `RelayServices` trait alone is not this implementation. |
 | `aegis-client/src/device_bundle_online.rs`, `device_identity_store.rs`, `device_identity_online.rs` | Keep the existing profile/CA/key/receipt validation and protected store locking. Expose an opaque validated generation, not public expectation fields or arbitrary paths as an admission token. |
 | `aegis-client/src/device_renewal.rs` (`PreparedIdentity`, `Supervisor`) | Retain preparation and the monitor in the same session owner. Renewal requires stopped ingress and a newly admitted generation; the existing monitor signals restart rather than mutating a live capture identity. The current client retains the authenticated ACK deadline and full issuance and refuses final READY if either expires or changes after worker/backend checks (seven local methods and strict binary/tests Clippy). That readiness check is not continuous expiry sealing for the standalone extension or an extension-held online owner. |
-| `aegis-client/src/relay/secure.rs` (`policy_ack`) and `aegis-client/src/macos_tunnel/worker_launch.rs` (`AuthenticatedPolicyAck`) | Use the existing authenticated targetless relay operation. Bind its unexpired result to the captured profile and certificate, issuance generation and snapshot. A local ready event or packet-engine construction cannot replace the ACK. |
+| `aegis-client/src/relay/secure.rs` (`policy_ack`) and `macos_tunnel/worker_launch.rs` (`AuthenticatedPolicyAck`) | Use the existing authenticated targetless relay operation. Bind its unexpired result to the captured profile and certificate, issuance generation and snapshot. A local ready event or packet-engine construction cannot replace the ACK. |
 | `aegis-client/src/macos_tunnel/worker_runtime.rs` (`run_parts`) and shared `capture_lease_gate.rs` | The production worker consumes the library's exact receive/send lease gate, retaining its native monotonic clock and authenticated deadline producer. It pins certificate, expiry, issuance generation and snapshot across startup, each refresh ACK and a five-second grant-wait check; a focused real client-binary regression passed 1/1 and strict Clippy passed with raw R2 evidence. The gate alone grants no admission. This worker custody still needs a composed shared owner and an active file-mutation/stop-timing regression; neither VM account, socket nor parent-authority protocols authorize the standalone NE. |
 | `src/app_group.rs` (`CapturedAppGroupInputs`) | Retain native descriptors and revalidate around each synchronous validator and before/after asynchronous admission. An approved Team/release/profile must additionally authorize the observed provider role; a Team observed from the running code is not an approved Team. |
 | `src/apple.rs` (`AdmittedEngine`) | Replace the concrete `ThreadEngine` field only after a composite owner retains the native generation, authenticated session, monitor and `PacketEngineOwner`. Its readiness must require an unexpired bound ACK, and terminal observation must include every owned worker. |
@@ -369,7 +369,7 @@ that does not exit within its stop budget. Every such refusal must seal packet
 queues and retain unresolved owners. Then use the signed installed provider
 to establish relay socket exclusion, positive delivery and recovery. These
 are implementation and acceptance requirements, not checks executed by this
-architecture description. B-06 status is in private notes (not included).
+architecture description. B-06 status is in `docs/ROADMAP.md`.
 
 The intended policy includes IPv4 and IPv6 default routes, catch-all DNS,
 includeAllNetworks and all configurable exclusions disabled. Apple retains
@@ -404,8 +404,8 @@ The uncommitted cumulative R36 source introduces a prepared outer TLS/H2 owner
 that consumes captured bridge credential and CA bytes, bounds connect,
 handshake and carrier response by one original deadline, and hands the stream
 with its unspawned H2 driver to a future composite owner. The local identity
-builder consumes one captured App Group claim. See the canonical R36
-addendum,
+builder consumes one captured App Group claim. See the [canonical R36
+addendum](evidence-archive/testing/2026-10-15/B06-R36-canonical-r1/canonical-addendum.md),
 SHA-256 `53de390bc073ebef78b446598e15e20ad259f0a9d89061e972d88aa6718c90fb`.
 Isolated Apple-feature NE methods passed 2/2, 1/1 and 4/4 including real H2
 loopback; strict NE and client-binary Clippy passed. After three formatting
@@ -415,7 +415,7 @@ still unregistered and the actual inner TLS/PolicyAck, Store revalidation,
 renewal and packet terminal owner, installed signed NE and traffic proof remain
 open. This preparatory code does not admit provider start.
 
-The separate canonical native follow-up (private archive (not included)),
+The separate canonical native follow-up (`evidence-archive/testing/2026-10-15/B06-R36-canonical-validation-r1/receipt.md`),
 SHA-256 `9b3ec8ab631fa0efc6144aec0cb668e03ff4e7b6f6fe12328103f2448d5899ed`,
 ran strict NE Clippy and focused Apple-feature methods **2/2 + 1/1 + 4/4**
 on the formatted candidate, including real localhost TLS/H2. It did not
@@ -425,8 +425,8 @@ install the extension or activate the factory; B-06 remains **NO-GO**.
 
 The reviewed uncommitted R37 owner composes held outer H2, device-authenticated
 inner TLS and a real nonce-bound targetless PolicyAck under one deadline and
-protected Store revalidation before/after the ACK. The canonical R37
-receipt,
+protected Store revalidation before/after the ACK. The [canonical R37
+receipt](evidence-archive/testing/2026-10-15/B06-R37-canonical-r1/STATUS.md),
 SHA-256 `e3e3526ae808e6e473b976a6dc4281fdccc1fa0be69828831fd08c5e7d141df3`,
 records strict NE all-target Clippy and focused **4/4** PASS including localhost
 nested TLS/H2/ACK, plus failed fixture attempts. The focused test constructs
@@ -440,7 +440,7 @@ The reviewed uncommitted R38 source requires a `SavedProviderIntent` when the
 prepared session observes ACK. It checks that the saved relay matches the TCP
 peer, binds the held App Group runtime and protected Store to the saved
 generation/policy before and after ACK, and retains the intent for later
-checks. The canonical receipt (private archive (not included)),
+checks. The canonical receipt (`evidence-archive/testing/2026-10-15/B06-R38-canonical-r1/receipt.md`),
 SHA-256 `d3fcdb6698313d840948989e032a86496a5c7316e9a40888688065a38515f67e`,
 records strict Apple-feature Clippy, 2/2 identity, 3/3 binding and 1/1 real
 local nested TLS/H2/ACK PASS after an initial sandbox loopback refusal. The
@@ -452,7 +452,7 @@ traffic is admitted; B-06 remains **NO-GO**.
 
 The reviewed uncommitted R39 source keeps the same H2 driver polled after the
 authenticated ACK, rechecking saved intent, runtime, protected Store and ACK
-under the original expiry. The canonical receipt (private archive (not included)),
+under the original expiry. The canonical receipt (`evidence-archive/testing/2026-10-15/B06-R39-canonical-r1/receipt.md`),
 SHA-256 `025945a2b3a1f0a8b80107bd813f292a705ec67f90f7b971d481bddaccc96a56`,
 records strict NE Clippy and a **1/1** real local nested TLS/H2/ACK test that
 observed peer-close refusal after a periodic recheck. The terminal loop has
@@ -467,8 +467,8 @@ R41 moved the one claim into the observed session. R42 was rejected after
 independent review found that its panic fallback could leave an older packet
 bridge active. The reviewed R43 successor seals both newly constructed and
 existing bridges in that fallback, retains both owners on an inconsistent
-state, and withholds new admission and stop success. The canonical
-receipt,
+state, and withholds new admission and stop success. The [canonical
+receipt](evidence-archive/testing/2026-10-15/B06-R40-R43-canonical-r1/receipt.md),
 SHA-256 `8e97af6fd6aefb4def66e29b0daed753a6d1d86843b6d9d19edac2af8c4bd320`,
 preserves rejected reviews and records strict Clippy, **52/52** library and
 **4/4** integration tests, including real local nested TLS/H2/ACK and
@@ -478,7 +478,7 @@ current-source bundle and packet witness remain open. B-06 is **NO-GO**.
 
 ### B-06 existing Apple signing inputs, 15 October
 
-The read-only readiness receipt (private archive (not included)),
+The read-only readiness receipt (`evidence-archive/testing/2026-10-15/B06-signing-readiness-r1/receipt.md`),
 SHA-256 `188ff430bc2c740c6fd1887042046507b7c80ffd05dabab2fba5929150a8c60a`,
 confirms a valid Developer ID Application identity, historical profiles for the
 exact host/provider App IDs, Team-prefixed App Group and Packet Tunnel
@@ -489,11 +489,11 @@ still block B-06.
 
 ### B-06 R44 rejection and R45/R46 inert source, 15 October
 
-R44 was rejected after independent review found that it could arm a packet worker before the H2/Store monitor ran, using caller-provided queue/config/services not bound to the signed relay. The canonical R45/R46 receipt (private archive (not included)) retains exact rejected and adopted patch/review hashes. R45 consumes the sole observed App Group/Store/H2/ACK claim into an inert monitor whose ready signal follows revalidation and one pending H2 poll. R46 keeps prepared signed policy/crypto and the actual peer with that claim and refuses a mismatched direct relay. Neither opens a packet queue or constructs a worker. Canonical strict Clippy and **52/52 + 4/4** NE tests passed. Continuous native callback revocation, signed packet settings, held relay services, FACTORY, current-source notarization and installed traffic remain absent; B-06 **NO-GO**.
+R44 was rejected after independent review found that it could arm a packet worker before the H2/Store monitor ran, using caller-provided queue/config/services not bound to the signed relay. The canonical R45/R46 receipt (`evidence-archive/testing/2026-10-15/B06-R44-R46-canonical-r1/receipt.md`) retains exact rejected and adopted patch/review hashes. R45 consumes the sole observed App Group/Store/H2/ACK claim into an inert monitor whose ready signal follows revalidation and one pending H2 poll. R46 keeps prepared signed policy/crypto and the actual peer with that claim and refuses a mismatched direct relay. Neither opens a packet queue or constructs a worker. Canonical strict Clippy and **52/52 + 4/4** NE tests passed. Continuous native callback revocation, signed packet settings, held relay services, FACTORY, current-source notarization and installed traffic remain absent; B-06 **NO-GO**.
 
 ### B-06 R47 signed packet policy, 15 October
 
-The canonical R47 receipt (private archive (not included)) binds an optional, validated `macos_packet` field in the signed public v4 full-wide UDP profile to an inert packet config derived from held policy and saved native MTU/DNS. Strict Apple-feature Clippy and **53/53 library + 4/4 integration** tests passed locally. A sandbox-only loopback denial before the authorized retry remains recorded. Existing clients reject profiles with the new field; rollout must gate on client version. Held relay services, actual packet grant, FACTORY, signing/notarization of this source and installed packet evidence remain open.
+The canonical R47 receipt (`evidence-archive/testing/2026-10-15/B06-R47-canonical-r1/receipt.md`) binds an optional, validated `macos_packet` field in the signed public v4 full-wide UDP profile to an inert packet config derived from held policy and saved native MTU/DNS. Strict Apple-feature Clippy and **53/53 library + 4/4 integration** tests passed locally. A sandbox-only loopback denial before the authorized retry remains recorded. Existing clients reject profiles with the new field; rollout must gate on client version. Held relay services, actual packet grant, FACTORY, signing/notarization of this source and installed packet evidence remain open.
 
 R49 adds source-only held-credential target and `RelayServices` mechanics for
 TCP and UDP. Every trait operation still refuses before opening a socket,
@@ -509,7 +509,7 @@ evidence. The inert R49 tests cannot satisfy those gates.
 
 ### B-06 R51 bounded monitor join, 15 October
 
-The R51 canonical receipt (private archive (not included))
+The R51 canonical receipt (`evidence-archive/testing/2026-10-15/B06-R51-monitor-join-r1/canonical-receipt.md`)
 binds an independently reviewed inert `stop_and_join` method and local strict
 Apple-feature Clippy plus **58/58 library + 4/4 integration** tests. Timeout
 retains the exact task handle for a later join. No production owner invokes it;
@@ -517,49 +517,49 @@ the existing Drop and terminal-observation methods are not a synchronized
 stop/join contract for packet authority. Store-last release, FACTORY,
 current-source notarization and installed traffic remain open.
 
-The later current-source notary readback (private archive (not included))
+The later current-source notary readback (`evidence-archive/testing/2026-10-15/B06-current-notary-readiness-r1/receipt.md`)
 found `aegis-notary` unavailable in the checked login Keychain (exit 69),
 despite historical Accepted diagnostic bytes. The current private `FACTORY`
 remains unset; no new Apple submission was made.
 
-The isolated R52 review (private archive (not included))
+The isolated R52 review (`evidence-archive/testing/2026-10-15/B06-R52-inert-owner-r1/INDEPENDENT-REVIEW.md`)
 validated only a caller-retained inert owner. Dropping it still aborts without
 joining, so R52 remains outside canonical source and cannot grant packet
 authority or prove Store-last release.
 
 ### B-06 R53 private Store-last worker, 15 October
 
-The R53 receipt (private archive (not included))
+The R53 receipt (`evidence-archive/testing/2026-10-15/B06-R53-store-last-r1/receipt.md`)
 records a reviewed, unused private OS worker. Its closure owns the protected
 Store until it returns or unwinds; two isolated macOS tests and strict Clippy
-passed on source bytes matching canonical. The canonical addendum (private archive (not included)) records full Apple-feature **60/60 library + 4/4 integration** and strict Clippy PASS after a retained sandbox loopback EPERM attempt. A blocked worker may outlive its
+passed on source bytes matching canonical. The canonical addendum (`evidence-archive/testing/2026-10-15/B06-R53-store-last-r1/CANONICAL-ADDENDUM.md`) records full Apple-feature **60/60 library + 4/4 integration** and strict Clippy PASS after a retained sandbox loopback EPERM attempt. A blocked worker may outlive its
 controller, so this is neither bounded provider stop nor permission for packet
-I/O. The R54 provider diagnostic was rejected (private archive (not included))
-because it could strand ordinary stop completion. The R55 review (private archive (not included))
+I/O. The R54 provider diagnostic was rejected (`evidence-archive/testing/2026-10-15/B06-R54-provider-diagnostic-r1/INDEPENDENT-REVIEW.md`)
+because it could strand ordinary stop completion. The R55 review (`evidence-archive/testing/2026-10-15/B06-R55-rollback-r1/INDEPENDENT-REVIEW.md`)
 confirmed rollback to the existing immediate `FACTORY` refusal. R54 did not
 enter canonical source; R53 has no production caller.
 
 ### B-06 R57–R60 Store-held packet worker prerequisite, 15 October
 
-The R57, R58 and R59 candidates were not adopted. Their retained R57 (private archive (not included)), R58 (private archive (not included)) and R59 (private archive (not included)) independent reviews found P2 defects: a worker-panic busy loop, a false-success race after relay work, and unobserved spontaneous worker exit respectively.
+The R57, R58 and R59 candidates were not adopted. Their retained R57 (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/R57-rejected-review.md`), R58 (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/R58-rejected-review.md`) and R59 (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/R59-rejected-review.md`) independent reviews found P2 defects: a worker-panic busy loop, a false-success race after relay work, and unobserved spontaneous worker exit respectively.
 
-The reviewed direct R53→R60 patch (private archive (not included)), SHA-256 `e8bd684f60cec2b586c57f19c3dde40e6b4ebf5fc44f994e595b7841d8a4bbd3`, was applied to uncommitted canonical source. The direct-equivalence review (private archive (not included)), SHA-256 `edb732e1487f4817bb708890138d085d764e6f557b4e1cc5b5677d3851bc788a`, matched the independently reviewed R60 source without importing the unadopted R56 synthetic test module; independent R60 review (private archive (not included)), SHA-256 `b9f2343671c5e1a1f888eeb77549fcf06cf1bdd8418650e4d9d7221c99f313d9`, found no P1/P2 within the private inert lifetime scope. The canonical addendum (private archive (not included)), SHA-256 `3206e0027b75e3dc0e2e8f74960b45588c033816ee4e7f082493935f274c7bef`, binds `src/lib.rs` SHA-256 `b4e14c5654b840ae55a2992dc37cd02a6c9e2f5792af7a54f8233c11288df562`, `src/bridge.rs` `0d953aa8651d596b464c6a97edf19086adda10d8ddaa640150a4f6b2a5062dc6`, `src/packet_engine.rs` `7aa6f0c343f5e8fc2ea0f8393c6f48191224d3c3136339749f2b5e6a82f3e203` and `src/store_scoped_packet.rs` `037131878570ef2076b87a226fc79d7b0c8de50e8181e626311ea573c737e23b`.
+The reviewed direct R53→R60 patch (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/R60-direct-canonical-R53.patch`), SHA-256 `e8bd684f60cec2b586c57f19c3dde40e6b4ebf5fc44f994e595b7841d8a4bbd3`, was applied to uncommitted canonical source. The direct-equivalence review (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/R60-direct-equivalence-review.md`), SHA-256 `edb732e1487f4817bb708890138d085d764e6f557b4e1cc5b5677d3851bc788a`, matched the independently reviewed R60 source without importing the unadopted R56 synthetic test module; independent R60 review (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/R60-independent-review.md`), SHA-256 `b9f2343671c5e1a1f888eeb77549fcf06cf1bdd8418650e4d9d7221c99f313d9`, found no P1/P2 within the private inert lifetime scope. The canonical addendum (`evidence-archive/testing/2026-10-15/B06-R60-store-packet-r1/canonical-addendum.md`), SHA-256 `3206e0027b75e3dc0e2e8f74960b45588c033816ee4e7f082493935f274c7bef`, binds `src/lib.rs` SHA-256 `b4e14c5654b840ae55a2992dc37cd02a6c9e2f5792af7a54f8233c11288df562`, `src/bridge.rs` `0d953aa8651d596b464c6a97edf19086adda10d8ddaa640150a4f6b2a5062dc6`, `src/packet_engine.rs` `7aa6f0c343f5e8fc2ea0f8393c6f48191224d3c3136339749f2b5e6a82f3e203` and `src/store_scoped_packet.rs` `037131878570ef2076b87a226fc79d7b0c8de50e8181e626311ea573c737e23b`.
 
 Canonical Apple-feature tests passed **63/63 library + 4/4 integration**; strict all-target Clippy, rustfmt and `git diff --check` passed. The isolated 66 library tests included three R56 synthetic tests deliberately absent from canonical source. R60 retains the Store through its private packet worker, but its relay services permanently deny and it does not own an actual authenticated H2/PolicyAck session. No packet grant, `FACTORY`, signed installation or independent traffic witness follows. The earlier Apple Accepted/stapled diagnostic ZIP is from a pre-R60 source snapshot and is not current-source notarization. B-06 **NO-GO**.
 
 ### B-06 R62 private Store observation owner, 15 October
 
-The independently reviewed direct R60→R62 patch (private archive (not included)), SHA-256 `df9f1f080ac9f8d7f3fce762a46e800d94c62b54bde004f7f7a1460c07186365`, is applied to uncommitted canonical source. The isolated receipt (private archive (not included)), SHA-256 `f8d760f8a0d38f7083f1db4aec54fb8374a85d9531ebb95f1386597412b72951`, records focused **3/3**, scratch **69/69 library + 4/4 integration**, strict Apple-feature Clippy and format PASS. A read-only canonical versus scratch comparison (private archive (not included)), SHA-256 `c4024bac3b9f0f85363bf46a5a664bfe7298aa994a5b62e5314c7bb0bdc768f4`, identified exactly three scratch-only R56 inert tests and confirmed every R62 test in canonical; canonical `lib.rs` SHA-256 is `fe4e88fe58dbbdd224ffae83b9a70cc07357fb5e176846aa3e599816a0f535c1`, and new `store_scoped_observation.rs` is `15050e80b46803ba8997e2b735c9295fcc1cd39ab8d4e894c727315bd0f5aee0`. Canonical NE test log (private archive (not included)), SHA-256 `1f13b99359cb0612cff86145a88669deb0f0dcf66990fd663e7b4e8f5211c2be`, passed **66/66 library + 4/4 integration**; canonical strict Clippy log (private archive (not included)), SHA-256 `771098c3b16408c0fb1ad8b2a2dbf9a98fa51e04d3b4ba3379e0dc9ac26b067e`, reached `Finished` with no diagnostics.
+The independently reviewed direct R60→R62 patch (`evidence-archive/testing/2026-10-15/B06-R62-store-observation-r1/R62-direct-canonical-R60.patch`), SHA-256 `df9f1f080ac9f8d7f3fce762a46e800d94c62b54bde004f7f7a1460c07186365`, is applied to uncommitted canonical source. The isolated receipt (`evidence-archive/testing/2026-10-15/B06-R62-store-observation-r1/receipt.md`), SHA-256 `f8d760f8a0d38f7083f1db4aec54fb8374a85d9531ebb95f1386597412b72951`, records focused **3/3**, scratch **69/69 library + 4/4 integration**, strict Apple-feature Clippy and format PASS. A read-only canonical versus scratch comparison (`evidence-archive/testing/2026-10-15/B06-R62-store-observation-r1/canonical-test-delta-verification.md`), SHA-256 `c4024bac3b9f0f85363bf46a5a664bfe7298aa994a5b62e5314c7bb0bdc768f4`, identified exactly three scratch-only R56 inert tests and confirmed every R62 test in canonical; canonical `lib.rs` SHA-256 is `fe4e88fe58dbbdd224ffae83b9a70cc07357fb5e176846aa3e599816a0f535c1`, and new `store_scoped_observation.rs` is `15050e80b46803ba8997e2b735c9295fcc1cd39ab8d4e894c727315bd0f5aee0`. Canonical NE test log (`evidence-archive/testing/2026-10-15/B06-R62-store-observation-r1/canonical-tests-attempt-01.log`), SHA-256 `1f13b99359cb0612cff86145a88669deb0f0dcf66990fd663e7b4e8f5211c2be`, passed **66/66 library + 4/4 integration**; canonical strict Clippy log (`evidence-archive/testing/2026-10-15/B06-R62-store-observation-r1/canonical-clippy-attempt-01.log`), SHA-256 `771098c3b16408c0fb1ad8b2a2dbf9a98fa51e04d3b4ba3379e0dc9ac26b067e`, reached `Finished` with no diagnostics.
 
-Independent review (private archive (not included)), SHA-256 `4c6e03aa2aa699aa37b180dca27debd94fdf47bf6912181d71d1ab3bd0978d4a`, found no P1/P2 in the private controller/thread/Store lifetime scope. The new tests use the actual protected Store and shared `from_worker` readiness, bounded stop/join and Drop machinery, but replace production App Group claim capture with a controlled closure. Production `run_claim` requires the signed provider's actual Security.framework entitlements and App Group URL; no unsigned unit fixture can establish it. R62 observation owner and R60 packet owner remain separate; real ACK cancellation, composite packet/H2/renewal/callback join, registered `FACTORY`, installed provider and traffic witness remain open. The earlier Apple diagnostic notarization predates these bytes. B-06 **NO-GO**.
+Independent review (`evidence-archive/testing/2026-10-15/B06-R62-store-observation-r1/INDEPENDENT-REVIEW.md`), SHA-256 `4c6e03aa2aa699aa37b180dca27debd94fdf47bf6912181d71d1ab3bd0978d4a`, found no P1/P2 in the private controller/thread/Store lifetime scope. The new tests use the actual protected Store and shared `from_worker` readiness, bounded stop/join and Drop machinery, but replace production App Group claim capture with a controlled closure. Production `run_claim` requires the signed provider's actual Security.framework entitlements and App Group URL; no unsigned unit fixture can establish it. R62 observation owner and R60 packet owner remain separate; real ACK cancellation, composite packet/H2/renewal/callback join, registered `FACTORY`, installed provider and traffic witness remain open. The earlier Apple diagnostic notarization predates these bytes. B-06 **NO-GO**.
 
 ### B-06 R63 observe-only provider attempt rejected, 15 October
 
-The opt-in `provider-observe-only` scratch patch retained here (private archive (not included)), SHA-256 `4f28cb633be337d0f36b8f16a919a31753c381744c670c2ea81cfb11c2f05878`, was not applied to canonical NE source. Its first independent review (private archive (not included)), SHA-256 `618b285e1ce3cc9405ff7b0f7dcdea42351f34aaf9632c0bff95c294e1849568`, found a fallible `eprintln!` panic inside the native start callback and a false terminal provider lifecycle after timeout. The later scratch patch replaced the status writer with a non-panicking path and a focused failing-writer test, but kept the lifecycle P2: `finish_observe_only` can drop the owner while its worker retains Store; the start-error/stop path can then publish `Stopped` with no pointer or later join event for that worker. The rejected receipt (private archive (not included)), SHA-256 `ddbe112fc96284a2c82fbaf449a721aee83c24c2c9660fcbf0f0b9ebc0e45f3b`, retains a sandbox `EPERM`, first escalated retry's packet-engine expectation failure, exact scratch retry **69/69 library + 4/4 integration** and strict Clippy PASS. Controlled Store tests do not run signed App Group `run_claim` or native provider stop completion. The candidate never reached canonical source, signing, notarization or installed traffic; default Apple builds still have unset `FACTORY`. A successor must retain the diagnostic worker through terminal join or supervise a separately killable process before claiming reversible stop. B-06 **NO-GO**.
+The opt-in `provider-observe-only` scratch patch retained here (`evidence-archive/testing/2026-10-15/B06-R63-observe-only-rejected-r1/R63-observe-only-rejected-logfix.patch`), SHA-256 `4f28cb633be337d0f36b8f16a919a31753c381744c670c2ea81cfb11c2f05878`, was not applied to canonical NE source. Its first independent review (`evidence-archive/testing/2026-10-15/B06-R63-observe-only-rejected-r1/INDEPENDENT-REVIEW.md`), SHA-256 `618b285e1ce3cc9405ff7b0f7dcdea42351f34aaf9632c0bff95c294e1849568`, found a fallible `eprintln!` panic inside the native start callback and a false terminal provider lifecycle after timeout. The later scratch patch replaced the status writer with a non-panicking path and a focused failing-writer test, but kept the lifecycle P2: `finish_observe_only` can drop the owner while its worker retains Store; the start-error/stop path can then publish `Stopped` with no pointer or later join event for that worker. The rejected receipt (`evidence-archive/testing/2026-10-15/B06-R63-observe-only-rejected-r1/REJECTED-RECEIPT.md`), SHA-256 `ddbe112fc96284a2c82fbaf449a721aee83c24c2c9660fcbf0f0b9ebc0e45f3b`, retains a sandbox `EPERM`, first escalated retry's packet-engine expectation failure, exact scratch retry **69/69 library + 4/4 integration** and strict Clippy PASS. Controlled Store tests do not run signed App Group `run_claim` or native provider stop completion. The candidate never reached canonical source, signing, notarization or installed traffic; default Apple builds still have unset `FACTORY`. A successor must retain the diagnostic worker through terminal join or supervise a separately killable process before claiming reversible stop. B-06 **NO-GO**.
 
 ### B-06 R64 external stop boundary model, 15 October
 
-The isolated R64 receipt (private archive (not included)), SHA-256 `7f7ce19288f97d8a0ea68246df8cc6f56e7d780e2615990e53afe5ec9c881857`, and state model (private archive (not included)), SHA-256 `92d09e64ee9317873799e10cdb1a7a54f344ffdd6103f9a55c28183faf7fe17e`, are **not canonical implementation**. `rustc --edition 2021 --test -D warnings` compiled and the model tests (private archive (not included)), SHA-256 `6d22ea0f791199267bd96ac9b5b29b682d21cbed407484a03cea7402652de961`, passed **3/3**. A timer requests kill once but never reports child reap; only an authenticated exact-epoch, one-use challenge plus physical reap can emit one terminal provider stop. This addresses the R63 false-`Stopped` requirement as a control invariant only. The current bundle has no signed helper/daemon, XPC peer-requirement enforcement, separate App ID/profile, per-user UID transition for Store, `waitpid` owner, real Apple stop callback or installed test. The [Apple stopTunnel contract](https://developer.apple.com/documentation/networkextension/nepackettunnelprovider/stoptunnel%28with%3Acompletionhandler%3A%29) requires the completion block when the tunnel has fully stopped; a pending worker cannot be called stopped. Keep R63 inactive and `FACTORY` unset; B-06 **NO-GO**.
+The isolated R64 receipt (`evidence-archive/testing/2026-10-15/B06-R64-xpc-stop-contract-r1/RECEIPT.md`), SHA-256 `7f7ce19288f97d8a0ea68246df8cc6f56e7d780e2615990e53afe5ec9c881857`, and state model (`evidence-archive/testing/2026-10-15/B06-R64-xpc-stop-contract-r1/r64_stop_contract.rs`), SHA-256 `92d09e64ee9317873799e10cdb1a7a54f344ffdd6103f9a55c28183faf7fe17e`, are **not canonical implementation**. `rustc --edition 2021 --test -D warnings` compiled and the model tests (`evidence-archive/testing/2026-10-15/B06-R64-xpc-stop-contract-r1/tests.log`), SHA-256 `6d22ea0f791199267bd96ac9b5b29b682d21cbed407484a03cea7402652de961`, passed **3/3**. A timer requests kill once but never reports child reap; only an authenticated exact-epoch, one-use challenge plus physical reap can emit one terminal provider stop. This addresses the R63 false-`Stopped` requirement as a control invariant only. The current bundle has no signed helper/daemon, XPC peer-requirement enforcement, separate App ID/profile, per-user UID transition for Store, `waitpid` owner, real Apple stop callback or installed test. The [Apple stopTunnel contract](https://developer.apple.com/documentation/networkextension/nepackettunnelprovider/stoptunnel%28with%3Acompletionhandler%3A%29) requires the completion block when the tunnel has fully stopped; a pending worker cannot be called stopped. Keep R63 inactive and `FACTORY` unset; B-06 **NO-GO**.
 
 ### B-06 S07 factory registration and native lifecycle (source only), 20 October
 
@@ -876,7 +876,7 @@ B-06 remains **NO-GO**.
 
 The S14 host verb `--import-identity` is replaced by
 `aegis-ne-host --import ABSOLUTE_PRIVATE_AEGIS_DIR [--remove-source]`
-(`host_lifecycle::parse_host_args`, `host_import.rs`, `tools/macos/aegis-network-extension/src/bin/host.rs`).
+(`host_lifecycle::parse_host_args`, `host_import.rs`, `bin/host.rs`).
 `--forget-identity` is unchanged. The wire format, member table, caps and
 manifest version are S14's; the host builds the payload with
 `ImportPayload::from_members`, which applies the provider's own manifest
@@ -967,10 +967,10 @@ executed: no host or provider binary ran and nothing installed was
 exercised. B-06 remains **NO-GO**.
 
 Installed window harness (S16c). [`harness/installed-run.sh`](harness/README.md)
-runs one bounded, owner-attended window: it refuses unless the the coordinating reviewer timing
+runs one bounded, owner-attended window: it refuses unless the executor timing
 lock is absent, the provider is activated with an admitted identity, exactly
 one non-on-demand profile exists, no earlier rollback is still alive and the
-fixture relay accepts a connect; it takes the the local tester timing lock, arms a
+fixture relay accepts a connect; it takes the executor timing lock, arms a
 rollback outside its own process tree (reparented to launchd, ignoring
 INT/TERM/HUP/QUIT) before `--connect`, runs bounded in-tunnel checks into a
 JSON receipt, disconnects and verifies `scutil --nc status` Disconnected on
@@ -1292,7 +1292,7 @@ failed. Each cycle's excess over 2 RTT is the debug build's inner mTLS on
 the one-threaded test relay, and the 90-flow burst's last carrier 200
 arrives only tens of milliseconds inside its 5 s connect budget, so both
 timing tests are `#[ignore]`d and run alone on an otherwise idle Mac under
-the private coordination record (`cargo test ... --lib burst -- --ignored
+`~/.aegis-lab/locks/timing-reviewer_b` (`cargo test ... --lib burst -- --ignored
 --test-threads=1`). `a_burst_at_the_design_rtt_completes_within_its_budget`
 is now `burst_24`, which stays in the suite with its own checks (every flow
 within its connect budget, the pool's bounds) and asserts that the burst
@@ -1563,7 +1563,7 @@ by class. `physical.pcap` is headers only but still holds LAN metadata: the
 `leak_capture_sha256` row records its digest, and retained evidence is
 `leak-review.json`, `results.tsv` and that digest, never the capture. Tests:
 synthetic captures written with `struct` (clean, a TCP SYN and DNS to
-192.0.2.53 while Connected, the same SYN before connect and after disconnect,
+8.8.8.8 while Connected, the same SYN before connect and after disconnect,
 the guard, control classes and their neighbours, IPv6 leaks, pcapng, link
 types, zero relay packets, off-port flows and ICMP to the relay host, UDP
 relay transport, argument checks, each leak class, unreadable input) and the
@@ -1939,7 +1939,7 @@ itself.
   lane; the NE drops these packets before the engine.
 - IPv6 to the internet (`http6_by_name`, echo6, `whoami6_egress`) needs
   IPv6 egress on relay-host and `relay_ipv6`, `echo_tcp6`, `echo_udp6` and
-  `whoami6` in the handoff: fleet-host work in the coordinating reviewer's lane. Until then
+  `whoami6` in the handoff: fleet-host work in the executor's lane. Until then
   global IPv6 is refused at the relay, not leaked. Answering AAAA with
   NODATA while `relay_ipv6` is absent is left as an engine (shared) option.
 - The beta-exit register and the change-and-incident log (both now in the
@@ -2491,7 +2491,7 @@ production timers and the 170 ms link (`STATUS_BUDGET` 4 s, `HS_WATCHDOG`
 2.75-3 s leases, re-ACK counts per span) whose bounds the tests assert;
 the NE crate's tokio has no `test-util` (paused time), the latency link
 and relay are real sockets, and Cargo.toml stays unchanged, so none of it
-is shortened here. The the coordinating reviewer timing lock appeared during part of both
+is shortened here. The executor timing lock appeared during part of both
 full measurements (these tests sleep; they barely depend on CPU load).
 
 What changed, every test's single-threaded time before and after:
@@ -2552,7 +2552,7 @@ What changed, every test's single-threaded time before and after:
   8.1 s to 4.1 s: a 4 s lifetime; every flow is done at 0.2 s and the
   first re-ACK at 0.9 s on loopback.
 
-Soaks, ignored by default, run alone under the private coordination record:
+Soaks, ignored by default, run alone under `~/.aegis-lab/locks/timing-reviewer_b`:
 `cargo test --locked --manifest-path tools/macos/aegis-network-extension/Cargo.toml --target aarch64-apple-darwin --all-features --lib -- --ignored --exact --test-threads=1`
 followed by the seven names above (with `burst_24_timing` and
 `flow_pool_burst_90_at_170ms`, the two timing tests). They were not run
@@ -2569,19 +2569,19 @@ proportional counts raised (the 6 s tests, the pipelined lease bound); a
 0.5 s fixture lifetime (no re-ACK before it).
 
 Standard check: fmt clean, Clippy `-D warnings` clean, NE lib tests twice
-637 passed + 11 ignored each (`--test-threads=2` under the the coordinating reviewer lock,
+637 passed + 11 ignored each (`--test-threads=2` under the executor lock,
 then the default), release bins built, staging Python 120 OK; NE
 Cargo.toml and every Cargo.lock unchanged. One flake: the final
 single-threaded measurement failed `stall_watchdog_spares_a_connection_whose_uplink_is_backlogged`
 once (a PING, `conn.pings()` 1), a test S16n does not touch, with the
-the coordinating reviewer timing lock present; it passed alone 5 of 5 and in the flow_pool
+The executor timing lock present; it passed alone 5 of 5 and in the flow_pool
 module, and in the two other single-threaded full runs.
 
 **Not executed:** no installed window; nothing installed was touched; no
 notarization; the soaks. B-06 remains **NO-GO**.
 
 Orchestrator decision (23 Oct): the soaks are not `#[ignore]`d. CI keeps every
-test; the macOS CI step's timeout is raised instead (requested from the coordinating reviewer,
+test; the macOS CI step's timeout is raised instead (requested from the executor,
 45 min). Single-threaded on this Mac the suite measured ~14.4 min without the
 soaks; the time with them single-threaded was not measured (with two threads
 the whole suite took 558 s).
@@ -2804,7 +2804,7 @@ reported, the stalled test failed in 3 of 6 runs with nothing reported: the
 packet path sealed on the lapsed lease before either arm ran. That is why
 the monitor exits now report too.
 
-Standard check, with the the coordinating reviewer timing lock present (`-j 2`,
+Standard check, with the executor timing lock present (`-j 2`,
 `--test-threads=2`):
 - fmt clean; Clippy `-D warnings` clean.
 - NE lib tests 662 passed + 4 ignored, twice. The baseline was 644 at
@@ -2872,7 +2872,7 @@ S11 replacement path.
   - framing: Ethernet (one 802.1Q tag) when consistent, else raw IP of
     exact length, else drop; plausible ARP and EAPOL are link control;
     plausible ARP or EAPOL that is also an exact raw IP packet (a raw
-    source address such as 203.0.113.152 reads as the EAPOL ethertype and
+    source address such as 136.142.1.5 reads as the EAPOL ethertype and
     header) is judged as that IP packet, never as link control;
   - TCP only to or from the relay or authority `IP:port`;
   - DHCPv4 68->67 out and 67->68 in, DHCPv6 546->547 out and 547->546 in;
@@ -2993,7 +2993,7 @@ S11 replacement path.
   after the tests they exposed were added).
 
 Standard check (HEAD 43512388 plus this uncommitted change; a
-the private coordination record lock was present, so builds ran with `-j 2` and tests with
+`timing-reviewer_a` lock was present, so builds ran with `-j 2` and tests with
 `--test-threads=2`):
 - fmt clean; Clippy `-D warnings` clean.
 - NE lib tests 682 passed + 4 ignored, twice. An earlier run of the same
@@ -3036,7 +3036,7 @@ The flow-pool line (S20b, 7edb7014) merged, in this order,
   `--remove-filter`, their exit codes and `install-app.sh --enable-filter`;
   known-limits gains the filter's conditions and open decisions.
 
-Standard check (the private coordination record lock present: `-j 2`, `--test-threads=2`):
+Standard check (`timing-reviewer_a` lock present: `-j 2`, `--test-threads=2`):
 fmt clean; Clippy `-D warnings` clean; NE lib tests 705 passed + 4 ignored,
 twice (S20b 686 + 4, S16o adds 18, this merge 1); release bins built,
 `aegis-ne-host` sha256
@@ -3080,7 +3080,7 @@ sentence removed; a reply key omitted; the S20b entry renamed; code 33
 missing from it; `EXIT_FILTER_NOT_CONFIGURED` changed to 38;
 `FILTER_ENABLE_SECS` changed to 90.
 
-Standard check (the private coordination record lock present: `-j 2`, `--test-threads=2`):
+Standard check (`timing-reviewer_a` lock present: `-j 2`, `--test-threads=2`):
 fmt clean; Clippy `-D warnings` clean; NE lib tests 706 passed + 4 ignored,
 twice (merge 705 + this test); release bins unchanged (`aegis-ne-host`
 eee0503d…b44c6f, `aegis-ne-provider` c02e78db…a84f); staging Python 183
@@ -3262,14 +3262,14 @@ silently destroy the identity. These verbs now also carry an
 - Staging Python 155 OK; the new exit-67 case is a subtest.
 - NE Cargo.toml and every Cargo.lock unchanged.
 
-**Review follow-up Standard check** (the coordinating reviewer's the private coordination record lock was
+**Review follow-up Standard check** (the executor's `timing-reviewer_a` lock was
 present, so `-j 2` and `--test-threads=2`):
 - fmt clean; Clippy `-D warnings` clean; release bins built.
 - NE lib tests 662 passed + 4 ignored, twice (baseline 662 + 4, twice).
   Three earlier full runs failed one test each,
   `pooled_relay_self_test_idles_out_only_after_the_last_authenticated_stream`
   (idle close 5.24 s against its 4.9-5.1 s bound); two of them ran beside
-  two full Python suites and the coordinating reviewer's timing run. That test and the relay
+  two full Python suites and the executor's timing run. That test and the relay
   pool are unchanged here (the only Rust change is a doc comment); it
   passed three times alone and in both accepted full runs.
 - Staging Python 156 OK (baseline 155; one new test, the rest subtests
@@ -3351,7 +3351,7 @@ refusal detail; `filter-status` accepting an authorization key;
 pattern; `grep -v` in the window harness; `pipeline.py` without 67; the
 host without the filter prompt call.
 
-**Standard check** (the coordinating reviewer's the private coordination record lock was present, so `-j 2`
+**Standard check** (the executor's `timing-reviewer_a` lock was present, so `-j 2`
 and `--test-threads=2`):
 - fmt clean; Clippy `-D warnings` clean.
 - NE lib tests: the first full run had 727 passed, 1 failed, 4 ignored.
@@ -3432,7 +3432,7 @@ remedy; no disarm of the moved copy. Window: restore only on exit 0; the
 `filter.txt` record ignored; no `--enable-filter`; `filter_restored` always
 passing.
 
-**Standard check** (the coordinating reviewer's the private coordination record lock was present, so `-j 2`
+**Standard check** (the executor's `timing-reviewer_a` lock was present, so `-j 2`
 and `--test-threads=2`):
 - fmt clean; Clippy `-D warnings` clean.
 - NE lib tests: two full runs, each 729 passed + 4 ignored, with no flaky
@@ -3895,7 +3895,7 @@ tests.
   probe counted as failed; an off-link gateway probed; `probe-syns`
   counting SYN-ACKs; the window's restore after the disconnect skipped.
 
-**Standard check** (no the private coordination record lock was present during the cargo
+**Standard check** (no `timing-reviewer_a` lock was present during the cargo
 runs, so `-j 4` and `--test-threads=4`; 43 GB free):
 - `cargo fmt --check` clean; Clippy `-D warnings` (all targets) clean.
 - NE lib tests: 749 passed + 4 ignored, twice (the second run after the
@@ -3986,7 +3986,7 @@ process's own span reads exactly as before.
   owner to check `--filter-status` after an interrupted control.
 
 **Docs.** The harness README (controls and armed span),
-private notes (not included) (rows changed for the armed
+`docs/platforms/macos/troubleshooting.md` (rows changed for the armed
 span, `pre_filter`/`unknown`, `probe_failed`, `filter_drop_delta` and the
 negative control's exits; new rows for `probe_failed unavailable` and the
 marker refusal) and `known-limits.md` (the ring tie has no port, the
@@ -4017,7 +4017,7 @@ instead of 1, exit 1 instead of 0 for the slow enable, a window that
 connected past the marker, no marker written or removed); the 13th, the
 unchanged bad-arguments test, passed.
 
-**Standard check** (no the private coordination record lock during fmt, Clippy and the lib
+**Standard check** (no `timing-reviewer_a` lock during fmt, Clippy and the lib
 tests, so `-j 4` and `--test-threads=4`; it appeared before the release
 build, which ran `nice -n 10 ... -j 2`; 38 GB free):
 - `cargo fmt --check` clean; Clippy `-D warnings` (all targets) clean.
@@ -4041,7 +4041,7 @@ build, which ran `nice -n 10 ... -j 2`; 38 GB free):
 **Not executed:** no installed app, window, prompt, filter change, sudo,
 live tcpdump or notarytool; `net_probe.py boundsyn` ran on loopback and
 against a fake socket only. The change-and-incident log
-(private notes (not included)) is outside this batch's paths and was not edited.
+(`docs/operations/`) is outside this batch's paths and was not edited.
 Open for the owner as before: `POSITIVE_CONTROL=1`, then
 `NEGATIVE_CONTROL=1`, each in its own window and never as S20 evidence,
 then a v27 S20 window. B-06 remains **NO-GO**.
@@ -4183,7 +4183,7 @@ device never logging).
 - `cargo fmt --check` clean (two of the new Rust files needed `cargo fmt`
   first); Clippy `-D warnings` (all targets) clean.
 - NE lib tests: 753 passed + 4 ignored (749 plus 4 new), with `-j 2` and
-  `--test-threads=2` (the the private coordination record lock was present).
+  `--test-threads=2` (the `timing-reviewer_a` lock was present).
 - Staging Python 290 OK (273 plus 17 new, 34.6 min).
   `tests/test_installed_run_harness.py` 43 OK.
 - `bash -n` clean on `real-relay-window.sh`, `owner-modes.sh`,
@@ -4192,7 +4192,7 @@ device never logging).
 - NE Cargo.toml and every Cargo.lock unchanged. Release bins not built.
 
 **Incidents.**
-- The the private coordination record lock was absent when this batch started and appeared
+- The `timing-reviewer_a` lock was absent when this batch started and appeared
   before its first cargo command, which still ran with `-j 4` and
   `--test-threads=4` (an incremental build of about 35 s and five tests):
   a breach of the lane rule. Every later cargo command went through a
@@ -4206,7 +4206,7 @@ device never logging).
 
 **Not executed:** no installed app, window, prompt, filter change, sudo,
 live tcpdump, notarytool or network change; the helper ran only against
-loopback gateways. The change-and-incident log (private notes (not included)) is
+loopback gateways. The change-and-incident log (`docs/operations/`) is
 outside this batch's paths and was not edited. Open for the owner: build,
 notarize and install v28, then `POSITIVE_CONTROL=1` (now on pre-existing
 sockets), `NEGATIVE_CONTROL=1` and a v28 S20 window. B-06 remains
@@ -4312,7 +4312,7 @@ ignored; uncounted captures ignored; an uncounted-frames threshold of 5;
 `pre_filter` restored.
 
 **Standard check** (no Rust change, so no cargo command ran; the
-the private coordination record lock appeared during the batch and was gone at its end):
+`timing-reviewer_a` lock appeared during the batch and was gone at its end):
 - Staging Python: 295 run (290 plus 5 new) in 40.3 min under `nice -n 10`,
   294 OK and 1 failure: `test_a_mac_sent_frame_in_the_armed_span_fails_the_mac_sent_row`
   read `mac_sent_armed_leaks=0` instead of 1. That S20f window runs no
@@ -4337,14 +4337,14 @@ the private coordination record lock appeared during the batch and was gone at i
   30 GB floor the batch stopped running tests: the installed-run suite
   and a rerun of the failed armed-span test did not run. The commit holds
   the source; the checks above are all that ran.
-- The the private coordination record lock was absent when the batch started and present
+- The `timing-reviewer_a` lock was absent when the batch started and present
   before its second run of the selected tests (11 tests, 288 s, Python
   only), which still ran without `nice`. Every later Python run used
   `nice -n 10`.
 
 **Not executed:** no installed app, window, prompt, filter change, sudo,
 live tcpdump, notarytool or network change; the helper ran only against
-loopback gateways. The change-and-incident log (private notes (not included)) is
+loopback gateways. The change-and-incident log (`docs/operations/`) is
 outside this batch's paths and was not edited. Open: run
 `tests/test_installed_run_harness.py` and rerun the failed armed-span test
 once 30 GB are free. Open for the owner as before: build, notarize and
@@ -4554,7 +4554,7 @@ lane's timing lock was held, so the numbers are noisy): the fast path
 replaces. The wire showed the filter adding 30-55 microseconds to a relay
 round trip (about 190 ms): the saving is hygiene, not a burst fix.
 
-**Standard check** (the the private coordination record lock was present for every cargo
+**Standard check** (the `timing-reviewer_a` lock was present for every cargo
 command after the first, so `-j 2` and `--test-threads=2` through a
 wrapper that reads the lock at call time and refuses below 30 GB free;
 144-146 GB free throughout; Python under `nice -n 10`):
@@ -4584,7 +4584,7 @@ wrapper that reads the lock at call time and refuses below 30 GB free;
 **Not executed:** no installed app, window, prompt, filter change, sudo,
 live tcpdump, notarytool or network change; the helper ran only against
 loopback gateways, and the v28 captures were read headers only. The
-change-and-incident log and the beta-exit register (private notes (not included))
+change-and-incident log and the beta-exit register (`docs/operations/`)
 are outside this batch's paths and were not edited. Open for the owner:
 build, notarize and install v29, then `POSITIVE_CONTROL=1` (the keepalive
 criterion), `NEGATIVE_CONTROL=1` and a v29 S20 window; pausing LAN
@@ -4733,7 +4733,7 @@ preflight's one-interface bound, `frames_left` never raised, evidence
 without a passing armed span; in `leak_guard.rs` (outbound tests, in a
 scratch copy) the range's end off by one and every IP drop marked.
 
-**Standard check** (the the private coordination record lock, read right before each cargo
+**Standard check** (the `timing-reviewer_a` lock, read right before each cargo
 call, was present for the first Clippy and lib-test run, so `-j 2` and
 `--test-threads=2`, and absent for the later ones, so `-j 4`; everything
 under `nice -n 10`):
@@ -4766,7 +4766,7 @@ floor.
 **Not executed:** no installed app, window, prompt, filter change, sudo,
 live tcpdump, notarytool or network change; the helper ran only against
 loopback gateways and no pcap was read. The change-and-incident log and
-the beta-exit register (private notes (not included)) are outside this batch's paths
+the beta-exit register (`docs/operations/`) are outside this batch's paths
 and were not edited. Open for the owner: build, notarize and install v29,
 then `NEGATIVE_CONTROL=1` (the helper's keepalives on the wire from marker
 ports, `ack_only_marked=`), `POSITIVE_CONTROL=1` (the keepalive criterion,
@@ -4896,7 +4896,7 @@ rule someone registered first can only refuse; an edited Apple rule fails
 closed. Residual risks (the sandbox clause not yet observed installed, the
 borrowed Apple right, password-only not yet seen, what the provider cannot
 see, old app copies that can re-activate older extensions, the installed
-v29) are in known limits.
+v29) are in [known limits](../../../docs/platforms/macos/known-limits.md#identity-changes-under-the-provider-sandbox-v30).
 The owner's relayed "ничего не было" ("there was nothing") is read here as
 "no identity dialog was visibly answered", which the authd log explains
 (one Touch ID touch); that reading is not confirmed with the owner.
@@ -4937,7 +4937,7 @@ in the plug direction with an explicit `IFSWITCH_TO` the preflight waits up
 to `IFSWITCH_ATTACH_WAIT_S` (30, 0..180) for it to be a hardware port and
 an interface for `IFSWITCH_ATTACH_SETTLE_S` (6, 2..30) in a row, then reads
 the ports again (so `om_primary` counts the new interface), repeats the
-primary and the private coordination record checks (exit 4) and runs every earlier check
+primary and `timing-reviewer_a` checks (exit 4) and runs every earlier check
 unchanged. Without an attach the usual refusal gets `(not attached within
 <N>s)` and any new port's name. A target with a link but no address yet
 is refused too (`take the cable out of the adapter before the window`),
@@ -4991,7 +4991,7 @@ bounded and masked, and the helpers; the attach wait (attach during the
 wait and a passing switch, port and interface at different times, a flap
 within the settle, a return after a gap that restarts the settle, a link
 or an active address, the primary moving, no attach with a new port named,
-the wait off, the the coordinating reviewer lock and a SIGTERM during the wait). Changed: the uninstall call orders and stage lists (the
+the wait off, the executor lock and a SIGTERM during the wait). Changed: the uninstall call orders and stage lists (the
 gate), the exit-67 right names, the owner fakes (`pmset -g`, a `link` state,
 an unlisted en7) and the expectations that grew a `pmset -g` call or a
 credential line.
@@ -5008,7 +5008,7 @@ check caught it, the import case was added). Harness (window and uninstall
 tests): the guard skipping its SleepDisabled re-read; exit 71 unclassified;
 MACs unmasked; the window ignoring the guard's credential; SleepDisabled=1
 accepted; the ports not re-read after the attach; the settle not
-restarted; a link accepted; no the coordinating reviewer check after the wait; a v26 to v29
+restarted; a link accepted; no executor check after the wait; a v26 to v29
 host passing the gate; any `sudo -l` answer trusted; a closed gate read as
 open. Two harness mutants needed a second run: the settle not restarted
 survived (a target gone for good times out either way) until the
@@ -5016,7 +5016,7 @@ re-attach case was added, and the first "link accepted" mutant was
 mis-written (it refused every target); written as intended it was killed.
 All 14 Rust and 12 harness mutants are killed.
 
-**Standard check** (the the private coordination record lock, read right before each cargo
+**Standard check** (the `timing-reviewer_a` lock, read right before each cargo
 call, was absent every time, so `nice -n 10` with `-j 4` and
 `--test-threads=4`; free space 44 to 52 GB):
 - `cargo fmt --check` clean; Clippy `-D warnings` (all features, all
@@ -5048,7 +5048,7 @@ authorizationdb` write, notarytool, live capture or network change; the
 native authorization tests only read rules and checked an uncredentialed
 form, from a copy of the test binary outside `~/Documents` (authd refuses
 a test binary below a TCC-protected folder, where they are skipped). The
-change-and-incident log and the beta-exit register (private notes (not included))
+change-and-incident log and the beta-exit register (`docs/operations/`)
 are outside this batch's paths and were not edited. Open for the owner, on
 v30 with the timing lock and the detached rollback: (A) the provider log
 shows `identity_proof_probe allowed status:0` and authd no `Sandbox denied`
@@ -5095,7 +5095,7 @@ uninstall-app.sh remove the host executable of every kept v25 to v29 copy
 (the removal note names the reason per version). The two false claims are
 corrected: `src/identity_authorization.rs` (`LEGACY_IDENTITY_RIGHT`,
 `LEGACY_FILTER_RIGHT`: no v30 host asks for them, kept v26 to v29 hosts
-do) and private notes (not included) ("nothing asks for them
+do) and `docs/platforms/macos/known-limits.md` ("nothing asks for them
 again").
 
 **2. The proof probe kept a transient failure for the provider's life**
@@ -5209,7 +5209,7 @@ back to 26; pipeline.py's bound back to 26; one advice for every
 `proof_probe_*`; the old IPv4 lookarounds; IPv6 masked before IPv4; and in
 Rust a cache that keeps every probe result. All 12 are killed.
 
-**Standard check** (the the private coordination record lock, read right before each cargo
+**Standard check** (the `timing-reviewer_a` lock, read right before each cargo
 call, was absent every time; `nice -n 10`, `-j 2` and `--test-threads=2`
 because the staging suite ran at the same time; free space 46 to 51 GB):
 - `cargo fmt --check` clean (after `cargo fmt` rewrapped one new assert);
@@ -5233,7 +5233,7 @@ because the staging suite ran at the same time; free space 46 to 51 GB):
 
 **Not executed:** no installed app, window, prompt, sudo, `security
 authorizationdb` write, notarytool, live capture or network change. The
-change-and-incident log and the beta-exit register (private notes (not included))
+change-and-incident log and the beta-exit register (`docs/operations/`)
 are outside this batch's paths and were not edited. Open for the owner
 after a v30 build from this source is installed: the v26, v27, v28 and v29
 backups in the install state directory lose their host executables at the
@@ -5376,7 +5376,7 @@ count from their owner action only.
 
 **Option B stays the transport decision.** The deferral is the interim
 fail-closed rule until the authority is reachable through the relay's own
-443 endpoint (option B of the analysis: a relay enrollment route, the coordinating reviewer's
+443 endpoint (option B of the analysis: a relay enrollment route, the executor's
 server lane, then a profile whose `enrollment.authority_server` is the
 relay tuple). Under B1 the rule is a no-op: the renewal's dial is the
 relay tuple, allowed while armed, and items 2 to 6 govern it. Until then a
@@ -5386,7 +5386,7 @@ the lifetime expires fail-closed with `session_identity_expired`, and the
 notAfter is 2026-10-28 11:52:13 UTC and the issuer signs 86400 s, so the
 authority refuses any renewal after 2026-10-27 11:52:13 UTC ("cannot outlive
 its issuer"); testing renewal past then needs a new CA and profile.
-Details in known limits.
+Details in [known limits](../../../docs/platforms/macos/known-limits.md#certificate-renewal-while-connected-v31).
 
 **Tests.** Rust (`src/identity_renewal_tests.rs`, `src/renewal_exchange.rs`,
 `src/leak_guard_tests.rs`, `src/apple.rs`): a loopback authority that never
@@ -5461,10 +5461,10 @@ the start; no milliseconds; no summary row; causes unsorted; every
 `reasserting` counted as on; an empty log not `unavailable`; holds counted
 as deferrals.
 
-**Standard check** (the the private coordination record lock, read right before each cargo
+**Standard check** (the `timing-reviewer_a` lock, read right before each cargo
 call, was absent until 21:40 UTC: `nice -n 10`, `-j 4` and
 `--test-threads=4` at first, `-j 2` and `--test-threads=2` once the staging
-suite ran beside the builds; no cargo call ran after the coordinating reviewer's lock appeared,
+suite ran beside the builds; no cargo call ran after the executor's lock appeared,
 and the running staging suite was reniced to 10; free space 30.4 to 41 GB:
 the NE crate's own debug outputs were removed with `cargo clean -p` when
 the mutant builds brought it near 30 GB):
@@ -5488,14 +5488,14 @@ the mutant builds brought it near 30 GB):
 
 **Not executed:** no installed app, window, prompt, sudo, notarytool,
 live capture or network change; the loopback authority never left the Mac.
-The change-and-incident log and the beta-exit register (private notes (not included))
+The change-and-incident log and the beta-exit register (`docs/operations/`)
 are outside this batch's paths and were not edited. Open: a v31 build
 installed and activated; then, before 2026-10-27 11:52:13 UTC if the
 authority answers, one renewal at a Connect (`state:start` before
 `leak_guard armed`), and in a connected window no `allow_authority`, no
 authority SYN, `deferred:guarded` once due, and the new `results.tsv`
 columns and `window_session_summary`; the IFSWITCH rerun once renewal is not
-due or succeeded. Option B needs the coordinating reviewer's server route and a new profile.
+due or succeeded. Option B needs the executor's server route and a new profile.
 
 ### B-06 v31 review findings: a transport hold that never ended, a stop read as a connect timeout, the carry after a resumed response and beside a journal, a deferral logged twice, and row times (source only), 27 October
 
@@ -5652,7 +5652,7 @@ one, the predecessor's window from the carry, `identity_renewal_pending`
 with no dial, `starved` after a stop), and the 2 new and 3 changed Python
 window tests failed against HEAD's four harness scripts.
 
-**Standard check** (`nice -n 10` throughout; the the private coordination record lock, read
+**Standard check** (`nice -n 10` throughout; the `timing-reviewer_a` lock, read
 right before each cargo call, was present for the first one, `-j 2` and
 `--test-threads=2`, and absent for every later one, `-j 4` and
 `--test-threads=4`, except one targeted rerun that kept 2; free space 30.1
@@ -5679,10 +5679,10 @@ to 32.1 GiB, above 30 throughout):
 
 **Not executed:** no installed app, window, prompt, sudo, notarytool, live
 capture or network change; every authority was loopback. The
-change-and-incident log and the beta-exit register (private notes (not included))
+change-and-incident log and the beta-exit register (`docs/operations/`)
 are outside this batch's paths and were not edited. Still open as in v31:
 an installed v31 build, a renewal observed at a Connect, and option B
-(the coordinating reviewer's server route and a new profile).
+(the executor's server route and a new profile).
 
 ### B-06 S24 endurance and heavy-inbound-load windows (source only), 27 October
 
@@ -5691,8 +5691,8 @@ Two new opt-in modes of `harness/real-relay-window.sh`, for the GO gates
 on". They are implemented in `harness/endurance-load.sh` (sourced like
 `netloss.sh`, `owner-modes.sh` and `controls.sh`) and
 `harness/endurance_review.py`. Both run without sudo. They reuse the
-window's connect, detached rollback, the private coordination record lock (held for the
-whole window), the private coordination record refusal and verified disconnect, and each
+window's connect, detached rollback, `timing-reviewer_b` lock (held for the
+whole window), `timing-reviewer_a` refusal and verified disconnect, and each
 refuses beside any other mode before connecting.
 
 - **`ENDURANCE=1` (S24a).** It runs one cycle every `ENDURANCE_PERIOD_S`
@@ -5749,8 +5749,8 @@ existing check, verdict, row or criterion changed. S20
 (`no_mac_sent_leak_physical`) and `leak_review.py` are unchanged.
 
 Full detail: [harness README](harness/README.md#endurance-and-heavy-inbound-load-b-06-s24),
-operate and
-known limits.
+[operate](../../../docs/platforms/macos/operate.md#endurance-and-load-windows-s24) and
+[known limits](../../../docs/platforms/macos/known-limits.md#endurance-and-load-windows-s24-harness).
 
 **Tests** (`tests/test_assemble_observe_staging.py`, fake commands and a
 virtual clock): 35 new tests.
@@ -5822,14 +5822,14 @@ section above, this list holds.
   (`max_pass_gap_s`, from the new `run_ms` column): one missed slot and a
   late cycle could otherwise leave up to three periods unprobed.
 - **A dead window's rollback (medium).** The docs said to remove
-  the private coordination record by hand but not to disarm the rollback, which stays armed
+  `timing-reviewer_b` by hand but not to disarm the rollback, which stays armed
   for hours with `ENDURANCE=1`. The harness README, `operate.md` and
   `known-limits.md` now give the disarm: the `armed pid=` line of
   `rollback.log`, `ps -o args=` naming that `rollback.cancel`, then
   `kill -KILL`, before the lock is removed (also after
   `disconnect_verified fail`). Every window now refuses (exit 3, right
-  after the the private coordination record check) while a tunnel rollback of an earlier
-  window is still armed. A rollback that fires releases the private coordination record
+  after the `timing-reviewer_a` check) while a tunnel rollback of an earlier
+  window is still armed. A rollback that fires releases `timing-reviewer_b`
   only while the lock still holds its own window's line (`lock_kept
   not_ours` otherwise). The cancel gate is unchanged (its pinned hash
   still matches).
@@ -5950,7 +5950,7 @@ only `state:failed:local_refused attempt:1 next_s:60 dials:1`, and kept the
 request journaled. The authority had meanwhile replaced the device's single
 registry record with the successor and bumped the generation, and the relay
 admits by CA chain **and** registry fingerprint (aegis-core
-`aegis-core/src/secure_channel/mod.rs`, `registry.rs`), so it no longer admits the
+`secure_channel/mod.rs`, `registry.rs`), so it no longer admits the
 predecessor. Every later Connect recovered the same receipt, refused it
 again and failed the start (`identity_renewal_pending`): a teardown loop
 for a renewal that can never help, and nothing named the refusing check.
@@ -6053,7 +6053,7 @@ their own checks, an expired successor by its own). The library re-checks
 (aegis-client `protected_online_expectation.rs:233`, and
 `device_identity_online.rs:571` on Linux), so dropping it only here would
 refuse the installed successor at the next capture. v32b needs one
-owner-approved `shared:` aegis-client commit (the coordinating reviewer coordinates at merge)
+owner-approved `shared:` aegis-client commit (executor coordinates at merge)
 plus the extension's own conjunct and a test that fails unless both halves
 are present. Until v32b is installed every identity must satisfy T <= 3L
 (for example L = 86400 s and a device lifetime of at most 259200 s), with
@@ -6086,9 +6086,9 @@ lines. Changed: the before-due test is now
 rejected/recovery-required test is the parking test, and the near-due test
 parks its fresh RecoveryRequired and journaled Rejected cases.
 
-**Executed** (`nice -n 10`, `-j 4`, `--test-threads=4`; no the private coordination record
+**Executed** (`nice -n 10`, `-j 4`, `--test-threads=4`; no `timing-reviewer_a`
 lock at any cargo call; logs kept under the session scratchpad
-private test records (not included)):
+`b06/v32/`):
 - NE lib tests on `fec18f70` (all features): 820 passed + 5 ignored (803 +
   5 before: 17 new tests). Earlier full runs of this batch: 819 passed and
   1 failed, `flow_pool::tests::predial_probe_goes_to_the_oldest_waiter` (a
@@ -6119,7 +6119,7 @@ private test records (not included)):
 prompt, sudo or network change; every authority was loopback. v32b (the
 shorter successor installed, with its pairing test) needs the shared
 aegis-client change and was not written. The change-and-incident log and
-the B-06 roadmap row (private notes (not included)) are outside this batch's paths
+the B-06 roadmap row (`docs/operations/`) are outside this batch's paths
 and were not edited.
 
 ### B-06 v32 review findings: no park after a lost answer, a transient rejection's gate, an unreadable parked leaf, a refused park, a superseded request's check and the live guidance (source only), 27 October
@@ -6280,9 +6280,9 @@ the old band text), 68 passed. The doc test stops at its first (band)
 assertion there; `f5cf5044`'s docs also carry each phrase its later
 assertions refuse, and the fixed docs none.
 
-**Executed** (`nice -n 10`, `-j 4`, `--test-threads=4`; no the private coordination record
+**Executed** (`nice -n 10`, `-j 4`, `--test-threads=4`; no `timing-reviewer_a`
 lock at any cargo call; free space 37 to 40 GiB; logs kept under the
-session scratchpad private test records (not included), failed runs included):
+session scratchpad `b06/v32/review-fix/`, failed runs included):
 - Renewal and `cert-status` subset on the fixed source: 78 passed. Its
   first runs failed to compile (the old `gate_expired` call) and then had
   2 failures from a fixture request id that was not hex (`'p'`, which the
@@ -6452,9 +6452,9 @@ name-only mutant survived the first run and the reindexed-primary case
 was added for it.
 
 **Executed** on `4747ddc8` (`nice -n 10`, `-j 4`, `CARGO_INCREMENTAL=0`,
-`--test-threads=4`; no the private coordination record or the private coordination record lock at
+`--test-threads=4`; no `timing-reviewer_b-linux` or `timing-reviewer_a` lock at
 any cargo or suite start; free space 47 to 55 GiB; logs, failed runs
-included, under the session scratchpad private test records (not included)):
+included, under the session scratchpad `b06/v33/`):
 - `cargo fmt --check` clean (the first check of the new tests needed
   `cargo fmt`); Clippy `-D warnings` (all features, all targets) clean.
 - NE lib tests (all features), one full run: 828 passed, 5 ignored (825 +
@@ -6549,10 +6549,10 @@ restored and checked by SHA-256; then those tests and the other touched
 switch tests (15) passed.
 
 **Executed** on `092475ce` and `0707a73d` (`nice -n 10`, `-j 4`,
-`CARGO_INCREMENTAL=0`; no the private coordination record or the private coordination record lock at
+`CARGO_INCREMENTAL=0`; no `timing-reviewer_b-linux` or `timing-reviewer_a` lock at
 any cargo or suite start, after waiting out native39 r14's; free space 48
 to 51 GiB; logs, failed runs included, under the session scratchpad
-private test records (not included)):
+`b06/v33/review-fix/`):
 - `cargo fmt --check` and Clippy `-D warnings` (all features, all
   targets) clean; NE lib tests (all features): 828 passed, 5 ignored. No
   Rust file changed in this review.
@@ -6807,8 +6807,8 @@ given:
 - "Keeps up" is not judged at the bridge; the claim is stated as above.
 
 **Executed** (`nice -n 10`, `-j 4`, `--locked`; no `timing-*`,
-the private coordination record lock and no `quiet_wait` at any start; free space 96 to
-104 GiB; logs under the session scratchpad private test records (not included)):
+`reserve-reviewer_b*` lock and no `quiet_wait` at any start; free space 96 to
+104 GiB; logs under the session scratchpad `b06/v34-impl/p3/`):
 
 - `cargo fmt --check`, Clippy `-D warnings` (all features, all targets)
   clean.
@@ -6842,7 +6842,7 @@ the private coordination record lock and no `quiet_wait` at any start; free spac
 **Not executed:** no build for signing, notarization, install, window,
 sudo, capture, SSH or push; no wire capture of the new connection
 WINDOW_UPDATE (the h2 custody's step 4). The gain is measured only by the
-declared v34 acceptance windows (docs).
+declared v34 acceptance windows ([docs](../../../docs/platforms/macos/v34-load-acceptance.md)).
 The change-and-incident log and the B-06 roadmap row are not updated.
 
 ### B-06 v34 review fixes: the budget waits for unread bytes, an idle gap judges no step, the merge pins (source only), 28 October
@@ -6882,7 +6882,7 @@ before any v34 build:
   streams' own `flow_bulk` lines (`load_flows`, `load_win_kib`) and, for
   ENDURANCE=1, the new info row `endurance_window` (the budget across the
   run, critic B4).
-- **Docs:** the acceptance
+- **Docs:** the [acceptance](../../../docs/platforms/macos/v34-load-acceptance.md)
   was amended before any run (L3 against the same window's echo, L4 on
   `last_ms` with a sample count and an unavailable rule, W1.2 on the load
   stream's own line, the second limit inferred). The h2 merge recipe and
@@ -6901,8 +6901,8 @@ Not changed, each for the reason given:
 
 **Executed** (`nice -n 10`, at most `-j 4`, `--locked --offline`, each
 start through the lanes' CPU gate: two waits, a `quiet_wait` and a
-the private coordination record lock, about 2 min in all; free space 72 to 88 GiB;
-logs under the session scratchpad private test records (not included)):
+`timing-reviewer_b-linux` lock, about 2 min in all; free space 72 to 88 GiB;
+logs under the session scratchpad `b06/v34-fix/`):
 
 - On `65ebd760`: the NE lib tests in full, `--test-threads=1` as CI runs
   them: 846 passed, 5 ignored, 0 failed in 1163 s. aegis-core
@@ -6940,7 +6940,7 @@ v34's own growth had no exit from a standing queue (its keep zone held
 634 to 838 KiB at about 215 ms of queue in W1). v35 changes the window
 rule, placement and adds a control arm for a paired A/B in one build. The
 acceptance and the A/B are declared before any run in
-v35 load acceptance.
+[v35 load acceptance](../../../docs/platforms/macos/v35-load-acceptance.md).
 
 **The window** (`src/stream_window.rs`; constants unchanged: 128 KiB
 start, 1 MiB maximum, 7 MiB budget, 20 ms RTT floor, 2-RTT measurements,
@@ -6973,7 +6973,7 @@ start, 1 MiB maximum, 7 MiB budget, 20 ms RTT floor, 2-RTT measurements,
 - `WindowMode::Fixed` (the control arm): every measurement, mark and line
   is the same, no step is taken, the budget is never asked.
 - Lines: `pool_queue` with each `pool_rtt` line, `flow_queue` beside each
-  `flow_bulk` line (docs: operate).
+  `flow_bulk` line (docs: [operate](../../../docs/platforms/macos/operate.md#event-reference)).
 
 **Placement** (`FlowPool::take`): the key is (slow, queued, establishing,
 bulk, streams). A connection is queued while its latest bulk
@@ -7062,7 +7062,7 @@ amendments list the A/B changes):
   passes its unchanged 0.9 x line bound by 109 bytes; against v34, T8
   -3.6%, T8b -5.2%, T16 (25 to 40 s) 94.9% of the line against 99.9%, for
   T17's PONG p90 41 -> 18 ms and T16's PONG p50 178 -> 15 ms
-  (known limits).
+  ([known limits](../../../docs/platforms/macos/known-limits.md#download-throughput-through-the-tunnel-v35)).
 - Harness: the relay sampler masks and refuses bare IPv6 (`ip tcp_metrics
   show` prints the relay's own `source`); `ab_review.py`'s S24b, looks,
   aggregate rate, stops, gap, retry, floor and plan pinning follow the
@@ -7263,9 +7263,9 @@ SHA-256 `453d937b2c0883842275b89096a82861f3a78b5bae4671db96d4793c28e39220`,
 Gatekeeper accepted; installed 2 November 12:34Z (0.1.0/41 activated
 enabled, filter ok). The interface-switch window has not run on it.
 
-### B-06 the coordinating reviewer acceptance source batch after installed v41, 2 November
+### B-06 executor acceptance source batch after installed v41, 2 November
 
-The isolated the private coordination record branch keeps the installed
+The isolated `degree/b06-reviewer_a-acceptance-20261102` branch keeps the installed
 build 41 unchanged. The signed v41 public profile digest
 `66243ed3aa5421795f7b94302a1ad95ec60a72077aeb1459748725360b1c4127`
 matches all four public members in
@@ -7291,8 +7291,8 @@ It admits at most 16 exact, distinct numeric H2/bridge TCP pins in signed
 route order, checks the handoff primary, and refuses an unsupported route
 before connect; an unknown tuple or a capture with zero authorized relay
 packets fails. The operator cannot pass an arbitrary extra pin. The v41
-bundle's inert preflight returned `signed_pins=1`. The the coordinating reviewer harness uses
-the private coordination record for its own timing lock and still refuses the other
+bundle's inert preflight returned `signed_pins=1`. The executor harness uses
+`AEGIS_QA_AGENT=reviewer_a` for its own timing lock and still refuses the other
 agent's lock. Product assembly now embeds hash-pinned `NOTICE`, both project
 licenses and the full reviewed `THIRD-PARTY-NOTICES` in
 `Contents/Resources/Legal`; the notices describe a Cargo graph superset,
@@ -7329,10 +7329,10 @@ Original signed ZIP SHA-256:
 `5a7486a44ad047b3edab10dcee8c0f88521e30a8ab73dcf023f1032dda15ba81`.
 Apple Accepted submission `6815f551-12ca-43a2-8a14-1906c56f5c68`; staple
 validation and Gatekeeper `Notarized Developer ID` passed. Stapled ZIP:
-private archive (not included),
+`packaging/evidence-archive/runs/v42-20261102T203819Z-eb157efd4bd7/AEGIS-42-eb157efd4bd7-stapled.zip`,
 SHA-256 `840dc4de6704f4674637e97347ee889d968b9bd984d6111ed7b550111a80edf9`.
 The run receipt at
-private archive (not included)
+`packaging/evidence-archive/receipts/v42-20261102T203819Z-eb157efd4bd7.json`
 recorded all eight release stages, install, activation and filter enable as
 `ok`; its SHA-256 after install was
 `bdcc1f54519b71f425e69996895c3e1a21f27e3b3031b9d15966178dd9021b9c`.
@@ -7579,10 +7579,11 @@ Time Machine excluded; leftovers swept at start) and runs `--enroll COPY
 replacing a working identity), shows each progress step, explains expired
 or used invitations, an unreachable server and a refused password, and
 after a join offers to delete the chosen file. The expired-certificate
-title asks for a new invitation. Every menu string is English or Russian
-(`menu_l10n`, the first preferred system language); the host Info.plist
-declares `CFBundleDevelopmentRegion` `en` and `CFBundleLocalizations`
-`en`, `ru`. The diagnostics report stays English.
+title asks for a new invitation. Every menu string is English, Spanish or
+Russian (`menu_l10n`, the first preferred system language; any other
+language stays English); the host Info.plist declares
+`CFBundleDevelopmentRegion` `en` and `CFBundleLocalizations` `en`, `es`,
+`ru`. The diagnostics report stays English.
 
 **Operator.** `tools/macos/relay-ops/make-invite.py --device-id ID
 --bundle-dir PUBLIC_BUNDLE --out NAME.aegis-invite [--ttl-secs 86400]
@@ -7613,7 +7614,7 @@ the enrolled-QUIC parameter); with that lint allowed it passes for every
 target; `--features apple` alone builds. rustfmt is clean for every
 touched file (untouched files keep their existing drift). Operator script
 6/6 against the fake ssh, and a Rust test proves the host admits its
-output byte for byte. Logs: the private coordination record.
+output byte for byte. Logs: `$HOME/.aegis-reviewer_b-evidence-20261102/b06-v45/`.
 
 **Review.** One independent review of the diff: no high finding and no
 prompt bypass. Confirmed and fixed in `6616f893`: the precheck refused
@@ -7636,8 +7637,8 @@ prefix `/private/tmp/aegis-b08-libvpx-native-7596ee57-r4/prefix`, libvpx.a
 notary `58c07092-05e5-4052-9c50-4e610ea089f0` Accepted, stapled ZIP
 `04c1c7faab68606928cb617ea0f75c87b3bf3425465064e4a5297b0250dcb8f5`,
 Gatekeeper `Notarized Developer ID`; receipt
-private archive (not included),
-copies in the private coordination record.
+`packaging/evidence-archive/receipts/v45-20261106T113346Z-3fe3bdf01b69.json`,
+copies in `$HOME/.aegis-reviewer_b-evidence-20261102/v45-artifacts/`.
 
 **Installed** at 11:37Z (`install-v45-r1.log`, exit 0): replacement
 activation completed without approval, `0.1.0/45 [activated enabled]`, the

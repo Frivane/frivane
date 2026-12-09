@@ -5,6 +5,8 @@ use sha2::{Digest, Sha256};
 pub const SCHEMA: &str = "aegis_provision_package_v2";
 pub const GUARDED_FORMAT: &str = "aegis-device-registry-v2-package-floor-v1";
 const DOMAIN: &[u8] = b"AEGISOWN2-SIGNED-MANIFEST\0";
+mod dual;
+pub use dual::{dual_message, SignedManifestV2, SignedReleaseManifest, DUAL_SCHEMA, MLDSA_DOMAIN};
 type DecodedStamp = ([u8; 32], Vec<u8>, Vec<u8>);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -42,6 +44,7 @@ impl SignedManifest {
     ) -> Result<ReleaseManifest, &'static str> {
         let (public, bytes, signature) = self.decode()?;
         authorize(&public)?;
+        require_legacy_allowed(crate::RELEASE_KEYS)?;
         verify_signature(&public, &bytes, &signature)
     }
     #[cfg(test)]
@@ -50,7 +53,10 @@ impl SignedManifest {
         keys: &[crate::ReleaseKey<'_>],
         laboratory: bool,
     ) -> Result<ReleaseManifest, &'static str> {
-        self.verify_authorized(|public| crate::release_authority::gate(keys, public, laboratory))
+        let (public, bytes, signature) = self.decode()?;
+        crate::release_authority::gate(keys, &public, laboratory)?;
+        require_legacy_allowed(keys)?;
+        verify_signature(&public, &bytes, &signature)
     }
     pub fn manifest_sha256(&self) -> Result<String, &'static str> {
         let (_, bytes, _) = self.decode()?;
@@ -83,6 +89,17 @@ fn verify_signature(
     ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, public)
         .verify(&message(bytes), signature)
         .map_err(|_| "package signature rejected")?;
+    parse_manifest(public, bytes)
+}
+
+fn require_legacy_allowed(keys: &[crate::ReleaseKey<'_>]) -> Result<(), &'static str> {
+    if keys.iter().any(|key| key.mldsa65.is_some()) {
+        return Err("dual package stamp required by pinned release key");
+    }
+    Ok(())
+}
+
+fn parse_manifest(public: &[u8; 32], bytes: &[u8]) -> Result<ReleaseManifest, &'static str> {
     let manifest: ReleaseManifest =
         serde_json::from_slice(bytes).map_err(|_| "package manifest rejected")?;
     if manifest.schema != SCHEMA
@@ -102,3 +119,6 @@ fn verify_signature(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod dual_tests;

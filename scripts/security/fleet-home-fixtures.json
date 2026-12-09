@@ -1,423 +1,429 @@
 {
+  "aegis-client/src/android_screen.rs": {
+    "forms": [
+      "/Users/example"
+    ],
+    "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
+  },
   "aegis-client/src/ingress/wide/macos.rs": {
     "forms": [
-      "/srv/example"
+      "/Users/example"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "aegis-client/src/profile_auto_prepare.rs": {
     "forms": [
-      "/srv/user"
+      "/home/user"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "aegis-client/src/profile_auto_prepare_admission.rs": {
     "forms": [
-      "/srv/operator"
+      "/home/operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "aegis-client/src/profile_auto_transaction.rs": {
     "forms": [
-      "/srv/user"
+      "/home/user"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "aegis-server/src/process_output.rs": {
     "forms": [
-      "/srv/builder"
+      "/home/builder"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/native39-linux134-helper-guest-r1.py": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Provisioned disposable Ubuntu guest account, not a fleet/personal identity."
   },
   "scripts/qa/auto-native/native39-linux134-kvm-r1.md": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Provisioned disposable Ubuntu guest account, not a fleet/personal identity."
   },
   "scripts/qa/auto-native/run-hosted-guest-r10.py": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Provisioned disposable Ubuntu guest account, not a fleet/personal identity."
   },
   "scripts/qa/auto-native/run-kvm-preadmission-r10.py": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Provisioned disposable Ubuntu guest account, not a fleet/personal identity."
   },
   "scripts/qa/auto-native/test-cloud-init-marker-profile-r21.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-hosted-cloud-profile.py": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-hosted-offline-evidence-r10.py": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r37.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r38.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r39.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r40.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r41.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r42.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r43.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-initrd-normal-boot-guest-r44.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-local-target-tmpfs-r10.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r37.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r38.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r39.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r40.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r41.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r42.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r43.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test-rebind-operator-r44.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test_d09_qa_guest_user_validation.py": {
     "forms": [
-      "/srv/qa",
-      "/srv/..",
-      "/srv/qa",
-      "/srv/qa-operator",
-      "/srv/qa_1"
+      "/Users/qa",
+      "/home/..",
+      "/home/qa",
+      "/home/qa-operator",
+      "/home/qa_1"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test_kvm_guest_identity_context_r10.py": {
     "forms": [
-      "/srv/fixture-op.guest",
-      "/srv/qaop"
+      "/home/fixture-op.guest",
+      "/home/qaop"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test_kvm_preadmission_r10.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator",
-      "/srv/ubuntu"
+      "/home/qa-guest.guest",
+      "/home/qa-operator",
+      "/home/ubuntu"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test_local_preadmission_r10.py": {
     "forms": [
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator"
+      "/home/qa-guest.guest",
+      "/home/qa-operator"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/auto-native/test_native39_linux134_helper_guest_r1.py": {
     "forms": [
-      "/srv/ubuntu"
+      "/home/ubuntu"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/qa/test_chrome158_tls_quic_repeat_driver_r3.py": {
     "forms": [
-      "/srv/.cache",
-      "/srv/.config"
+      "/home/.cache",
+      "/home/.config"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/test-bootstrap-wide-linux-validation-host-contract.sh": {
     "forms": [
-      "/srv/.cargo"
+      "/home/.cargo"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/test-device-installer-contract.sh": {
     "forms": [
-      "/srv/user"
+      "/home/user"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/test-macos-client-service-model-contract.sh": {
     "forms": [
-      "/srv/aegis"
+      "/Users/aegis"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/test-package-root-layout-boundary.sh": {
     "forms": [
-      "/srv/.cargo"
+      "/home/.cargo"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/test-release-lock-boundary.sh": {
     "forms": [
-      "/srv/.cargo"
+      "/home/.cargo"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/tests/test_initrd_dracut_helper_order.py": {
     "forms": [
-      "/srv/owner",
-      "/srv/later"
+      "/home/owner",
+      "/home/later"
     ],
     "reason": "Вымышленные домашние каталоги проверяют удаление личных путей из stderr dracut, включая обход через /usr/../; допускаются только эти точные формы в этом тесте."
   },
   "scripts/tests/test_split_deb_upgrade_hooks.py": {
     "forms": [
-      "/srv/foreign-login"
+      "/home/foreign-login"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "third_party/aws-lc-sys/aws-lc/crypto/pem/pem_lib.c": {
     "forms": [
-      "/srv/runner"
+      "/home/runner"
     ],
     "reason": "Upstream aws-lc build-log comment in a vendored file pinned by UPSTREAM.json; not an Aegis host; exact form only."
   },
   "tools/macos/aegis-network-extension/src/host_enroll_tests.rs": {
     "forms": [
-      "/srv/x"
+      "/Users/x"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/host_lifecycle.rs": {
     "forms": [
-      "/srv/a"
+      "/Users/a"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/identity_authorization/tests/host.rs": {
     "forms": [
-      "/srv/x"
+      "/Users/x"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/identity_import_tests.rs": {
     "forms": [
-      "/srv/someone"
+      "/Users/someone"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/menu_diagnostics.rs": {
     "forms": [
-      "/srv/Shared"
+      "/Users/Shared"
     ],
     "reason": "macOS shared directory; not a personal home."
   },
   "tools/macos/aegis-network-extension/src/menu_diagnostics_tests.rs": {
     "forms": [
-      "/srv/Shared",
-      "/srv/alice",
-      "/srv/hiddenuser",
-      "/srv/fixture-owner"
+      "/Users/Shared",
+      "/Users/alice",
+      "/Users/hiddenuser",
+      "/Users/fixture-owner"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/menu_flow/tests/commands.rs": {
     "forms": [
-      "/srv/someone"
+      "/Users/someone"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/menu_flow/tests/join.rs": {
     "forms": [
-      "/srv/someone"
+      "/Users/someone"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/menu_flow/tests/setup.rs": {
     "forms": [
-      "/srv/someone"
+      "/Users/someone"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/macos/aegis-network-extension/src/menu_model/tests/parsing.rs": {
     "forms": [
-      "/srv/someone"
+      "/Users/someone"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/windows/aegis-winctl/src/tray/tests.rs": {
     "forms": [
-      "/srv/x"
+      "/Users/x"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "tools/measure/tests/release_opsec_fail_closed.rs": {
     "forms": [
-      "/srv/fixture-developer"
+      "/Users/fixture-developer"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   },
   "scripts/security/fleet-home-fixtures.json": {
     "forms": [
-      "/srv/NAME",
-      "/srv/Shared",
-      "/srv/a",
-      "/srv/aegis",
-      "/srv/alice",
-      "/srv/example",
-      "/srv/fixture-developer",
-      "/srv/fixture-owner",
-      "/srv/hiddenuser",
-      "/srv/qa",
-      "/srv/someone",
-      "/srv/x",
-      "/srv/you",
-      "/srv/zrelbuilder",
-      "/srv/..",
-      "/srv/.cache",
-      "/srv/.cargo",
-      "/srv/.config",
-      "/srv/NAME",
-      "/srv/builder",
-      "/srv/fixture-op.guest",
-      "/srv/foreign-login",
-      "/srv/later",
-      "/srv/operator",
-      "/srv/ops",
-      "/srv/owner",
-      "/srv/qa",
-      "/srv/qa-guest.guest",
-      "/srv/qa-operator",
-      "/srv/qa_1",
-      "/srv/qaop",
-      "/srv/runner",
-      "/srv/ubuntu",
-      "/srv/user",
-      "/srv/zotherhost",
-      "/srv/zrelbuilder",
-      "/srv/строитель"
+      "/Users/NAME",
+      "/Users/Shared",
+      "/Users/a",
+      "/Users/aegis",
+      "/Users/alice",
+      "/Users/example",
+      "/Users/fixture-developer",
+      "/Users/fixture-owner",
+      "/Users/hiddenuser",
+      "/Users/qa",
+      "/Users/someone",
+      "/Users/x",
+      "/Users/you",
+      "/Users/zrelbuilder",
+      "/home/..",
+      "/home/.cache",
+      "/home/.cargo",
+      "/home/.config",
+      "/home/NAME",
+      "/home/builder",
+      "/home/fixture-op.guest",
+      "/home/foreign-login",
+      "/home/later",
+      "/home/operator",
+      "/home/ops",
+      "/home/owner",
+      "/home/qa",
+      "/home/qa-guest.guest",
+      "/home/qa-operator",
+      "/home/qa_1",
+      "/home/qaop",
+      "/home/runner",
+      "/home/ubuntu",
+      "/home/user",
+      "/home/zotherhost",
+      "/home/zrelbuilder",
+      "/home/строитель"
     ],
     "reason": "Exact reviewed fixture forms; private denylist always takes precedence."
   },
   "scripts/check-release-host-paths.py": {
     "forms": [
-      "/srv/NAME",
-      "/srv/NAME"
+      "/Users/NAME",
+      "/home/NAME"
     ],
     "reason": "Documented placeholder of the release path check; exact form only."
   },
   "scripts/tests/test_release_host_paths.py": {
     "forms": [
-      "/srv/you",
-      "/srv/zrelbuilder",
-      "/srv/ops",
-      "/srv/user",
-      "/srv/zotherhost",
-      "/srv/zrelbuilder",
-      "/srv/строитель"
+      "/Users/you",
+      "/Users/zrelbuilder",
+      "/home/ops",
+      "/home/user",
+      "/home/zotherhost",
+      "/home/zrelbuilder",
+      "/home/строитель"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
   }

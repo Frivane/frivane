@@ -2,6 +2,7 @@
 """Run every mandatory delivery contract and retain each independent result."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -85,7 +86,18 @@ def wait_unreaped(process, timeout):
     raise subprocess.TimeoutExpired(process.args, timeout)
 
 
-def run_batch(items, root, logs, timeout=1200):
+def delivery_environment(root):
+    # All builders use these source values. Keeping their callers consistent
+    # avoids rebuilding the host CLI whenever Cargo observes unset provenance.
+    source = subprocess.check_output(
+        ["git", "-C", str(root), "show", "-s", "--format=%H%n%cI", "HEAD"],
+        text=True, timeout=15).splitlines()
+    return {**os.environ, "AEGIS_BUILD_GIT_SHA": source[0],
+            "AEGIS_BUILD_TIMESTAMP": source[1],
+            "AEGIS_CARGO_LOCK_SHA256": hashlib.sha256((root / "Cargo.lock").read_bytes()).hexdigest()}
+
+
+def run_batch(items, root, logs, timeout=1200, environment=None):
     logs.mkdir(mode=0o700, parents=True, exist_ok=False)
     rows = []
     active = None
@@ -106,6 +118,7 @@ def run_batch(items, root, logs, timeout=1200):
                 try:
                     active = subprocess.Popen(argv, cwd=root, stdin=subprocess.DEVNULL,
                                               stdout=stream, stderr=subprocess.STDOUT,
+                                              env=environment,
                                               start_new_session=True)
                 except OSError as error:
                     reason = "spawn_refused"
@@ -154,7 +167,8 @@ def main():
     args = parser.parse_args()
     if sys.platform != "linux":
         parser.error("the complete mandatory delivery batch requires Linux")
-    return run_batch(commands(ROOT, os.environ["HOME"]), ROOT, args.logs)
+    return run_batch(commands(ROOT, os.environ["HOME"]), ROOT, args.logs,
+                     environment=delivery_environment(ROOT))
 
 
 if __name__ == "__main__":

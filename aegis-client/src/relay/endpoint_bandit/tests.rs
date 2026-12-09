@@ -340,6 +340,7 @@ fn valid_policy_rejects_dns_duplicate_masque_bad_authority_and_bounds_before_io(
     relay.endpoint_bandit = Some(config());
     relay.ca_cert = Some("absent-ca.pem".into());
     relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: "inner.test".into(),
         server_ca: "absent-inner-ca.pem".into(),
         cert: "absent-device.pem".into(),
@@ -1357,6 +1358,7 @@ fn dependency_bounds_null_unknown_and_mapping_refuse_purely_before_identity_io()
         ],
         ca_cert: Some("absent-public-ca.pem".into()),
         inner_tls: Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: "absent-inner-ca.pem".into(),
             cert: "absent-device.pem".into(),
@@ -1475,6 +1477,7 @@ fn signed_snapshot(
     }
     aegis_core::research_topology::RequiredTopologySnapshot {
         trust: TopologyTrust {
+            operator_mldsa65_public_key: None,
             operator_public_key: public,
             minimum_version: case.minimum_version,
             consumed_through: case.consumed_through,
@@ -1509,6 +1512,7 @@ async fn snapshot_refuses_before_identity_or_dial(
         wire_mimicry_mode: aegis_core::WireMimicryMode::Disabled,
         ca_cert: Some(missing.join("ca.pem")),
         inner_tls: Some(aegis_core::secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: missing.join("inner-ca.pem"),
             cert: missing.join("device.pem"),

@@ -20,25 +20,42 @@ pub struct PacketSecrets {
 
 /// Derive `quic key` / `quic iv` / `quic hp` from a TLS traffic `secret`.
 pub fn derive(suite: Suite, secret: &[u8]) -> PacketSecrets {
+    derive_for_version(suite, secret, super::version::Version::V1)
+}
+
+pub fn derive_for_version(
+    suite: Suite,
+    secret: &[u8],
+    version: super::version::Version,
+) -> PacketSecrets {
+    let [key_label, iv_label, hp_label, _] = version.labels();
     let prk = Prk::new_less_safe(suite.hkdf(), secret);
 
     let mut key = vec![0u8; suite.key_len()];
-    expand_label(&prk, b"quic key", &[], &mut key);
+    expand_label(&prk, key_label, &[], &mut key);
 
     let mut iv = [0u8; 12];
-    expand_label(&prk, b"quic iv", &[], &mut iv);
+    expand_label(&prk, iv_label, &[], &mut iv);
 
     let mut hp = vec![0u8; suite.hp_len()];
-    expand_label(&prk, b"quic hp", &[], &mut hp);
+    expand_label(&prk, hp_label, &[], &mut hp);
 
     PacketSecrets { key, iv, hp }
 }
 
 /// Key update (RFC 9001 §6): `secret_<n+1> = HKDF-Expand-Label(secret_<n>, "quic ku", "", Hash.length)`.
 pub fn next_secret(suite: Suite, secret: &[u8]) -> Zeroizing<Vec<u8>> {
+    next_secret_for_version(suite, secret, super::version::Version::V1)
+}
+
+pub fn next_secret_for_version(
+    suite: Suite,
+    secret: &[u8],
+    version: super::version::Version,
+) -> Zeroizing<Vec<u8>> {
     let prk = Prk::new_less_safe(suite.hkdf(), secret);
     let mut out = Zeroizing::new(vec![0u8; secret.len()]);
-    expand_label(&prk, b"quic ku", &[], &mut out);
+    expand_label(&prk, version.labels()[3], &[], &mut out);
     out
 }
 

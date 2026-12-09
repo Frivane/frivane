@@ -10,6 +10,10 @@ use aegis_provision::{
 };
 use clap::{Args, Parser, Subcommand};
 use zeroize::Zeroize;
+#[cfg(feature = "server-ech")]
+mod ech_cli;
+#[cfg(unix)]
+mod fleet_cli;
 mod lifecycle_cli;
 
 #[derive(Parser)]
@@ -24,6 +28,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    #[cfg(unix)]
+    Fleet(fleet_cli::FleetArgs),
+    /// Local server ECH keys and public device-profile pins.
+    #[cfg(feature = "server-ech")]
+    Ech(ech_cli::EchArgs),
     /// Release-only package gate: ignores laboratory trust, fails without a compiled key.
     ReleaseGate(VerifyArgs),
     /// List device identifiers, names and available enrollment history.
@@ -214,6 +223,10 @@ fn main() {
 
 fn dispatch() -> Result<(), ProvisionError> {
     match Cli::parse().command {
+        #[cfg(unix)]
+        Command::Fleet(args) => fleet_cli::run(args),
+        #[cfg(feature = "server-ech")]
+        Command::Ech(args) => ech_cli::run(args),
         Command::Devices(args) => lifecycle_cli::devices(args),
         Command::NameDevice(args) => lifecycle_cli::name(args),
         Command::Status(args) => lifecycle_cli::status(args),
@@ -296,6 +309,7 @@ fn install_command(args: InstallArgs, invite_only: bool) -> Result<(), Provision
                     .ok_or_else(|| failed(ErrorCode::Internal, "carriers", lang))?,
             ),
         },
+        cancel: None,
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -364,6 +378,7 @@ fn remove_command(args: RemoveArgs) -> Result<(), ProvisionError> {
         lab_fault: None,
         invite_only: false,
         carriers: None,
+        cancel: None,
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

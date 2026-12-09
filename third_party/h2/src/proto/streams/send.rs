@@ -122,6 +122,20 @@ impl Send {
         Ok(())
     }
 
+    /// AEGIS (Firefox family): queue a stream WINDOW_UPDATE behind the frames
+    /// already queued on `stream` (its HEADERS), so it leaves before any DATA
+    /// the request queues later.
+    pub fn aegis_queue_window_update<B>(
+        &mut self,
+        increment: WindowSize,
+        buffer: &mut Buffer<Frame<B>>,
+        stream: &mut store::Ptr,
+        task: &mut Option<Waker>,
+    ) {
+        let frame = frame::WindowUpdate::new(stream.id, increment);
+        self.prioritize.queue_frame(frame.into(), buffer, stream, task);
+    }
+
     pub fn send_headers<B>(
         &mut self,
         frame: frame::Headers,

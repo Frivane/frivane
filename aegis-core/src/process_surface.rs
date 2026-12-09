@@ -1,3 +1,13 @@
+#[cfg(target_os = "linux")]
+#[path = "process_surface_linux.rs"]
+mod linux;
+
+/// Apply a cosmetic title after the caller has consumed its CLI arguments.
+///
+/// On Linux this names the calling thread and replaces the original argv
+/// storage, so callers must not read `std::env::args*` afterward or concurrently.
+/// The client invokes it on the process leader before accepting connections.
+/// Executable paths, environments and service identities are not changed.
 pub fn apply_process_alias(alias: &str) -> std::io::Result<()> {
     let sanitized = alias.trim();
     if sanitized.is_empty() {
@@ -6,25 +16,7 @@ pub fn apply_process_alias(alias: &str) -> std::io::Result<()> {
 
     #[cfg(target_os = "linux")]
     {
-        use std::ffi::CString;
-
-        let truncated = truncate_alias(sanitized, 15);
-        let c_alias = CString::new(truncated)
-            .map_err(|_| std::io::Error::new(std::io::ErrorKind::InvalidInput, "process_alias"))?;
-        let rc = unsafe {
-            libc::prctl(
-                libc::PR_SET_NAME,
-                c_alias.as_ptr() as libc::c_ulong,
-                0,
-                0,
-                0,
-            )
-        };
-        if rc != 0 {
-            Err(std::io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
+        linux::apply(sanitized)
     }
 
     #[cfg(target_os = "macos")]
@@ -49,7 +41,7 @@ pub fn apply_process_alias(alias: &str) -> std::io::Result<()> {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos", test))]
+#[cfg(any(target_os = "macos", test))]
 fn truncate_alias(alias: &str, max_len: usize) -> String {
     alias.chars().take(max_len).collect()
 }

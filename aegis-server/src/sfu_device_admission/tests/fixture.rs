@@ -89,6 +89,7 @@ fn pki(
         .with_no_client_auth();
     (
         ServerSettings {
+            kx_floor: None,
             cert: sc,
             key: sk,
             client_ca: ca_path.clone(),
@@ -99,6 +100,7 @@ fn pki(
             admission: Default::default(),
         },
         ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path,
             cert: cc,

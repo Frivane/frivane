@@ -17,6 +17,12 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
+#[path = "research_topology_snapshot_v2.rs"]
+mod v2;
+pub use v2::seal_operator_envelope_v2;
+#[cfg(test)]
+use v2::MAX_ENVELOPE_V2;
+
 pub const OPERATOR_BUNDLE_ORIGIN: &str = "operator-managed-bundle";
 const MAX_ENVELOPE: usize = 2048;
 const MAX_PROVENANCE: usize = 64;
@@ -57,6 +63,13 @@ pub struct GraphDigest(pub [u8; 32]);
 pub struct TopologyTrust {
     #[serde(with = "hex32")]
     pub operator_public_key: [u8; 32],
+    /// Необязательная в переходный период вторая половина пары. Задана — v1 запрещён.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "v2::public_key"
+    )]
+    pub operator_mldsa65_public_key: Option<String>,
     /// A signed version below this floor is a rollback.
     pub minimum_version: u64,
     /// A signed version at or below this watermark was already used.
@@ -120,7 +133,7 @@ struct Envelope {
 
 fn bounded_envelope<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     let value = String::deserialize(deserializer)?;
-    if value.len() > MAX_ENVELOPE || contains_key_material(value.as_bytes()) {
+    if inspect_snapshot_envelope(value.as_bytes()).is_err() {
         return Err(serde::de::Error::custom(
             "topology snapshot envelope rejected",
         ));
@@ -272,7 +285,7 @@ impl SnapshotBody {
 /// Structural parse used when a bundle is admitted. Time, signature, pool and
 /// version are checked by [`verify_snapshot`].
 pub fn inspect_snapshot_envelope(input: &[u8]) -> Result<(), SnapshotError> {
-    parsed_envelope(input).map(|_| ())
+    v2::parse(input).map(|_| ())
 }
 
 fn parsed_envelope(input: &[u8]) -> Result<(SnapshotBody, [u8; 64]), SnapshotError> {
@@ -352,12 +365,8 @@ pub fn verify_snapshot(
     expected_pool: PoolDigest,
     now: SystemTime,
 ) -> Result<VerifiedTopologySnapshot, SnapshotError> {
-    let (body, signature) = parsed_envelope(input)?;
-    verify_ed25519(
-        &trust.operator_public_key,
-        &body.canonical_message()?,
-        &signature,
-    )?;
+    let (body, signature) = v2::parse(input)?;
+    v2::verify(&body, &signature, trust)?;
     let now = unix_secs(now)?;
     if now < body.not_before_unix || now >= body.not_after_unix {
         return Err(SnapshotError::Expired);
@@ -440,7 +449,7 @@ mod tests {
         }
     }
 
-    fn operator() -> (String, [u8; 32]) {
+    pub(super) fn operator() -> (String, [u8; 32]) {
         let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ED25519).unwrap();
         let public = key.public_key_raw();
         assert_eq!(public.len(), 32);
@@ -449,7 +458,12 @@ mod tests {
         (key.serialize_pem(), raw)
     }
 
-    fn body_for(version: u64, not_before: u64, not_after: u64, pool: PoolDigest) -> SnapshotBody {
+    pub(super) fn body_for(
+        version: u64,
+        not_before: u64,
+        not_after: u64,
+        pool: PoolDigest,
+    ) -> SnapshotBody {
         SnapshotBody {
             version,
             not_before_unix: not_before,
@@ -475,6 +489,7 @@ mod tests {
         (
             TopologyTrust {
                 operator_public_key: public,
+                operator_mldsa65_public_key: None,
                 minimum_version: version,
                 consumed_through: None,
             },
@@ -576,6 +591,7 @@ mod tests {
             seal_operator_envelope(pem.as_bytes(), &body_for(2, 1_000, 2_000, pool)).unwrap();
         let trust = TopologyTrust {
             operator_public_key: public,
+            operator_mldsa65_public_key: None,
             minimum_version: 2,
             consumed_through: None,
         };
@@ -627,3 +643,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "research_topology_snapshot_dual_tests.rs"]
+mod dual_tests;

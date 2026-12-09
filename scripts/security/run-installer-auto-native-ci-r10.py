@@ -43,8 +43,8 @@ QA_GUEST_USER = qa_guest_user()
 QA_GUEST_HOME = '/home/' + QA_GUEST_USER + '.guest'
 QA_HOME = qa_operator_home()
 
-SELECTION_SHA256 = '0a2dbc8537c45f09d9ab57a20e87717dd1d4defffc6c4212340008333652a189'
-COHORT_RECEIPT_SHA256 = 'ecd194b488ef0ac079d61252ef547c64aff913402659a187831afa699fc25968'
+SELECTION_SHA256 = 'e0caa8f9ec2f00b6fe4dcead54c04931d2f4664666bb42b425da25e5e03a2216'
+COHORT_RECEIPT_SHA256 = 'c2338a5407ad90a0ba8c68a2fc94bc2a2bd7284834bb9a45886a2caa3f0148c1'
 # Per-method bound for the 39 native methods (suite cutoff 700 s, stage 900 s).
 NATIVE_METHOD_SECONDS = 180
 LOCAL_ARM64_IMAGE_SHA256 = 'sha256:7df0201546f75b8bcc1044594c806c35749421ad3c9bc1be2a3ab806cfae39cc'
@@ -112,6 +112,10 @@ MODULES = (
     'profile_auto_worker_successor_tests',
 )
 EXTRAS = {
+    'aegis-boot-policy/src/debian13/data/libc_editions.json',
+    'aegis-boot-policy/src/debian13/libc_editions.rs',
+    'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
+    'aegis-boot-policy/src/dracut_editions.json',
     'scripts/tests/public_initrd_fixtures.py',
              'aegis-boot-policy/src/cloud_inert/owned_boot.rs',
              'scripts/tests/test_initrd_classic_predecessor.py',
@@ -154,9 +158,10 @@ SOURCES = ['aegis-client/src/' + name + '.rs' for name in MODULES] + list(EXTRAS
     'scripts/security/run-installer-auto-native-ci-r10.py',
     'scripts/security/installer-auto-native-selection-r10.json']
 SERVER_CLOSURE_ROOTS = ('aegis-server', 'aegis-core', 'aegis-web-carrier',
-                        'aegis-chrome-profile', 'aegis-geneva', 'third_party/h2',
+                        'aegis-chrome-profile', 'aegis-browser-profile',
+                    'aegis-family-chromium', 'aegis-browser-catalog', 'aegis-geneva', 'third_party/h2',
                         'third_party/quinn-proto', 'third_party/tungstenite',
-                        'aegis-own-server-policy')
+                        'aegis-own-server-policy', 'aegis-explain')
 SERVER_CLOSURE_FILES = ('Cargo.toml', 'Cargo.lock', 'LICENSE-MIT', 'LICENSE-APACHE',
                         'NOTICE', 'THIRD-PARTY-NOTICES', 'rust-toolchain.toml')
 
@@ -3729,7 +3734,7 @@ def main():
     if selection['cohort_schema'] != 'aegis_auto_native_r10_source_binding_v1' or selection['cohort_receipt_sha256'] != COHORT_RECEIPT_SHA256:
         refuse('cohort_binding_required')
     expected_cohort = {'aegis-client/src/' + name + '.rs' for name in MODULES} | set(EXTRAS)
-    if len(expected_cohort) != 261 or len(SOURCES) != 263 or set(selection['source_pins']) != expected_cohort:
+    if len(expected_cohort) != 265 or len(SOURCES) != 267 or set(selection['source_pins']) != expected_cohort:
         refuse('whole_cohort_binding_required')
     source = {name: digest(regular(Path(name), 4 * 1024 * 1024)) for name in SOURCES}
     if any(source[name] != value for name, value in selection['source_pins'].items()):

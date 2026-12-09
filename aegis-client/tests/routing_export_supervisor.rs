@@ -30,6 +30,7 @@ async fn opt_in_capacity_error_wakes_supervisor_and_is_sticky() {
     assert!(!path.exists());
     let shaping_path = dir.path().join("shaping.jsonl");
     settings.research = Some(ResearchSettings {
+        tls_record_split: None,
         export: Some(aegis_core::research_export::ExportConfig {
             path: shaping_path.clone(),
             max_bytes: 1024,
@@ -42,6 +43,7 @@ async fn opt_in_capacity_error_wakes_supervisor_and_is_sticky() {
     assert!(!shaping_path.exists());
     assert!(!path.exists());
     settings.research = Some(ResearchSettings {
+        tls_record_split: None,
         export: None,
         routing: Some(ExportConfig {
             path: path.clone(),

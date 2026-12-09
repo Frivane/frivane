@@ -36,17 +36,11 @@ fn ipv6_addresses_keep_only_their_first_group() {
 #[test]
 fn user_names_in_paths_are_masked() {
     assert_eq!(
-        mask(concat!("/", "Users/fixture-owner/Downloads/enroll")),
-        concat!("/", "Users/<user>/Downloads/enroll")
+        mask("/Users/fixture-owner/Downloads/enroll"),
+        "/Users/<user>/Downloads/enroll"
     );
-    assert_eq!(
-        mask(concat!("dir=/", "Users/alice")),
-        concat!("dir=/", "Users/<user>")
-    );
-    assert_eq!(
-        mask(concat!("/", "Users/Shared/aegis")),
-        concat!("/", "Users/Shared/aegis")
-    );
+    assert_eq!(mask("dir=/Users/alice"), "dir=/Users/<user>");
+    assert_eq!(mask("/Users/Shared/aegis"), "/Users/Shared/aegis");
     assert_eq!(
         mask("/private/var/folders/ab/cd12ef/T/AppTranslocation"),
         "/private/var/folders/<tmp>/T/AppTranslocation"
@@ -105,13 +99,10 @@ fn pem_blocks_and_emails_are_removed() {
 
 #[test]
 fn masking_is_idempotent() {
-    let sample = concat!(
-        "relay=203.0.113.20:443 dns fd00:ae61::2 /",
-        "Users/fixture-owner/x \
+    let sample = "relay=203.0.113.20:443 dns fd00:ae61::2 /Users/fixture-owner/x \
 owner_generation=0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0 token=abc \
 digest=0123456789abcdef0123456789abcdef friend@example.com \
-dGhpcyBpcyBhIHNlY3JldCB0b2tlbjEyMw== /var/folders/ab/cd/T"
-    );
+dGhpcyBpcyBhIHNlY3JldCB0b2tlbjEyMw== /var/folders/ab/cd/T";
     let once = mask(sample);
     assert_eq!(mask(&once), once);
     for leaked in [
@@ -185,13 +176,7 @@ fn observation() -> Observation {
             mode: Some("guarding".into()),
         }),
         status_since: Some((3, NOW - 60)),
-        notice: Some(
-            concat!(
-                "Connect failed near 192.0.2.10 for /",
-                "Users/fixture-owner"
-            )
-            .into(),
-        ),
+        notice: Some("Connect failed near 192.0.2.10 for /Users/fixture-owner".into()),
         ..Observation::default()
     }
 }
@@ -234,17 +219,14 @@ fn dirty_observation() -> Observation {
     obs.provider = Probe::Ok(StatusReport {
         session_phase: "ready".into(),
         session_refusal: Some(
-            concat!(
-                "denied 203.0.113.20 ssid=CafeFixtureNet mac=aa:bb:cc:dd:ee:ff /",
-                "Users/fixture-owner/Library \
+            "denied 203.0.113.20 ssid=CafeFixtureNet mac=aa:bb:cc:dd:ee:ff /Users/fixture-owner/Library \
 private_key=SuperSecretKeyMaterial99"
-            )
-            .into(),
+                .into(),
         ),
     });
     obs.cert.as_mut().unwrap().not_before = Some(NOW - 10_000_000);
     obs.cert.as_mut().unwrap().last_failure = Some("FAILURE-ONLY-NOT-PRINTED".into());
-    obs.notice = Some(concat!("NOTICE-ONLY-TOKEN /", "Users/hiddenuser").into());
+    obs.notice = Some("NOTICE-ONLY-TOKEN /Users/hiddenuser".into());
     obs
 }
 
@@ -340,7 +322,7 @@ fn the_desktop_file_keeps_states_and_drops_dirty_fixture_data() {
         "aa:bb:cc:dd:ee:ff",
         "aa-bb-cc-dd-ee-ff",
         "aabb.ccdd.eeff",
-        concat!("/", "Users/fixture-owner"),
+        "/Users/fixture-owner",
         "fixture-owner",
         "hiddenuser",
         "SuperSecretKeyMaterial99",
@@ -452,10 +434,10 @@ fn obfuscated_addresses_ssids_and_filenames_stay_out_of_the_desktop_file() {
     let reason = format!(
         "dial 203%2e0%2e113%2e20 also 203%252e0%252e113%252e55 \
 ssid=\"QuietHarbor NorthDock\" Wi-Fi network \"BlueHarbor Office\" \
-path %2Fsrv%2Ffixture-owner%2FLibrary%2Fidentity.json \
+path %2FUsers%2Ffixture-owner%2FLibrary%2Fidentity.json \
 tilde ~fixture-owner/Library/fixture-owner-notes.txt \
 bare fixture-owner-crash.log \
-win C:\\ProgramData\\fixture-owner\\Desktop\\secret.pem \
+win C:\\Users\\fixture-owner\\Desktop\\secret.pem \
 mac aa%3Abb%3Acc%3Add%3Aee%3Aff \
 v6 2001%3adb8%3a85a3%3a%3a8a2e%3a370%3a7334 \
 wide {fullwidth_ip} digits {fullwidth_digits}"
@@ -482,17 +464,14 @@ wide {fullwidth_ip} digits {fullwidth_digits}"
         "370:7334",
         "\u{ff0e}",
         "\u{ff12}",
-        concat!("/", "Users/fixture-owner"),
+        "/Users/fixture-owner",
         "~fixture-owner",
     ] {
         assert!(!text.contains(leaked), "{leaked} leaked in\n{text}");
     }
     assert_eq!(text, "<скрыто>");
     assert_eq!(
-        friend_mask(
-            concat!("/", "Users/Shared/aegis app 0.1.0 at 12:03:04Z"),
-            None
-        ),
+        friend_mask("/Users/Shared/aegis app 0.1.0 at 12:03:04Z", None),
         "<скрыто>"
     );
     assert_eq!(friend_mask(&text, None), text, "{text}");
@@ -516,7 +495,7 @@ fn unknown_desktop_values_are_replaced_entirely() {
         r#""device_id":"macos-friend-alice""#,
         "203.0.113.20",
         "2001:db8:85a3::8a2e:370:7334",
-        concat!("/", "Users/fixture-owner/Library/identity.json"),
+        "/Users/fixture-owner/Library/identity.json",
         "ssid=CafeFixtureNet",
     ];
     for sample in samples {
@@ -598,8 +577,12 @@ fn the_desktop_file_is_created_once_and_never_through_a_link() {
     let nested = scratch.0.join("nested");
     std::fs::create_dir(&nested).unwrap();
     assert_eq!(
-        save_diagnostic_file(&desktop, "../nested/AEGIS-диагностика-2026-11-07.txt", body)
-            .unwrap_err(),
+        save_diagnostic_file(
+            &desktop,
+            "../nested/Frivane-диагностика-2026-11-07.txt",
+            body
+        )
+        .unwrap_err(),
         SaveError::BadName
     );
     assert_eq!(std::fs::read_dir(&nested).unwrap().count(), 0);

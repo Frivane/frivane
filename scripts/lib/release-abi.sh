@@ -12,6 +12,8 @@ verify_linux_release_abi() {
   local transport_lab_binary="${5:-}"
   local administrative_binary="${6:-}"
   local debian13_binary="${7:-}"
+  local ownership_binary="${8:-}"
+  local split_set_binary="${9:-}"
   local abi_pair=""
   local binary_name=""
   local required_glibc=""
@@ -88,6 +90,20 @@ verify_linux_release_abi() {
     export AEGIS_DEBIAN13_REQUIRED_GLIBC
   fi
 
+  if [[ -n "${ownership_binary}" ]]; then
+    local ownership_glibc
+    ownership_glibc="$(max_glibc_requirement "${ownership_binary}")"
+    [[ -n "${ownership_glibc}" ]] || { echo 'DEB ownership helper ABI measurement missing' >&2; return 1; }
+    abi_pairs+=("aegis-deb-ownership:${ownership_glibc}")
+  fi
+
+  if [[ -n "${split_set_binary}" ]]; then
+    local split_set_glibc
+    split_set_glibc="$(max_glibc_requirement "${split_set_binary}")"
+    [[ -n "${split_set_glibc}" ]] || { echo 'Split DEB helper ABI measurement missing' >&2; return 1; }
+    abi_pairs+=("aegis-split-deb-package-set:${split_set_glibc}")
+  fi
+
   for abi_pair in \
     "${abi_pairs[@]}"; do
     binary_name="${abi_pair%%:*}"
@@ -111,7 +127,7 @@ verify_linux_release_abi() {
     return 1
   fi
   local other_binaries=()
-  for binary_name in "${bridge_binary}" "${measure_binary}" "${transport_lab_binary}" "${administrative_binary}" "${debian13_binary}"; do
+  for binary_name in "${bridge_binary}" "${measure_binary}" "${transport_lab_binary}" "${administrative_binary}" "${debian13_binary}" "${ownership_binary}" "${split_set_binary}"; do
     if [[ -n "${binary_name}" ]]; then
       other_binaries+=("${binary_name}")
     fi

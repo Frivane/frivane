@@ -136,6 +136,16 @@
 //! [`Error`]: ../struct.Error.html
 
 use crate::codec::{Codec, SendError, UserError};
+
+/// AEGIS (browser families): opt-in request shape options.
+#[path = "aegis_request_shape.rs"]
+mod aegis_request_shape;
+pub(crate) use self::aegis_request_shape::RequestShape;
+pub use self::aegis_request_shape::{PseudoHeaderField, PseudoHeaderOrder, RequestPriority};
+
+#[cfg(test)]
+#[path = "aegis_request_shape_tests.rs"]
+mod aegis_request_shape_tests;
 use crate::ext::Protocol;
 use crate::frame::{Headers, Pseudo, Reason, Settings, StreamId};
 use crate::proto::{self, Error};
@@ -339,6 +349,10 @@ pub struct Builder {
     /// flag, as upstream h2 does; only a caller that passes the profile
     /// writes one.
     headers_priority: Option<(u32, u8, bool)>,
+
+    /// AEGIS (browser families): pseudo-header order and stream WINDOW_UPDATE
+    /// for every request; off by default.
+    aegis_request_shape: RequestShape,
 
     /// The stream ID of the first (lowest) stream. Subsequent streams will use
     /// monotonically increasing stream IDs.
@@ -670,6 +684,7 @@ impl Builder {
             stream_id: 1.into(),
             local_max_error_reset_streams: Some(proto::DEFAULT_LOCAL_RESET_COUNT_MAX),
             headers_priority: None,
+            aegis_request_shape: RequestShape::default(),
         }
     }
 
@@ -680,6 +695,40 @@ impl Builder {
     pub fn headers_priority(&mut self, dependency: u32, weight: u8, exclusive: bool) -> &mut Self {
         self.headers_priority = Some((dependency, weight, exclusive));
         self
+    }
+
+    /// AEGIS (browser families): write every request's pseudo-headers in
+    /// `order` instead of `:method :authority :scheme :path`.
+    pub fn aegis_pseudo_header_order(&mut self, order: PseudoHeaderOrder) -> &mut Self {
+        self.aegis_request_shape.pseudo_order = Some(order);
+        self
+    }
+
+    /// AEGIS (Firefox family): open the first request on `stream_id` instead
+    /// of 1; Firefox starts at 3. Skipping lower ids is allowed (RFC 9113
+    /// §5.1.1). An even id or one of 2^31 or more leaves the builder unchanged
+    /// and returns `false`.
+    pub fn aegis_first_stream_id(&mut self, stream_id: u32) -> bool {
+        match aegis_request_shape::first_stream_id(stream_id) {
+            Some(id) => {
+                self.stream_id = id;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// AEGIS (Firefox family): right behind each request's HEADERS, before
+    /// any DATA of that request, send a stream WINDOW_UPDATE of `increment`
+    /// and grow the stream's receive window by it. Firefox sends +12451840.
+    /// `increment` 0 or above 2^31 - 1 leaves the builder unchanged and
+    /// returns `false`.
+    pub fn aegis_stream_window_update(&mut self, increment: u32) -> bool {
+        if increment == 0 || increment > proto::MAX_WINDOW_SIZE {
+            return false;
+        }
+        self.aegis_request_shape.stream_window_increment = Some(increment);
+        true
     }
 
     /// Indicates the initial window size (in octets) for stream-level
@@ -1356,6 +1405,9 @@ where
             },
         );
         inner.streams().set_headers_priority(headers_priority);
+        inner
+            .streams()
+            .set_aegis_request_shape(builder.aegis_request_shape);
         let send_request = SendRequest {
             inner: inner.streams().clone(),
             pending: None,
@@ -1626,6 +1678,7 @@ impl Peer {
         protocol: Option<Protocol>,
         end_of_stream: bool,
         priority: Option<(u32, u8, bool)>,
+        pseudo_order: Option<PseudoHeaderOrder>,
     ) -> Result<Headers, SendError> {
         use http::request::Parts;
 
@@ -1678,6 +1731,9 @@ impl Peer {
         let mut frame = Headers::new(id, pseudo, headers);
         if let Some((dependency, weight, exclusive)) = priority {
             frame.set_measured_chrome_priority(dependency, weight, exclusive);
+        }
+        if let Some(order) = pseudo_order {
+            frame.set_aegis_pseudo_order(order);
         }
 
         if end_of_stream {

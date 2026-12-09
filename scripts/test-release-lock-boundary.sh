@@ -17,7 +17,7 @@ finish_fixture() {
   exit "${result}"
 }
 trap finish_fixture EXIT
-mkdir -p "${FIXTURE}/scripts/lib" "${FIXTURE}/scripts/security" "${FIXTURE}/srv/.cargo/bin" "${FIXTURE}/target/release" "${FIXTURE}/aegis-server"
+mkdir -p "${FIXTURE}/scripts/lib" "${FIXTURE}/scripts/security" "${FIXTURE}/home/.cargo/bin" "${FIXTURE}/target/release" "${FIXTURE}/aegis-server"
 cp "${ROOT}/scripts/build-release-bundle.sh" "${FIXTURE}/scripts/"
 cp "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.py" "${FIXTURE}/scripts/security/"
 cp "${ROOT}/aegis-server/Cargo.toml" "${FIXTURE}/aegis-server/Cargo.toml"
@@ -27,14 +27,14 @@ cp "${ROOT}/rust-toolchain.toml" "${FIXTURE}/"
 FIXTURE_RUST_VERSION="$(sed -n 's/^channel = "\([0-9][0-9.]*\)"$/\1/p' "${FIXTURE}/rust-toolchain.toml")"
 [[ -n "${FIXTURE_RUST_VERSION}" ]]
 printf 'original fixture lock\n' > "${FIXTURE}/Cargo.lock"
-cat > "${FIXTURE}/srv/.cargo/bin/rustc" <<'SH'
+cat > "${FIXTURE}/home/.cargo/bin/rustc" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $# -eq 1 && "$1" == --version ]] || exit 92
 printf 'rustc %s\n' "$*" >> "${AEGIS_LOCK_TEST_ROOT}/calls"
 printf 'rustc %s (fixture)\n' "${AEGIS_LOCK_TEST_RUST_VERSION:?}"
 SH
-cat > "${FIXTURE}/srv/.cargo/bin/cargo" <<'SH'
+cat > "${FIXTURE}/home/.cargo/bin/cargo" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ " $* " == *' --locked '* ]] || exit 91
@@ -55,11 +55,11 @@ print(json.dumps({'reason':'compiler-artifact','manifest_path':str(root/'aegis-s
 PY
 fi
 SH
-cat > "${FIXTURE}/srv/.cargo/bin/cmake" <<'SH'
+cat > "${FIXTURE}/home/.cargo/bin/cmake" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-chmod +x "${FIXTURE}/srv/.cargo/bin/"*
+chmod +x "${FIXTURE}/home/.cargo/bin/"*
 if HOME="${FIXTURE}/home" AEGIS_LOCK_TEST_ROOT="${FIXTURE}" AEGIS_LOCK_TEST_RUST_VERSION="${FIXTURE_RUST_VERSION}" AEGIS_BUILD_GIT_SHA="fixture" AEGIS_BUILD_TIMESTAMP="2026-09-11T00:00:00Z" \
   bash "${FIXTURE}/scripts/build-release-bundle.sh" "${FIXTURE}/out" \
   >"${FIXTURE}/stdout" 2>"${FIXTURE}/stderr"; then

@@ -83,6 +83,6 @@ fn persist_upgrade(
         &serde_json::to_vec(&rollback)?,
     )?;
     socks_credentials::persist_migration(notice, |name, bytes| {
-        Ok(access.write_new(&new_root.join(name), bytes)?)
+        access.write_new(&new_root.join(name), bytes)
     })
 }

@@ -158,7 +158,9 @@ fn bump_tamper(action: &mut Action, delta: u32) -> bool {
                 bump_tamper(next, delta)
             }
         }
-        Action::TamperPayload { next, .. } => bump_tamper(next, delta),
+        Action::TamperPayload { next, .. } | Action::TlsRecordSplit { next, .. } => {
+            bump_tamper(next, delta)
+        }
     }
 }
 

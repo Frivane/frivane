@@ -582,9 +582,9 @@ fn enroll_parses_one_absolute_package_and_its_two_flags_in_any_order() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        parse_host_args(&argv(&["--enroll", "/srv/x/a.aegis-invite"])),
+        parse_host_args(&argv(&["--enroll", "/Users/x/a.aegis-invite"])),
         Ok(HostCommand::Enroll {
-            path: "/srv/x/a.aegis-invite".into(),
+            path: "/Users/x/a.aegis-invite".into(),
             remove_source: false,
             replace_identity: false,
         })
@@ -630,21 +630,20 @@ fn the_join_prompt_names_the_device_in_the_system_language_and_never_a_path() {
     let english = IdentityChange::join_of("macos-friend-1", false, false).prompt();
     let english = english.to_str().unwrap();
     assert!(english.contains("\"macos-friend-1\""), "{english}");
-    assert!(english.contains("(join)") && english.starts_with("AEGIS will install"));
+    assert!(english.contains("(join)") && english.starts_with("Frivane will install"));
     let russian = IdentityChange::join_of("macos-friend-1", true, false).prompt();
     let russian = russian.to_str().unwrap();
     assert!(russian.contains("«macos-friend-1»"), "{russian}");
     assert!(russian.contains("пароль администратора"));
-    let hidden = IdentityChange::join_of("/srv/x/../evil", false, false).prompt();
+    let hidden = IdentityChange::join_of("/Users/x/../evil", false, false).prompt();
     assert!(!hidden.to_str().unwrap().contains('/'));
     // Review fix: replacing a held identity says so, in both languages.
     let replacing = IdentityChange::join_of("macos-friend-1", false, true).prompt();
-    assert!(replacing
-        .to_str()
-        .unwrap()
-        .starts_with("AEGIS will replace this Mac's VPN device identity with \"macos-friend-1\""));
+    assert!(replacing.to_str().unwrap().starts_with(
+        "Frivane will replace this Mac's VPN device identity with \"macos-friend-1\""
+    ));
     let replacing = IdentityChange::join_of("macos-friend-1", true, true).prompt();
-    assert!(replacing.to_str().unwrap().starts_with("AEGIS заменит"));
+    assert!(replacing.to_str().unwrap().starts_with("Frivane заменит"));
     // The package token never reaches a prompt: it is not an input.
     let _ = Zeroizing::new(String::new());
 }

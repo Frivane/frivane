@@ -60,6 +60,8 @@ enum Command {
     PublishLegalNotices,
     /// Run an explicitly configured owned web-response ingress with device mTLS.
     Carrier(aegis_server::carrier::CarrierArgs),
+    /// Forward opaque TCP and UDP to one owner-signed next hop.
+    FirstHop(aegis_server::first_hop::Args),
     /// Run an owned WebRTC intermediary with separate verified-TLS signaling.
     #[cfg(feature = "webrtc-carrier")]
     Webrtc(aegis_server::webrtc::Args),
@@ -67,6 +69,8 @@ enum Command {
     Device(aegis_server::devices::DeviceArgs),
     /// Export or pull a bounded private authorization policy over pinned SSH.
     DevicePolicy(aegis_server::device_policy::PolicyArgs),
+    /// Publish or fetch a signed floor without changing legacy wire formats.
+    KxFloor(aegis_server::floor_distribution::FloorArgs),
     /// Run or validate the separate invitation-authorized enrollment authority.
     Enrollment(aegis_server::enrollment_service::EnrollmentArgs),
     /// Render a client installer from an independently trusted release profile.
@@ -356,6 +360,7 @@ async fn async_main() -> anyhow::Result<()> {
         Some(Command::PublishLegalNotices) => {
             aegis_server::legal_notices::install().map_err(Into::into)
         }
+        Some(Command::FirstHop(command)) => aegis_server::first_hop::run(&command).await,
         Some(Command::Carrier(command)) => aegis_server::carrier::run(&command).await,
         #[cfg(feature = "webrtc-carrier")]
         Some(Command::Webrtc(command)) => aegis_server::webrtc::run(&command).await,
@@ -363,6 +368,7 @@ async fn async_main() -> anyhow::Result<()> {
         Some(Command::DevicePolicy(command)) => aegis_server::device_policy::run(command)
             .await
             .map_err(Into::into),
+        Some(Command::KxFloor(command)) => aegis_server::floor_distribution::run(command).await,
         Some(Command::Enrollment(command)) => aegis_server::enrollment_service::run(command).await,
         None => run_server(&args.config, args.optimizer_startup_report).await,
         Some(Command::ConfigCheck) => handle_config_check(&args.config),

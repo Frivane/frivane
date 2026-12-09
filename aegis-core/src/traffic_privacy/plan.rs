@@ -194,6 +194,7 @@ mod tests {
             liu_channel: None,
         });
         s.relay.inner_tls = Some(crate::secure_channel::ClientSettings {
+            kx_floor: None,
             cert: "absent.pem".into(),
             key: "absent.key".into(),
             server_ca: "absent.ca".into(),

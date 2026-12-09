@@ -6,13 +6,21 @@ use std::{fs, io, path::Path};
 
 pub(super) const SCHEMA: &str = "aegis.own-server.host-firewall.v1";
 
+#[cfg(any(target_os = "linux", test))]
 const SUBSYSTEM_NFTABLES: u16 = 10;
+#[cfg(any(target_os = "linux", test))]
 const NEW_TABLE: u16 = SUBSYSTEM_NFTABLES << 8;
+#[cfg(target_os = "linux")]
 const GET_TABLE: u16 = NEW_TABLE | 1;
+#[cfg(any(target_os = "linux", test))]
 const HEADER: usize = 16;
+#[cfg(any(target_os = "linux", test))]
 const ERROR: u16 = 2;
+#[cfg(any(target_os = "linux", test))]
 const DONE: u16 = 3;
+#[cfg(any(target_os = "linux", test))]
 const MULTIPART: u16 = 0x2;
+#[cfg(any(target_os = "linux", test))]
 const INTERRUPTED: u16 = 0x10;
 
 pub(super) fn run() -> Result<serde_json::Value> {
@@ -28,10 +36,12 @@ pub(super) fn run() -> Result<serde_json::Value> {
     )
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_ne_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn half(bytes: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_ne_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
 }
@@ -39,6 +49,7 @@ fn half(bytes: &[u8], at: usize) -> Option<u16> {
 /// One datagram of the dump: tables in it, and whether the dump ended.
 /// Every byte is accounted for; anything but whole tables and one clean end
 /// is refused.
+#[cfg(any(target_os = "linux", test))]
 fn tables_in(datagram: &[u8], sequence: u32) -> Result<(usize, bool)> {
     let (mut rest, mut tables) = (datagram, 0);
     ensure!(!rest.is_empty(), "empty netlink answer");

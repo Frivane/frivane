@@ -10,6 +10,8 @@ use aegis_core::secure_channel::{
 #[cfg(unix)]
 use anyhow::{bail, Context};
 use anyhow::{ensure, Result};
+#[cfg(target_os = "android")]
+use std::path::Path;
 use std::{path::PathBuf, time::Duration};
 
 #[derive(Clone, Debug, clap::Args)]
@@ -123,6 +125,31 @@ pub async fn redeem(args: &RedeemArgs) -> Result<()> {
     )?;
     let completion = perform(&args.identity_dir, &profile, &material).await?;
     print_completion(&completion)
+}
+
+#[cfg(target_os = "android")]
+pub async fn redeem_token(identity_dir: &Path, bundle_dir: &Path, token: &str) -> Result<()> {
+    let profile = OnlineProfile::load(bundle_dir, identity_dir)?;
+    if let Some(completion) = store::resume_online_response(identity_dir, registry::unix_now()?)? {
+        ensure!(
+            completion.certificate_valid_now,
+            "saved enrollment was recovered, but its certificate is no longer valid"
+        );
+        return Ok(());
+    }
+    let material = store::begin_online_request_token(
+        identity_dir,
+        Operation::Redeem,
+        profile.digest(),
+        token,
+        registry::unix_now()?,
+    )?;
+    let completion = perform(identity_dir, &profile, &material).await?;
+    ensure!(
+        completion.certificate_valid_now,
+        "saved enrollment was recovered, but its certificate is no longer valid"
+    );
+    Ok(())
 }
 
 #[cfg(unix)]

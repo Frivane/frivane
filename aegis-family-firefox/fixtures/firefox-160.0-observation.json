@@ -1,0 +1,4941 @@
+{
+ "browser": "firefox",
+ "capture": {
+  "date": "2026-11-16",
+  "mode": "headless",
+  "os": "macOS 26.3.1 arm64",
+  "survey_sha256sums_prefix": "b127fcf57c10a347"
+ },
+ "counts": {
+  "h2": 11,
+  "quic": 11,
+  "resumed_http1_not_used": 15,
+  "tcp_ip": 1,
+  "tcp_sni": 10
+ },
+ "fixtures_sha256": {
+  "h2": "7e39c9613c5579d3543d2c5fc1e4a1442684f0a7ea1929687ceb27b71b69f50e",
+  "quic": "05f7e20e9ae07969ffd3b4462df6546ec0462f564e9997b116753e9f3f4590b3",
+  "tcp_ip": "6fb88b9c9255ba9f16e34c1447054258edb8bf07d025a3818d19da30156127aa",
+  "tcp_sni": "61ba0c38750712c7243a814a131cf12ccf535cf6caad07a3fe368fc831f1266f"
+ },
+ "h2": [
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    }
+   ],
+   "header_names_tshark": [],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/quic-name-run-1/tcp-01-h2.bin",
+   "stream_sha256": "9f8c60b5b28c974d6fcce984448017fa6cefef349439e77ec895b754bf28a0d5"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    }
+   ],
+   "header_names_tshark": [],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/quic-name-run-2/tcp-01-h2.bin",
+   "stream_sha256": "9f8c60b5b28c974d6fcce984448017fa6cefef349439e77ec895b754bf28a0d5"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    }
+   ],
+   "header_names_tshark": [],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/quic-name-run-3/tcp-01-h2.bin",
+   "stream_sha256": "9f8c60b5b28c974d6fcce984448017fa6cefef349439e77ec895b754bf28a0d5"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    }
+   ],
+   "header_names_tshark": [],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/quic-name-run-4/tcp-01-h2.bin",
+   "stream_sha256": "9f8c60b5b28c974d6fcce984448017fa6cefef349439e77ec895b754bf28a0d5"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    }
+   ],
+   "header_names_tshark": [],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/quic-name-run-5/tcp-01-h2.bin",
+   "stream_sha256": "9f8c60b5b28c974d6fcce984448017fa6cefef349439e77ec895b754bf28a0d5"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 286,
+     "stream": 3,
+     "type": 1,
+     "weight_octet": 41
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 3,
+     "type": 8
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 36,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 121,
+     "stream": 5,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 5,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 1,
+     "stream": 5,
+     "type": 0
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 110,
+     "stream": 7,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 7,
+     "type": 8
+    }
+   ],
+   "header_names_tshark": [
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "upgrade-insecure-requests",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "sec-fetch-user",
+      "priority",
+      "te"
+     ],
+     "stream": 3,
+     "values": {
+      ":authority": "127.0.0.1:48480",
+      ":method": "GET",
+      ":path": "/",
+      ":scheme": "https",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=0, i",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "te": "trailers",
+      "upgrade-insecure-requests": "1",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      "origin",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 5,
+     "values": {
+      ":authority": "127.0.0.1:48480",
+      ":method": "POST",
+      ":path": "/aegis-header-probe",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "1",
+      "content-type": "text/plain",
+      "origin": "https://127.0.0.1:48480",
+      "priority": "u=4",
+      "referer": "https://127.0.0.1:48480/",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 7,
+     "values": {
+      ":authority": "127.0.0.1:48480",
+      ":method": "GET",
+      ":path": "/favicon.ico",
+      ":scheme": "https",
+      "accept": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=6",
+      "referer": "https://127.0.0.1:48480/",
+      "sec-fetch-dest": "image",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    }
+   ],
+   "kind": "ip",
+   "source": "raw/firefox-160.0/tcp-ip-run-1/tcp-01-h2.bin",
+   "stream_sha256": "7220ccc1a133dadad2ba9fa9f5a2e8c04c6cf415de21161e9da468bd0766b231"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 296,
+     "stream": 3,
+     "type": 1,
+     "weight_octet": 41
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 3,
+     "type": 8
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 36,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 140,
+     "stream": 5,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 5,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 1,
+     "stream": 5,
+     "type": 0
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 110,
+     "stream": 7,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 7,
+     "type": 8
+    }
+   ],
+   "header_names_tshark": [
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "upgrade-insecure-requests",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "sec-fetch-user",
+      "priority",
+      "te"
+     ],
+     "stream": 3,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45150",
+      ":method": "GET",
+      ":path": "/",
+      ":scheme": "https",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=0, i",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "te": "trailers",
+      "upgrade-insecure-requests": "1",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      "origin",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 5,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45150",
+      ":method": "POST",
+      ":path": "/aegis-header-probe",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "1",
+      "content-type": "text/plain",
+      "origin": "https://survey.aegis-probe.test:45150",
+      "priority": "u=4",
+      "referer": "https://survey.aegis-probe.test:45150/",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 7,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45150",
+      ":method": "GET",
+      ":path": "/favicon.ico",
+      ":scheme": "https",
+      "accept": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=6",
+      "referer": "https://survey.aegis-probe.test:45150/",
+      "sec-fetch-dest": "image",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    }
+   ],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/tcp-name-run-1/tcp-01-h2.bin",
+   "stream_sha256": "80a13315fc10507bd090f5615cf31aba772e9e0fe8f7a2d6ca299753f64a7a96"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 296,
+     "stream": 3,
+     "type": 1,
+     "weight_octet": 41
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 3,
+     "type": 8
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 36,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 140,
+     "stream": 5,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 5,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 1,
+     "stream": 5,
+     "type": 0
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 110,
+     "stream": 7,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 7,
+     "type": 8
+    }
+   ],
+   "header_names_tshark": [
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "upgrade-insecure-requests",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "sec-fetch-user",
+      "priority",
+      "te"
+     ],
+     "stream": 3,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45229",
+      ":method": "GET",
+      ":path": "/",
+      ":scheme": "https",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=0, i",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "te": "trailers",
+      "upgrade-insecure-requests": "1",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      "origin",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 5,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45229",
+      ":method": "POST",
+      ":path": "/aegis-header-probe",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "1",
+      "content-type": "text/plain",
+      "origin": "https://survey.aegis-probe.test:45229",
+      "priority": "u=4",
+      "referer": "https://survey.aegis-probe.test:45229/",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 7,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45229",
+      ":method": "GET",
+      ":path": "/favicon.ico",
+      ":scheme": "https",
+      "accept": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=6",
+      "referer": "https://survey.aegis-probe.test:45229/",
+      "sec-fetch-dest": "image",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    }
+   ],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/tcp-name-run-2/tcp-01-h2.bin",
+   "stream_sha256": "fc59a1b93d7fc36ec7ac784b8463dc75126aff0159df3c9ac8ab6f374d6f252f"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 296,
+     "stream": 3,
+     "type": 1,
+     "weight_octet": 41
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 3,
+     "type": 8
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 36,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 141,
+     "stream": 5,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 5,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 1,
+     "stream": 5,
+     "type": 0
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 110,
+     "stream": 7,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 7,
+     "type": 8
+    }
+   ],
+   "header_names_tshark": [
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "upgrade-insecure-requests",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "sec-fetch-user",
+      "priority",
+      "te"
+     ],
+     "stream": 3,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45934",
+      ":method": "GET",
+      ":path": "/",
+      ":scheme": "https",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=0, i",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "te": "trailers",
+      "upgrade-insecure-requests": "1",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      "origin",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 5,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45934",
+      ":method": "POST",
+      ":path": "/aegis-header-probe",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "1",
+      "content-type": "text/plain",
+      "origin": "https://survey.aegis-probe.test:45934",
+      "priority": "u=4",
+      "referer": "https://survey.aegis-probe.test:45934/",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 7,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45934",
+      ":method": "GET",
+      ":path": "/favicon.ico",
+      ":scheme": "https",
+      "accept": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=6",
+      "referer": "https://survey.aegis-probe.test:45934/",
+      "sec-fetch-dest": "image",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    }
+   ],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/tcp-name-run-3/tcp-01-h2.bin",
+   "stream_sha256": "1b9ce576356084dad0ac7b003e3abe3b9b7dbf5afe905960705b17c97945244a"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 296,
+     "stream": 3,
+     "type": 1,
+     "weight_octet": 41
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 3,
+     "type": 8
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 36,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 139,
+     "stream": 5,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 5,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 1,
+     "stream": 5,
+     "type": 0
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 110,
+     "stream": 7,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 7,
+     "type": 8
+    }
+   ],
+   "header_names_tshark": [
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "upgrade-insecure-requests",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "sec-fetch-user",
+      "priority",
+      "te"
+     ],
+     "stream": 3,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45221",
+      ":method": "GET",
+      ":path": "/",
+      ":scheme": "https",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=0, i",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "te": "trailers",
+      "upgrade-insecure-requests": "1",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      "origin",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 5,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45221",
+      ":method": "POST",
+      ":path": "/aegis-header-probe",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "1",
+      "content-type": "text/plain",
+      "origin": "https://survey.aegis-probe.test:45221",
+      "priority": "u=4",
+      "referer": "https://survey.aegis-probe.test:45221/",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 7,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45221",
+      ":method": "GET",
+      ":path": "/favicon.ico",
+      ":scheme": "https",
+      "accept": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=6",
+      "referer": "https://survey.aegis-probe.test:45221/",
+      "sec-fetch-dest": "image",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    }
+   ],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/tcp-name-run-4/tcp-01-h2.bin",
+   "stream_sha256": "cd91a1d413ee154990bf6b9af951fee088047d5f73eaa59c6585ab77199806aa"
+  },
+  {
+   "frames": [
+    {
+     "flags": 0,
+     "len": 24,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       131072
+      ],
+      [
+       5,
+       16384
+      ]
+     ],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "flags": 0,
+     "increment": 12517377,
+     "len": 4,
+     "stream": 0,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 0,
+     "settings": [],
+     "stream": 0,
+     "type": 4
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 296,
+     "stream": 3,
+     "type": 1,
+     "weight_octet": 41
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 3,
+     "type": 8
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 36,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 141,
+     "stream": 5,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 5,
+     "type": 8
+    },
+    {
+     "flags": 1,
+     "len": 1,
+     "stream": 5,
+     "type": 0
+    },
+    {
+     "dependency": 0,
+     "exclusive": false,
+     "flags": 37,
+     "hpack_names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "len": 110,
+     "stream": 7,
+     "type": 1,
+     "weight_octet": 21
+    },
+    {
+     "flags": 0,
+     "increment": 12451840,
+     "len": 4,
+     "stream": 7,
+     "type": 8
+    }
+   ],
+   "header_names_tshark": [
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "upgrade-insecure-requests",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "sec-fetch-user",
+      "priority",
+      "te"
+     ],
+     "stream": 3,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45755",
+      ":method": "GET",
+      ":path": "/",
+      ":scheme": "https",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=0, i",
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "none",
+      "sec-fetch-user": "?1",
+      "te": "trailers",
+      "upgrade-insecure-requests": "1",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "content-type",
+      "content-length",
+      "origin",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 5,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45755",
+      ":method": "POST",
+      ":path": "/aegis-header-probe",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "1",
+      "content-type": "text/plain",
+      "origin": "https://survey.aegis-probe.test:45755",
+      "priority": "u=4",
+      "referer": "https://survey.aegis-probe.test:45755/",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    },
+    {
+     "names": [
+      ":method",
+      ":path",
+      ":authority",
+      ":scheme",
+      "user-agent",
+      "accept",
+      "accept-language",
+      "accept-encoding",
+      "referer",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "priority",
+      "te"
+     ],
+     "stream": 7,
+     "values": {
+      ":authority": "survey.aegis-probe.test:45755",
+      ":method": "GET",
+      ":path": "/favicon.ico",
+      ":scheme": "https",
+      "accept": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "priority": "u=6",
+      "referer": "https://survey.aegis-probe.test:45755/",
+      "sec-fetch-dest": "image",
+      "sec-fetch-mode": "no-cors",
+      "sec-fetch-site": "same-origin",
+      "te": "trailers",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+     }
+    }
+   ],
+   "kind": "sni",
+   "source": "raw/firefox-160.0/tcp-name-run-5/tcp-01-h2.bin",
+   "stream_sha256": "1614aa0b242d5b6b669bb366739318187a798ee7a29ebbfdd5133e408f2b1268"
+  }
+ ],
+ "not_captured": [
+  "h3_settings_and_qpack",
+  "windows_and_linux_builds",
+  "android_build",
+  "installed_profile_field_experiments",
+  "tls_hello_retry_request",
+  "h2_resumption_hello",
+  "real_ech_config",
+  "server_selected_rare_options"
+ ],
+ "qualified": false,
+ "quic": [
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "a0deeb33492aab69a2e9d92d4800b77e3281b0daaf4ed0f8885d625937bdd926",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      25
+     ]
+    ],
+    [
+     0.0,
+     [
+      26
+     ]
+    ],
+    [
+     0.3,
+     [
+      27
+     ]
+    ],
+    [
+     0.3,
+     [
+      28
+     ]
+    ],
+    [
+     0.9,
+     [
+      29
+     ]
+    ],
+    [
+     0.9,
+     [
+      30
+     ]
+    ],
+    [
+     2.1,
+     [
+      31
+     ]
+    ],
+    [
+     2.101,
+     [
+      32
+     ]
+    ],
+    [
+     4.501,
+     [
+      33
+     ]
+    ],
+    [
+     4.501,
+     [
+      34
+     ]
+    ],
+    [
+     9.301,
+     [
+      35
+     ]
+    ],
+    [
+     9.301,
+     [
+      36
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 93,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x000d",
+    "0x002b",
+    "0x001c",
+    "0x002d",
+    "0x001b",
+    "0x0017",
+    "0x0022",
+    "0x0010",
+    "0x000a",
+    "0xff01",
+    "0x0033",
+    "0x0005",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1024,
+       881
+      ],
+      [
+       0,
+       71
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 978,
+     "other_frames": [],
+     "pn": 25,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-1/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       71,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 975,
+     "other_frames": [],
+     "pn": 26,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-1/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 256,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000015a3a7aea6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "20afb0ef47b8da1173275db983f7806f9821e10d08646ded69a79418a026d568",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      28
+     ]
+    ],
+    [
+     0.0,
+     [
+      29
+     ]
+    ],
+    [
+     0.3,
+     [
+      30
+     ]
+    ],
+    [
+     0.3,
+     [
+      31
+     ]
+    ],
+    [
+     0.9,
+     [
+      32
+     ]
+    ],
+    [
+     0.901,
+     [
+      33
+     ]
+    ],
+    [
+     2.101,
+     [
+      34
+     ]
+    ],
+    [
+     2.101,
+     [
+      35
+     ]
+    ],
+    [
+     4.501,
+     [
+      36
+     ]
+    ],
+    [
+     4.501,
+     [
+      37
+     ]
+    ],
+    [
+     9.301,
+     [
+      38
+     ]
+    ],
+    [
+     9.301,
+     [
+      39
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 251,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0017",
+    "0x001b",
+    "0xff01",
+    "0x000a",
+    "0x0010",
+    "0x002b",
+    "0x0005",
+    "0x002d",
+    "0x001c",
+    "0x0022",
+    "0x000d",
+    "0x0033",
+    "0x0000",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1517,
+       388
+      ],
+      [
+       0,
+       564
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 978,
+     "other_frames": [],
+     "pn": 28,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-2/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       564,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 975,
+     "other_frames": [],
+     "pn": 29,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-2/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 256,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000011afaaaba6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "fa321536eba18353e524bccfadb99f66c7ef3988c50593e468def2012fe53c1a",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      595
+     ]
+    ],
+    [
+     0.0,
+     [
+      596
+     ]
+    ],
+    [
+     0.3,
+     [
+      597
+     ]
+    ],
+    [
+     0.3,
+     [
+      598
+     ]
+    ],
+    [
+     0.9,
+     [
+      599
+     ]
+    ],
+    [
+     0.9,
+     [
+      600
+     ]
+    ],
+    [
+     2.101,
+     [
+      601
+     ]
+    ],
+    [
+     2.102,
+     [
+      602
+     ]
+    ],
+    [
+     4.5,
+     [
+      603
+     ]
+    ],
+    [
+     4.501,
+     [
+      604
+     ]
+    ],
+    [
+     9.3,
+     [
+      605
+     ]
+    ],
+    [
+     9.3,
+     [
+      606
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 14,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0xff01",
+    "0x002d",
+    "0x001b",
+    "0x0033",
+    "0x001c",
+    "0x0000",
+    "0x002b",
+    "0x000a",
+    "0x000d",
+    "0x0017",
+    "0x0022",
+    "0x0005",
+    "0x0010",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1430,
+       475
+      ],
+      [
+       0,
+       477
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 10,
+     "length": 979,
+     "other_frames": [],
+     "pn": 595,
+     "pn_len": 2,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-3/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 250,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       477,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 10,
+     "length": 976,
+     "other_frames": [],
+     "pn": 596,
+     "pn_len": 2,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-3/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000016a7aaa3a6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "824e46db0f7d04f83e1ed9456a9740e24d4e762ef446993fa890e0547a810ee6",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      18
+     ]
+    ],
+    [
+     0.0,
+     [
+      19
+     ]
+    ],
+    [
+     0.3,
+     [
+      20
+     ]
+    ],
+    [
+     0.3,
+     [
+      21
+     ]
+    ],
+    [
+     0.9,
+     [
+      22
+     ]
+    ],
+    [
+     0.9,
+     [
+      23
+     ]
+    ],
+    [
+     2.101,
+     [
+      24
+     ]
+    ],
+    [
+     2.101,
+     [
+      25
+     ]
+    ],
+    [
+     4.501,
+     [
+      26
+     ]
+    ],
+    [
+     4.501,
+     [
+      27
+     ]
+    ],
+    [
+     9.301,
+     [
+      28
+     ]
+    ],
+    [
+     9.301,
+     [
+      29
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 21,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0017",
+    "0x0000",
+    "0x001c",
+    "0x000a",
+    "0x001b",
+    "0x000d",
+    "0x0005",
+    "0x002d",
+    "0x0033",
+    "0x002b",
+    "0xff01",
+    "0x0010",
+    "0x0022",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1028,
+       877
+      ],
+      [
+       0,
+       75
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 978,
+     "other_frames": [],
+     "pn": 18,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-4/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       75,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 975,
+     "other_frames": [],
+     "pn": 19,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-4/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 256,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "00000001ba9aeafa6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "051d658291ba55d5345ef8f4001b3b4fe5b90f1b5fc4322e1d4be19082303118",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      17
+     ]
+    ],
+    [
+     0.0,
+     [
+      18
+     ]
+    ],
+    [
+     0.3,
+     [
+      19
+     ]
+    ],
+    [
+     0.3,
+     [
+      20
+     ]
+    ],
+    [
+     0.9,
+     [
+      21
+     ]
+    ],
+    [
+     0.9,
+     [
+      22
+     ]
+    ],
+    [
+     2.1,
+     [
+      23
+     ]
+    ],
+    [
+     2.101,
+     [
+      24
+     ]
+    ],
+    [
+     4.5,
+     [
+      25
+     ]
+    ],
+    [
+     4.5,
+     [
+      26
+     ]
+    ],
+    [
+     9.301,
+     [
+      27
+     ]
+    ],
+    [
+     9.301,
+     [
+      28
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 76,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x002d",
+    "0x0017",
+    "0x0010",
+    "0x001b",
+    "0x001c",
+    "0x000d",
+    "0x0005",
+    "0xff01",
+    "0x0033",
+    "0x000a",
+    "0x0000",
+    "0x002b",
+    "0x0022",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1496,
+       409
+      ],
+      [
+       0,
+       543
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 978,
+     "other_frames": [],
+     "pn": 17,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-5/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       543,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 975,
+     "other_frames": [],
+     "pn": 18,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/quic-name-run-5/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 256,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "00000001eada7a9a6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1841,
+   "crypto_sha256": "9837a52423cb9f6e8a7d7783d7d1097d972687e18c5e85739cc0e824e4d120e6",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      28
+     ]
+    ],
+    [
+     0.0,
+     [
+      29
+     ]
+    ],
+    [
+     0.3,
+     [
+      30
+     ]
+    ],
+    [
+     0.3,
+     [
+      31
+     ]
+    ],
+    [
+     0.9,
+     [
+      32
+     ]
+    ],
+    [
+     0.9,
+     [
+      33
+     ]
+    ],
+    [
+     2.1,
+     [
+      34
+     ]
+    ],
+    [
+     2.1,
+     [
+      35
+     ]
+    ],
+    [
+     4.5,
+     [
+      36
+     ]
+    ],
+    [
+     4.501,
+     [
+      37
+     ]
+    ],
+    [
+     9.301,
+     [
+      38
+     ]
+    ],
+    [
+     9.301,
+     [
+      39
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 93,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 208,
+    "total": 250
+   },
+   "extension_order": [
+    "0x002d",
+    "0x000d",
+    "0x002b",
+    "0x000a",
+    "0xff01",
+    "0x0022",
+    "0x001c",
+    "0x0033",
+    "0x0017",
+    "0x0010",
+    "0x0005",
+    "0x001b",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "ip",
+   "packets": [
+    {
+     "crypto": [
+      [
+       0,
+       1210
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 1231,
+     "other_frames": [],
+     "pn": 28,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-ip-run-1/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 0,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       1210,
+       631
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 653,
+     "other_frames": [],
+     "pn": 29,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-ip-run-1/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 578,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000010a7a0a5a6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "0bab8ed01f7c41d40f8b4580580552c05b0e2fbb6f5caf7c09849026511a34f9",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      5
+     ]
+    ],
+    [
+     0.0,
+     [
+      6
+     ]
+    ],
+    [
+     0.3,
+     [
+      7
+     ]
+    ],
+    [
+     0.3,
+     [
+      8
+     ]
+    ],
+    [
+     0.9,
+     [
+      9
+     ]
+    ],
+    [
+     0.9,
+     [
+      10
+     ]
+    ],
+    [
+     2.1,
+     [
+      11
+     ]
+    ],
+    [
+     2.1,
+     [
+      12
+     ]
+    ],
+    [
+     4.5,
+     [
+      13
+     ]
+    ],
+    [
+     4.5,
+     [
+      14
+     ]
+    ],
+    [
+     9.3,
+     [
+      15
+     ]
+    ],
+    [
+     9.301,
+     [
+      16
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 196,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x001b",
+    "0x0033",
+    "0x0017",
+    "0x000a",
+    "0x0010",
+    "0x002d",
+    "0x001c",
+    "0x0022",
+    "0xff01",
+    "0x000d",
+    "0x0005",
+    "0x002b",
+    "0x0000",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1517,
+       388
+      ],
+      [
+       0,
+       564
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 9,
+     "length": 978,
+     "other_frames": [],
+     "pn": 5,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-1/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 252,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       564,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 9,
+     "length": 975,
+     "other_frames": [],
+     "pn": 6,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-1/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 255,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000011aeada9a6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "3018ed4fc08e1f08aed6ff07db23cb511e7fbec3757f3fd3abc7d657d0e82d84",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      4
+     ]
+    ],
+    [
+     0.0,
+     [
+      5
+     ]
+    ],
+    [
+     0.3,
+     [
+      6
+     ]
+    ],
+    [
+     0.3,
+     [
+      7
+     ]
+    ],
+    [
+     0.9,
+     [
+      8
+     ]
+    ],
+    [
+     0.9,
+     [
+      9
+     ]
+    ],
+    [
+     2.101,
+     [
+      10
+     ]
+    ],
+    [
+     2.101,
+     [
+      11
+     ]
+    ],
+    [
+     4.501,
+     [
+      12
+     ]
+    ],
+    [
+     4.502,
+     [
+      13
+     ]
+    ],
+    [
+     9.302,
+     [
+      14
+     ]
+    ],
+    [
+     9.302,
+     [
+      15
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 13,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x001b",
+    "0x0005",
+    "0x0010",
+    "0x0033",
+    "0x0017",
+    "0x0022",
+    "0x000d",
+    "0x000a",
+    "0x002b",
+    "0xff01",
+    "0x0000",
+    "0x002d",
+    "0x001c",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1505,
+       400
+      ],
+      [
+       0,
+       552
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 978,
+     "other_frames": [],
+     "pn": 4,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-2/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       552,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 975,
+     "other_frames": [],
+     "pn": 5,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-2/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 256,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000015a4aea6a6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "de7b2f715d5037985c730d44e63514fc44df01bb22236f798fcb4f45518141fa",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      10
+     ]
+    ],
+    [
+     0.0,
+     [
+      11
+     ]
+    ],
+    [
+     0.3,
+     [
+      12
+     ]
+    ],
+    [
+     0.3,
+     [
+      13
+     ]
+    ],
+    [
+     0.9,
+     [
+      14
+     ]
+    ],
+    [
+     0.9,
+     [
+      15
+     ]
+    ],
+    [
+     2.102,
+     [
+      16
+     ]
+    ],
+    [
+     2.104,
+     [
+      17
+     ]
+    ],
+    [
+     4.5,
+     [
+      18
+     ]
+    ],
+    [
+     4.5,
+     [
+      19
+     ]
+    ],
+    [
+     9.301,
+     [
+      20
+     ]
+    ],
+    [
+     9.301,
+     [
+      21
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 234,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x002b",
+    "0x0017",
+    "0x001c",
+    "0x0022",
+    "0xff01",
+    "0x0010",
+    "0x0005",
+    "0x000d",
+    "0x002d",
+    "0x0033",
+    "0x001b",
+    "0x0000",
+    "0x000a",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1501,
+       404
+      ],
+      [
+       0,
+       548
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 978,
+     "other_frames": [],
+     "pn": 10,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-3/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 253,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       548,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 8,
+     "length": 975,
+     "other_frames": [],
+     "pn": 11,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-3/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 256,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000011a8a6afa6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "993cbd2e2a2566bc6f0696d96ac7eda94ddecdda8f9247b99756f8510f628aac",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      5
+     ]
+    ],
+    [
+     0.001,
+     [
+      6
+     ]
+    ],
+    [
+     0.3,
+     [
+      7
+     ]
+    ],
+    [
+     0.301,
+     [
+      8
+     ]
+    ],
+    [
+     0.901,
+     [
+      9
+     ]
+    ],
+    [
+     0.901,
+     [
+      10
+     ]
+    ],
+    [
+     2.101,
+     [
+      11
+     ]
+    ],
+    [
+     2.101,
+     [
+      12
+     ]
+    ],
+    [
+     4.501,
+     [
+      13
+     ]
+    ],
+    [
+     4.501,
+     [
+      14
+     ]
+    ],
+    [
+     9.301,
+     [
+      15
+     ]
+    ],
+    [
+     9.301,
+     [
+      16
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 227,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x000d",
+    "0x0000",
+    "0x0005",
+    "0x0017",
+    "0x0010",
+    "0x001b",
+    "0x0033",
+    "0x001c",
+    "0xff01",
+    "0x002b",
+    "0x000a",
+    "0x002d",
+    "0x0022",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1052,
+       853
+      ],
+      [
+       0,
+       99
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 13,
+     "length": 978,
+     "other_frames": [],
+     "pn": 5,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-4/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 248,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       99,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 13,
+     "length": 975,
+     "other_frames": [],
+     "pn": 6,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-4/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 251,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000018a9a2a4a6b3343cf00000001"
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302"
+   ],
+   "crypto_len": 1905,
+   "crypto_sha256": "c01bf2ca37ee47743ddfb75d5429c1d662b771a8898f4f244fc3b2f06de196c0",
+   "datagram_schedule": [
+    [
+     0.0,
+     [
+      9
+     ]
+    ],
+    [
+     0.0,
+     [
+      10
+     ]
+    ],
+    [
+     0.3,
+     [
+      11
+     ]
+    ],
+    [
+     0.3,
+     [
+      12
+     ]
+    ],
+    [
+     0.9,
+     [
+      13
+     ]
+    ],
+    [
+     0.901,
+     [
+      14
+     ]
+    ],
+    [
+     2.102,
+     [
+      15
+     ]
+    ],
+    [
+     2.102,
+     [
+      16
+     ]
+    ],
+    [
+     4.501,
+     [
+      17
+     ]
+    ],
+    [
+     4.501,
+     [
+      18
+     ]
+    ],
+    [
+     9.301,
+     [
+      19
+     ]
+    ],
+    [
+     9.301,
+     [
+      20
+     ]
+    ]
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 43,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0022",
+    "0x000d",
+    "0x0017",
+    "0x0010",
+    "0x000a",
+    "0x001b",
+    "0x0005",
+    "0x002d",
+    "0x001c",
+    "0xff01",
+    "0x0000",
+    "0x002b",
+    "0x0033",
+    "0x0039",
+    "0xfe0d"
+   ],
+   "isci_len": 3,
+   "kind": "sni",
+   "packets": [
+    {
+     "crypto": [
+      [
+       1132,
+       773
+      ],
+      [
+       0,
+       179
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 9,
+     "length": 978,
+     "other_frames": [],
+     "pn": 9,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-5/udp-01.bin",
+     "token_len": 0,
+     "trailing_len": 252,
+     "trailing_zero": true
+    },
+    {
+     "crypto": [
+      [
+       179,
+       953
+      ]
+     ],
+     "datagram_len": 1252,
+     "dcid_len": 9,
+     "length": 975,
+     "other_frames": [],
+     "pn": 10,
+     "pn_len": 1,
+     "scid_len": 3,
+     "source": "raw/firefox-160.0/tcp-name-run-5/udp-02.bin",
+     "token_len": 0,
+     "trailing_len": 255,
+     "trailing_zero": true
+    }
+   ],
+   "session_id_len": 0,
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000d": "001604030503060302030804080508060401050106010201",
+    "0x0010": "0003026833",
+    "0x0017": "",
+    "0x001b": "06000100030002",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x002b": "020304",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "transport_parameter_order": [
+    "0x1",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xb",
+    "0xe",
+    "0xf",
+    "0x11",
+    "0x1d",
+    "0xff02de1a",
+    "0x20"
+   ],
+   "transport_parameters": {
+    "0x1": "80007530",
+    "0x1d": "",
+    "0x20": "8000ffff",
+    "0x4": "81800000",
+    "0x5": "80c00000",
+    "0x6": "80100000",
+    "0x7": "80100000",
+    "0x8": "4064",
+    "0x9": "4064",
+    "0xb": "14",
+    "0xe": "08",
+    "0xff02de1a": "43e8"
+   },
+   "version_information": "000000015a3aea0a6b3343cf00000001"
+  }
+ ],
+ "schema": "aegis_firefox_phase0_observation_v1",
+ "tcp": [
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 158,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "538281fc68b4ce63316221d3ce89ae6f4ab891b1bdc129f0965398eb69159321",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/quic-name-run-1/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 168,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "2837d6dc6820af5f0209d1011b81b09b3291e57e3cd7bdaf13b46a1fe64fe3c1",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/quic-name-run-2/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 189,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "07eb73c58b3d6a68b53665687b4d33883cdae90f689804d29a2d8a60c1655f52",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/quic-name-run-3/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 156,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "f6e10013795733c8dc920d80a02767114cc7130bc673d0bafc09c33637c4b3fa",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/quic-name-run-4/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 87,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "2ff0c68cce346ecaad883b70cf93a82f98591b9a3025e417ef5c0460e0ef48c1",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/quic-name-run-5/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 224,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "b24c5b7f8cdea6ee20ebb6fa3c896ef16343cbb00ca81e73d134a452a7ca35b6",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/tcp-name-run-1/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 206,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "a8bf7650ed5a2079552cc5338e7e8db7a157726bd90a2b18310c2825fc3c0371",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/tcp-name-run-2/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 2,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "32c47f85142b48e50f80d5c5b1c6fa445243863ee1ded48f10fafdc08b5026de",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/tcp-name-run-3/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 1,
+    "config_id": 159,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "296eed174e47f96a81a81e6415ea6186c1add5c30b913b128e2ce7556b59d166",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/tcp-name-run-4/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 203,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0000",
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1892,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "78eab30d4042a3a6adc9550ee334d1594c3864e42d873fbea6589ee3fba9b11e",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/tcp-name-run-5/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  },
+  {
+   "ciphers": [
+    "0x1301",
+    "0x1303",
+    "0x1302",
+    "0xc02b",
+    "0xc02f",
+    "0xcca9",
+    "0xcca8",
+    "0xc02c",
+    "0xc030",
+    "0xc013",
+    "0xc014",
+    "0x009c",
+    "0x009d",
+    "0x002f",
+    "0x0035"
+   ],
+   "ech": {
+    "aead": 3,
+    "config_id": 113,
+    "enc_len": 32,
+    "kdf": 1,
+    "payload_len": 240,
+    "total": 282
+   },
+   "extension_order": [
+    "0x0017",
+    "0xff01",
+    "0x000a",
+    "0x000b",
+    "0x0023",
+    "0x0010",
+    "0x0005",
+    "0x0022",
+    "0x0012",
+    "0x0033",
+    "0x002b",
+    "0x000d",
+    "0x002d",
+    "0x001c",
+    "0x001b",
+    "0xfe0d"
+   ],
+   "handshake_len": 1860,
+   "key_shares": [
+    [
+     "0x11ec",
+     1216
+    ],
+    [
+     "0x001d",
+     32
+    ],
+    [
+     "0x0017",
+     65
+    ]
+   ],
+   "record_sha256": "4f0100f61fb401d20586e8bd88b597a9f0af5bbd6996039344c7af12f3211a30",
+   "session_id_len": 32,
+   "source": "raw/firefox-160.0/tcp-ip-run-1/tcp-01-clienthello.bin",
+   "stable_bodies": {
+    "0x0005": "0100000000",
+    "0x000a": "000a11ec001d001700180019",
+    "0x000b": "0100",
+    "0x000d": "001604030503060308040805080604010501060102030201",
+    "0x0010": "000c02683208687474702f312e31",
+    "0x0012": "",
+    "0x0017": "",
+    "0x001b": "06000100020003",
+    "0x001c": "4001",
+    "0x0022": "00080403050306030203",
+    "0x0023": "",
+    "0x002b": "0403040303",
+    "0x002d": "0101",
+    "0xff01": "00"
+   },
+   "x25519_reused_in_hybrid": true
+  }
+ ],
+ "version": "160.0"
+}

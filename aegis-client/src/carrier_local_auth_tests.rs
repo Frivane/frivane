@@ -118,18 +118,21 @@ impl IdentityFixture {
             ));
         }
         let client = secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path.clone(),
             cert: identities[1].0.clone(),
             key: identities[1].1.clone(),
         };
         let unlisted_client = secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path.clone(),
             cert: identities[2].0.clone(),
             key: identities[2].1.clone(),
         };
         let server = secure_channel::Server::load(&secure_channel::ServerSettings {
+            kx_floor: None,
             cert: identities[0].0.clone(),
             key: identities[0].1.clone(),
             client_ca: ca_path,
@@ -203,10 +206,10 @@ pub(crate) fn connect_request(target: SocketAddr) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub(crate) async fn authenticate(
+pub(crate) async fn begin_authentication(
     stream: &mut TcpStream,
     password: &str,
-) -> Result<([u8; 2], [u8; 2])> {
+) -> Result<[u8; 2]> {
     stream.write_all(&[5, 2, 0, 2]).await?;
     let mut method = [0; 2];
     stream.read_exact(&mut method).await?;
@@ -215,6 +218,14 @@ pub(crate) async fn authenticate(
     request.push(password.len() as u8);
     request.extend(password.as_bytes());
     stream.write_all(&request).await?;
+    Ok(method)
+}
+
+pub(crate) async fn authenticate(
+    stream: &mut TcpStream,
+    password: &str,
+) -> Result<([u8; 2], [u8; 2])> {
+    let method = begin_authentication(stream, password).await?;
     let mut auth = [0; 2];
     stream.read_exact(&mut auth).await?;
     Ok((method, auth))
@@ -516,24 +527,27 @@ async fn exercise(kind: u8) -> Result<()> {
         let (mut client, done) = harness.local().await?;
         match kind {
             0 => {
-                client.write_all(&[5,1,0]).await?;
-                let mut reply = [0;2]; client.read_exact(&mut reply).await?;
-                // Obey method negotiation. Only the actually admitted old
-                // session receives CONNECT; refusal has no unread request.
-                if reply == [5,0] { client.write_all(&connect_request(target)?).await?; }
-                // Gather the actual owner witness before asserting the method;
-                // the old method0 session really contacts this descriptor owner.
-                let _ = timeout(Duration::from_millis(250), async { while harness.remote.load(Ordering::SeqCst) == 0 { tokio::task::yield_now().await; } }).await;
-                ensure!(reply == [5,255], "unauthenticated method admitted: selected={} remote_connects={} target_opens={}", reply[1], harness.remote.load(Ordering::SeqCst), opens.load(Ordering::SeqCst));
-                let mut tail = Vec::new(); client.read_to_end(&mut tail).await?;
-                ensure!(tail.is_empty(), "auth refusal appended request reply");
-                ensure!(done.await?, "auth refusal did not return an error");
+                client.write_all(&[5, 1, 0]).await?;
+                let mut reply = [0; 2];
+                let received = client.read(&mut reply).await?;
+                // A legacy method-0 admission still exercises the forbidden owner.
+                if received == 2 && reply == [5, 0] {
+                    client.write_all(&connect_request(target)?).await?;
+                    let _ = timeout(Duration::from_millis(250), async {
+                        while harness.remote.load(Ordering::SeqCst) == 0 {
+                            tokio::task::yield_now().await;
+                        }
+                    }).await;
+                }
+                ensure!(received == 0, "unauthenticated greeting returned bytes: {received}");
+                ensure!(done.await?, "silent refusal did not return an error");
             }
             1 => {
-                let (method, auth) = authenticate(&mut client, "wrong-local-password").await?;
-                ensure!(method == [5,2] && auth == [1,1], "RFC1929 refusal changed");
-                let mut tail = Vec::new(); client.read_to_end(&mut tail).await?;
-                ensure!(tail.is_empty() && done.await?, "auth refusal did not close directly");
+                let method = begin_authentication(&mut client, "wrong-local-password").await?;
+                let mut tail = Vec::new();
+                client.read_to_end(&mut tail).await?;
+                ensure!(method == [5, 2] && tail.is_empty(), "authentication refusal was not silent");
+                ensure!(done.await?, "authentication refusal did not close directly");
             }
             2 => { positive_wire(&mut client, target).await?; ensure!(opens.load(Ordering::SeqCst) == 1 && harness.remote.load(Ordering::SeqCst) >= 2, "actual descriptor/device/target path was not exercised"); }
             3 => {

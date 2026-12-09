@@ -1,0 +1,146 @@
+{
+ "capture_started_utc": "2026-11-17T12:59:57Z",
+ "fixtures": [
+  {
+   "fixture": "ios-sim-26.5-safari-tcp-clienthellos-sni.hex",
+   "records": 8,
+   "sha256": "d7ab1f71da33b67b30a2ac11cc76bdd9232d6cff128a6057258581f21138f7de"
+  },
+  {
+   "fixture": "ios-sim-26.5-safari-tcp-clienthellos-ip.hex",
+   "records": 8,
+   "sha256": "ee5230eedc9513c4d14179f67cb8422e758ce3d00d6027b8823656fdef0e4e11"
+  },
+  {
+   "fixture": "ios-sim-26.5-safari-http1-requests.hex",
+   "records": 3,
+   "sha256": "373c37750120cc8c695ba41afc991a89e244b884fcc80e9a62ecdfd987ff7f42"
+  }
+ ],
+ "kind": "simulator",
+ "not_for_profile": "iOS values stay not_captured until the coordinator accepts the simulator",
+ "runtime": {
+  "build": "23F77",
+  "device_type": "iPhone 17",
+  "name": "iOS",
+  "version": "26.5"
+ },
+ "schema": "aegis_safari_simulator_provenance_v1",
+ "sources": [
+  {
+   "bytes": 477,
+   "file": "http1-request-01.bin",
+   "sha256": "b1ca6f58604ef4d71a44c236af81d64f76a5158e6bc44fd1091abe40e2b1bc1b",
+   "t": 40.149
+  },
+  {
+   "bytes": 435,
+   "file": "http1-request-02.bin",
+   "sha256": "23b8724835da8607cdb3c40f5075b541a4cc4f599ca14799d9c73c33486c42c7",
+   "t": 44.811
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-01.bin",
+   "sha256": "c41451fa03875b04c2e036890fd84c589fcc2025d82fad63c80c63296dae056d",
+   "t": 45.008
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-02.bin",
+   "sha256": "cdf076e877c80671c845d044b6e4ebead3e8b427cc4bb85604db74423ae8111e",
+   "t": 45.023
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-03.bin",
+   "sha256": "ca27856ab1c93ec89d156fbf959a60ab5ceef45e129c919367427c2a8d6abd12",
+   "t": 45.077
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-04.bin",
+   "sha256": "3b88a67641ba4b721ca48024521bf31f666ca5ef69ca397d377eebc0b47c965b",
+   "t": 45.09
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-05.bin",
+   "sha256": "f9fcd626baaa91769b882bd6b4b86a12551bb6ace9c7cd6a9e030ff77736e683",
+   "t": 45.114
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-06.bin",
+   "sha256": "0509358f2c01e65aa2366c3603af6727777a127c57879712125bb8bbd8bb9ea2",
+   "t": 45.205
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-07.bin",
+   "sha256": "5e454ab0fd20515fd1d474c6e4bb675f12fe73d66a59f468e72399b4bef01cb8",
+   "t": 45.229
+  },
+  {
+   "bytes": 1532,
+   "file": "tcp-clienthello-08.bin",
+   "sha256": "9c30d8d36e5ef40d230607bbd51886b8924f9a06fec60e38208d0b08e39b3b86",
+   "t": 45.287
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-09.bin",
+   "sha256": "7fca84352a9d0f5cd66ef9de30b2f312c4e849245c81fe3c3e5b3180810b7d27",
+   "t": 45.573
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-10.bin",
+   "sha256": "d4a410ca6a3d32893a9a717f2191ef21b96b00517480f85981024508b84d889b",
+   "t": 45.614
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-11.bin",
+   "sha256": "2442effa2836f378435dd3bd5da08eec1fbed4fb08ec9daac7b600ed7252327b",
+   "t": 45.634
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-12.bin",
+   "sha256": "a385598c7048539b76f371201e7f39f9b4352e9a28af3da48a4e52fdf57c6b6e",
+   "t": 45.639
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-13.bin",
+   "sha256": "45353f1f08a911257cf21b473a727e8347c71286dad20bac51936c75f174baba",
+   "t": 45.875
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-14.bin",
+   "sha256": "c104f5ee3de56ecd2866ab1b5587f415476d2dbaf806b23362a8e9a816e532ff",
+   "t": 45.89
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-15.bin",
+   "sha256": "7498457b871db250f83ee56e592ccd0f8213ac16cf07bfde5acf156585203c4a",
+   "t": 45.91
+  },
+  {
+   "bytes": 1514,
+   "file": "tcp-clienthello-16.bin",
+   "sha256": "bbaa5c574b8053b9db62aa3cd23ab5c7f609acf580d098f110e93fa39730c6d0",
+   "t": 45.947
+  },
+  {
+   "bytes": 478,
+   "file": "http1-request-03.bin",
+   "sha256": "b26e599a345084de97924c1215ddb14fa61726d239f711c9a1ed51b0fd8c8f52",
+   "t": 46.748
+  }
+ ],
+ "tls_library": "RuntimeRoot/usr/lib/libboringssl.dylib (vmmap of the simulator's MobileSafari and com.apple.WebKit.Networking, parent launchd_sim)"
+}

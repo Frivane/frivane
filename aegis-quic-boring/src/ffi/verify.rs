@@ -1,6 +1,6 @@
 //! The `Trust::Verifier` certificate callback and client identity loading.
 
-use std::ffi::c_long;
+use std::ffi::{c_long, c_uint};
 use std::ptr::NonNull;
 
 use crate::verify::ClientIdentity;
@@ -15,7 +15,7 @@ const ALERT_INTERNAL_ERROR: u8 = 80;
 pub(crate) unsafe extern "C" fn verify_peer(
     ssl: *mut aws_lc_sys::SSL,
     out_alert: *mut u8,
-) -> aws_lc_sys::ssl_verify_result_t {
+) -> c_uint {
     let invalid = aws_lc_sys::ssl_verify_result_t_ssl_verify_invalid;
     // SAFETY: AWS-LC calls this hook on a live `ssl` from inside an SSL call
     // made by the holder of the owning `Ssl`. The verifier is cloned out, so
@@ -75,6 +75,12 @@ pub(crate) unsafe fn configure_identity(
 ) -> Result<(), Error> {
     if identity.chain.is_empty() || identity.chain.iter().any(Vec::is_empty) {
         return Err(Error::Ssl("client certificate chain is empty"));
+    }
+    if let Some(signer) = &identity.external {
+        if !identity.key.is_empty() {
+            return Err(Error::Ssl("external identity must not carry a private key"));
+        }
+        return unsafe { super::external_key::install(ctx.as_ptr(), &identity.chain, signer) };
     }
     let length = c_long::try_from(identity.key.len()).map_err(|_| Error::Ssl("client key"))?;
     let mut input = identity.key.as_ptr();

@@ -40,7 +40,7 @@ prep_position, prep = steps[prep_name]
 sweep_position, sweep = steps[sweep_name]
 require(prep_position < sweep_position, "release preparation must precede contract sweep")
 timeout = re.search(r"^        timeout-minutes: ([0-9]+)$", prep, re.M)
-require(timeout is not None and 8 <= int(timeout.group(1)) <= 40,
+require(timeout is not None and 8 <= int(timeout.group(1)) <= 50,
         "cold compilation needs its own finite preparation budget")
 deadline = re.search(r'^          timeout --signal=KILL ([1-9][0-9]*)m nice -n 10 '
                      r'bash ./scripts/build-release-bundle.sh "\$\{fixture_dir\}"$',

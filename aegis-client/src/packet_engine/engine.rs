@@ -34,7 +34,53 @@ use std::{
 };
 const LISTENERS_PER_PORT: usize = 4;
 const MAX_PORTS: usize = 128;
-const TCP_SOCK_BUF: usize = 16 * 1024;
+const TCP_SOCK_BUF: usize = 32 * 1024;
+// 32 KiB is below 65_535, so smoltcp does not negotiate window scaling.
+const _: () = assert!(TCP_SOCK_BUF <= 65_535);
+// Android: 128 flows, two sockets each, 32 KiB in each direction.
+const _: () = assert!(256 * 2 * TCP_SOCK_BUF == 16 * 1024 * 1024);
+/// How long the Android session keeps an idle app TCP flow.
+/// Public so the client binary's lab stand passes the same value.
+pub const ANDROID_FLOW_IDLE: Duration = Duration::from_secs(300);
+/// UDP, including a DNS query from a fresh source port, keeps the pre-P5
+/// minute. A five-minute hold filled the 128-slot table and dropped DNS.
+pub const ANDROID_UDP_IDLE: Duration = Duration::from_secs(60);
+/// After every query on a resolver socket has been answered, the empty slot
+/// may linger this long. An unanswered query (`pending > 0`) keeps the slot
+/// until the ordinary UDP idle, so a relay round trip slower than this still
+/// delivers. The answer path drops the slot as soon as `pending` hits zero.
+pub const RESOLVER_SLOT_IDLE: Duration = Duration::from_secs(2);
+
+pub(crate) fn udp_idle_budget(tcp_idle: Duration) -> Duration {
+    tcp_idle.min(ANDROID_UDP_IDLE)
+}
+
+/// After the last packet, byte or flow change the engine keeps its 1 ms pass
+/// this long, so a reply to a recent request is not held by an idle wait.
+pub(crate) const ENGINE_HOT: Duration = Duration::from_secs(2);
+
+/// What the engine moved so far. A change since the previous pass is work.
+type Activity = (u64, u64, u64, u64, u64, u64, usize, usize);
+
+fn activity(stats: &TunnelStats, tcp_flows: usize, udp_flows: usize) -> Activity {
+    (
+        stats.packets_received,
+        stats.packets_sent,
+        stats.tcp_egress_bytes,
+        stats.udp_egress_bytes,
+        stats.tcp_flows_opened,
+        stats.udp_sessions_opened,
+        tcp_flows,
+        udp_flows,
+    )
+}
+
+/// Flows plus the listeners waiting for them. Android passes 128 flows, so
+/// the budget is 256 sockets.
+pub(crate) fn tcp_socket_budget(max_flows: usize) -> usize {
+    max_flows.saturating_mul(2)
+}
+
 const MAX_PACKET_QUEUE: usize = 512;
 /// The engine's synthetic IPv4 pool. 198.19.0.0/16 holds the tunnel's own
 /// addresses and anchors and is never given out. There is no synthetic IPv6
@@ -56,209 +102,7 @@ pub const FAKE_IP_ANSWER_TTL_SECS: u32 = 60;
 pub const FAKE_IP_RECYCLE_IDLE: Duration = Duration::from_secs(3600);
 const _: () = assert!(FAKE_IP_RECYCLE_IDLE.as_secs() >= 60 * FAKE_IP_ANSWER_TTL_SECS as u64);
 
-#[cfg(test)]
-mod gateway_dns_tests {
-    use super::*;
-    use crate::packet_engine::services::{EngineEvent, EventSink, RelayWork};
-    use crate::relay_runtime_types::{ConnectTarget, UdpPacket};
-    use std::net::{IpAddr, Ipv4Addr};
-    use tokio::{net::TcpStream, sync::mpsc};
-
-    struct Services(bool);
-    impl EventSink for Services {
-        fn emit(&self, _: &'static str, _: EngineEvent, _: &'static str, _: serde_json::Value) {}
-    }
-    fn response(request: &[u8]) -> Vec<u8> {
-        let mut out = request.to_vec();
-        out[2] = 0x81;
-        out[3] = 0x80;
-        out[7] = 1;
-        out.extend_from_slice(&[0xc0, 12, 0, 28, 0, 1, 0, 0, 0, 60, 0, 16]);
-        out.extend_from_slice(&[0x20; 16]);
-        out
-    }
-    fn query(kind: u16) -> Vec<u8> {
-        let mut q = vec![0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'x', 0];
-        q.extend_from_slice(&kind.to_be_bytes());
-        q.extend_from_slice(&1u16.to_be_bytes());
-        q
-    }
-    impl RelayServices for Services {
-        fn dns_ipv4_only(&self, source: IpAddr) -> bool {
-            self.0 && source == IpAddr::V4(Ipv4Addr::new(192, 168, 64, 7))
-        }
-        fn tcp<'a>(
-            &'a self,
-            mut stream: TcpStream,
-            _: &'a RelaySettings,
-            _: String,
-            _: u16,
-        ) -> RelayWork<'a, ()> {
-            Box::pin(async move {
-                use tokio::io::{AsyncReadExt, AsyncWriteExt};
-                let n = stream.read_u16().await?;
-                let mut q = vec![0; n as usize];
-                stream.read_exact(&mut q).await?;
-                let r = response(&q);
-                stream.write_u16(r.len() as u16).await?;
-                stream.write_all(&r).await?;
-                Ok(())
-            })
-        }
-        fn udp_once<'a>(
-            &'a self,
-            _: &'a RelaySettings,
-            _: ConnectTarget,
-            q: &'a [u8],
-        ) -> RelayWork<'a, Vec<u8>> {
-            Box::pin(async move { Ok(response(q)) })
-        }
-        fn udp_flow<'a>(
-            &'a self,
-            _: &'a RelaySettings,
-            _: &'a str,
-            _: u16,
-            _: mpsc::Receiver<Vec<u8>>,
-            _: mpsc::Sender<UdpPacket>,
-        ) -> RelayWork<'a, ()> {
-            Box::pin(async { unreachable!("DNS never uses a native or datagram-flow fallback") })
-        }
-    }
-    fn dns(enabled: bool) -> Dns {
-        Dns {
-            services: Arc::new(Services(enabled)),
-            map: Arc::new(FakeIpMap::new(FAKE_IP_POOL, FAKE_IP_RECYCLE_IDLE).unwrap()),
-            upstream: "192.0.2.53:53".parse().unwrap(),
-        }
-    }
-    fn check(q: &[u8], r: &[u8], suppressed: bool) {
-        assert!(aegis_core::dns_response::is_valid_relay_response(q, r));
-        assert_eq!(r[3] & 15, 0);
-        if suppressed {
-            assert_eq!(&r[6..12], &[0; 6]);
-        } else {
-            assert_eq!(r, response(q));
-        }
-    }
-    #[test]
-    fn gateway_followup_dns_udp_is_source_scoped_including_any() {
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-        for enabled in [false, true] {
-            for source in ["192.168.64.7", "198.19.255.1"] {
-                for kind in [28, 255, 16] {
-                    let q = query(kind);
-                    let r = rt.block_on(dns(enabled).answer(
-                        &RelaySettings::default(),
-                        &q,
-                        source.parse().unwrap(),
-                    ));
-                    check(&q, &r, enabled && source == "192.168.64.7");
-                }
-            }
-        }
-    }
-    #[test]
-    fn gateway_followup_dns_tcp_is_source_scoped_including_any() {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-        for enabled in [false, true] {
-            for source in ["192.168.64.7", "198.19.255.1"] {
-                for kind in [28, 255, 16] {
-                    let q = query(kind);
-                    let socket = open_relay_bridge(
-                        &rt,
-                        &Arc::new(RelaySettings::default()),
-                        IpEndpoint::new(ANCHOR_V4.into(), 53),
-                        Some(source.parse().unwrap()),
-                        &dns(enabled),
-                    )
-                    .unwrap();
-                    let r = rt.block_on(async {
-                        let mut socket = TcpStream::from_std(socket).unwrap();
-                        socket.write_u16(q.len() as u16).await.unwrap();
-                        socket.write_all(&q).await.unwrap();
-                        let n = tokio::time::timeout(Duration::from_secs(2), socket.read_u16())
-                            .await
-                            .unwrap()
-                            .unwrap();
-                        let mut r = vec![0; n as usize];
-                        socket.read_exact(&mut r).await.unwrap();
-                        r
-                    });
-                    check(&q, &r, enabled && source == "192.168.64.7");
-                }
-            }
-        }
-    }
-
-    /// One RR of `kind` in answer (1), authority (2) or additional (3).
-    fn rr_response(kind: u16, rdata: &[u8], section: usize) -> (Vec<u8>, Vec<u8>) {
-        let q = query(kind);
-        let mut r = q.clone();
-        r[2] = 0x81;
-        r[3] = 0x80;
-        r[4 + section * 2 + 1] = 1;
-        r.extend_from_slice(&[0xc0, 12]);
-        r.extend_from_slice(&kind.to_be_bytes());
-        r.extend_from_slice(&1u16.to_be_bytes());
-        r.extend_from_slice(&60u32.to_be_bytes());
-        r.extend_from_slice(&(rdata.len() as u16).to_be_bytes());
-        r.extend_from_slice(rdata);
-        (q, r)
-    }
-
-    fn service_mode(params: &[u8]) -> Vec<u8> {
-        let mut rdata = vec![0x00, 0x01, 0x00];
-        rdata.extend_from_slice(params);
-        rdata
-    }
-
-    fn ipv6_hint() -> Vec<u8> {
-        let mut param = vec![0x00, 0x06, 0x00, 0x10];
-        param.extend_from_slice(&[0x20; 16]);
-        param
-    }
-
-    #[test]
-    fn gateway_followup_ipv4_only_dns_hides_https_and_svcb_ipv6hint() {
-        let client = "192.168.64.7".parse().unwrap();
-        let mac = "198.19.255.1".parse().unwrap();
-        let ipv4_hint = [0x00, 0x04, 0x00, 0x04, 192, 0, 2, 1];
-        let nodata = |q: &[u8]| dns_preview::dns_error_response(q, 0);
-        for kind in [64u16, 65] {
-            for section in [1usize, 2, 3] {
-                let (q, r) = rr_response(kind, &service_mode(&ipv6_hint()), section);
-                assert_eq!(dns(true).filter_answer(&q, r.clone(), client), nodata(&q));
-                assert_eq!(dns(true).filter_answer(&q, r.clone(), mac), r);
-                assert_eq!(dns(false).filter_answer(&q, r.clone(), client), r);
-            }
-            let (q, r) = rr_response(kind, &service_mode(&ipv4_hint), 1);
-            assert_eq!(dns(true).filter_answer(&q, r.clone(), client), r);
-            // Priority, then a compression pointer to the question name.
-            let mut pointed = vec![0x00, 0x01, 0xc0, 0x0c];
-            pointed.extend_from_slice(&ipv6_hint());
-            let (q, r) = rr_response(kind, &pointed, 1);
-            assert_eq!(dns(true).filter_answer(&q, r, client), nodata(&q));
-        }
-        let mut both = service_mode(&ipv4_hint);
-        both.extend_from_slice(&ipv6_hint());
-        let (q, r) = rr_response(65, &both, 1);
-        assert_eq!(dns(true).filter_answer(&q, r, client), nodata(&q));
-        // Key 6 claims 16 bytes and supplies 4: unreadable, so NODATA.
-        let truncated = service_mode(&[0x00, 0x06, 0x00, 0x10, 1, 2, 3, 4]);
-        let (q, r) = rr_response(65, &truncated, 1);
-        assert_eq!(dns(true).filter_answer(&q, r, client), nodata(&q));
-        // Alias mode (priority 0, no parameters) has no ipv6hint.
-        let (q, r) = rr_response(65, &[0x00, 0x00, 0x00], 1);
-        assert_eq!(dns(true).filter_answer(&q, r.clone(), client), r);
-    }
-}
+include!("engine_dns_tests.rs");
 
 pub use crate::packet_engine_io::{PacketIo, TunnelStats};
 include!("phy_body.rs");
@@ -300,6 +144,9 @@ struct UdpFlow {
     last_active: Instant,
     job: tokio::task::JoinHandle<()>,
     generation: u64,
+    /// Resolver queries queued on this socket that do not have an answer yet.
+    pending: u32,
+    resolver: bool,
 }
 impl Drop for UdpFlow {
     fn drop(&mut self) {
@@ -577,6 +424,9 @@ pub(crate) fn run_ready_with_fake_ips(
         upstream: dns_upstream,
     };
     let mut fragments = fragments::Fragments::default();
+    let idle_wait = device.idle_wait();
+    let mut last_work = Instant::now();
+    let mut seen = activity(&stats, tcp_flows.len(), udp_flows.len());
     ready();
     while !stop.load(Ordering::Acquire) {
         for _ in 0..256 {
@@ -606,13 +456,14 @@ pub(crate) fn run_ready_with_fake_ips(
                 continue;
             }
             match decoded {
-                DecodedPacket::Tcp(_)
-                    if tcp_flows.len() + tcp_flows_pending(&tcp_listeners) < max_flows * 2 =>
-                {
-                    ensure_tcp_listeners(&mut sockets, &mut tcp_listeners, port)
+                DecodedPacket::Tcp(_) => {
+                    let room = tcp_socket_budget(max_flows)
+                        .saturating_sub(tcp_flows.len() + tcp_flows_pending(&tcp_listeners));
+                    if room > 0 {
+                        ensure_tcp_listeners(&mut sockets, &mut tcp_listeners, port, room);
+                    }
                 }
                 DecodedPacket::Udp(_) => ensure_udp_socket(&mut sockets, &mut udp_ports, port),
-                _ => {}
             }
             if phy.input.len() < MAX_PACKET_QUEUE {
                 phy.input.push_back(packet);
@@ -651,10 +502,10 @@ pub(crate) fn run_ready_with_fake_ips(
             &mut udp_flows,
             &*dns.services,
         )?;
-        replenish_listeners(&mut sockets, &mut tcp_listeners);
+        replenish_listeners(&mut sockets, &mut tcp_listeners, &tcp_flows, max_flows);
         // Poll once more after data is queued; otherwise a quiet application
         // should not have to produce another packet to receive its response.
-        iface.poll(SmolInstant::now(), &mut phy, &mut sockets);
+        flush_egress(&mut iface, &mut phy, &mut sockets);
         while let Some(packet) = phy.output.pop_front() {
             #[cfg(test)]
             trace_test_tcp("send", &packet);
@@ -670,7 +521,7 @@ pub(crate) fn run_ready_with_fake_ips(
             }
         }
         if sweep.elapsed() >= Duration::from_secs(1) {
-            reap(&mut udp_flows, idle);
+            reap(&mut udp_flows, udp_idle_budget(idle));
             udp_ports.retain(|port, handle| {
                 if udp_flows.keys().any(|(_, dst)| dst.port == *port) {
                     true
@@ -701,12 +552,51 @@ pub(crate) fn run_ready_with_fake_ips(
             }
             sweep = Instant::now();
         }
-        // One bounded wait per iteration (1 ms, as before); a device with a
-        // readiness event (aegis-tun) wakes early when the host sends.
-        device.wait_readable(Duration::from_millis(1))?;
+        let now_seen = activity(&stats, tcp_flows.len(), udp_flows.len());
+        if now_seen != seen {
+            seen = now_seen;
+            last_work = Instant::now();
+        }
+        match idle_wait {
+            // A quiet tunnel waits on the device and the relay bridges instead
+            // of waking a thousand times a second. Packets from apps and TCP
+            // bytes from the relay still end the wait at once.
+            Some(longest) if last_work.elapsed() >= ENGINE_HOT => {
+                let bridges: Vec<&std::net::TcpStream> =
+                    tcp_flows.values().map(|flow| &flow.bridge).collect();
+                device.wait(longest.max(Duration::from_millis(1)), &bridges);
+            }
+            // One bounded wait per iteration (1 ms, as before); a device with
+            // a readiness event (aegis-tun) wakes early when the host sends.
+            _ => device.wait_readable(Duration::from_millis(1))?,
+        }
     }
     Ok(stats)
 }
+/// Upper bound on polls in one flush. One flow can queue a 32 KiB buffer,
+/// about 27 segments at MTU 1280; the device queue stops at
+/// `MAX_PACKET_QUEUE` packets either way.
+const EGRESS_ROUNDS: usize = 64;
+
+/// Send what the sockets have queued, after the pump filled them. smoltcp 0.12
+/// emits at most one segment per socket per `Interface::poll`, so a single
+/// poll held a download flow to two segments per engine pass (about 15 Mbit/s
+/// on the lab tun at any RTT). Poll until nothing more leaves.
+fn flush_egress(
+    iface: &mut Interface,
+    device: &mut (impl Device + ?Sized),
+    sockets: &mut SocketSet<'_>,
+) {
+    for _ in 0..EGRESS_ROUNDS {
+        if matches!(
+            iface.poll(SmolInstant::now(), device, sockets),
+            smoltcp::iface::PollResult::None
+        ) {
+            break;
+        }
+    }
+}
+
 fn tcp_flows_pending(tcp_listeners: &HashMap<u16, Vec<SocketHandle>>) -> usize {
     tcp_listeners.values().map(|v| v.len()).sum()
 }
@@ -730,14 +620,19 @@ fn ensure_tcp_listeners(
     sockets: &mut SocketSet,
     tcp_listeners: &mut HashMap<u16, Vec<SocketHandle>>,
     port: u16,
+    room: usize,
 ) {
-    if !tcp_listeners.contains_key(&port) && tcp_listeners.len() >= MAX_PORTS {
+    if room == 0 || (!tcp_listeners.contains_key(&port) && tcp_listeners.len() >= MAX_PORTS) {
         return;
     }
     let pool = tcp_listeners.entry(port).or_default();
-    while pool.len() < LISTENERS_PER_PORT {
+    let mut added = 0;
+    while pool.len() < LISTENERS_PER_PORT && added < room {
         match new_tcp_listener(sockets, port) {
-            Some(h) => pool.push(h),
+            Some(h) => {
+                pool.push(h);
+                added += 1;
+            }
             None => break,
         }
     }
@@ -863,6 +758,8 @@ fn promote_tcp_flows(
                 );
             }
             Err(e) => {
+                #[cfg(target_os = "android")]
+                crate::android_session::diagnostic(&format!("bridge {e}"));
                 #[cfg(test)]
                 eprintln!("native tunnel bridge construction failed: {e}");
                 // Relay bridge could not be opened: drop the flow (fail-closed).
@@ -963,11 +860,22 @@ fn open_relay_bridge(
                     }
                 }
             } else {
-                let _result = dns.services.tcp(stream, &settings, host, port).await;
+                let result = dns.services.tcp(stream, &settings, host, port).await;
+                #[cfg(target_os = "android")]
+                if let Err(error) = &result {
+                    let text = format!("{error:#}").replace('\n', " ");
+                    let text = if text.len() > 160 {
+                        &text[..160]
+                    } else {
+                        text.as_str()
+                    };
+                    crate::android_session::diagnostic(&format!("relay {text}"));
+                }
                 #[cfg(test)]
-                if let Err(error) = _result {
+                if let Err(error) = &result {
                     eprintln!("native tunnel test relay bridge failed: {error:#}");
                 }
+                let _ = result.is_err();
             }
         }
     });
@@ -1082,7 +990,13 @@ fn service_udp(
             // Existing flow: feed the datagram into its persistent session.
             if let Some(flow) = udp_flows.get_mut(&key) {
                 flow.last_active = Instant::now();
-                let _ = flow.outbound_tx.try_send(payload); // drop on backpressure (UDP)
+                if flow.resolver {
+                    if flow.outbound_tx.try_send(payload).is_ok() {
+                        flow.pending = flow.pending.saturating_add(1);
+                    }
+                } else {
+                    let _ = flow.outbound_tx.try_send(payload);
+                }
                 continue;
             }
             // New flow: at capacity -> drop (fail-closed), never native.
@@ -1115,6 +1029,7 @@ fn service_udp(
             });
             let settings = settings.clone();
             let resolver = dns.is_resolver(key.1);
+            let queued_first = out_tx.try_send(payload).is_ok();
             let (host, lease) = if resolver {
                 (String::new(), None)
             } else {
@@ -1151,7 +1066,6 @@ fn service_udp(
                         .await;
                 }
             });
-            let _ = out_tx.try_send(payload);
             udp_flows.insert(
                 key,
                 UdpFlow {
@@ -1159,6 +1073,8 @@ fn service_udp(
                     last_active: Instant::now(),
                     job,
                     generation,
+                    pending: u32::from(resolver && queued_first),
+                    resolver,
                 },
             );
             stats.udp_sessions_opened += 1;
@@ -1183,13 +1099,19 @@ fn inject_udp_replies(
     services: &dyn RelayServices,
 ) -> io::Result<()> {
     while let Ok(reply) = udp_rx.try_recv() {
-        let Some(flow) = flows
-            .get_mut(&(reply.src, IpEndpoint::new(reply.orig_dst, reply.port)))
-            .filter(|flow| flow.generation == reply.generation)
-        else {
-            continue;
-        };
-        flow.last_active = Instant::now();
+        let key = (reply.src, IpEndpoint::new(reply.orig_dst, reply.port));
+        let resolver = reply.port == 53
+            && (reply.orig_dst == IpAddress::from(ANCHOR_V4)
+                || reply.orig_dst == IpAddress::from(ANCHOR_V6));
+        {
+            let Some(flow) = flows
+                .get_mut(&key)
+                .filter(|flow| flow.generation == reply.generation)
+            else {
+                continue;
+            };
+            flow.last_active = Instant::now();
+        }
         let packets = fragments::udp_packets(
             reply.orig_dst.into(),
             reply.port,
@@ -1214,6 +1136,18 @@ fn inject_udp_replies(
         }
         if sent {
             stats.udp_egress_bytes += reply.resp.len() as u64;
+            // Drop the resolver slot only after every queued query has an
+            // answer. The first answer used to abort the job while glibc's
+            // second query was still in the channel.
+            if resolver {
+                let finished = flows.get_mut(&key).is_some_and(|flow| {
+                    flow.pending = flow.pending.saturating_sub(1);
+                    flow.pending == 0
+                });
+                if finished {
+                    flows.remove(&key);
+                }
+            }
             services.emit(
                 "info",
                 RuntimeEventCode::Ipv6UdpResponseDelivered,
@@ -1230,6 +1164,8 @@ fn inject_udp_replies(
 fn replenish_listeners(
     sockets: &mut SocketSet,
     tcp_listeners: &mut HashMap<u16, Vec<SocketHandle>>,
+    tcp_flows: &HashMap<SocketHandle, TcpFlow>,
+    max_flows: usize,
 ) {
     let ports: Vec<u16> = tcp_listeners.keys().copied().collect();
     for port in ports {
@@ -1246,7 +1182,9 @@ fn replenish_listeners(
                 live
             });
         }
-        ensure_tcp_listeners(sockets, tcp_listeners, port);
+        let room = tcp_socket_budget(max_flows)
+            .saturating_sub(tcp_flows.len() + tcp_flows_pending(tcp_listeners));
+        ensure_tcp_listeners(sockets, tcp_listeners, port, room);
     }
 }
 
@@ -1255,9 +1193,22 @@ fn replenish_listeners(
 /// persistent MASQUE QUIC session cleanly.
 fn reap(udp_flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>, idle_timeout: Duration) {
     let now = Instant::now();
-    udp_flows.retain(|_, flow| now.duration_since(flow.last_active) < idle_timeout);
+    udp_flows.retain(|_, flow| {
+        // 2 s only when nothing is waiting. `idle_timeout` is already the
+        // UDP budget, capped at 60 s by the caller.
+        let limit = if flow.resolver && flow.pending == 0 {
+            RESOLVER_SLOT_IDLE.min(idle_timeout)
+        } else {
+            idle_timeout
+        };
+        now.duration_since(flow.last_active) < limit
+    });
 }
 
 #[cfg(test)]
 #[path = "engine_fake_ip_tests.rs"]
 mod fake_ip_tests;
+
+#[cfg(test)]
+#[path = "engine_idle_wait_tests.rs"]
+mod idle_wait_tests;

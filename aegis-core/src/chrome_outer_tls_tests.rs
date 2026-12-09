@@ -48,10 +48,14 @@ fn setup_error_frees_ssl_before_ex_data_state() {
     .build()
     .unwrap();
     let mut config = Config {
+        #[cfg(feature = "browser-family-firefox")]
+        firefox: None,
         verifier,
         alpn: vec![b"h2".to_vec()],
         ech_config_list: Some(vec![1]),
         profile: aegis_chrome_profile::chrome_stable(),
+        #[cfg(feature = "external-identity")]
+        external: None,
     };
     let ip = ServerName::try_from("127.0.0.1").unwrap();
     assert!(matches!(ip, ServerName::IpAddress(_)));

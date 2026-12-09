@@ -24,6 +24,7 @@ impl Brain {
     pub async fn select_order_trace(&self, key: &StrategyKey) -> DirectPlannerSelectionTrace {
         let mut trace = self.select_order_trace_baseline(key).await;
         let Some(recent) = &self.recent_routes else {
+            super::explain::selected(&trace, &self.preferred_order);
             return trace;
         };
         let eligible = self
@@ -65,6 +66,7 @@ impl Brain {
             selection,
             selection_error,
         });
+        super::explain::selected(&trace, &self.preferred_order);
         trace
     }
 

@@ -193,7 +193,7 @@ pub fn reply_exit(reply: &Result<HelperReply, &'static str>) -> i32 {
 
 /// What the user is told to do (English; the menu shows its own words).
 pub fn approval_hint() -> &'static str {
-    "Allow AEGIS in System Settings > General > Login Items & Extensions > Allow in the Background, then run --gateway-enable again."
+    "Allow Frivane in System Settings > General > Login Items & Extensions > Allow in the Background, then run --gateway-enable again."
 }
 
 // ---------------------------------------------------------------------------

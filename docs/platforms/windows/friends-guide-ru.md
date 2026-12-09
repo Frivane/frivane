@@ -75,7 +75,7 @@ $identity = "C:\ProgramData\AEGIS-Identity\device"
 $config = "C:\ProgramData\AEGIS-Config"
 $root = "C:\ProgramData\AEGIS-v1"
 $device = "ИДЕНТИФИКАТОР_ИЗ_ПИСЬМА"
-$invite = "C:\ProgramData\ИМЯ\Downloads\приглашение.aegis-invite"
+$invite = "C:\Users\ИМЯ\Downloads\приглашение.aegis-invite"
 $hash = "ХЕШ_ИЗ_ПИСЬМА"
 New-Item -ItemType Directory -Force -Path $config | Out-Null
 Copy-Item "$bundle\outer-ca.pem" "$config\ca.pem"

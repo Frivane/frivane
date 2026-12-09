@@ -1,7 +1,7 @@
 Name: aegis-desktop
-Version: 0.3.50
+Version: 0.3.51
 Release: @RELEASE@.el9
-Summary: AEGIS invitation desktop client for AlmaLinux 9.8
+Summary: Frivane invitation desktop client for AlmaLinux 9.8
 License: MIT AND Apache-2.0
 ExclusiveArch: x86_64 aarch64
 Requires: aegis-client%{?_isa} = %{version}-%{release}

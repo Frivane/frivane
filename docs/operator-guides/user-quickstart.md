@@ -1,5 +1,8 @@
 # AEGIS user quickstart (hostile / RKN network)
 
+> Superseded onboarding example. Start with the [server guide](../users/server-guide.en.md)
+> and [client guide](../users/client-guide.en.md). The historical procedure below is retained.
+
 This retained legacy example is not a subscription to project relays. They are
 a temporary beta test stand; the product has no central AEGIS service. Use the
 [own-VPS setup](../users/self-hosted.md) for the current self-hosted model.
@@ -31,7 +34,7 @@ candidate because its persistent-UDP transport telemetry is false. RC15 is now
 signed and its delivery independently verified. It includes the RC13 reliability
 corrections, the adaptive installer and its limited-bundle flag cleanup. Wider
 onboarding still depends on the remaining acceptance gates recorded at that date in the
-11 September state checkpoint (archived: private archive (not included)). Current gates
+11 September state checkpoint (archived: `docs/archive/checkpoints/STATE.md`). Current gates
 are in [README readiness](../../README.md) and the change log.
 
 RC15 provides [automatic installation](ubuntu-install-profiles.md#automatic-installation-rc15).

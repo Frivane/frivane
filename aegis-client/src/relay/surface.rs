@@ -1,4 +1,4 @@
-use crate::direct::add_runtime_baseline_mimicry_fields_compact;
+use aegis_client::mimicry_runtime_surface::add_runtime_baseline_mimicry_fields_compact;
 use aegis_core::{RelaySettings, TunnelTransportFamily, WireMimicryMode};
 use serde_json::Value;
 use std::net::SocketAddr;

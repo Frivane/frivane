@@ -32,10 +32,10 @@
 //! its memory directory (`carrier_memory`, at boot), a controller loads the
 //! profile's file when it is built and writes it on each breaker change (a
 //! transition or a failure), so a restarted provider starts from what the
-//! last one learned. The network key's salt is per process
-//! (`carrier_network`), so after a restart that memory applies to the
-//! `UNKNOWN` network only; keys of earlier salts stay in the file until the
-//! policy's network bound or the seven-day age drops them.
+//! last one learned. The network key uses the App Group salt installed at
+//! boot (`network_salt`), so a restart retains each network's memory. Salt
+//! rotation clears the memory records before any controller starts. A salt
+//! refusal leaves the controller in RAM.
 //!
 //! Certificate, TLS alert and ECH refusals, inner identity refusals and
 //! local errors are never carrier signals: they keep their existing
@@ -488,6 +488,22 @@ impl Drop for CarrierTicket {
 
 /// The signal of a failed TCP dial to a pin: no SYN-ACK within the budget
 /// is a dial timeout, any refusal or unreachable error a dial refusal.
+/// Only a network reachability/refusal error may advance a carrier or server.
+/// Binding, permission and local configuration failures remain terminal.
+pub(crate) fn dial_error_signal(error: &io::Error) -> Option<CarrierSignal> {
+    match error.kind() {
+        io::ErrorKind::ConnectionRefused
+        | io::ErrorKind::ConnectionReset
+        | io::ErrorKind::ConnectionAborted
+        | io::ErrorKind::NotConnected
+        | io::ErrorKind::AddrNotAvailable
+        | io::ErrorKind::NetworkUnreachable
+        | io::ErrorKind::HostUnreachable
+        | io::ErrorKind::TimedOut => Some(dial_signal(error.kind() == io::ErrorKind::TimedOut)),
+        _ => None,
+    }
+}
+
 pub(crate) fn dial_signal(timed_out: bool) -> CarrierSignal {
     if timed_out {
         CarrierSignal::DialTimeout
@@ -546,3 +562,7 @@ pub(crate) fn stream_refusal_signal(error: &(dyn StdError + 'static)) -> Option<
 #[cfg(test)]
 #[path = "carrier_failover_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "carrier_dial_tests.rs"]
+mod dial_tests;

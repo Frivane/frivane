@@ -1,0 +1,11 @@
+/.gradle/
+/build/
+/app/build/
+/local.properties
+/app/src/main/jniLibs/
+/app/src/debug/assets/own/
+/app/src/release/assets/own/
+/app/libs/
+/shell/classes/
+*.apk
+*.aab

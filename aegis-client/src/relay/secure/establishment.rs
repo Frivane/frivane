@@ -10,6 +10,12 @@ pub(super) async fn open_with_endpoint(
     endpoint: Option<&super::super::endpoint_bandit::Attempt>,
     channel: Option<CarrierChannel>,
 ) -> anyhow::Result<(aegis_core::carrier_runtime::OwnedCarrier, CarrierDriver)> {
+    // Queue here, before any clock of this attempt starts. Released when the
+    // Open ACK has arrived or the attempt failed.
+    let _handshake_slot = handshake_slots(&settings.server)
+        .acquire_owned()
+        .await
+        .context("relay handshake queue closed")?;
     let operation = open_with_endpoint_observed(
         settings,
         target_host,
@@ -18,10 +24,13 @@ pub(super) async fn open_with_endpoint(
         endpoint,
         channel,
     );
-    match endpoint {
-        Some(endpoint) => endpoint.observe_io(operation).await,
-        None => operation.await,
-    }
+    pool_partition::for_transport(transport, async {
+        match endpoint {
+            Some(endpoint) => endpoint.observe_io(operation).await,
+            None => operation.await,
+        }
+    })
+    .await
 }
 
 async fn open_with_endpoint_observed(
@@ -92,7 +101,7 @@ async fn open_with_endpoint_observed(
     } else {
         None
     };
-    let identity = secure_channel::Client::load(
+    let identity = aegis_client::device_key_ops::load_client(
         settings
             .inner_tls
             .as_ref()
@@ -143,7 +152,7 @@ async fn open_with_endpoint_observed(
         inner_started.store(false, Ordering::Relaxed);
         pre_response_refusal.store(false, Ordering::Relaxed);
         let operation = async {
-            let (carrier, driver) = if caller_deadline {
+            let (carrier, mut driver) = if caller_deadline {
                 outer_traffic(settings, connector.clone(), &tcp_established, channel).await?
             } else if channel == Some(CarrierChannel::MasqueQuic) {
                 outer_enrolled_quic(
@@ -168,6 +177,16 @@ async fn open_with_endpoint_observed(
                     }
                 }
             };
+            if cfg!(feature = "udp-quic-datagram")
+                && transport == secure_channel::Transport::Udp
+                && channel == Some(CarrierChannel::MasqueQuic)
+                && (driver.datagrams.is_none() || settings.authenticated_shaping.is_some())
+            {
+                return Err(CarrierUnavailable::new(anyhow::anyhow!(
+                    "udp_quic_datagram_not_negotiated"
+                ))
+                .into());
+            }
             #[cfg(test)]
             phase_marks::stamp("outer_ready");
             inner_started.store(true, Ordering::Relaxed);
@@ -210,6 +229,25 @@ async fn open_with_endpoint_observed(
                         );
                     }
                 };
+                super::super::fleet::authenticated(settings).await?;
+                let unreliable = transport == secure_channel::Transport::Udp
+                    && cfg!(feature = "udp-quic-datagram")
+                    && channel == Some(CarrierChannel::MasqueQuic);
+                let datagram_keys = if unreliable {
+                    anyhow::ensure!(
+                        driver.datagrams.is_some(),
+                        "udp_quic_datagram_not_negotiated"
+                    );
+                    let mut material = zeroize::Zeroizing::new([0; 64]);
+                    inner.get_ref().1.export_keying_material(
+                        &mut *material,
+                        secure_channel::quic_datagram::EXPORTER,
+                        None,
+                    )?;
+                    Some(secure_channel::quic_datagram::Keys::new(material, true))
+                } else {
+                    None
+                };
                 #[cfg(test)]
                 phase_marks::stamp("inner_tls");
                 if let Some(endpoint) = endpoint {
@@ -245,7 +283,7 @@ async fn open_with_endpoint_observed(
                     &mut inner,
                     &OpenRequest {
                         transport,
-                        version: 1,
+                        version: if unreliable { 2 } else { 1 },
                         host: target_host.clone(),
                         port: target_port,
                     },
@@ -259,6 +297,23 @@ async fn open_with_endpoint_observed(
                 }
                 #[cfg(test)]
                 phase_marks::stamp("open_ack");
+                let inner = if let Some(keys) = datagram_keys {
+                    let (data, pump) = secure_channel::quic_datagram::channel(
+                        driver.datagrams.take().unwrap(),
+                        keys,
+                        inner,
+                    );
+                    let outer = driver.task.take();
+                    driver.task = Some(Driver(super::super::association_workers::spawn_in_scope(
+                        async move {
+                            let _outer = outer;
+                            let _ = pump.await;
+                        },
+                    )));
+                    Box::new(data) as aegis_core::carrier_runtime::OwnedCarrier
+                } else {
+                    inner
+                };
                 anyhow::Ok((inner, driver))
             };
             tokio::pin!(finish_inner);

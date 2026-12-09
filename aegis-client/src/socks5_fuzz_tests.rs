@@ -344,6 +344,7 @@ fn model_no_auth(input: &[u8]) -> (HandshakeModel, usize, Vec<u8>) {
 }
 
 /// Independent model of the RFC 1929 `handshake` for the fixture credentials.
+/// Rejection closes silently: only method selection may precede an auth refusal.
 fn model_auth(input: &[u8]) -> (HandshakeModel, usize, Vec<u8>) {
     if input.len() < 2 {
         return (HandshakeModel::Eof, input.len(), Vec::new());
@@ -356,7 +357,7 @@ fn model_auth(input: &[u8]) -> (HandshakeModel, usize, Vec<u8>) {
         return (HandshakeModel::Eof, input.len(), Vec::new());
     }
     if !input[2..offset].contains(&2) {
-        return (HandshakeModel::Rejected, offset, vec![5, 0xff]);
+        return (HandshakeModel::Rejected, offset, Vec::new());
     }
     let selected = vec![5, 2];
     if input.len() < offset + 2 {
@@ -377,7 +378,9 @@ fn model_auth(input: &[u8]) -> (HandshakeModel, usize, Vec<u8>) {
     let password = &input[user_end + 1..password_end];
     let accepted = user == FUZZ_USER.as_bytes() && password == FUZZ_PASSWORD.as_bytes();
     let mut replies = selected;
-    replies.extend_from_slice(&[1, if accepted { 0 } else { 1 }]);
+    if accepted {
+        replies.extend_from_slice(&[1, 0]);
+    }
     let outcome = if accepted {
         HandshakeModel::Accepted
     } else {

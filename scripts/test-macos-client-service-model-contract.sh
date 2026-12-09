@@ -13,11 +13,11 @@ render_template() {
   local template="$1"
   local output="$2"
   sed \
-    -e "s|__AEGIS_CLIENT_BIN__|/srv/aegis/.local/bin/aegis-client|g" \
-    -e "s|__AEGIS_CLIENT_CONFIG__|/srv/aegis/.config/aegis/aegis.toml|g" \
-    -e "s|__AEGIS_CLIENT_STATE_DIR__|/srv/aegis/.local/state/aegis|g" \
-    -e "s|__AEGIS_CLIENT_RUNTIME_EVENTS_JSONL__|/srv/aegis/.local/state/aegis/runtime-events.jsonl|g" \
-    -e "s|__AEGIS_CLIENT_LOG_DIR__|/srv/aegis/.local/state/aegis/log|g" \
+    -e "s|__AEGIS_CLIENT_BIN__|/Users/aegis/.local/bin/aegis-client|g" \
+    -e "s|__AEGIS_CLIENT_CONFIG__|/Users/aegis/.config/aegis/aegis.toml|g" \
+    -e "s|__AEGIS_CLIENT_STATE_DIR__|/Users/aegis/.local/state/aegis|g" \
+    -e "s|__AEGIS_CLIENT_RUNTIME_EVENTS_JSONL__|/Users/aegis/.local/state/aegis/runtime-events.jsonl|g" \
+    -e "s|__AEGIS_CLIENT_LOG_DIR__|/Users/aegis/.local/state/aegis/log|g" \
     -e "s|__AEGIS_CLIENT_USER__|aegis|g" \
     -e "s|__AEGIS_CLIENT_GROUP__|staff|g" \
     "${template}" > "${output}"
@@ -64,14 +64,14 @@ require_fragment() {
 
 require_plist_value "${TMP_DIR}/agent.plist" "Label" "dev.aegis.client"
 reject_plist_key "${TMP_DIR}/agent.plist" "UserName"
-require_plist_value "${TMP_DIR}/agent.plist" "ProgramArguments.0" "/srv/aegis/.local/bin/aegis-client"
-require_plist_value "${TMP_DIR}/agent.plist" "StandardOutPath" "/srv/aegis/.local/state/aegis/log/aegis-client.out.log"
+require_plist_value "${TMP_DIR}/agent.plist" "ProgramArguments.0" "/Users/aegis/.local/bin/aegis-client"
+require_plist_value "${TMP_DIR}/agent.plist" "StandardOutPath" "/Users/aegis/.local/state/aegis/log/aegis-client.out.log"
 
 require_plist_value "${TMP_DIR}/daemon.plist" "Label" "dev.aegis.client"
 require_plist_value "${TMP_DIR}/daemon.plist" "UserName" "aegis"
 require_plist_value "${TMP_DIR}/daemon.plist" "GroupName" "staff"
-require_plist_value "${TMP_DIR}/daemon.plist" "WorkingDirectory" "/srv/aegis/.local/state/aegis"
-require_plist_value "${TMP_DIR}/daemon.plist" "ProgramArguments.2" "/srv/aegis/.config/aegis/aegis.toml"
+require_plist_value "${TMP_DIR}/daemon.plist" "WorkingDirectory" "/Users/aegis/.local/state/aegis"
+require_plist_value "${TMP_DIR}/daemon.plist" "ProgramArguments.2" "/Users/aegis/.config/aegis/aegis.toml"
 
 for fragment in \
   "--service-mode <mode>" \

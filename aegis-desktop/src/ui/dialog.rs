@@ -6,7 +6,7 @@ pub fn show(kind: &str, text: &str) -> Result<bool> {
     Ok(Command::new("/usr/bin/zenity")
         .args([
             kind,
-            "--title=AEGIS",
+            "--title=Frivane",
             "--no-markup",
             "--width=520",
             "--text",
@@ -29,9 +29,9 @@ pub fn file(save: bool) -> Result<Option<String>> {
         },
     ]);
     if save {
-        cmd.args(["--save", "--filename=AEGIS-diagnostics.txt"]);
+        cmd.args(["--save", "--filename=Frivane-diagnostics.txt"]);
     } else {
-        cmd.arg("--file-filter=AEGIS | *.aegis-invite");
+        cmd.arg("--file-filter=Frivane | *.aegis-invite");
     }
     let out = cmd.output()?;
     if !out.status.success() {
@@ -48,7 +48,7 @@ pub fn menu(text: &str) -> Result<Option<String>> {
     let out = Command::new("/usr/bin/zenity")
         .args([
             "--list",
-            "--title=AEGIS",
+            "--title=Frivane",
             "--width=560",
             "--height=430",
             "--no-markup",
@@ -57,7 +57,7 @@ pub fn menu(text: &str) -> Result<Option<String>> {
             "--hide-column=1",
             "--print-column=1",
             "--column=Action",
-            "--column=AEGIS",
+            "--column=Frivane",
             "join",
             tr("Join with Invitation", "Присоединиться по приглашению"),
             "resume",
@@ -69,7 +69,7 @@ pub fn menu(text: &str) -> Result<Option<String>> {
             "diagnostics",
             tr("Save Diagnostics", "Диагностика — сохранить журнал"),
             "uninstall",
-            tr("Uninstall AEGIS", "Удалить AEGIS"),
+            tr("Uninstall Frivane", "Удалить Frivane"),
         ])
         .output()?;
     Ok(out
@@ -85,7 +85,7 @@ pub fn progress() -> Result<std::process::Child> {
             "--pulsate",
             "--auto-close",
             "--no-cancel",
-            "--title=AEGIS",
+            "--title=Frivane",
             "--no-markup",
             "--text",
             tr(

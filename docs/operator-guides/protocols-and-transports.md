@@ -38,14 +38,14 @@ B-07,
 B-08). The ordinary H2 enrolled service uses the fixed path
 `/tunnel.v1.Channel/Connect`, bypassing the legacy path pool. An opt-in private
 HTTPS bridge uses its paired provisioned path while retaining inner device
-identity. See inner TLS.
+identity. See [inner TLS](../operations/inner-tls-v1.md).
 
 An isolated B-08 source candidate adds an optional digest-pinned v4
 `carrier_program` for direct/fronted **relay endpoint** order inside that same
 enrolled gRPC/H2 trust model. Here `direct_h2` names an origin route, not
 Direct/Auto mode or a native-egress fallback. The candidate's UDP plan uses
 only its admitted direct/own-bridge route; fronted gRPC datagrams remain
-unaccepted. Carrier program and complete channel-state register
+unaccepted. [Carrier program and complete channel-state register](../operations/carrier-program.md)
 distinguishes source, installation and network acceptance.
 
 ## Selection and failure boundaries
@@ -92,4 +92,4 @@ and enrolled real-CDN acceptance retain their separate evidence boundaries.
 See [Cloudflare relay runbook](cloudflare-fronted-relay.md),
 [Cloudflare operator guide](../cloudflare-fronted-operator-guide.md),
 legacy path catalog, and
-[private HTTPS bridge](https-bridge.md).
+[private HTTPS bridge](../operations/https-bridge.md).

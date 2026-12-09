@@ -96,7 +96,9 @@ class AlmaReviewObligations(unittest.TestCase):
         uninstall = text("scripts/lib/aegis-ubuntu-manual-purge.sh")
         body = uninstall.split("purge_via_rpm() {", 1)[1].split("\n}", 1)[0]
         order = ["package_boot_policy_end", "teardown_wide_before_purge",
-                 "stop_client_before_log_cleanup", '%{INSTALLTID} %{NEVRA}', "sort -n", "xargs -r -n 1 /usr/bin/rpm -e",
+                 "stop_client_before_log_cleanup",
+                 "/usr/bin/dnf -y --setopt=clean_requirements_on_remove=False remove aegis-client",
+                 "residue_rpm_client_absent || return 1",
                  "RPM_ERASED=1", "purge_manual"]
         at = [body.index(step) for step in order]
         self.assertEqual(at, sorted(at))

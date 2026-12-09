@@ -112,7 +112,7 @@ fn gateway_guard_off_never_applies() {
     let frame = ether(
         CLIENT_MAC,
         0x0800,
-        &v4("192.168.2.7", "203.0.113.43", 6, 40000, 443),
+        &v4("192.168.2.7", "93.184.216.34", 6, 40000, 443),
     );
     assert!(!off.applies(Some(b"en8")));
     assert_eq!(
@@ -150,7 +150,7 @@ fn gateway_guard_admitted_member_matrix() {
             ether(
                 CLIENT_MAC,
                 0x0800,
-                &v4("192.168.2.7", "203.0.113.43", 6, 40000, 443),
+                &v4("192.168.2.7", "93.184.216.34", 6, 40000, 443),
             ),
             Verdict::Allow,
             GuardReason::Client,
@@ -160,7 +160,7 @@ fn gateway_guard_admitted_member_matrix() {
             ether(
                 CLIENT_MAC,
                 0x0800,
-                &v4("203.0.113.43", "192.168.2.7", 6, 443, 40000),
+                &v4("93.184.216.34", "192.168.2.7", 6, 443, 40000),
             ),
             Verdict::Allow,
             GuardReason::Client,
@@ -199,7 +199,7 @@ fn gateway_guard_admitted_member_matrix() {
             ether(
                 CLIENT_MAC,
                 0x0800,
-                &v4("192.168.3.7", "203.0.113.43", 6, 40000, 443),
+                &v4("192.168.3.7", "93.184.216.34", 6, 40000, 443),
             ),
             Verdict::Drop,
             GuardReason::NotAdmitted,
@@ -209,7 +209,7 @@ fn gateway_guard_admitted_member_matrix() {
             ether(
                 CLIENT_MAC,
                 0x0800,
-                &v4("192.168.2.1", "203.0.113.43", 6, 40000, 443),
+                &v4("192.168.2.1", "93.184.216.34", 6, 40000, 443),
             ),
             Verdict::Drop,
             GuardReason::NotAdmitted,
@@ -270,7 +270,7 @@ fn gateway_guard_not_admitted_keeps_only_the_local_lan() {
         let out = ether(
             CLIENT_MAC,
             0x0800,
-            &v4("192.168.2.7", "203.0.113.43", 6, 40000, 443),
+            &v4("192.168.2.7", "93.184.216.34", 6, 40000, 443),
         );
         assert_eq!(
             judge_on(&g, "en8", Direction::Inbound, &out, now),
@@ -311,7 +311,7 @@ fn gateway_guard_enforces_the_port_mac_list_inbound() {
         ether(
             mac,
             0x0800,
-            &v4("192.168.2.7", "203.0.113.43", 6, 40000, 443),
+            &v4("192.168.2.7", "93.184.216.34", 6, 40000, 443),
         )
     };
     assert_eq!(
@@ -350,7 +350,7 @@ fn gateway_guard_enforces_the_port_mac_list_inbound() {
     let reply = ether(
         [0xaa; 6],
         0x0800,
-        &v4("203.0.113.43", "192.168.2.7", 6, 443, 40000),
+        &v4("93.184.216.34", "192.168.2.7", 6, 443, 40000),
     );
     assert_eq!(
         judge_on(&g, "en8", Direction::Outbound, &reply, t),
@@ -365,7 +365,7 @@ fn gateway_guard_torn_view_is_not_admitted() {
     let frame = ether(
         CLIENT_MAC,
         0x0800,
-        &v4("192.168.2.7", "203.0.113.43", 6, 40000, 443),
+        &v4("192.168.2.7", "93.184.216.34", 6, 40000, 443),
     );
     assert_eq!(
         judge_on(&g, "en8", Direction::Inbound, &frame, 10 * MS),
@@ -388,7 +388,7 @@ fn gateway_guard_decides_members_inside_the_leak_guard() {
     let client = ether(
         CLIENT_MAC,
         0x0800,
-        &v4("192.168.2.7", "203.0.113.43", 6, 40000, 443),
+        &v4("192.168.2.7", "93.184.216.34", 6, 40000, 443),
     );
     let now = now_ns();
     let admitted = guard(vec![], Some(now));

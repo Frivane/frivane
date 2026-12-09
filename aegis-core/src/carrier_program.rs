@@ -612,6 +612,7 @@ mod tests {
         relay.carrier_program = Some(plan.clone());
         assert!(relay.validate_inner_tls_transport().is_err());
         relay.web_response = Some(crate::web_response_profile::WebResponseSettings {
+            tcp_rotation: Default::default(),
             authority: public.authority.clone(),
             descriptor_path: public.descriptor_path.clone(),
             allowed_ingress_ips: public.allowed_ingress_ips.clone(),
@@ -663,6 +664,7 @@ mod tests {
         relay.transport_priority = vec![TunnelTransportFamily::GrpcStream];
         relay.udp_transport_priority = Some(vec![]);
         relay.inner_tls = Some(secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.example".into(),
             server_ca: PathBuf::from("inner-ca.pem"),
             cert: PathBuf::from("device.pem"),

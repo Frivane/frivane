@@ -54,16 +54,16 @@ async fn production_socks_record_rejects_no_auth_wrong_password_and_accepts_vali
             .await
             .unwrap();
         let mut reply = [0; 2];
-        client.read_exact(&mut reply).await.unwrap();
         if let Some(password) = supplied {
+            client.read_exact(&mut reply).await.unwrap();
             assert_eq!(reply, [5, 2]);
             let mut frame = vec![1, auth.username().len() as u8];
             frame.extend_from_slice(auth.username().as_bytes());
             frame.push(password.len() as u8);
             frame.extend_from_slice(password.as_bytes());
             client.write_all(&frame).await.unwrap();
-            client.read_exact(&mut reply).await.unwrap();
             if password == auth.password() {
+                client.read_exact(&mut reply).await.unwrap();
                 assert_eq!(reply, [1, 0]);
                 client
                     .write_all(&[5, 1, 0, 1, 192, 0, 2, 1, 1, 187])
@@ -81,10 +81,15 @@ async fn production_socks_record_rejects_no_auth_wrong_password_and_accepts_vali
                 assert_eq!(&response, b"admitted");
                 continue;
             }
-            assert_eq!(reply, [1, 1]);
-        } else {
-            assert_eq!(reply, [5, 255]);
         }
+        let mut closed = [0; 1];
+        assert_eq!(
+            tokio::time::timeout(std::time::Duration::from_secs(2), client.read(&mut closed))
+                .await
+                .unwrap()
+                .unwrap(),
+            0
+        );
         assert!(
             server.await.unwrap().is_err(),
             "must never reach tunnel admission"

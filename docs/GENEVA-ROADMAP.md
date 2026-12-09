@@ -31,7 +31,7 @@ The plan starts from code and wire evidence, not feature names.
 | Default `full-wide-tun` uses relay mode without Geneva; its explicit selected outer path still uses a relay | installer-generated client configuration and selected-profile contract |
 | Typed planning terminals hand off to a runtime-ready relay in `Auto` mode; without a usable relay configuration they fail closed | `aegis-client/src/direct.rs`: `direct_terminal_action`; `aegis-client/src/direct/executor.rs`: `DirectTerminalReason` |
 | Direct-to-relay handoff exists for classified stalls/collapse | `aegis-client/src/direct.rs` |
-| Controlled hostile-middlebox bypass passed | private archive (not included) |
+| Controlled hostile-middlebox bypass passed | `evidence-archive/live/2026-08-15/geneva-controlled-hostile-netns-live/` |
 | External commercial/national DPI result | **not measured** |
 
 The controlled proof is meaningful but narrow: a TTL=1 altered payload decoy
@@ -283,25 +283,25 @@ Neither result establishes success against external commercial or national DPI.
 Current status: **partial / release NO-GO**.
 
 - The three-family controlled route matrix is under
-  private archive (not included). It used exact commit `a2e83c0a` and
+  `evidence-archive/live/2026-08-16/geneva-g4/`. It used exact commit `a2e83c0a` and
   client SHA-256
   `bb0221b2bbed9f807be28a2d065471bbf2446fd9e9eb419325ea303712cd3c94`.
 - The historical pre-release Ubuntu lifecycle evidence is under
-  private archive (not included). It used exact commit
+  `evidence-archive/live/2026-08-20/geneva-g4-lifecycle/`. It used exact commit
   `98cd42ceaac532ff691dd0a23bf2061f3a682a86` and client SHA-256
   `821e990088d523d0e931d6fc7cee328798a933250025fc871c0c990becc397d0`.
 - That candidate's historical local gates passed: formatting, workspace all-feature tests,
   all-target all-feature clippy with warnings denied, and the unwired suite at
   **106 passed, 0 failed, 17 excluded by name**.
 
-- The later signed RC5 Ubuntu proof (private archive (not included))
+- The later signed RC5 Ubuntu proof (`evidence-archive/live/2026-08-20/geneva-rc5-release/README.md`)
   names source `f077d190dd29008874fcf1c55b6d8ef45b1f03d9` and carries
   six-case pre/post-reboot relay/MASQUE results on Ubuntu 26.04.
-- The signed RC5 AlmaLinux proof (private archive (not included))
+- The signed RC5 AlmaLinux proof (`evidence-archive/live/2026-08-20/geneva-rc5-alma/README.md`)
   adds 9.8 lifecycle/purge/reinstall evidence. Its
-  SELinux follow-up (private archive (not included))
+  SELinux follow-up (`evidence-archive/live/2026-08-21/rc5-selinux-enforcing-and-soak-checkpoint/README.md`)
   records Enforcing restart/reboot and 6/6 matrices.
-- The RC7 audit (archived: private notes (not included))
+- The RC7 audit (archived: `docs/audit/linux-rc7-rt-audit-2026-08-26.md`)
   records live direct outcome, cooldown and relay feedback for its own candidate.
 
 These receipts do not satisfy the current exact-candidate G4 exit gate: Ubuntu

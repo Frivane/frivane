@@ -1,7 +1,8 @@
 /target/
 /.scratch-*/
 **/*.rs.bk
-.cargo/
+.cargo/*
+!.cargo/config.toml
 *.pem
 !scripts/release-ed25519-public.pem
 !docs/**/*.md

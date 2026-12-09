@@ -1,0 +1,15 @@
+--- a/src/proto/streams/stream.rs
++++ b/src/proto/streams/stream.rs
+@@ -341,11 +341,7 @@ impl Stream {
+                 Some(val) => *rem = val,
+                 None => return Err(()),
+             },
+-            ContentLength::Head => {
+-                if len != 0 {
+-                    return Err(());
+-                }
+-            }
++            ContentLength::Head if len != 0 => return Err(()),
+             _ => {}
+         }
+ 

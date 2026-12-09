@@ -20,6 +20,14 @@ fn decode_openssh(secret: &str, passphrase: Option<&str>) -> Result<PrivateKey, 
         .map_err(|_| ErrorCode::KeyPassphrase)
 }
 
+pub fn accept_identity(
+    secret: &str,
+    passphrase: Option<&str>,
+    lang: Lang,
+) -> Result<(), ProvisionError> {
+    decode_identity(secret, passphrase, lang).map(|_| ())
+}
+
 pub fn decode_identity(
     secret: &str,
     passphrase: Option<&str>,

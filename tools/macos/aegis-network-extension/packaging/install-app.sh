@@ -1,5 +1,5 @@
 #!/bin/bash
-# B-06 S09: install a notarized, stapled AEGIS.app from one exact stapled ZIP
+# B-06 S09: install a notarized, stapled Frivane.app from one exact stapled ZIP
 # into /Applications. Owner-only: run it yourself after approving the ZIP
 # SHA-256. It never calls systemextensionsctl, never uses sudo and never
 # changes trust settings. System-extension activation is a separate, optional
@@ -51,7 +51,7 @@ PIPELINE="$HERE/pipeline.py"
 SELF="$HERE/$(basename -- "$0")"
 # Printed and recorded on every --replace: an app backup is not an extension
 # rollback.
-ROLLBACK_NOTE='the backup restores only the app: moving it back does not change the active system extension, and the host never replaces an active extension with an equal or older CFBundleVersion (exit 13). This tooling has no extension rollback; undoing an extension replacement needs a deliberate deactivation of the newer extension first (for example deleting AEGIS.app in Finder, which Apple documents as uninstalling its system extensions; not exercised before S12), then a fresh install and activation of the older build'
+ROLLBACK_NOTE='the backup restores only the app: moving it back does not change the active system extension, and the host never replaces an active extension with an equal or older CFBundleVersion (exit 13). This tooling has no extension rollback; undoing an extension replacement needs a deliberate deactivation of the newer extension first (for example deleting Frivane.app in Finder, which Apple documents as uninstalling its system extensions; not exercised before S12), then a fresh install and activation of the older build'
 
 usage() {
     cat >&2 <<'EOF'
@@ -59,7 +59,7 @@ usage: install-app.sh --stapled-zip ABS_ZIP --approve-sha256 HEX [options]
        install-app.sh --activate-installed --receipt PATH [--dest DIR]
                       [--state-dir DIR] [--dry-run]
   --dest DIR                install directory (default /Applications)
-  --replace                 replace an existing AEGIS.app with a strictly lower
+  --replace                 replace an existing Frivane.app with a strictly lower
                             CFBundleVersion; with --activate the host replaces
                             the active extension only when this bundle's
                             CFBundleVersion is numerically newer. The kept
@@ -155,7 +155,7 @@ cdhash() {
     printf '%s\n' "$out"
 }
 # Layout, modes, strict signature, stapled ticket and Gatekeeper assessment
-# of one AEGIS.app (read-only; Gatekeeper may consult Apple).
+# of one Frivane.app (read-only; Gatekeeper may consult Apple).
 check_app() {
     local app=$1 what=$2 ext assessment
     [ "$(plist "$app" CFBundleIdentifier)" = "$APP_ID" ] || die "$what: unexpected host bundle identifier"
@@ -182,7 +182,7 @@ receipt_current() {
     done
 }
 
-target="$DEST/AEGIS.app"
+target="$DEST/Frivane.app"
 host_cdhash='' provider_cdhash='' old_version=''
 activation_cmd=("$target/Contents/MacOS/aegis-ne-host" --request-activation "$PROVIDER_ID")
 filter_cmd=("$target/Contents/MacOS/aegis-ne-host" --enable-filter)
@@ -267,7 +267,7 @@ activate() {
                 peer_requirement_unsatisfied|provider_readiness_reply_incompatible)
                     die "activation request completed, but the provider refused this build ($service_error). Restarting does not replace that provider; run $followup_text once this build is the one that answers (log $log)" ;;
                 stale_aegis_provider)
-                    die "activation request completed, but an older AEGIS provider is still registered. Restart the Mac, then choose Finish Setup again or run $followup_text (log $log)" ;;
+                    die "activation request completed, but an older Frivane provider is still registered. Restart the Mac, then choose Finish Setup again or run $followup_text (log $log)" ;;
                 *)
                     die "activation request completed, but this build's service is not ready. Restart the Mac, then choose Finish Setup again or run $followup_text (log $log)" ;;
             esac
@@ -287,10 +287,10 @@ activate() {
 disarm_kept_weak_hosts() {
     local copy line disarmed=''
     if [ "$DRY_RUN" = 1 ]; then
-        echo "+ $(quote pipeline disarm-weak-host --app "$STATE/backups/AEGIS.app.replaced-*") (and $STATE/uninstalled/AEGIS.app.uninstalled-*)  # hosts above v$FILTER_MIN_PRIOR and below v$LEAK_GUARD_PASSWORD_MIN lose their executable"
+        echo "+ $(quote pipeline disarm-weak-host --app "$STATE/backups/Frivane.app.replaced-*") (and $STATE/uninstalled/Frivane.app.uninstalled-*)  # hosts above v$FILTER_MIN_PRIOR and below v$LEAK_GUARD_PASSWORD_MIN lose their executable"
         return 0
     fi
-    for copy in "$STATE"/backups/AEGIS.app.replaced-* "$STATE"/uninstalled/AEGIS.app.uninstalled-*; do
+    for copy in "$STATE"/backups/Frivane.app.replaced-* "$STATE"/uninstalled/Frivane.app.uninstalled-*; do
         [ -d "$copy" ] && [ ! -L "$copy" ] || continue
         if ! line=$(pipeline disarm-weak-host --app "$copy" 2>&1); then
             echo "install-app: warning: kept copy $copy not checked for a host without the password-only leak-guard prompt: $line" >&2
@@ -345,8 +345,8 @@ fi
 stage=$(mktemp -d "${TMPDIR:-/tmp}/aegis-install.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 ditto -x -k "$ZIP" "$stage"
-NEW="$stage/AEGIS.app"
-[ -d "$NEW" ] || die 'ZIP does not contain AEGIS.app at its root'
+NEW="$stage/Frivane.app"
+[ -d "$NEW" ] || die 'ZIP does not contain Frivane.app at its root'
 new_version=$(plist "$NEW" CFBundleVersion)
 if [ -n "$RECEIPT" ]; then
     [ "$(receipt_get bundle_version)" = "$new_version" ] || die 'receipt bundle_version differs from the ZIP'
@@ -367,12 +367,12 @@ if [ -e "$target" ]; then
     pipeline compare-version --new "$new_version" --installed "$old_version" \
         || die "CFBundleVersion $new_version is not greater than installed $old_version"
     # Durable rollback copy: never in $TMPDIR, which macOS cleans.
-    backup=$(fresh "$STATE/backups/AEGIS.app.replaced-$old_version")
+    backup=$(fresh "$STATE/backups/Frivane.app.replaced-$old_version")
     echo "previous app $old_version is moved to $backup (app-only rollback: move it back)"
     echo "install-app: note: $ROLLBACK_NOTE" >&2
     run mkdir -p "$STATE/backups"
 fi
-incoming="$DEST/.AEGIS.app.incoming-$new_version"
+incoming="$DEST/.Frivane.app.incoming-$new_version"
 [ ! -e "$incoming" ] || die "stale $incoming exists; inspect and remove it first"
 run ditto "$NEW" "$incoming"
 if [ -n "$backup" ]; then run mv "$target" "$backup"; fi
@@ -391,7 +391,7 @@ else
     fi
     if [ -n "$problem" ]; then
         mkdir -p "$STATE/failed"
-        failed=$(fresh "$STATE/failed/AEGIS.app.failed-$new_version")
+        failed=$(fresh "$STATE/failed/Frivane.app.failed-$new_version")
         mv "$target" "$failed"
         if [ -n "$backup" ]; then mv "$backup" "$target"; fi
         record --set install_failed_copy="$failed" --stage install --status failed \

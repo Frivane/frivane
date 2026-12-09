@@ -62,7 +62,7 @@ def qa_operator_home():
 
 
 QA_GUEST_USER = qa_guest_user()
-QA_GUEST_HOME = '/srv/' + QA_GUEST_USER + '.guest'
+QA_GUEST_HOME = '/home/' + QA_GUEST_USER + '.guest'
 QA_HOME = qa_operator_home()
 
 HERE = Path(__file__).resolve().parent
@@ -1414,10 +1414,10 @@ def retain(base, stdout, stderr, record):
 
 def rebind_verifier(text):
     """The hosted sparse-checkout verifier with the Lima-equivalent guest home."""
-    if text.count('/srv/ubuntu/') != 2:
+    if text.count('/home/ubuntu/') != 2:
         fail('hosted_source_verifier_shape_changed')
-    rebound = text.replace('/srv/ubuntu/', GUEST_HOME + '/')
-    if '/srv/ubuntu' in rebound:
+    rebound = text.replace('/home/ubuntu/', GUEST_HOME + '/')
+    if '/home/ubuntu' in rebound:
         fail('hosted_source_verifier_shape_changed')
     return rebound
 

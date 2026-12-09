@@ -1,0 +1,86 @@
+--- a/src/connection/streams/state.rs
++++ b/src/connection/streams/state.rs
+@@ -129,6 +129,8 @@
+     pub(super) send_window: u64,
+     /// Configured upper bound for how much unacked data the peer can send us per stream
+     pub(super) stream_receive_window: u64,
++    #[cfg(feature = "browser-family-firefox")]
++    pub(super) firefox_receive_windows: Option<[u64; 3]>,
+ 
+     // Pertinent state from the TransportParameters supplied by the peer
+     initial_max_stream_data_uni: VarInt,
+@@ -181,6 +183,8 @@
+             buffered_data: 0,
+             send_window,
+             stream_receive_window: stream_receive_window.into(),
++            #[cfg(feature = "browser-family-firefox")]
++            firefox_receive_windows: None,
+             initial_max_stream_data_uni: 0u32.into(),
+             initial_max_stream_data_bidi_local: 0u32.into(),
+             initial_max_stream_data_bidi_remote: 0u32.into(),
+@@ -267,10 +271,11 @@
+             debug!("received illegal STREAM frame");
+         })?;
+ 
++        let receive_window = self.receive_window_for(id);
+         let rs = match self
+             .recv
+             .get_mut(&id)
+-            .map(get_or_insert_recv(self.stream_receive_window))
++            .map(get_or_insert_recv(receive_window))
+         {
+             Some(rs) => rs,
+             None => {
+@@ -320,10 +325,11 @@
+             debug!("received illegal RESET_STREAM frame");
+         })?;
+ 
++        let receive_window = self.receive_window_for(id);
+         let rs = match self
+             .recv
+             .get_mut(&id)
+-            .map(get_or_insert_recv(self.stream_receive_window))
++            .map(get_or_insert_recv(receive_window))
+         {
+             Some(stream) => stream,
+             None => {
+@@ -515,6 +521,7 @@
+                 None => break,
+             };
+             pending.max_stream_data.remove(&id);
++            let receive_window = self.receive_window_for(id);
+             let rs = match self
+                 .recv
+                 .get_mut(&id)
+@@ -529,7 +536,7 @@
+             }
+             retransmits.get_or_create().max_stream_data.insert(id);
+ 
+-            let (max, _) = rs.max_stream_data(self.stream_receive_window);
++            let (max, _) = rs.max_stream_data(receive_window);
+             rs.record_sent_max_stream_data(max);
+ 
+             trace!(stream = %id, max = max, "MAX_STREAM_DATA");
+@@ -961,6 +968,15 @@
+         // bidirectional OR (unidirectional AND remote)
+         if bi || remote {
+             let recv = self.free_recv.pop();
++            #[cfg(feature = "browser-family-firefox")]
++            let recv = recv.map(|mut recv| {
++                if self.firefox_receive_windows.is_some() {
++                    if let StreamRecv::Free(r) = &mut recv {
++                        r.reinit(self.receive_window_for(id));
++                    }
++                }
++                recv
++            });
+             assert!(self.recv.insert(id, recv).is_none());
+         }
+     }
+@@ -2326,3 +2342,6 @@
+         );
+     }
+ }
++
++#[path = "receive_limits.rs"]
++mod receive_limits;

@@ -121,7 +121,7 @@ fn identity_authorization_prompts_name_the_change_and_never_a_path() {
     let forget = IdentityChange::Forget.prompt();
     let renew = IdentityChange::Renew.prompt();
     let import =
-        IdentityChange::import_of(std::path::Path::new("/srv/x/private/aegis-src 1")).prompt();
+        IdentityChange::import_of(std::path::Path::new("/Users/x/private/aegis-src 1")).prompt();
     let bare = IdentityChange::Import { source: None }.prompt();
     let texts: Vec<&str> = [&forget, &renew, &import, &bare]
         .iter()
@@ -132,7 +132,10 @@ fn identity_authorization_prompts_name_the_change_and_never_a_path() {
     assert!(texts[2].contains("\"aegis-src 1\"") && !texts[2].contains("/Users"));
     assert!(texts[3].contains("(import)") && !texts[3].contains('"'));
     for text in &texts {
-        assert!(text.is_ascii() && text.starts_with("AEGIS will "), "{text}");
+        assert!(
+            text.is_ascii() && text.starts_with("Frivane will "),
+            "{text}"
+        );
         assert!(text.ends_with("only if you started this."), "{text}");
     }
     let names: std::collections::BTreeSet<_> = texts.iter().collect();

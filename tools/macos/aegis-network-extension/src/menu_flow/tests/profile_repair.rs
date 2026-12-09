@@ -216,7 +216,7 @@ fn the_first_refresh_after_an_update_rewrites_before_the_idle_renewal() {
         ("cert-status", failed_run(65, "", "code:no_epoch\n")),
     ]);
     fake.extension = ok_run(
-        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/64)\tAEGIS\t[activated enabled]\n",
+        "*\t*\tABCDE12345\tdev.aegis.macos.PacketTunnel (0.1.0/64)\tFrivane\t[activated enabled]\n",
     );
     let mut obs = Observation {
         in_applications: true,

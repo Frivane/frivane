@@ -363,8 +363,13 @@ fn classify_error(error: XpcObject) -> &'static str {
 // ---------------------------------------------------------------------------
 // Message codec. Pure Rust; both binaries use the same encoder and decoder.
 
+#[path = "fleet_xpc.rs"]
+mod fleet;
+pub use fleet::query_provider_fleet;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verb {
+    Fleet,
     Ping,
     Status,
     /// S14: carries a payload; see `query_provider_import`.
@@ -393,6 +398,7 @@ pub enum Verb {
 impl Verb {
     fn name(self) -> &'static str {
         match self {
+            Self::Fleet => "fleet",
             Self::Ping => "ping",
             Self::Status => "status",
             Self::Import => "import",
@@ -408,6 +414,7 @@ impl Verb {
     }
     fn parse(name: &str) -> Option<Self> {
         match name {
+            "fleet" => Some(Self::Fleet),
             "ping" => Some(Self::Ping),
             "status" => Some(Self::Status),
             "import" => Some(Self::Import),
@@ -425,7 +432,10 @@ impl Verb {
     /// The verbs that change the identity the provider uses: each needs an
     /// administrator's approval (`authorization`) beyond the peer checks.
     pub fn requires_authorization(self) -> bool {
-        matches!(self, Self::Import | Self::ForgetIdentity | Self::Renew)
+        matches!(
+            self,
+            Self::Import | Self::Fleet | Self::ForgetIdentity | Self::Renew
+        )
     }
     /// The bare host CLI flag for this verb. `import` has none: the host
     /// verb `--import DIR [--remove-source]` takes a directory and is
@@ -939,6 +949,7 @@ fn cert_state_allowed(state: &str) -> bool {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
+    Fleet(Value),
     Ping(PingReport),
     Status(StatusReport),
     Import(ImportReport),
@@ -1013,6 +1024,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<Verb, &'static str> {
 
 fn report_value(reply: &Reply) -> Value {
     match reply {
+        Reply::Fleet(report) => json!({"schema": SCHEMA, "verb": "fleet", "report": report}),
         Reply::Ping(report) => json!({
             "schema": SCHEMA,
             "verb": "ping",
@@ -1930,6 +1942,7 @@ pub fn decode_reply(bytes: &[u8], expected: Verb) -> Result<Reply, &'static str>
     }
     let report = object.remove("report").ok_or("reply_malformed")?;
     match expected {
+        Verb::Fleet => crate::own_fleet::exchange::report(report).map(Reply::Fleet),
         Verb::Ping => decode_ping(report).map(Reply::Ping),
         Verb::Status => decode_status(report).map(Reply::Status),
         Verb::Import => decode_import(report).map(Reply::Import),
@@ -1962,6 +1975,9 @@ pub(crate) trait Observer {
     /// external form (`None` when absent), admitted at most once.
     fn admit_authorization(&self, _form: Option<&[u8]>) -> Result<(), &'static str> {
         Err("identity_verbs_unavailable")
+    }
+    fn fleet(&self, _payload: &[u8]) -> Result<Value, &'static str> {
+        Err("fleet_unavailable")
     }
     fn import(&self, _payload: &ImportPayload) -> Result<ImportReport, &'static str> {
         Err("identity_verbs_unavailable")
@@ -2032,6 +2048,9 @@ fn answer(
             .and_then(|()| observer.admit_authorization(authorization))
     };
     let result = match verb {
+        Verb::Fleet => authorized()
+            .and_then(|()| fleet::payload(message.ok_or("fleet_payload_missing")?))
+            .and_then(|payload| observer.fleet(&payload).map(Reply::Fleet)),
         Verb::Ping => Ok(Reply::Ping(observer.ping())),
         Verb::Status => Ok(Reply::Status(observer.status())),
         Verb::ForgetIdentity => authorized().and_then(|()| observer.forget().map(Reply::Forget)),
@@ -2133,7 +2152,7 @@ pub(crate) fn respond_message(
             Ok(()) => {
                 let authorization = read_authorization(message);
                 let form = authorization.as_deref().map(Vec::as_slice);
-                if verb == Verb::Import {
+                if matches!(verb, Verb::Import | Verb::Fleet) {
                     answer(verb, Some(message), peer_euid, form, observer)
                 } else if count == 1 + usize::from(form.is_some()) {
                     answer(verb, None, peer_euid, form, observer)
@@ -2212,6 +2231,10 @@ pub(crate) fn publish_session(reader: SessionPhaseReader) {
 /// factory). It replaces the previous session's record: that session is gone.
 pub(crate) fn publish_start_refusal(code: &'static str) {
     observe(Observed::StartRefused(code));
+}
+
+pub(crate) fn fleet_update_idle() -> bool {
+    fleet::phase_idle(session_observation().0)
 }
 
 fn session_observation() -> (Option<SessionPhase>, Option<&'static str>) {
@@ -2491,6 +2514,10 @@ pub(crate) fn ping_from_container(
 
 struct NativeObserver;
 impl Observer for NativeObserver {
+    fn fleet(&self, payload: &[u8]) -> Result<Value, &'static str> {
+        crate::own_fleet::exchange::provider(payload)
+    }
+
     fn ping(&self) -> PingReport {
         let container = objc2::rc::autoreleasepool(|_| container_url());
         ping_from_container(container, session_observation().0)
@@ -2706,7 +2733,7 @@ pub(crate) fn query_authorized(
     verb: Verb,
     authorization: &[u8],
 ) -> Result<Reply, &'static str> {
-    if verb == Verb::Import || !verb.requires_authorization() {
+    if matches!(verb, Verb::Import | Verb::Fleet) || !verb.requires_authorization() {
         return Err("verb_not_authorized_separately");
     }
     if connection.require_peer(PROVIDER_PEER_REQUIREMENT) != 0 {
@@ -3191,7 +3218,7 @@ pub fn query_provider_authorized(
     verb: Verb,
     approval: IdentityApproval,
 ) -> Result<Reply, &'static str> {
-    if verb == Verb::Import || !verb.requires_authorization() {
+    if matches!(verb, Verb::Import | Verb::Fleet) || !verb.requires_authorization() {
         return Err("verb_not_authorized_separately");
     }
     let connection = client_connection()?;

@@ -684,14 +684,20 @@ fn held_relay_services_tcp_udp_once_and_udp_flow_echo() {
     });
     // The session's ACK, then one pooled connection that carried every
     // flow as its own stream.
-    assert_eq!(f.relay.conns(), 2);
+    assert_eq!(
+        f.relay.conns(),
+        2 + usize::from(cfg!(feature = "udp-flow-isolation"))
+    );
     assert_eq!(f.relay.streams(), 5);
     assert_eq!(f.gate.flows(), 0);
     // Each flow's stream is returned once its flow dropped; the pooled
     // connection's driver is the one gate task left.
     assert!(wait_until(Duration::from_secs(2), || f.pooled_streams() == 0));
     assert_eq!(f.services.pool().views().len(), 1);
-    assert_eq!(f.gate.tasks_left(), 1);
+    assert_eq!(
+        f.gate.tasks_left(),
+        1 + usize::from(cfg!(feature = "udp-flow-isolation"))
+    );
     assert!(!f.gate.is_closed());
 }
 
@@ -2771,3 +2777,6 @@ fn held_relay_services_a_flow_waiting_for_a_pool_stream_holds_no_live_place() {
     assert!(result.is_ok(), "{result:?}");
     assert!(wait_until(Duration::from_secs(2), || limiter.live() == 0));
 }
+
+#[path = "held_relay_udp_tests.rs"]
+mod udp_isolation;

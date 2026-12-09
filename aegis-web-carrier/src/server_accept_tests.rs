@@ -650,6 +650,7 @@ mod resource_accept {
             identities.push((cert_path, key_path, digest));
         }
         let server = secure_channel::Server::load(&secure_channel::ServerSettings {
+            kx_floor: None,
             admission: Default::default(),
             cert: identities[0].0.clone(),
             key: identities[0].1.clone(),
@@ -665,6 +666,7 @@ mod resource_accept {
         })
         .unwrap();
         let allowed = secure_channel::Client::load(&secure_channel::ClientSettings {
+            kx_floor: None,
             server_name: "inner.test".into(),
             server_ca: ca_path,
             cert: identities[1].0.clone(),

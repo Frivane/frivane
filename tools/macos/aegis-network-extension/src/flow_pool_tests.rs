@@ -11,7 +11,7 @@ use crate::{
         LiveFlow, ACK_RESERVE, AUTH_BACKOFF, CARRIER_REFUSALS, ESTABLISH_PERMITS, FLOW_OPENS,
     },
     local_identity::PreparedLocalSession,
-    prepared_crypto::Judged,
+    prepared_crypto::{handshake_refusal, Judged},
     test_fixture::ReadyTree,
     test_link::{TestLink, DEFAULT_RTT},
     test_relay::{

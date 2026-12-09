@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="${HOME}/.cargo/bin:${PATH}"
 
+python3 -I -B "${ROOT}/scripts/test-verify-split-deb-package-set.py"
+
 if ! command -v dpkg-deb >/dev/null 2>&1; then
   echo "dpkg-deb is required" >&2
   exit 1
@@ -22,7 +24,14 @@ aegis_test_use_host_release_abi "split-deb-packages contract"
 . "$(dirname "${BASH_SOURCE[0]}")/lib/host-arch.sh"
 ARCH="$(host_arch)"
 DEB_ARCH="$(map_deb_arch "${ARCH}")"
-VERSION="$(cargo run -q -p aegis-measure -- print-cargo-package-version --root "${ROOT}" --package-name aegis-server)"
+META="$(cargo run --locked -q -p aegis-measure -- release-package-metadata --root "${ROOT}")"
+TARGET_DIR="$(printf '%s\n' "${META}" | sed -n '1p')"
+VERSION="$(printf '%s\n' "${META}" | sed -n '2p')"
+case "${ARCH}" in
+  armv7l) TARGET_TRIPLE="armv7-unknown-linux-gnueabihf" ;;
+  *) TARGET_TRIPLE="${ARCH}-unknown-linux-gnu" ;;
+esac
+NATIVE_RELEASE_DIR="${TARGET_DIR}/${TARGET_TRIPLE}/release"
 
 SERVER_DEB="${TMP_DIR}/aegis-server_${VERSION}_${DEB_ARCH}.deb"
 CLIENT_DEB="${TMP_DIR}/aegis-client_${VERSION}_${DEB_ARCH}.deb"
@@ -35,8 +44,8 @@ SERVER_CTRL="${TMP_DIR}/server-control"
 CLIENT_EXTRACT="${TMP_DIR}/client-extract"
 CLIENT_CTRL="${TMP_DIR}/client-control"
 
-python3 -I -B "${ROOT}/scripts/verify-deb-archive-ownership.py" "${SERVER_DEB}"
-python3 -I -B "${ROOT}/scripts/verify-deb-archive-ownership.py" "${CLIENT_DEB}"
+bash "${ROOT}/scripts/verify-deb-archive-ownership" "${SERVER_DEB}"
+bash "${ROOT}/scripts/verify-deb-archive-ownership" "${CLIENT_DEB}"
 
 dpkg-deb -x "${SERVER_DEB}" "${SERVER_EXTRACT}"
 dpkg-deb -e "${SERVER_DEB}" "${SERVER_CTRL}"
@@ -52,13 +61,13 @@ python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" --stage "${CLIENT_EXTRACT}" \
 # The split client must carry the exact protected helpers and static AUTO
 # units from the canonical package-root. Archive ownership was checked above;
 # compare the installed bytes, modes and conffile policy as well.
-python3 -I -B - "${ROOT}" "${SERVER_EXTRACT}" "${SERVER_CTRL}" "${CLIENT_EXTRACT}" "${CLIENT_CTRL}" <<'PY'
+python3 -I -B - "${ROOT}" "${SERVER_EXTRACT}" "${SERVER_CTRL}" "${CLIENT_EXTRACT}" "${CLIENT_CTRL}" "${NATIVE_RELEASE_DIR}" <<'PY'
 import re
 import stat
 import sys
 from pathlib import Path
 
-root, server_extract, server_ctrl, client_extract, client_ctrl = map(Path, sys.argv[1:])
+root, server_extract, server_ctrl, client_extract, client_ctrl, native_release = map(Path, sys.argv[1:])
 
 def roster(source: Path, name: str) -> tuple[str, ...]:
     body = source.read_text()
@@ -108,13 +117,21 @@ for name in ('aegis-auto-terminal-a@.service', 'aegis-auto-terminal-b@.service',
     assert name in units, name
 assert 'usr/share/aegis/scripts/lib/root-state.sh' in server_helpers
 
+native_helpers = {
+    'usr/share/aegis/scripts/verify-deb-archive-ownership': native_release / 'aegis-deb-ownership',
+    'usr/share/aegis/scripts/verify-split-deb-package-set': native_release / 'aegis-split-deb-package-set',
+}
+assert set(native_helpers) <= set(server_helpers)
 for relative in server_helpers:
     installed = server_extract / relative
-    source = root / relative.removeprefix('usr/share/aegis/')
+    source = native_helpers.get(relative, root / relative.removeprefix('usr/share/aegis/'))
     info = installed.lstat()
     assert stat.S_ISREG(info.st_mode) and info.st_nlink == 1, relative
     assert stat.S_IMODE(info.st_mode) == 0o755, relative
-    assert installed.read_bytes() == source.read_bytes(), relative
+    expected = source.read_bytes()
+    if relative in native_helpers:
+        assert expected.startswith(b'\x7fELF'), relative
+    assert installed.read_bytes() == expected, relative
 
 for name, relative in zip(helpers, helper_paths):
     installed = client_extract / relative

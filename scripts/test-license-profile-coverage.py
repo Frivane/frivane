@@ -53,7 +53,7 @@ class ShippingCoverage(unittest.TestCase):
             ('macos-x64-extension-vp8-quic', 'x86_64-apple-darwin',
              'apple,sfu-media-vp8,enrolled-quic'),
         })
-        self.assertEqual(len(rows), 29)
+        self.assertEqual(len(rows), 32)
 
     def test_policy_covers_every_actual_notice_graph(self):
         with mock.patch.object(notices,'add_scope')as scope:
@@ -77,7 +77,7 @@ class ShippingCoverage(unittest.TestCase):
             return subprocess.CompletedProcess(argv,4 if len(calls)==2 else 0)
         with tempfile.TemporaryDirectory()as temp:
             rows=policy.check_profiles(ROOT,Path(temp),runner=run)
-        self.assertEqual(len(calls),29);self.assertEqual(rows[1]['rc'],4)
+        self.assertEqual(len(calls),32);self.assertEqual(rows[1]['rc'],4)
         self.assertTrue(all(v['executed']for v in rows))
         for argv in calls:
             self.assertIn('--offline',argv);self.assertIn('--locked',argv)
@@ -92,14 +92,14 @@ class ShippingCoverage(unittest.TestCase):
             return subprocess.CompletedProcess(argv,0)
         with tempfile.TemporaryDirectory()as temp:
             rows=policy.check_profiles(ROOT,Path(temp),runner=run)
-        self.assertEqual(rows[0]['rc'],124);self.assertEqual(len(rows),29)
-        self.assertEqual(len(calls),29)
+        self.assertEqual(rows[0]['rc'],124);self.assertEqual(len(rows),32)
+        self.assertEqual(len(calls),32)
 
     def test_exhausted_batch_deadline_never_counts_unexecuted_profiles_as_pass(self):
         run=mock.Mock()
-        with tempfile.TemporaryDirectory()as temp,mock.patch.object(policy.time,'monotonic',side_effect=[0]+[601]*29):
+        with tempfile.TemporaryDirectory()as temp,mock.patch.object(policy.time,'monotonic',side_effect=[0]+[601]*32):
             rows=policy.check_profiles(ROOT,Path(temp),runner=run)
-        run.assert_not_called();self.assertEqual(len(rows),29)
+        run.assert_not_called();self.assertEqual(len(rows),32)
         self.assertTrue(all(v['rc']==124 and not v['executed']for v in rows))
 
     def test_host_build_dep_outside_target_metadata_does_not_change_the_notice(self):

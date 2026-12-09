@@ -8,6 +8,8 @@ license remap, and for the client the rows of packaging/rpm/client-payload.tsv.
 usr/lib/aegis/alma-carrier and usr/lib/aegis/aegis_client.cil
 are required only on the x86_64 aegis-client package. An extra regular file,
 a foreign ELF, or an extra directory refuses.
+Desktop parsing is opt-in; its separate inventory admits only build-id links
+to the two Desktop executables, without following a filesystem link.
 """
 from __future__ import annotations
 
@@ -42,7 +44,7 @@ NAME, VERSION, RELEASE, LICENSE = 1000, 1001, 1002, 1014
 ARCH, PAYLOAD_FORMAT, PAYLOAD_COMPRESSOR = 1022, 1124, 1125
 PREIN, POSTIN, PREUN, POSTUN = 1023, 1024, 1025, 1026
 FILESIZES, FILEMODES, FILEDIGESTS = 1028, 1030, 1035
-FILEUSERNAME, FILEGROUPNAME = 1039, 1040
+FILELINKTOS, FILEUSERNAME, FILEGROUPNAME = 1036, 1039, 1040
 REQUIRENAME, DIRINDEXES, BASENAMES, DIRNAMES = 1049, 1116, 1117, 1118
 FILEDIGESTALGO = 5011
 PROJECT_LICENSES = (
@@ -259,14 +261,16 @@ def header_files(entries, store):
     digests = _strings(store, entries[FILEDIGESTS][1], entries[FILEDIGESTS][2])
     users = _strings(store, entries[FILEUSERNAME][1], entries[FILEUSERNAME][2])
     groups = _strings(store, entries[FILEGROUPNAME][1], entries[FILEGROUPNAME][2])
+    links = (_strings(store, entries[FILELINKTOS][1], entries[FILELINKTOS][2])
+             if FILELINKTOS in entries else [''] * len(names))
     count = len(names)
     require(len({count, len(indexes), len(sizes), len(modes), len(digests), len(users),
-                 len(groups)}) == 1, 'RPM file columns disagree')
+                 len(groups), len(links)}) == 1, 'RPM file columns disagree')
     algo = _ints(store, entries[FILEDIGESTALGO][1], 1, 4)
     require(algo == [SHA256_ALGO], 'RPM file digests are not SHA-256')
     rows = []
-    for name, index, size, mode, digest, user, group in zip(
-            names, indexes, sizes, modes, digests, users, groups):
+    for name, index, size, mode, digest, user, group, link in zip(
+            names, indexes, sizes, modes, digests, users, groups, links):
         require(0 <= index < len(directories), 'RPM directory index is out of range')
         require(user == 'root' and group == 'root', 'RPM member is not owned by root')
         directory = directories[index]
@@ -274,7 +278,8 @@ def header_files(entries, store):
                 'RPM directory name is unsafe')
         require('/' not in name and name not in ('.', '..'), 'RPM basename is unsafe')
         full = directory + name if name else directory[:-1]
-        rows.append({'path': _norm(full), 'size': size, 'mode': mode, 'digest': digest.lower()})
+        rows.append({'path': _norm(full), 'size': size, 'mode': mode,
+                     'digest': digest.lower(), 'link': link})
     return rows
 
 
@@ -329,7 +334,7 @@ def decompress(raw, compressor):
     raise Refusal('RPM payload compressor is not gzip, xz, zstd, or none')
 
 
-def read_cpio(data):
+def read_cpio(data, *, allow_symlinks=False):
     members, position, seen_trailer = {}, 0, False
     while position + 110 <= len(data):
         header = data[position:position + 110]
@@ -352,7 +357,8 @@ def read_cpio(data):
         path = _norm(text)
         require(path not in members, 'duplicate RPM payload member: ' + path)
         mode = fields[1]
-        kind = 'dir' if stat_dir(mode) else 'file' if stat_file(mode) else ''
+        kind = ('dir' if stat_dir(mode) else 'file' if stat_file(mode) else
+                'link' if allow_symlinks and stat_type(mode) == 0o120000 else '')
         require(kind, 'RPM payload member is not a regular file or directory')
         require(not stat_file(mode) or fields[4] == 1, 'RPM hard link refused')
         members[path] = {'kind': kind, 'mode': mode & 0xffff, 'data': blob}
@@ -374,7 +380,7 @@ def stat_type(mode):
     return mode & 0o170000
 
 
-def parse_rpm(raw):
+def parse_rpm(raw, *, allow_desktop=False):
     require(len(raw) <= MAX_RPM and raw[:4] == MAGIC_LEAD, 'not a binary RPM')
     require(len(raw) >= 96 and raw[6:8] == b'\x00\x00', 'source RPM refused')
     _signature, _store, offset = _read_header(raw, 96)
@@ -386,7 +392,8 @@ def parse_rpm(raw):
     version = _one_string(entries, store, VERSION)
     release = _one_string(entries, store, RELEASE)
     arch = _one_string(entries, store, ARCH)
-    require(re.fullmatch(r'aegis-(?:server|client)', name), 'RPM name is not a split package')
+    require(re.fullmatch(r'aegis-(?:server|client)', name) or
+            (allow_desktop and name == 'aegis-desktop'), 'RPM name is not a split package')
     require(re.fullmatch(r'[0-9][0-9A-Za-z.+:~-]{0,80}', version), 'RPM version refused')
     require(re.fullmatch(r'1[0-9A-Za-z._]*', release), 'RPM release is not release 1')
     require(re.fullmatch(r'[a-z0-9_]+', arch), 'RPM architecture refused')
@@ -394,7 +401,8 @@ def parse_rpm(raw):
     compressor = _optional_string(entries, store, PAYLOAD_COMPRESSOR) or 'none'
     require(payload_format == 'cpio', 'RPM payload is not cpio')
     listed = header_files(entries, store)
-    members = read_cpio(decompress(raw[offset:], compressor))
+    members = read_cpio(decompress(raw[offset:], compressor),
+                        allow_symlinks=allow_desktop and name == 'aegis-desktop')
     by_path = {}
     for row in listed:
         require(row['path'] not in by_path, 'duplicate RPM header path')
@@ -408,6 +416,15 @@ def parse_rpm(raw):
             # rpmbuild records the build host's directory size and no digest.
             require(not member['data'] and row['digest'] == '', 'RPM directory has a body or a digest')
             continue
+        if member['kind'] == 'link':
+            target = member['data'].decode('utf-8')
+            require(row['size'] == len(member['data']) and row['link'] == target and
+                    not row['digest'], 'RPM symlink header differs from the payload')
+            files.append({'path': path, 'sha256': sha256(member['data']),
+                          'size': len(member['data']), 'mode': member['mode'],
+                          'elf': False, 'link_target': target})
+            continue
+        require(not row['link'], 'regular RPM member has a link target')
         require(row['size'] == len(member['data']), 'RPM size does not match the payload')
         digest = sha256(member['data'])
         require(row['digest'] == digest, 'payload byte does not match RPM digest: ' + path)
@@ -495,7 +512,7 @@ def fixture_rpm(package, version, release, arch, files, directories, *, scripts=
         members.append((path, 0o040755, b''))
     payload = gzip.compress(cpio_bytes(members), mtime=0)
     dirnames, dirindex, basenames, indexes = [], {}, [], []
-    sizes, modes, digests, users, groups = [], [], [], [], []
+    sizes, modes, digests, users, groups, links = [], [], [], [], [], []
     for path, mode, data in members:
         directory, base = ('/' + path).rsplit('/', 1)
         directory += '/'
@@ -505,11 +522,12 @@ def fixture_rpm(package, version, release, arch, files, directories, *, scripts=
         basenames.append(base)
         indexes.append(dirindex[directory])
         # As rpmbuild writes it: a directory has the host's size and no digest.
-        sizes.append(len(data) if stat_file(mode) else 4096)
+        sizes.append(4096 if stat_dir(mode) else len(data))
         modes.append(mode)
         digests.append(hashlib.sha256(data).hexdigest() if stat_file(mode) else '')
         users.append('root')
         groups.append('root')
+        links.append(data.decode('utf-8') if stat_type(mode) == 0o120000 else '')
     if bad_digest:
         digests[0] = ('0' if digests[0][:1] != '0' else '1') * 64
     def array(rows):
@@ -529,6 +547,7 @@ def fixture_rpm(package, version, release, arch, files, directories, *, scripts=
         (FILESIZES, INT32, b''.join(struct.pack('>I', size) for size in sizes), len(sizes)),
         (FILEMODES, INT16, b''.join(struct.pack('>H', mode) for mode in modes), len(modes)),
         (FILEDIGESTS, STRING_ARRAY, array(digests), len(digests)),
+        (FILELINKTOS, STRING_ARRAY, array(links), len(links)),
         (FILEUSERNAME, STRING_ARRAY, array(users), len(users)),
         (FILEGROUPNAME, STRING_ARRAY, array(groups), len(groups))]
     if requires:

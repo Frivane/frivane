@@ -46,7 +46,16 @@ pub(super) fn render_with_capability(args: &BundleRenderArgs, sfu_capability: bo
             .context("local SOCKS record missing")?;
         aegis_core::local_socks_auth::LocalSocksAuth::provision(path)?;
     }
-    let rendered = toml::to_string_pretty(&settings)?;
+    let _reservation =
+        if args.validate_only || settings.ingress.primary != aegis_core::IngressPrimary::Socks5 {
+            None
+        } else {
+            aegis_core::local_socks_endpoint::reserve(&settings.socks)?
+        };
+    if let Some(listener) = &_reservation {
+        settings.socks.listen = listener.local_addr()?;
+    }
+    let rendered = zeroize::Zeroizing::new(toml::to_string_pretty(&settings)?);
     ensure!(
         profile_digest(&args.bundle_dir)? == profile_sha256,
         "public enrollment profile changed during rendering"

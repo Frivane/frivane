@@ -186,6 +186,7 @@ impl crypto::Session for TlsSession {
         pseudo_packet.extend_from_slice(payload);
 
         let (nonce, key) = match self.version {
+            Version::V2 => (crate::version::RETRY_NONCE_V2, crate::version::RETRY_KEY_V2),
             Version::V1 => (RETRY_INTEGRITY_NONCE_V1, RETRY_INTEGRITY_KEY_V1),
             Version::V1Draft => (RETRY_INTEGRITY_NONCE_DRAFT, RETRY_INTEGRITY_KEY_DRAFT),
             _ => unreachable!(),
@@ -367,7 +368,7 @@ impl crypto::ClientConfig for QuicClientConfig {
             next_secrets: None,
             inner: rustls::quic::Connection::Client(
                 rustls::quic::ClientConnection::new(
-                    self.inner.clone(),
+                    super::rustls_v2::client(&self.inner, version),
                     version,
                     ServerName::try_from(server_name)
                         .map_err(|_| ConnectError::InvalidServerName(server_name.into()))?
@@ -522,8 +523,12 @@ impl crypto::ServerConfig for QuicServerConfig {
             got_handshake_data: false,
             next_secrets: None,
             inner: rustls::quic::Connection::Server(
-                rustls::quic::ServerConnection::new(self.inner.clone(), version, to_vec(params))
-                    .unwrap(),
+                rustls::quic::ServerConnection::new(
+                    super::rustls_v2::server(&self.inner, version),
+                    version,
+                    to_vec(params),
+                )
+                .unwrap(),
             ),
             suite: self.initial,
         })
@@ -542,6 +547,7 @@ impl crypto::ServerConfig for QuicServerConfig {
         // Safe: `start_session()` is never called if `initial_keys()` rejected `version`
         let version = interpret_version(version).unwrap();
         let (nonce, key) = match version {
+            Version::V2 => (crate::version::RETRY_NONCE_V2, crate::version::RETRY_KEY_V2),
             Version::V1 => (RETRY_INTEGRITY_NONCE_V1, RETRY_INTEGRITY_KEY_V1),
             Version::V1Draft => (RETRY_INTEGRITY_NONCE_DRAFT, RETRY_INTEGRITY_KEY_DRAFT),
             _ => unreachable!(),
@@ -649,6 +655,7 @@ impl crypto::PacketKey for Box<dyn PacketKey> {
 
 fn interpret_version(version: u32) -> Result<Version, UnsupportedVersion> {
     match version {
+        crate::version::V2 => Ok(Version::V2),
         0xff00_001d..=0xff00_0020 => Ok(Version::V1Draft),
         0x0000_0001 | 0xff00_0021..=0xff00_0022 => Ok(Version::V1),
         _ => Err(UnsupportedVersion),

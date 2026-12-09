@@ -1,53 +1,13 @@
-//! A neutral solid-color icon generated from integers, without owner artwork.
-//! Five BMP entries preserve the existing size selection and state tinting.
+//! The tray icon: the AEGIS mark from `assets/branding/aegis-mark.png`,
+//! reduced to 16, 20, 24, 32 and 48 pixels by
+//! `tools/windows/aegis-winctl/assets/make-tray-icon.py` (32-bit BMP entries
+//! in one `.ico`). It is compiled into the program, so no resource compiler
+//! is needed; `CreateIconFromResourceEx` takes one entry's bytes. The state
+//! is shown by tinting the pixels: grey when off, amber while connecting,
+//! red on error.
 
-const ICON_BYTES: usize = 19_278;
-const fn put_u32(out: &mut [u8; ICON_BYTES], at: usize, value: u32) {
-    let bytes = value.to_le_bytes();
-    let mut i = 0;
-    while i < 4 {
-        out[at + i] = bytes[i];
-        i += 1;
-    }
-}
-
-const fn neutral_icon() -> [u8; ICON_BYTES] {
-    let mut out = [0; ICON_BYTES];
-    out[2] = 1;
-    out[4] = 5;
-    let sizes = [16usize, 20, 24, 32, 48];
-    let mut offset = 86;
-    let mut i = 0;
-    while i < sizes.len() {
-        let size = sizes[i];
-        let length = 40 + size * size * 4 + size.div_ceil(32) * 4 * size;
-        let at = 6 + 16 * i;
-        out[at] = size as u8;
-        out[at + 1] = size as u8;
-        out[at + 4] = 1;
-        out[at + 6] = 32;
-        put_u32(&mut out, at + 8, length as u32);
-        put_u32(&mut out, at + 12, offset as u32);
-        put_u32(&mut out, offset, 40);
-        put_u32(&mut out, offset + 4, size as u32);
-        put_u32(&mut out, offset + 8, (size * 2) as u32);
-        out[offset + 12] = 1;
-        out[offset + 14] = 32;
-        let mut pixel = offset + 40;
-        while pixel < offset + 40 + size * size * 4 {
-            out[pixel] = 190;
-            out[pixel + 1] = 110;
-            out[pixel + 2] = 50;
-            out[pixel + 3] = 255;
-            pixel += 4;
-        }
-        offset += length;
-        i += 1;
-    }
-    out
-}
-
-pub(crate) const TRAY_ICO: &[u8] = &neutral_icon();
+/// The `.ico` file, built from the AEGIS mark.
+pub(crate) const TRAY_ICO: &[u8] = include_bytes!("../../assets/aegis-tray.ico");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Tint {

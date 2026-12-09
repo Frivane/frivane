@@ -2,6 +2,7 @@ use std::fmt;
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -141,6 +142,9 @@ pub struct InstallRequest {
     /// QUIC, an update keeps what the installed profile offers
     /// (`resolve_offer`).
     pub carriers: Option<Carriers>,
+    /// Set by the phone when the person cancels. Checked before each stage.
+    /// A remote command that has already started still finishes.
+    pub cancel: Option<Arc<AtomicBool>>,
 }
 
 impl fmt::Debug for InstallRequest {
@@ -234,12 +238,26 @@ pub async fn install_named(
     result
 }
 
+/// The set entry used by the phone. The old `install` call still accepts one
+/// package.
+pub async fn install_set(request: &mut InstallRequest) -> Result<Outcome, ProvisionError> {
+    if !matches!(request.packages, OfferedPackages::Set(_)) {
+        return Err(ProvisionError::new(
+            ErrorCode::Internal,
+            "packages",
+            request.lang,
+        ));
+    }
+    install(request).await
+}
+
 async fn install_with(
     request: &InstallRequest,
     secrets: &Secrets,
     name: Option<&str>,
 ) -> Result<Outcome, ProvisionError> {
     validate(request, secrets)?;
+    cancelled(request)?;
     owner_label::validate_name(name, request.lang)?;
     crate::package_gate::require_product_key(&request.verify_key)?;
     let verified_one = match &request.packages {
@@ -262,7 +280,7 @@ async fn install_with(
         package::release::require_install_identity(package)?;
     }
     let (advertise, dial) = connection_target(request).await?;
-    progress(request, Stage::Connecting);
+    progress(request, Stage::Connecting)?;
     let pinned = hostkey::pinned_host_key(request.fingerprint.as_deref(), request.lang)?;
     let mut session = Session::connect(
         &dial,
@@ -290,6 +308,10 @@ async fn install_with(
         session.close().await;
         return Err(error);
     }
+    if let Err(error) = cancelled(request) {
+        session.close().await;
+        return Err(error);
+    }
     let machine = match remote_machine(&mut session, request.lang).await {
         Ok(machine) => machine,
         Err(error) => {
@@ -308,6 +330,10 @@ async fn install_with(
             return Err(error);
         }
     };
+    if let Err(error) = cancelled(request) {
+        session.close().await;
+        return Err(error);
+    }
     let stage = stage_dir()?;
     package::release::require_install_identity(&package)?;
     let outcome = drive(
@@ -451,7 +477,8 @@ async fn drive(
     let binary = format!("{stage}/aegis-server");
     let installer_sha256 = package::sha256_hex(&package.installer);
     session.upload(&script, "0700", &package.installer).await?;
-    progress(request, Stage::Checking);
+    cancelled(request)?;
+    progress(request, Stage::Checking)?;
     let mut proved = false;
     let mut facts = probe_facts(
         session,
@@ -543,6 +570,7 @@ async fn drive(
         }
     }
     if matches!(plan, Plan::RollbackThenInstall) {
+        cancelled(request)?;
         run_remote(
             session,
             mode,
@@ -624,7 +652,7 @@ async fn drive(
         // answer that no packet filter exists, and before the server binary
         // is installed. Distro packages are not part of the AEGIS
         // journal, so a later rollback does not remove nftables.
-        progress(request, Stage::Installing);
+        progress(request, Stage::Installing)?;
         firewall_probe::require_empty_kernel(
             session,
             mode,
@@ -664,6 +692,7 @@ async fn drive(
             ));
         }
     }
+    cancelled(request)?;
     // Recovery and H's read-only profile check precede L's durable P0 capture.
     // Only the signed staged candidate is uploaded, not the installed BIN.
     let preserved_profile = if decision != "reuse" {
@@ -700,13 +729,14 @@ async fn drive(
     } else {
         None
     };
-    progress(request, Stage::Installing);
+    progress(request, Stage::Installing)?;
     let mut run_id = String::new();
     let mut certificate_materials = serde_json::Value::Null;
     let ca_for_profile = if decision == "reuse" {
         Vec::new()
     } else {
         // package_guard::prepare already uploaded/admitted this exact candidate.
+        cancelled(request)?;
         let materials = run_remote(
             session,
             mode,
@@ -737,7 +767,7 @@ async fn drive(
         certificate_materials = materials;
         ca
     };
-    progress(request, Stage::Configuring);
+    progress(request, Stage::Configuring)?;
     let device_id = owner_profile::device_id(request)?;
     let (mut profile, _) = owner_profile::prepare(
         request,
@@ -771,7 +801,8 @@ async fn drive(
     } else {
         profile::profile_digest(&profile, &ca_for_profile)
     };
-    progress(request, Stage::Enrolling);
+    progress(request, Stage::Enrolling)?;
+    cancelled(request)?;
     let mut body = commit_body(
         request,
         &package.manifest.server_sha256,
@@ -1350,10 +1381,46 @@ async fn connection_target(request: &InstallRequest) -> Result<(Ipv4Addr, String
     Ok((advertise, ssh_dial_host(&request.host, resolved)))
 }
 
-fn progress(request: &InstallRequest, stage: Stage) {
+fn cancelled(request: &InstallRequest) -> Result<(), ProvisionError> {
+    if request
+        .cancel
+        .as_ref()
+        .is_some_and(|flag| flag.load(Ordering::Acquire))
+    {
+        return Err(ProvisionError::new(
+            ErrorCode::ExistingCancelled,
+            "",
+            request.lang,
+        ));
+    }
+    Ok(())
+}
+
+fn progress(request: &InstallRequest, stage: Stage) -> Result<(), ProvisionError> {
+    cancelled(request)?;
     if let Some(callback) = &request.on_progress {
         callback(stage, stage_title(stage, request.lang));
     }
+    Ok(())
+}
+
+fn blocking_runtime(lang: Lang) -> Result<tokio::runtime::Runtime, ProvisionError> {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| ProvisionError::new(ErrorCode::Internal, "runtime", lang))
+}
+
+pub fn install_blocking(request: &mut InstallRequest) -> Result<Outcome, ProvisionError> {
+    blocking_runtime(request.lang)?.block_on(install(request))
+}
+
+pub fn install_set_blocking(request: &mut InstallRequest) -> Result<Outcome, ProvisionError> {
+    blocking_runtime(request.lang)?.block_on(install_set(request))
+}
+
+pub fn remove_blocking(request: &mut InstallRequest) -> Result<(), ProvisionError> {
+    blocking_runtime(request.lang)?.block_on(remove_remote(request))
 }
 
 pub fn write_outcome(directory: &Path, outcome: &Outcome) -> Result<(), ProvisionError> {
@@ -1439,6 +1506,7 @@ async fn remove_with(
     secrets: &Secrets,
 ) -> Result<Vec<String>, ProvisionError> {
     validate(request, secrets)?;
+    cancelled(request)?;
     let private_key = match &secrets.identity_pem {
         Some(pem) => Some(decode_identity(
             pem.expose(),
@@ -1490,6 +1558,7 @@ async fn remove_with(
                 &mut proved,
             )
             .await?;
+            cancelled(request)?;
             run_remote(
                 &mut session,
                 facts.sudo,

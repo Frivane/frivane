@@ -3,7 +3,7 @@
 **Severity:** `OPERATOR_HARDENING`
 **Not a beta blocker** under the current shared-relay topology.
 **Origin:** Drill J stable-wire-identity audit
-(private archive (not included)).
+(`evidence-archive/live/2026-05-31/stable-wire-identity-audit/`).
 
 ## What `surface_profile_id` is
 
@@ -69,12 +69,12 @@ The warning is **advisory only** — it does not fail startup, does not
 change transport selection, and does not alter Brain behavior. No warning
 is emitted for the default (unset / adaptively-sampled) configuration.
 
-Verified live (private archive (not included)):
+Verified live (`evidence-archive/live/2026-05-31/surface-profile-id-hardening/`):
 pinned config → exactly one warning + unchanged SOCKS egress; unset
 config → zero warnings + unchanged egress.
 
 ## Cross-references
 
 - `docs/security/22-threat-model.md` — "Linkability minimization" section
-- private archive (not included)
+- `evidence-archive/live/2026-05-31/stable-wire-identity-audit/captures/p3-surface-profile/result.json`
 - `aegis-client/src/relay/policy.rs` — `session_seed` / `build_session_profile`

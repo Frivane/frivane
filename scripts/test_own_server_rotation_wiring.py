@@ -49,7 +49,7 @@ class RotationWiring(unittest.TestCase):
         self.assertIn('"reset-failed", *UNIT_NAMES, *RUST_LIFECYCLE_UNITS', remove)
 
     def test_all_production_tls_loaders_attach_the_resolver(self):
-        for name in ('aegis-core/src/secure_channel/mod.rs',
+        for name in ('aegis-core/src/secure_channel/server_tls.rs',
                      'aegis-core/src/secure_channel/enrollment_tls.rs',
                      'aegis-server/src/tls.rs',
                      'aegis-server/src/enrollment_service.rs',

@@ -152,6 +152,7 @@ async fn stack(read_timeout_ms: u64, faults: cdn::Faults, inject_key: bool) -> S
     let authority_listen = reservation.local_addr().unwrap();
     drop(reservation);
     let authority_config = aegis_server::enrollment_service::AuthorityConfig {
+        kx_floor: None,
         https_bridge: None,
         listen: authority_listen,
         outer_cert: authority_cert.clone(),
@@ -250,18 +251,21 @@ ca = '{authority_ca}'
     })
     .await;
     let device = secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: INNER.into(),
         server_ca: inner_ca_path.clone(),
         cert: private(&d.join("device.pem"), device_pem.as_bytes()),
         key: private(&d.join("device.key"), device_key.as_bytes()),
     };
     let rogue_device = secure_channel::ClientSettings {
+        kx_floor: None,
         server_name: INNER.into(),
         server_ca: inner_ca_path,
         cert: private(&d.join("rogue.pem"), rogue_pem.as_bytes()),
         key: private(&d.join("rogue.key"), rogue_key.as_bytes()),
     };
     let enroll_client = enrollment_tls::ClientSettings {
+        kx_floor: None,
         server_name: AUTHORITY_INNER.into(),
         server_ca: authority_ca_path,
     };

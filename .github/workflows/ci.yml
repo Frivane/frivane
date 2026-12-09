@@ -210,13 +210,13 @@ jobs:
 
       - name: AUTO guardian runtime identity and native witness contracts
         if: ${{ !cancelled() }}
-        run: python3 -I -B -m unittest discover -s scripts/tests -p 'test_auto*.py'
+        run: sudo -n /usr/bin/python3 -I -B -m unittest discover -s scripts/tests -p 'test_auto*.py'
       - name: AUTO installer recovery and package pending contracts
         if: ${{ !cancelled() }}
         run: |
-          python3 -I -B -m unittest discover -s scripts/tests -p 'test_installer_*.py'
+          sudo -n /usr/bin/python3 -I -B -m unittest discover -s scripts/tests -p 'test_installer_*.py'
           python3 -I -B -m unittest discover -s scripts/tests -p 'test_split_deb_upgrade_hooks.py'
-          python3 -I -B -m unittest discover -s scripts/tests -p 'test_removal_after_update.py'
+          sudo -n /usr/bin/python3 -I -B -m unittest discover -s scripts/tests -p 'test_removal_after_update.py'
           python3 -I -B -m unittest discover -s scripts/tests -p 'test_combined_deb_shared_parents.py'
       - name: Self-hosted carrier manifest source contract
         if: ${{ !cancelled() }}
@@ -307,7 +307,6 @@ jobs:
           tool_root="$(mktemp -d "$RUNNER_TEMP/aegis-audit-tools.XXXXXXXX")"
           cargo install cargo-audit --version '=0.22.2' --locked --root "$tool_root"
           echo "$tool_root/bin" >> "$GITHUB_PATH"
-
       - name: Dependency vulnerability audit
         if: ${{ !cancelled() }}
         run: bash scripts/security/audit-dependencies.sh
@@ -450,6 +449,16 @@ jobs:
       - name: Tests
         if: ${{ !cancelled() }}
         run: cargo test --locked --workspace --all-features --no-fail-fast -- --test-threads=1
+
+      - name: QUIC protocol fork tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: bash scripts/test-quinn-proto-contract.sh
+
+      - name: HTTP2 protocol fork tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash scripts/test-h2-protocol-contract.sh
 
       - name: Build public binaries
         run: cargo build --locked --workspace --all-features

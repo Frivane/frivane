@@ -112,6 +112,7 @@ macro_rules! errors {
 }
 
 errors! {
+    VERSION_NEGOTIATION_ERROR(0x11) "version negotiation error";
     NO_ERROR(0x0) "the connection is being closed abruptly in the absence of any error";
     INTERNAL_ERROR(0x1) "the endpoint encountered an internal error and cannot continue with the connection";
     CONNECTION_REFUSED(0x2) "the server refused to accept a new connection";

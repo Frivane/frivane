@@ -137,7 +137,7 @@ impl Directory {
         };
         // SAFETY: valid owned descriptor; dropping it releases the lock.
         if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err("another AEGIS operation is running".into());
+            return Err("another Frivane operation is running".into());
         }
         Ok(file)
     }

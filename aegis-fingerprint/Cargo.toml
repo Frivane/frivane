@@ -6,6 +6,6 @@ license.workspace = true
 description = "AEGIS shared TLS ClientHello parsing and fingerprint witness helpers"
 
 [dependencies]
-aegis-core = { version = "0.3.50", path = "../aegis-core" }
+aegis-core = { version = "0.3.51", path = "../aegis-core" }
 serde.workspace = true
 rand.workspace = true

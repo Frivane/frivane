@@ -138,6 +138,7 @@ impl RelayIdentity {
             fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
         }
         let inner = Server::load(&ServerSettings {
+            kx_floor: None,
             device_registry: None,
             cert,
             key,
@@ -580,6 +581,7 @@ async fn serve_counted(
         report(RelayStep::Abandoned);
         return;
     };
+    crate::pq_audit_tests::hybrid(inner.get_ref().1);
     // aegis-server returns its handshake permit right after mTLS.
     handshake.end();
     if matches!(behavior, Behavior::DropBeforeRequest) {

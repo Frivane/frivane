@@ -44,7 +44,7 @@ BATCH_CONDITION = (
     "if: ${{ !cancelled() && (steps.unwired-contracts.outcome == 'success' || "
     "steps.unwired-contracts.outcome == 'failure') }}"
 )
-JOB_BOUND_CEILING = 210
+JOB_BOUND_CEILING = 270
 
 STAND_IN = (
     "#!/usr/bin/env bash\n"

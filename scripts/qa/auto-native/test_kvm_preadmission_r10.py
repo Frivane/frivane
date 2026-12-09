@@ -23,10 +23,10 @@ from unittest import mock
 
 # Inert operator-site parameters for these fixtures (public export D-09).
 os.environ['AEGIS_QA_GUEST_USER'] = 'qa-guest'
-os.environ['AEGIS_QA_OPERATOR_HOME'] = '/srv/qa-operator'
+os.environ['AEGIS_QA_OPERATOR_HOME'] = '/home/qa-operator'
 QA_GUEST_USER = 'qa-guest'
-QA_GUEST_HOME = '/srv/qa-guest.guest'
-QA_HOME = '/srv/qa-operator'
+QA_GUEST_HOME = '/home/qa-guest.guest'
+QA_HOME = '/home/qa-operator'
 
 ROOT = Path(__file__).resolve().parents[3]
 CONTROLLER = ROOT / 'scripts/security/run-installer-auto-native-ci-r10.py'
@@ -104,7 +104,7 @@ R23K_SIGNATURE = bytes.fromhex(
 R23J_SIGNATURE = bytes.fromhex(
     'e1401c25dc58f6babf62d090a4f5ab0c17a1dadda038799281f70de3d035c0bc'
     'e60850cf811c5c61aa8e954f283c8b525f8caae16e8a86a47e830a06e0010f00')
-# Same key, the closed r23i identity (39/39 on ed8119b0; before the reviewer review
+# Same key, the closed r23i identity (39/39 on ed8119b0; before the REVIEWER review
 # fixes to the stop window, the apply rollback and the capture unit binding).
 R23I_SIGNATURE = bytes.fromhex(
     'bb02ceafb3b789e4ac34ad91c327b213b12574516e98c5603cfceca77f450a16'
@@ -727,7 +727,7 @@ class HostIdentityTests(unittest.TestCase, FixtureMixin):
                 bridged['qemu_argv'] = [*bridged['qemu_argv'], '-netdev', 'bridge,id=n1']
                 for bad in (bridged, self.config(directory, ssh_port=22),
                             self.config(directory, memory_mib=8192),
-                            self.config(directory, guest_home='/srv/ubuntu'),
+                            self.config(directory, guest_home='/home/ubuntu'),
                             self.config(directory, ssh_address='127.0.0.1'),
                             self.config(directory, resolv_conf_sha256='0' * 64)):
                     config.unlink()
@@ -1225,7 +1225,7 @@ class ReadinessTests(unittest.TestCase, FixtureMixin):
         with self.assertRaisesRegex(RuntimeError, 'independent_stop_watchdog_required'):
             self.run_readiness(FakeGuest(lines), deadline=1000 + 7201)
         with self.assertRaisesRegex(RuntimeError, 'explicit_guest_checkout_required'):
-            self.run_readiness(FakeGuest(lines), guest_root='/srv/ubuntu/aegis')
+            self.run_readiness(FakeGuest(lines), guest_root='/home/ubuntu/aegis')
         with self.assertRaisesRegex(RuntimeError, 'same_stopped_vm_preflight_required'):
             self.run_readiness(FakeGuest(lines), source_sha='b' * 40)
         with self.assertRaisesRegex(RuntimeError, 'guest_attestation_readback_refused'):
@@ -1742,9 +1742,9 @@ class GuestTests(unittest.TestCase):
         verifier = text.split("return r'''", 1)[1].split("'''", 1)[0]
         rebound = helper.rebind_verifier(verifier)
         self.assertIn(("root=Path('" + QA_GUEST_HOME + "/aegis')"), rebound)
-        self.assertNotIn('/srv/ubuntu', rebound)
+        self.assertNotIn('/home/ubuntu', rebound)
         with self.assertRaisesRegex(RuntimeError, 'hosted_source_verifier_shape_changed'):
-            helper.rebind_verifier(verifier + "\n# /srv/ubuntu/other\n")
+            helper.rebind_verifier(verifier + "\n# /home/ubuntu/other\n")
 
     def test_guest_transfer_paths_are_closed(self):
         for remote in ('/etc/passwd', (QA_GUEST_HOME + '/../x'), (QA_GUEST_HOME + '/a b')):

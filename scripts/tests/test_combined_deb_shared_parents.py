@@ -19,6 +19,8 @@ import sys
 import tempfile
 import unittest
 
+from split_deb_builder_fixture import native_ownership_bytes
+
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILDER = ROOT / "scripts/build-deb-package.sh"
@@ -70,7 +72,7 @@ def builder_steps(source):
 
 
 def build_combined(base):
-    """Run the real combined-DEB steps on a stand-in root, without Cargo."""
+    """Собрать combined-DEB с настоящей native-проверкой владельцев."""
     source = BUILDER.read_text()
     arch = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
                           check=True).stdout.strip()
@@ -82,6 +84,10 @@ def build_combined(base):
         path.chmod(0o755 if "/bin/" in relative or "/sbin/" in relative else 0o644)
     for relative in ROOTFS_DIRS:
         (rootfs / relative).mkdir(parents=True, exist_ok=True)
+    native = base / "native-deb-ownership"
+    with native.open("xb") as stream:
+        stream.write(native_ownership_bytes(ROOT))
+    native.chmod(0o555)
     out.mkdir(parents=True)
     deb_name = "aegis_%s_%s.deb" % (VERSION, arch)
     script = ("set -euo pipefail\numask 022\n" +
@@ -98,7 +104,8 @@ def build_combined(base):
               'load_split_shared_parent_tools\nmkdir -p "${DEBIAN_DIR}"\n' +
               builder_steps(source))
     built = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=300,
-                           env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C"})
+                           env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C",
+                                "AEGIS_DEB_OWNERSHIP_BINARY": str(native)})
     if built.returncode != 0:
         raise AssertionError(built.stdout[-2000:] + built.stderr[-2000:])
     return out / deb_name

@@ -1,3 +1,5 @@
+#[cfg(feature = "browser-family-firefox")]
+pub use crate::firefox::{firefox_h2_handshake, firefox_profile_h2_builder};
 use crate::{
     convert, failed,
     protocol::{self, Frame, Reply, CANCEL, FIN, OPEN},
@@ -6,10 +8,8 @@ use crate::{
     tls_refused, Cancellation, ClientSettings, Credential, Descriptor, Limits, KEY_HEADER,
 };
 use bytes::Bytes;
-use http::Request;
 use rand::RngCore;
 use std::{
-    collections::VecDeque,
     io,
     net::SocketAddr,
     pin::Pin,
@@ -27,6 +27,14 @@ use tokio::{
 };
 use tokio_rustls::TlsConnector;
 
+#[path = "client_connection.rs"]
+mod connection;
+#[path = "client_pump.rs"]
+mod pumping;
+use pumping::pump;
+#[path = "client_rotation.rs"]
+mod rotation;
+
 /// An authenticated outer TLS byte stream.
 pub trait OuterIo: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> OuterIo for T {}
@@ -41,14 +49,59 @@ pub type OuterConnect<'a> = Pin<
 /// returns a stream. A TLS refusal must be `InvalidData`; a cut connection
 /// keeps its own kind. This crate only checks that h2 was selected.
 pub trait OuterTls: Send + Sync {
+    /// Optional endpoint-owned dial for transports such as Network.framework.
+    /// Existing TCP callers and implementations keep their original path.
+    /// Native connectors must bind their physical interface before opening TLS.
+    #[cfg(target_os = "macos")]
+    fn connect_endpoint(
+        &self,
+        _endpoint: std::net::SocketAddr,
+        _name: rustls::pki_types::ServerName<'static>,
+    ) -> OuterConnect<'_> {
+        Box::pin(async {
+            Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "endpoint TLS dial unavailable",
+            ))
+        })
+    }
+
     fn connect(
         &self,
         name: rustls::pki_types::ServerName<'static>,
         tcp: TcpStream,
     ) -> OuterConnect<'_>;
+
+    /// The same TLS policy over a raw byte-counting socket. Unsupported custom
+    /// connectors must refuse rotation rather than silently bypass its budget.
+    fn connect_rotating(
+        &self,
+        name: rustls::pki_types::ServerName<'static>,
+        tcp: crate::RotationIo<TcpStream>,
+    ) -> OuterConnect<'_> {
+        let _ = (name, tcp);
+        Box::pin(async {
+            Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "TCP rotation unsupported",
+            ))
+        })
+    }
 }
 
 impl OuterTls for TlsConnector {
+    fn connect_rotating(
+        &self,
+        name: rustls::pki_types::ServerName<'static>,
+        tcp: crate::RotationIo<TcpStream>,
+    ) -> OuterConnect<'_> {
+        Box::pin(async move {
+            let tls = TlsConnector::connect(self, name, tcp).await?;
+            let alpn = tls.get_ref().1.alpn_protocol().map(<[u8]>::to_vec);
+            Ok((Box::new(tls) as OuterStream, alpn))
+        })
+    }
+
     fn connect(
         &self,
         name: rustls::pki_types::ServerName<'static>,
@@ -75,6 +128,7 @@ pub struct SessionTasks(Arc<SessionTaskCount>);
 #[derive(Default)]
 struct SessionTaskCount {
     live: std::sync::atomic::AtomicUsize,
+    connections: std::sync::atomic::AtomicUsize,
     ended: tokio::sync::Notify,
     /// Tasks ever spawned, for the attempt regressions.
     #[cfg(test)]
@@ -105,6 +159,12 @@ impl Drop for SessionTaskGuard {
 }
 
 impl SessionTasks {
+    /// Outer TCP connections opened (including failed TLS attempts). The
+    /// counter is shared by bootstrap, OPEN and all finite rotation requests.
+    pub fn connections_opened(&self) -> usize {
+        self.0.connections.load(Ordering::Acquire)
+    }
+
     fn spawn<F>(&self, future: F) -> JoinHandle<F::Output>
     where
         F: std::future::Future + Send + 'static,
@@ -284,7 +344,7 @@ impl Client {
         connection.fetch = Some(contract.clone());
         Self::discover_on_connection(&mut connection, settings, credential, limits)
             .await
-            .map_err(|_| crate::fetch::refused())
+            .map_err(crate::fetch::response_error)
     }
 
     pub async fn connect_fetch(
@@ -337,7 +397,7 @@ impl Client {
         connection.fetch = Some(contract.clone());
         Self::connect_on_connection(connection, descriptor, credential, limits)
             .await
-            .map_err(|_| crate::fetch::refused())
+            .map_err(crate::fetch::response_error)
     }
 
     pub async fn discover(
@@ -534,24 +594,40 @@ impl Client {
 
     async fn connect_on_connection(
         connection: Connection,
-        descriptor: Descriptor,
+        mut descriptor: Descriptor,
         credential: Credential,
         limits: Limits,
     ) -> io::Result<WebStream> {
         let mut id = [0; 32];
         rand::thread_rng().fill_bytes(&mut id);
+        if limits.tcp_rotation.enabled {
+            descriptor.frame_bytes = descriptor
+                .frame_bytes
+                .min(limits.tcp_rotation.frame_bytes());
+        }
+        let negotiation = if limits.tcp_rotation.enabled {
+            let mut bytes = Vec::with_capacity(8);
+            bytes.extend_from_slice(&limits.tcp_rotation.negotiation_limit().to_be_bytes());
+            bytes.extend_from_slice(&(descriptor.frame_bytes as u32).to_be_bytes());
+            Bytes::from(bytes)
+        } else {
+            Bytes::new()
+        };
         let open = Frame {
             id,
             sequence: 0,
             ack: 0,
             flags: OPEN,
-            data: Bytes::new(),
+            data: negotiation.clone(),
         };
         let response = connection
             .exchange(&descriptor, &credential, open, &limits)
             .await?;
-        if response.fin || !response.data.is_empty() {
+        if response.fin || response.data != negotiation {
             return Err(rejected());
+        }
+        if limits.tcp_rotation.enabled {
+            connection.retire();
         }
         let (application, mut carrier) =
             tokio::io::duplex(descriptor.frame_bytes * descriptor.in_flight.max(1));
@@ -586,7 +662,8 @@ impl Client {
     }
 }
 /// Dropping this stream cancels its pump and the pump-owned H2 driver. No
-/// reconnection, carrier fallback, session replay or new application open occurs.
+/// carrier fallback, session replay or new application open occurs. Explicit
+/// rotation only replaces the outer connection between finite exchanges.
 pub struct WebStream {
     io: DuplexStream,
     pump: Option<JoinHandle<io::Result<()>>>,
@@ -702,6 +779,7 @@ struct Connection {
     pending: Mutex<Option<h2::client::Connection<OuterStream, Bytes>>>,
     driver: Mutex<Option<JoinHandle<()>>>,
     tasks: SessionTasks,
+    redial: Option<(Connector, SocketAddr, String)>,
 }
 impl Drop for Connection {
     fn drop(&mut self) {
@@ -711,531 +789,6 @@ impl Drop for Connection {
         self.pending.get_mut().unwrap().take();
     }
 }
-impl Connection {
-    async fn open(
-        connector: Connector,
-        address: SocketAddr,
-        authority: &str,
-        limits: &Limits,
-        tasks: SessionTasks,
-    ) -> io::Result<Self> {
-        let name = rustls::pki_types::ServerName::try_from(authority.to_owned())
-            .map_err(|_| rejected())?;
-        tokio::time::timeout(limits.request_timeout, async {
-            let tcp = Self::connect_prepared(address).await?;
-            Self::handshake(connector, tcp, name, tasks).await
-        })
-        .await
-        .map_err(convert)?
-    }
-
-    /// Bootstrap and ingress share this dial. Nagle is off and TCP keepalive
-    /// matches Chrome's 45 second idle time before the socket is returned.
-    async fn connect_prepared(address: SocketAddr) -> io::Result<TcpStream> {
-        let stream = TcpStream::connect(address).await?;
-        Self::prepare_carrier_socket(&stream)?;
-        Ok(stream)
-    }
-
-    fn prepare_carrier_socket(stream: &TcpStream) -> io::Result<()> {
-        stream.set_nodelay(true)?;
-        aegis_core::set_chrome_tcp_keepalive(stream)?;
-        Ok(())
-    }
-
-    async fn open_on(
-        connector: Connector,
-        tcp: TcpStream,
-        authority: &str,
-        limits: &Limits,
-        tasks: SessionTasks,
-    ) -> io::Result<Self> {
-        let name = rustls::pki_types::ServerName::try_from(authority.to_owned())
-            .map_err(|_| rejected())?;
-        tokio::time::timeout(
-            limits.request_timeout,
-            Self::handshake(connector, tcp, name, tasks),
-        )
-        .await
-        .map_err(convert)?
-    }
-
-    /// `tasks` counts the HTTP/2 driver this connection spawns (and the
-    /// stream's pump and flights after an OPEN). Dropping the connection only
-    /// aborts its driver; the owner of `tasks` observes the end.
-    async fn handshake(
-        connector: Connector,
-        tcp: TcpStream,
-        name: rustls::pki_types::ServerName<'static>,
-        tasks: SessionTasks,
-    ) -> io::Result<Self> {
-        Self::prepare_carrier_socket(&tcp)?;
-        #[cfg(all(test, unix))]
-        keepalive_tests::record(&tcp);
-        // TLS failures (certificate, alert, ECH) are InvalidData from every
-        // outer stack; a reset, abort or EOF stays an ended carrier.
-        let (tls, alpn) = connector.0.connect(name, tcp).await.map_err(|error| {
-            if let Some(refusal) = aegis_core::outer_tls_refusal::find(&error) {
-                // A static, public reason the operator must act on (the
-                // relay's outer key). It carries no address or credential.
-                io::Error::new(io::ErrorKind::InvalidData, refusal)
-            } else if error.kind() == io::ErrorKind::InvalidData {
-                tls_refused()
-            } else {
-                failed()
-            }
-        })?;
-        if alpn.as_deref() != Some(b"h2".as_slice()) {
-            return Err(rejected());
-        }
-        let (send, connection) = chrome_profile_h2_builder_for(connector.1, true)
-            .handshake::<_, Bytes>(tls)
-            .await
-            .map_err(convert)?;
-        Ok(Self {
-            fetch: None,
-            send,
-            pending: Mutex::new(Some(connection)),
-            driver: Mutex::new(None),
-            tasks,
-        })
-    }
-
-    /// Queueing the first request before the connection task runs lets the
-    /// preface, SETTINGS and that POST leave in one flight.
-    fn arm(&self) {
-        let pending = self.pending.lock().unwrap().take();
-        if let Some(connection) = pending {
-            let driver = self.tasks.spawn(async move {
-                let _ = connection.await;
-            });
-            *self.driver.lock().unwrap() = Some(driver);
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn request(
-        &self,
-        authority: &str,
-        path: &str,
-        credential: &Credential,
-        body: Bytes,
-        max: usize,
-        timeout: std::time::Duration,
-        refused: fn() -> io::Error,
-    ) -> io::Result<Bytes> {
-        let result = tokio::time::timeout(timeout, async {
-            let (request, body) = if let Some(contract) = &self.fetch {
-                let body = credential.fetch_body(body)?;
-                let request = contract.request(authority, path, body.len())?;
-                (request, body)
-            } else {
-                let request = Request::builder()
-                    .method("POST")
-                    .uri(format!("https://{authority}{path}"))
-                    .header("content-type", CONTENT_TYPE)
-                    .header(KEY_HEADER, credential.header_value())
-                    .body(())
-                    .map_err(convert)?;
-                (request, body)
-            };
-            let mut send = self.send.clone();
-            send = send.ready().await.map_err(convert)?;
-            let (response, stream) = send.send_request(request, false).map_err(convert)?;
-            self.arm();
-            let response = if self.fetch.is_some() {
-                // A legacy/unknown peer may answer 404 and reset the upload
-                // before its body gets credit. Preserve that authenticated
-                // HTTP refusal; do not turn it into a retryable send error.
-                let (sent, answer) = tokio::join!(protocol::send(stream, body), response);
-                let answer = answer.map_err(convert)?;
-                if answer.status() != http::StatusCode::OK {
-                    return Err(crate::fetch::refused());
-                }
-                sent?;
-                answer
-            } else {
-                protocol::send(stream, body).await?;
-                response.await.map_err(convert)?
-            };
-            if response.status() != http::StatusCode::OK {
-                return Err(if self.fetch.is_some() {
-                    crate::fetch::refused()
-                } else {
-                    rejected()
-                });
-            }
-            let expected_length = if self.fetch.is_some() {
-                if response.headers().get_all("content-type").iter().count() != 1
-                    || response
-                        .headers()
-                        .get("content-type")
-                        .is_none_or(|v| v != "text/plain")
-                    || response.headers().get_all("content-length").iter().count() != 1
-                {
-                    return Err(crate::fetch::refused());
-                }
-                Some(
-                    response
-                        .headers()
-                        .get("content-length")
-                        .and_then(|v| v.to_str().ok())
-                        .and_then(|v| v.parse::<usize>().ok())
-                        .ok_or_else(crate::fetch::refused)?,
-                )
-            } else {
-                None
-            };
-            let body = protocol::collect_or(response.into_body(), max, refused).await?;
-            if expected_length.is_some_and(|n| n != body.len()) {
-                return Err(crate::fetch::refused());
-            }
-            Ok(body)
-        })
-        .await
-        .unwrap_or_else(|error| Err(convert(error)));
-        if self.fetch.is_some() {
-            result.map_err(|_| crate::fetch::refused())
-        } else {
-            result
-        }
-    }
-    async fn exchange(
-        &self,
-        descriptor: &Descriptor,
-        credential: &Credential,
-        frame: Frame,
-        limits: &Limits,
-    ) -> io::Result<Reply> {
-        let sequence = frame.sequence;
-        let id = frame.id;
-        // An empty poll is the long-poll. The server answers it within one
-        // request_timeout to commit, its hold, and one more to answer. Every
-        // other request keeps the short upload timeout.
-        let timeout = if frame.data.is_empty() && frame.flags & (FIN | OPEN | CANCEL) == 0 {
-            LONG_POLL_HOLD_MAX + limits.request_timeout * 2
-        } else {
-            limits.request_timeout
-        };
-        let body = self
-            .request(
-                &descriptor.authority,
-                &descriptor.path,
-                credential,
-                frame.encode(),
-                protocol::RESPONSE_HEADER + descriptor.frame_bytes,
-                timeout,
-                rejected,
-            )
-            .await?;
-        let reply = Reply::decode(body, descriptor.frame_bytes)?;
-        if reply.id != id || reply.sequence != sequence {
-            return Err(rejected());
-        }
-        Ok(reply)
-    }
-}
-struct Flight {
-    carried: bool,
-    sequence: u64,
-    flags: u8,
-    data: Bytes,
-    task: JoinHandle<io::Result<Reply>>,
-}
-/// A dropped JoinHandle detaches its task. Each flight owns the connection,
-/// so a detached held poll would keep the TCP connection, and the server's
-/// session, open for its whole hold after the stream was cancelled.
-impl Drop for Flight {
-    fn drop(&mut self) {
-        self.task.abort();
-    }
-}
-
-/// One poll of `read`. `None` means nothing is waiting.
-///
-/// This is not a timer. `timeout(Duration::ZERO)` still registers a runtime
-/// deadline, and Windows delivers that clock about every 15.6ms. The echo of
-/// an upload is a later empty POST, so a zero timeout on this read waits out
-/// one tick per echo.
-async fn poll_read_now<R>(read: &mut R, bytes: &mut [u8]) -> Option<io::Result<usize>>
-where
-    R: AsyncRead + Unpin,
-{
-    let mut polled = false;
-    std::future::poll_fn(|cx| {
-        if polled {
-            return Poll::Ready(None);
-        }
-        polled = true;
-        let mut buf = ReadBuf::new(bytes);
-        match Pin::new(&mut *read).poll_read(cx, &mut buf) {
-            Poll::Ready(Ok(())) => Poll::Ready(Some(Ok(buf.filled().len()))),
-            Poll::Ready(Err(error)) => Poll::Ready(Some(Err(error))),
-            Poll::Pending => Poll::Ready(None),
-        }
-    })
-    .await
-}
-
-fn launch(
-    connection: &Arc<Connection>,
-    descriptor: &Descriptor,
-    credential: &Credential,
-    limits: &Limits,
-    mut frame: Frame,
-) -> Flight {
-    frame.ack = frame.sequence - 1;
-    let carried = !frame.data.is_empty() || frame.flags == FIN;
-    let stored = frame.data.clone();
-    let sequence = frame.sequence;
-    let flags = frame.flags;
-    let descriptor = descriptor.clone();
-    let credential = credential.clone();
-    let limits = limits.clone();
-    let connection = Arc::clone(connection);
-    let task = connection.tasks.clone().spawn(async move {
-        connection
-            .exchange(&descriptor, &credential, frame, &limits)
-            .await
-    });
-    Flight {
-        carried,
-        sequence,
-        flags,
-        data: stored,
-        task,
-    }
-}
-
-async fn pump(
-    carrier: &mut DuplexStream,
-    connection: Arc<Connection>,
-    descriptor: Descriptor,
-    credential: Credential,
-    limits: Limits,
-    id: [u8; 32],
-    state: &StreamState,
-) -> io::Result<()> {
-    let (mut read, mut write) = tokio::io::split(carrier);
-    let mut sequence = 1u64;
-    let mut upload_closed = false;
-    let mut download_closed = false;
-    // The server answers with bytes queued before this upload, so the echo of
-    // a frame is a later reply. Data POSTs fill the operator's in-flight
-    // window; each one is still at most one frame. While a reply is still
-    // outstanding or just carried bytes, empty POSTs may fill that same
-    // window. A quiet stream keeps a single empty POST and, after two empty
-    // replies, waits poll_interval.
-    let mut await_remote = false;
-    let mut bytes = vec![0; descriptor.frame_bytes];
-    let window = descriptor.in_flight.max(1);
-    let mut flights: VecDeque<Flight> = VecDeque::new();
-    loop {
-        while flights.len() < window {
-            let empty_waiting = flights.iter().any(|flight| !flight.carried);
-            if upload_closed {
-                if download_closed {
-                    break;
-                }
-                // A reply that just carried bytes, or a frame still unanswered,
-                // is a busy stream: empty POSTs may fill the window, one frame
-                // each. A quiet stream keeps a single empty POST and waits
-                // poll_interval after two empty replies.
-                if !await_remote && (empty_waiting || !flights.is_empty()) {
-                    break;
-                }
-                if !await_remote {
-                    tokio::time::sleep(limits.poll_interval).await;
-                }
-                flights.push_back(launch(
-                    &connection,
-                    &descriptor,
-                    &credential,
-                    &limits,
-                    Frame {
-                        id,
-                        sequence,
-                        ack: 0,
-                        flags: 0,
-                        data: Bytes::new(),
-                    },
-                ));
-                sequence = sequence.checked_add(1).ok_or_else(failed)?;
-                continue;
-            }
-            // A busy stream (a carried upload, or any reply still out) must
-            // notice an idle application read without arming the runtime
-            // clock. A quiet stream still waits poll_interval, so it does not
-            // POST on every turn.
-            let busy = await_remote || !flights.is_empty();
-            let mut read_now = if busy {
-                poll_read_now(&mut read, &mut bytes).await
-            } else {
-                tokio::time::timeout(limits.poll_interval, read.read(&mut bytes))
-                    .await
-                    .ok()
-            };
-            // The reply to a carried frame is the bytes queued before it, so
-            // one empty POST has to leave once the application has stopped
-            // writing. Yield once first: an open is two small writes, and an
-            // empty POST between them costs a round trip. The yield is a
-            // scheduler turn, not a timer.
-            if read_now.is_none() && !empty_waiting && flights.iter().any(|flight| flight.carried) {
-                tokio::task::yield_now().await;
-                read_now = poll_read_now(&mut read, &mut bytes).await;
-            }
-            match read_now {
-                Some(Ok(0)) => {
-                    upload_closed = true;
-                    flights.push_back(launch(
-                        &connection,
-                        &descriptor,
-                        &credential,
-                        &limits,
-                        Frame {
-                            id,
-                            sequence,
-                            ack: 0,
-                            flags: FIN,
-                            data: Bytes::new(),
-                        },
-                    ));
-                    sequence = sequence.checked_add(1).ok_or_else(failed)?;
-                }
-                Some(Ok(n)) => {
-                    let data = Bytes::copy_from_slice(&bytes[..n]);
-                    flights.push_back(launch(
-                        &connection,
-                        &descriptor,
-                        &credential,
-                        &limits,
-                        Frame {
-                            id,
-                            sequence,
-                            ack: 0,
-                            flags: 0,
-                            data,
-                        },
-                    ));
-                    sequence = sequence.checked_add(1).ok_or_else(failed)?;
-                    await_remote = true;
-                }
-                Some(Err(error)) => return Err(error),
-                None => {
-                    if !empty_waiting
-                        && (flights.iter().any(|flight| flight.carried) || flights.is_empty())
-                    {
-                        flights.push_back(launch(
-                            &connection,
-                            &descriptor,
-                            &credential,
-                            &limits,
-                            Frame {
-                                id,
-                                sequence,
-                                ack: 0,
-                                flags: 0,
-                                data: Bytes::new(),
-                            },
-                        ));
-                        sequence = sequence.checked_add(1).ok_or_else(failed)?;
-                    }
-                    break;
-                }
-            }
-        }
-        let Some(mut front) = flights.pop_front() else {
-            if upload_closed && download_closed {
-                return Ok(());
-            }
-            continue;
-        };
-        // A held empty POST must not stall bytes the application already
-        // wrote. Replies stay in order; the new POST just joins the window.
-        let reply = loop {
-            let room = !upload_closed && flights.len() + 1 < window;
-            tokio::select! {
-                biased;
-                result = &mut front.task => {
-                    break match result.map_err(|_| failed())? {
-                        Ok(reply) => reply,
-                        Err(_) => {
-                            connection
-                                .exchange(
-                                    &descriptor,
-                                    &credential,
-                                    Frame {
-                                        id,
-                                        sequence: front.sequence,
-                                        ack: front.sequence - 1,
-                                        flags: front.flags,
-                                        data: front.data.clone(),
-                                    },
-                                    &limits,
-                                )
-                                .await?
-                        }
-                    };
-                }
-                incoming = read.read(&mut bytes), if room => {
-                    match incoming {
-                        Ok(0) => {
-                            upload_closed = true;
-                            flights.push_back(launch(
-                                &connection,
-                                &descriptor,
-                                &credential,
-                                &limits,
-                                Frame {
-                                    id,
-                                    sequence,
-                                    ack: 0,
-                                    flags: FIN,
-                                    data: Bytes::new(),
-                                },
-                            ));
-                            sequence = sequence.checked_add(1).ok_or_else(failed)?;
-                        }
-                        Ok(n) => {
-                            let data = Bytes::copy_from_slice(&bytes[..n]);
-                            flights.push_back(launch(
-                                &connection,
-                                &descriptor,
-                                &credential,
-                                &limits,
-                                Frame {
-                                    id,
-                                    sequence,
-                                    ack: 0,
-                                    flags: 0,
-                                    data,
-                                },
-                            ));
-                            sequence = sequence.checked_add(1).ok_or_else(failed)?;
-                        }
-                        Err(error) => return Err(error),
-                    }
-                }
-            }
-        };
-        await_remote = front.carried || !reply.data.is_empty();
-        if !reply.data.is_empty() {
-            tokio::time::timeout(limits.request_timeout, write.write_all(&reply.data))
-                .await
-                .map_err(convert)??;
-        }
-        if reply.fin && !download_closed {
-            // Only the protocol's explicit ordered FIN authorizes a clean EOF.
-            state.received_fin.store(true, Ordering::Release);
-            write.shutdown().await?;
-            download_closed = true;
-        }
-        if upload_closed && download_closed && flights.is_empty() {
-            return Ok(());
-        }
-    }
-}
-
 #[cfg(all(test, unix))]
 mod keepalive_tests {
     use super::*;
@@ -1534,6 +1087,7 @@ mod chrome_preface_tests {
                 tcp,
                 name,
                 SessionTasks::default(),
+                &Limits::default(),
             ),
         )
         .await

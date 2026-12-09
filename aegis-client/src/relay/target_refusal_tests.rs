@@ -193,6 +193,7 @@ async fn web_response_target_refusal_is_not_a_carrier_outcome() {
     let mut relay = behind_a_dead_direct_pin(&fixture).await;
     let mut harness = Harness::new(&fixture, 8_000).await.unwrap();
     relay.web_response = Some(WebResponseSettings {
+        tcp_rotation: Default::default(),
         authority: "site.test".into(),
         descriptor_path: "/private/descriptor".into(),
         allowed_ingress_ips: vec!["127.0.0.1".parse().unwrap()],

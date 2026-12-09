@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn the_join_verb_is_the_cli_enroll_of_the_inbox_copy() {
-    let copy = PathBuf::from("/srv/someone/Library/Application Support/dev.aegis.macos/join/join-0123456789abcdef.aegis-invite");
+    let copy = PathBuf::from("/Users/someone/Library/Application Support/dev.aegis.macos/join/join-0123456789abcdef.aegis-invite");
     for replace_identity in [false, true] {
         let verb = HostVerb::Enroll {
             path: copy.clone(),
@@ -43,7 +43,7 @@ fn join_reports_every_progress_step_and_succeeds_only_when_joined() {
         &mut |step| steps.push(step),
     );
     assert!(outcome.ok, "{outcome:?}");
-    assert!(outcome.message.starts_with("You joined AEGIS"));
+    assert!(outcome.message.starts_with("You joined Frivane"));
     assert_eq!(
         steps,
         [
@@ -102,9 +102,9 @@ fn join_failures_say_what_to_do_and_name_their_code() {
         (
             41,
             "enroll_identity_present",
-            "already has a working AEGIS identity",
+            "already has a working Frivane identity",
         ),
-        (40, "invite_not_canonical", "not a valid AEGIS invitation"),
+        (40, "invite_not_canonical", "not a valid Frivane invitation"),
         (45, "enroll_certificate_not_yet_valid", "date and time"),
         (45, "enroll_staging_conflict", "could not prepare this Mac"),
         (

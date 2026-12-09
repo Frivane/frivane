@@ -81,11 +81,34 @@ pub(crate) async fn shutdown() -> io::Result<()> {
 }
 
 pub(super) async fn connect(settings: &RelaySettings) -> io::Result<RelayProtectedTcp> {
+    let result = connect_selected(settings).await;
+    if cfg!(target_os = "linux") && settings.outer_geneva.is_some() {
+        if let Err(error) = &result {
+            super::explain::geneva(
+                aegis_explain::Decision::Rejected,
+                if error.kind() == io::ErrorKind::PermissionDenied {
+                    aegis_explain::Reason::AdmissionRefused
+                } else {
+                    aegis_explain::Reason::DriverRefused
+                },
+                0,
+            );
+        }
+    }
+    result
+}
+
+async fn connect_selected(settings: &RelaySettings) -> io::Result<RelayProtectedTcp> {
     // This is also reached by same-carrier TLS retries and direct handoff.
     // Guard the actual TCP dial, even when no outer planner is involved.
     super::check_browser_profile_attempt(settings, aegis_core::TunnelTransportFamily::GrpcStream)
         .map_err(|error| io::Error::new(io::ErrorKind::PermissionDenied, error))?;
     let Some(request) = &settings.outer_geneva else {
+        super::explain::geneva(
+            aegis_explain::Decision::Skipped,
+            aegis_explain::Reason::NotConfigured,
+            0,
+        );
         return super::connect_relay_tcp(&settings.server)
             .await
             .map(Into::into);
@@ -160,6 +183,11 @@ pub(super) async fn connect(settings: &RelaySettings) -> io::Result<RelayProtect
             .runtime
             .connect_with_path_policy(addr, policy)
             .await?;
+        super::explain::geneva(
+            aegis_explain::Decision::Applied,
+            aegis_explain::Reason::SelectedDriver,
+            1,
+        );
         tcp.set_nodelay(true)?;
         aegis_core::set_chrome_tcp_keepalive(&tcp)?;
         RelayProtectedTcp::protected(tcp, Box::new(guard))
@@ -167,6 +195,11 @@ pub(super) async fn connect(settings: &RelaySettings) -> io::Result<RelayProtect
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (request, addr);
+        super::explain::geneva(
+            aegis_explain::Decision::Rejected,
+            aegis_explain::Reason::NativeUnavailable,
+            0,
+        );
         Err(refused(
             "relay Geneva native driver is unavailable on this platform",
         ))

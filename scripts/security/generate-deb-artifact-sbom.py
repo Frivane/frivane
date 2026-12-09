@@ -468,7 +468,7 @@ def collect(args, commands, source, round_):
             for edges in (RUNTIME_EDGES, INVENTORY_EDGES):
                 runs = [crate_graph(commands, root, profile, target, edges,
                                     f'round{round_}-deb{number}-{profile["package"]}-'
-                                    f'{edges.replace(",", "+")}-pass{attempt}.txt')
+                                    f'{Path(path).name}-{edges.replace(",", "+")}-pass{attempt}.txt')
                         for attempt in (1, 2)]
                 require(runs[0] == runs[1], f'{path}: cargo tree passes disagree for -e {edges}')
                 passes.append(runs[0])

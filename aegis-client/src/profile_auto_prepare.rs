@@ -747,6 +747,7 @@ pub(crate) fn prepare(request: Request) -> Result<PreparedInputs> {
         .ok_or(REFUSED)?
         .to_string();
     let selected = selected_mode(&mode)?;
+    let socks_reservation = crate::profile_auto_socks::reserve(&original, &selected)?;
     let options = Options {
         mode: selected,
         input: if existing {
@@ -758,6 +759,11 @@ pub(crate) fn prepare(request: Request) -> Result<PreparedInputs> {
         final_state,
         logical_original_base: original_base.clone(),
         logical_final_base: request.config_root.clone(),
+        local_socks_listen: socks_reservation
+            .as_ref()
+            .map(|listener| listener.local_addr())
+            .transpose()
+            .map_err(|_| REFUSED)?,
         fresh_local_token: crate::profile_auto_socks::token_for_upgrade(existing, &original),
         masque_server: request.masque_server,
         final_masque_ca: masque_ca
@@ -1228,7 +1234,7 @@ mod tests {
     fn roots_overlap_or_alias_refuse_before_capture() {
         assert!(nonoverlap(&[Path::new("/etc/aegis"), Path::new("/etc/aegis/state")]).is_err());
         assert!(
-            nonoverlap(&[Path::new("/srv/user/../user"), Path::new("/var/lib/aegis")]).is_err()
+            nonoverlap(&[Path::new("/home/user/../user"), Path::new("/var/lib/aegis")]).is_err()
         );
         assert!(nonoverlap(&[
             Path::new("/etc/aegis"),

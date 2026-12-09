@@ -118,6 +118,7 @@ fn the_lab_fault_is_not_sent_without_the_lab_flag() {
         adopt_legacy_package_state: false,
         device_name: None,
         carriers: None,
+        cancel: None,
     };
     std::env::remove_var("AEGIS_OWN_LAB");
     assert!(lab_fault_to_send(&request).is_none());
@@ -180,6 +181,7 @@ fn the_materials_run_id_is_required_and_sent_with_commit() {
         adopt_legacy_package_state: false,
         device_name: None,
         carriers: None,
+        cancel: None,
     };
     let advertise = "10.97.0.1".parse().unwrap();
     let body = commit_body(
@@ -519,4 +521,45 @@ fn a_user_outside_sudoers_is_not_a_wrong_password() {
     assert!(!missing.to_string().contains("s3cret-value"));
     let wrong = sudo_probe_status(1, b"Sorry, try again.\n", "s3cret-value", Lang::En).unwrap_err();
     assert_eq!(wrong.code, ErrorCode::SudoFailed);
+}
+
+#[test]
+fn a_raised_cancel_flag_stops_before_the_next_stage() {
+    let request = bare_request(Some(Arc::new(AtomicBool::new(true))));
+    let error = cancelled(&request).unwrap_err();
+    assert_eq!(error.code, ErrorCode::ExistingCancelled);
+    assert_eq!(error.to_string(), "Installation cancelled.");
+    let quiet = bare_request(Some(Arc::new(AtomicBool::new(false))));
+    assert!(cancelled(&quiet).is_ok());
+    assert!(cancelled(&bare_request(None)).is_ok());
+}
+
+fn bare_request(cancel: Option<Arc<AtomicBool>>) -> InstallRequest {
+    InstallRequest {
+        host: "203.0.113.10".into(),
+        port: 22,
+        user: "root".into(),
+        password: None,
+        identity_pem: None,
+        passphrase: None,
+        fingerprint: None,
+        confirm_host_key: None,
+        packages: OfferedPackages::One(Vec::new()),
+        verify_key: [0; 32],
+        device_id: String::new(),
+        product_mode: ProductMode::FullWideTun,
+        relay_port: 443,
+        enroll_port: 9445,
+        advertise: None,
+        lang: Lang::En,
+        existing: ExistingIntent::Ask,
+        choose_existing: None,
+        on_progress: None,
+        lab_fault: None,
+        invite_only: false,
+        adopt_legacy_package_state: false,
+        device_name: None,
+        carriers: None,
+        cancel,
+    }
 }

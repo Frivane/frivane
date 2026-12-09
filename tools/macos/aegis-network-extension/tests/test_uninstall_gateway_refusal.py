@@ -16,7 +16,7 @@ class UninstallGatewayRefusal(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
-        app = root / "dest" / "AEGIS.app"
+        app = root / "dest" / "Frivane.app"
         ext = app / "Contents/Library/SystemExtensions/dev.aegis.macos.PacketTunnel.systemextension"
         for bundle, ident in ((app, "dev.aegis.macos"), (ext, "dev.aegis.macos.PacketTunnel")):
             (bundle / "Contents/MacOS").mkdir(parents=True)

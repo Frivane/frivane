@@ -1,7 +1,7 @@
 # AEGIS release runbook
 
 How a release is built and published. The release workflow
-(private notes (not included)) may build unsigned private artifacts on `v*`
+(`.github/workflows/release.yml`) may build unsigned private artifacts on `v*`
 tag pushes. Assembly, signing and publication require an eligible manual
 dispatch from protected `main`; `build_only=true` retains unsigned private test
 inputs without those later jobs. Signing and publication to `example-org/aegis-release` require

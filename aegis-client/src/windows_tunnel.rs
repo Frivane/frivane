@@ -491,7 +491,7 @@ mod tests {
         }
     }
 
-    /// Audit 32 round 3 (reviewer_a): a read that crosses the certificate's end
+    /// Audit 32 round 3 (executor): a read that crosses the certificate's end
     /// hands the engine zero packets.
     #[test]
     fn a_packet_read_across_the_certificate_end_never_reaches_the_engine() {

@@ -82,3 +82,6 @@ mod chrome_dtls_reference;
 mod sfu_rtp_identity_tests;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pq_audit_tests;

@@ -5,6 +5,8 @@ use std::{future::poll_fn, io};
 pub const OPEN: u8 = 1;
 pub const FIN: u8 = 2;
 pub const CANCEL: u8 = 4;
+/// Explicit connection-independent session on a rotation-enabled listener.
+pub const ROTATE: u8 = 8;
 pub const HEADER: usize = 53;
 pub const RESPONSE_HEADER: usize = 45;
 const MAGIC: &[u8; 4] = b"AWR1";
@@ -43,7 +45,7 @@ impl Frame {
         let sequence = body.get_u64();
         let ack = body.get_u64();
         let flags = body.get_u8();
-        if flags & !(OPEN | FIN | CANCEL) != 0 || id == [0; 32] {
+        if flags & !(OPEN | FIN | CANCEL | ROTATE) != 0 || id == [0; 32] {
             return Err(rejected());
         }
         Ok(Self {

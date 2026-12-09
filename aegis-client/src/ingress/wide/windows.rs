@@ -137,7 +137,7 @@ mod tests {
     fn windows_wfp_mvp_backend_requires_explicit_controlled_target() {
         let settings = WideIngressSettings {
             platform_backend: WidePlatformBackend::WindowsWfpAle,
-            controlled_tcp_target: Some("203.0.113.43:80".parse().expect("target")),
+            controlled_tcp_target: Some("93.184.216.34:80".parse().expect("target")),
             ..WideIngressSettings::default()
         };
         assert!(WindowsWidePrimaryBackend::supports_platform(&settings));
