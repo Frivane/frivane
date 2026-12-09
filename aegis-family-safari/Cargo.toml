@@ -19,7 +19,7 @@ default = []
 apple-native = []
 
 [dependencies]
-aegis-browser-profile = { path = "../aegis-browser-profile" }
+aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile" }
 flate2 = "1.1.10"
 
 [dev-dependencies]

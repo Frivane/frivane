@@ -6,7 +6,7 @@ license.workspace = true
 description = "Opt-in server ECH key lifecycle and TLS adapter"
 
 [dependencies]
-aegis-core = { path = "../aegis-core" }
+aegis-core = { version = "0.3.51", path = "../aegis-core" }
 anyhow = "1"
 aws-lc-sys.workspace = true
 base64 = "0.22.1"

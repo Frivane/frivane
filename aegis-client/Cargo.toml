@@ -118,7 +118,7 @@ chrome-like-quic = ["dep:aegis-quic-boring"]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(forensic_safe)'] }
 
 [dev-dependencies]
-aegis-ech-server = { path = "../aegis-ech-server" }
+aegis-ech-server = { version = "0.1.0", path = "../aegis-ech-server" }
 # The shared GSO handshake test seam (quic_segment_gate::testing).
 aegis-core = { version = "0.3.51", path = "../aegis-core", features = ["quic-segment-gate-testing"] }
 # Test-only exporters; ordinary builds/installers never enable this dependency.

@@ -9,7 +9,7 @@ description = "AEGIS-NDR shared library: relay protocol, TLS helpers, brain, str
 aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile", optional = true }
 aegis-family-firefox = { version = "0.3.51", path = "../aegis-family-firefox", optional = true, features = ["browser-family-firefox"] }
 aegis-explain = { version = "0.1.0", path = "../aegis-explain" }
-aegis-own-server-policy = { path = "../aegis-own-server-policy" }
+aegis-own-server-policy = { version = "0.1.0", path = "../aegis-own-server-policy" }
 x509-parser = { version = "0.16", optional = true, features = ["verify"] }
 anyhow = { version = "1.0", optional = true }
 aegis-chrome-profile = { version = "0.3.51", path = "../aegis-chrome-profile", optional = true }
