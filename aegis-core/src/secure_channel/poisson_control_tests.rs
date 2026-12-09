@@ -626,6 +626,7 @@ async fn actual_authorized_pending_control_lease_revocation_releases_only_its_ow
     assert!(task.await.unwrap_err().is_cancelled());
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 3)]
 async fn slow_research_export_cannot_delay_decoded_byte() {
     let dir = tempfile::tempdir().unwrap();

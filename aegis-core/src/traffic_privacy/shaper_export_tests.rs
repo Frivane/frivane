@@ -36,6 +36,7 @@ impl AsyncWrite for Recording {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test(start_paused = true)]
 async fn nc_export_preserves_real_accepted_encoder_flush_wire_with_fixed_rng_and_clock() {
     let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();

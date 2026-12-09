@@ -33,6 +33,7 @@ impl tokio::io::AsyncWrite for TimedWire {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test(start_paused = true)]
 async fn insertion_export_preserves_ciphertext_source_and_control_decode() {
     let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();

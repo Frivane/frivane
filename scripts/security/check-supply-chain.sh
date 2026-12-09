@@ -20,7 +20,8 @@ for member in manifest['workspace']['members']:
 vendors = [root / 'third_party/h2', root / 'third_party/tungstenite',
            root / 'third_party/webrtc-util', root / 'third_party/rtc-dtls',
            root / 'third_party/rtc-ice', root / 'third_party/aws-lc-sys',
-           root / 'third_party/quinn-proto']
+           root / 'third_party/quinn-proto', root / 'third_party/ruzstd',
+           root / 'third_party/twox-hash']
 for vendor in vendors:
     package = tomllib.loads((vendor / 'Cargo.toml').read_text())['package']
     expected[package['name']] = package['version']

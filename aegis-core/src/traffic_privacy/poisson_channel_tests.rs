@@ -197,6 +197,7 @@ async fn pair() -> (UdpSocket, UdpSocket) {
     (a, b)
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test]
 async fn collector_export_retains_arrivals_before_failed_checkpoint() {
     use crate::research_export::{Event, ExportConfig, Exporter, ResearchWork};
@@ -266,6 +267,7 @@ async fn collector_export_retains_arrivals_before_failed_checkpoint() {
     assert!(app.try_recv(&mut [0; 128]).is_err());
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test]
 async fn collector_export_capacity_refuses_before_application_delivery() {
     use crate::research_export::{ExportConfig, Exporter, ResearchWork};

@@ -27,6 +27,7 @@ impl tokio::io::AsyncRead for ResetAndFailExport {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test(start_paused = true)]
 async fn shaping_failure_trace_cannot_replace_original_read_error() {
     for work in [ResearchWork::BitTraps, ResearchWork::NetShaper] {
@@ -96,6 +97,7 @@ async fn shaping_failure_trace_cannot_replace_original_read_error() {
     }
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test]
 async fn nested_profile_mismatch_refuses_evidence_not_connection() {
     let dir = tempfile::tempdir().unwrap();
@@ -128,6 +130,7 @@ async fn nested_profile_mismatch_refuses_evidence_not_connection() {
         .any(|r| matches!(r.event, Event::Aborted)));
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test]
 async fn failed_lifecycle_write_preserves_original_io_error() {
     let dir = tempfile::tempdir().unwrap();
@@ -166,6 +169,7 @@ async fn failed_lifecycle_write_preserves_original_io_error() {
     assert_eq!(result.unwrap_err().to_string(), "original transport error");
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test(start_paused = true)]
 async fn lifecycle_linkage_preserves_full_sender_wire_and_rng_including_failure() {
     let dir = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();

@@ -1609,6 +1609,7 @@ mod tests {
         };
         (worker, app, peer)
     }
+    #[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
     #[test]
     fn native_release_export_exact_clock_wait_send_fifo_and_cutoff_equivalence() {
         use crate::research_export::{ExportConfig, Exporter};

@@ -344,6 +344,7 @@ fn net_profile() -> PrivacySettings {
     p
 }
 
+#[cfg_attr(not(unix), ignore = "export needs Unix 0600 files")]
 #[tokio::test(start_paused = true)]
 async fn shaping_lifecycle_native_peer_tags_and_cancelled_worker_prefixes() {
     use crate::research_export::{Event, ExportConfig, ExportRow, Exporter, ResearchWork};

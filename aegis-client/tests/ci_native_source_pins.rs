@@ -44,37 +44,6 @@ fn native_guard_reviewed_sources_match_exact_bytes() {
     }
 }
 
-#[test]
-fn ci_exact_poisson_positive_uses_its_live_integration_target() {
-    let workflow = include_str!("../../.github/workflows/ci.yml");
-    for name in [
-        "Native ARM64 exact Poisson TLS/UDP positive",
-        "Native ARM64 remaining client, server, Brain and Geneva tests",
-        "Exact core Poisson positives with Mach diagnostic",
-    ] {
-        let marker = format!("      - name: {name}\n");
-        let step = workflow
-            .split_once(&marker)
-            .expect("required Poisson CI step")
-            .1
-            .split("      - name:")
-            .next()
-            .unwrap();
-        assert!(step.contains("--test poisson_control_live"), "{name}");
-        assert!(step.contains("--exact --list"), "{name}");
-        assert!(step.contains("grep -Fxc"), "{name}");
-        assert!(step.contains("== 1 ]]"), "{name}");
-    }
-}
-
-#[test]
-fn native_guard_driver_is_pinned_in_workflow_and_inert_test() {
-    let pin = format!("{:x}", Sha256::digest(DRIVER.as_bytes()));
-    let workflow = include_str!("../../.github/workflows/ci.yml");
-    assert!(
-        workflow.contains(&format!("--reviewed-driver-sha {pin} ")),
-        "workflow requires reviewed driver SHA {pin}"
-    );
-    let inert = include_str!("../../scripts/test-deviceguard-ci-privilege-inert.py");
-    assert!(inert.contains(&format!("PIN = \"{pin}\"")));
-}
+// The two workflow pins for the native ARM64 Poisson and device-guard jobs
+// live only in the private CI, which runs those jobs. The public workflow has
+// no native jobs, so they are not part of this tree.
