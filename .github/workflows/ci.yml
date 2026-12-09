@@ -616,24 +616,28 @@ jobs:
       - name: Portable library and application tests
         run: |
           set -euo pipefail
-          # A hosted macOS step inherits a background timer policy, so a 1 ms
-          # sleep takes about 12 ms. Run the timed suites from a foreground
-          # launchd job, as the NetworkExtension step does; limits are unchanged.
+          # Run the timed suites from the same foreground launchd job as the
+          # NetworkExtension step, so both report one known launch context.
+          # It does not remove pauses of the shared virtual machine. Test
+          # limits are unchanged. Every suite runs, then any failure fails the step.
           timed_execution="${RUNNER_TEMP}/aegis-darwin-portable-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           test ! -e "$timed_execution"
           mkdir -m 700 "$timed_execution"
           foreground_test() {
             local name="$1"
             shift
-            cargo test --locked "$@" --no-run
-            python3 -I -B scripts/qa/darwin-launchd-exec-r1.py --repo "$PWD" --execution "$timed_execution/$name" --timeout-seconds 2700 -- /usr/bin/python3 -I -B scripts/qa/darwin-process-foreground-exec-r1.py -- cargo test --locked "$@" -- --test-threads=1
+            cargo test --locked "$@" --no-run &&
+            python3 -I -B scripts/qa/darwin-launchd-exec-r1.py --repo "$PWD" --execution "$timed_execution/$name" --timeout-seconds 2700 -- /usr/bin/python3 -I -B scripts/qa/darwin-process-foreground-exec-r1.py -- cargo test --no-fail-fast --locked "$@" -- --test-threads=1
           }
-          foreground_test core -p aegis-core -p aegis-geneva --all-features
-          foreground_test client -p aegis-client --all-features --lib --bin aegis-client
-          foreground_test server -p aegis-server --all-features --lib --bins
-          foreground_test carriers -p aegis-web-carrier -p aegis-webrtc
+          failed=0
+          foreground_test core -p aegis-core -p aegis-geneva --all-features || failed=1
+          foreground_test client -p aegis-client --all-features --lib --bin aegis-client || failed=1
+          foreground_test server -p aegis-server --all-features --lib --bins || failed=1
+          foreground_test carriers -p aegis-web-carrier -p aegis-webrtc || failed=1
+          test "$failed" = 0
 
       - name: Darwin standalone NetworkExtension native source and library tests
+        if: ${{ !cancelled() }}
         timeout-minutes: 45
         env:
           AEGIS_B06_TIMING_TRACE: '1'
@@ -662,6 +666,7 @@ jobs:
           make -C tools/macos/aegis-network-extension/diagnostics/xpc-custody check
 
       - name: Darwin standalone NetworkExtension host binary tests
+        if: ${{ !cancelled() }}
         timeout-minutes: 30
         env:
           CARGO_PROFILE_TEST_OPT_LEVEL: '1'
