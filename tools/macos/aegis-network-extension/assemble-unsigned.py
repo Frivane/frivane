@@ -16,7 +16,7 @@ packaging/entitlements files, so no review entitlement files are written.
 import argparse, pathlib, plistlib, re, hashlib, json, runpy
 qa_composition = runpy.run_path(str(pathlib.Path(__file__).resolve().parents[3] / 'scripts/lib/qa_wire_inventory.py'))
 LEGAL_PINS = {
-    'THIRD-PARTY-NOTICES': '1a251fea56834236e75d16f4ee30213dff5195287fc79663fb4c68f17669acbc',
+    'THIRD-PARTY-NOTICES': '5f0a7b40afa52bc9b4ff26346eef1097dac8f0cafe71f4f0d707b390e6de6ed1',
     'NOTICE': '03a9d7c168f37715ad619379775dee0919c7f0c1766e2ac14d70253df8dafa79',
     'LICENSE-MIT': 'bdb914c4ba714c6509046bf116dddb9b2ec0073db5b1db68ef1588baf7a3294b',
     'LICENSE-APACHE': 'a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2',

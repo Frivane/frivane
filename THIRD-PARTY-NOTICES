@@ -1,5 +1,5 @@
 AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory
-Cargo.lock SHA-256: 2d2d5fccd42d62aa507b3d9f051d533d22e8ddb15ed2a9bbe9753115fbe68454
+Cargo.lock SHA-256: d59191cddb62ba11a9f5df6a2732769de3fbc1135b29831aa45e4bfcbfa584fc
 macOS extension Cargo.lock SHA-256: 493dfb0ca7d3d048e7cd90508caaa7f8a0d09d0be9fe008f379017857cd903f5
 Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;
 macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl; Android arm64 JNI chrome.
@@ -10,7 +10,7 @@ this is an intentional superset of code linked into each binary.
 Optional VP8 scopes retain resolved metadata feature-unification edges too.
 The Aegis project MIT/Apache license texts ship separately beside this file.
 Vendor paths are listed below. Native/system binaries require separate review.
-Third-party crates: 489. Distinct upstream license, notice and attribution texts: 281.
+Third-party crates: 490. Distinct upstream license, notice and attribution texts: 281.
 Packages without an in-package license file: 35 (workspace-root crate texts: 14; attribution excerpts only: 0; no license or attribution text: 0; standard license text: 2; reviewed upstream VCS texts: 19).
 
 name | version | source | SPDX license expression | scopes | upstream license files
@@ -128,6 +128,7 @@ dispatch2 | 0.3.0 | registry+https://github.com/rust-lang/crates.io-index | Zlib
 displaydoc | 0.2.7 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-server,linux-x64-client,linux-x64-server,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,windows-arm64-client,windows-x64-client | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@23f18e03dc49df91
 dunce | 1.0.5 | registry+https://github.com/rust-lang/crates.io-index | CC0-1.0 OR MIT-0 OR Apache-2.0 | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-measure,linux-arm64-provision,linux-arm64-server,linux-arm64-transport-lab,linux-x64-client,linux-x64-measure,linux-x64-provision,linux-x64-server,linux-x64-transport-lab,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-arm64-provision,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,macos-x64-provision,windows-arm64-client,windows-arm64-winctl,windows-x64-client,windows-x64-winctl | LICENSE@a2010f343487d3f7
 ecdsa | 0.17.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@78779d420019e6b4,LICENSE-MIT@9aa4f92bfcde293e
+ecdsa | 0.17.1 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@78779d420019e6b4,LICENSE-MIT@9aa4f92bfcde293e
 ed25519 | 3.0.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@78779d420019e6b4,LICENSE-MIT@9aa4f92bfcde293e
 ed25519-dalek | 3.0.0 | registry+https://github.com/rust-lang/crates.io-index | BSD-3-Clause | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE@7a313964a6e05079
 either | 1.15.0 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-server,linux-x64-client,linux-x64-server,macos-arm64-client,macos-x64-client,windows-arm64-client,windows-x64-client | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@7576269ea71f767b

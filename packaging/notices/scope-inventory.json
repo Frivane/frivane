@@ -1,9 +1,9 @@
 {
   "schema": "aegis-notice-scope-inventory-v1",
   "description": "Live Cargo normal/build scopes plus the retained audited superset. Not a shipping SBOM.",
-  "source_commit": "c1054e1e48cb035b557f9640dd1609ace902237d",
+  "source_commit": "68b78449c68502b4963b0dfe96b0c49cfbf60b42",
   "source_bindings": {
-    "Cargo.lock": "2d2d5fccd42d62aa507b3d9f051d533d22e8ddb15ed2a9bbe9753115fbe68454",
+    "Cargo.lock": "d59191cddb62ba11a9f5df6a2732769de3fbc1135b29831aa45e4bfcbfa584fc",
     "Cargo.toml": "3a21faa9dd7bcf058576547756185a88665069089e331fa3422f5c07b8c7a5fa",
     "aegis-android-jni/Cargo.toml": "886901a9f170d8176b0fb774b515e8ca1ab3d4c50d3fec88d39f9e3a332d547d",
     "aegis-boot-policy/Cargo.toml": "96bb21b560a3fc07d1ecf0363d427fefe5381246cf273a7c6b21611356f875b9",
@@ -201,6 +201,7 @@
     "displaydoc 0.2.7": "c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8",
     "dunce 1.0.5": "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813",
     "ecdsa 0.17.0": "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0",
+    "ecdsa 0.17.1": "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53",
     "ed25519 3.0.0": "29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a",
     "ed25519-dalek 3.0.0": "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de",
     "either 1.15.0": "48c757948c5ede0e46177b7add2e67155f70e33c07fea8284df6576da70b3719",
@@ -3624,6 +3625,20 @@
     {
       "name": "ecdsa",
       "version": "0.17.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "android-arm64-jni-chrome",
+        "linux-arm64-provision",
+        "linux-x64-provision",
+        "macos-arm64-provision",
+        "macos-x64-provision",
+        "windows-arm64-winctl",
+        "windows-x64-winctl"
+      ]
+    },
+    {
+      "name": "ecdsa",
+      "version": "0.17.1",
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "android-arm64-jni-chrome",
