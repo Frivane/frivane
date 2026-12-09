@@ -192,7 +192,9 @@ mod tests {
     use aegis_core::brain::carrier_failover::{
         CarrierFailover, CarrierFailoverSettings, CarrierOutcome, NetworkKey,
     };
-    use std::time::{Duration, Instant, SystemTime};
+    #[cfg(unix)]
+    use std::time::SystemTime;
+    use std::time::{Duration, Instant};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, TcpStream, UdpSocket};
 

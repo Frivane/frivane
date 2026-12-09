@@ -1,6 +1,7 @@
 //! Fleet is outside the existing carrier loops. A cycle never replays a
 //! request once an inner device session has authenticated.
 use super::*;
+#[cfg(unix)]
 use aegis_core::own_fleet::Failure;
 use std::cell::Cell;
 
@@ -59,6 +60,7 @@ pub(super) async fn authenticated(settings: &RelaySettings) -> anyhow::Result<()
     Ok(())
 }
 
+#[cfg(unix)]
 fn now() -> anyhow::Result<u64> {
     Ok(aegis_core::secure_channel::registry::unix_now()?)
 }

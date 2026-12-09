@@ -23,6 +23,8 @@ landing/assets/earth/*.webp binary
 aegis-chrome-profile/chrome-stable.toml -text
 aegis-chrome-profile/fixtures/** -text
 aegis-chrome-profile/tests/golden/** -text
+aegis-webrtc/fixtures/** -text
+aegis-family-firefox/fixtures/** -text
 aegis-family-safari/fixtures/** -text
 aegis-family-safari/patches/** -text
 aegis-family-safari/profiles/** -text

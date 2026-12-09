@@ -4,7 +4,9 @@
 
 use super::*;
 use aegis_core::outer_tls_refusal::RelayOuterKeyNotChromeCompatible;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
+#[cfg(unix)]
+use rustls::pki_types::CertificateDer;
+use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
 use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::sync::Arc;

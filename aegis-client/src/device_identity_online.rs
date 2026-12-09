@@ -689,7 +689,7 @@ pub(crate) fn begin_online_request(
     )
 }
 
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", all(test, unix)))]
 pub(crate) fn begin_online_request_token(
     directory: &Path,
     operation: Operation,

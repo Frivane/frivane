@@ -25,7 +25,7 @@ pub(crate) use admission::certificate_admission;
 
 #[path = "device_identity_online.rs"]
 mod online;
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", all(test, unix)))]
 pub(crate) use online::begin_online_request_token;
 pub(crate) use online::{
     accept_online_response, accept_signed_ca_transition,
