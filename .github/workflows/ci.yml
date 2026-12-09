@@ -713,8 +713,10 @@ jobs:
       - name: Portable protocol and shaping tests
         run: cargo test --locked -p aegis-core --all-targets -- --test-threads=1
       - name: Public application build
-        run: cargo check --locked -p aegis-client -p aegis-server -p aegis-winctl --features aegis-client/chrome-like-tls,aegis-client/chrome-like-quic,aegis-client/webrtc-carrier,aegis-server/webrtc-carrier
+        run: cargo check --keep-going --locked -p aegis-client -p aegis-server -p aegis-winctl --features aegis-client/chrome-like-tls,aegis-client/chrome-like-quic,aegis-client/webrtc-carrier,aegis-server/webrtc-carrier
       - name: Public application lint
-        run: cargo clippy --locked -p aegis-client -p aegis-winctl -p aegis-quic-boring --all-targets --features aegis-client/chrome-like-tls,aegis-client/chrome-like-quic,aegis-client/webrtc-carrier -- -D warnings
+        if: ${{ !cancelled() }}
+        run: cargo clippy --keep-going --locked -p aegis-client -p aegis-winctl -p aegis-quic-boring --all-targets --features aegis-client/chrome-like-tls,aegis-client/chrome-like-quic,aegis-client/webrtc-carrier -- -D warnings
       - name: Portable carrier runtime tests
+        if: ${{ !cancelled() }}
         run: cargo test --locked -p aegis-web-carrier -p aegis-webrtc -- --test-threads=1
