@@ -229,13 +229,15 @@ aegis-provision install --host vps.example.org --user owner \
 | `--package` | Paquete firmado de Own Server: usa `own-server-aarch64.aegis` para un VPS ARM. |
 | `--pubkey` | Clave pública de firma del paquete, `own-server.pub`. |
 | `--device-id` | Identificador único de este dispositivo; guárdalo para el registro y la revocación. |
-| `--product-mode` | `socks-only` para aplicaciones concretas; `full-wide-tun` para un túnel del sistema con un cliente compatible. |
-| `--carriers` | `tcp-only` para HTTP/2 sobre TCP; `quic` ofrece primero QUIC y HTTP/2 como alternativa, y necesita UDP 443. Omítelo en un servidor nuevo para ofrecer QUIC por defecto. |
+| `--product-mode` | `socks-only` para aplicaciones concretas; `full-wide-tun` para un túnel del sistema con un cliente compatible. Las aplicaciones para Mac y Android necesitan `full-wide-tun`. |
+| `--carriers` | `tcp-only` para HTTP/2 sobre TCP; `quic` ofrece primero QUIC y HTTP/2 como alternativa, y necesita UDP 443. Omítelo en un servidor nuevo para ofrecer QUIC por defecto. La aplicación para Mac 0.3.51 necesita `tcp-only`. |
 | `--out-dir` | Directorio local nuevo para `bundle/`, el archivo privado `invitation` y `result.json` de este dispositivo. |
 
 SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación con los pasos de Linux de abajo. Para configurar un túnel de todo el sistema en Linux, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
 
-**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-68.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
+> **La aplicación para Mac 0.3.51 no admite QUIC.** Se niega a unirse a un servidor que lo ofrezca, con el código `enroll_profile_refused`. Hasta la próxima versión, instala el servidor para un Mac con la opción **TCP only (no QUIC)** («Solo TCP (sin QUIC)») marcada en la aplicación, o con `--carriers tcp-only` en la línea de comandos. Actualizar un servidor ya instalado no cambia este ajuste. Si el tuyo ya ofrece QUIC, espera a la próxima versión para Mac.
+
+**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-68.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)»), pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
 
 ### Invita a otra persona
 
@@ -251,7 +253,7 @@ aegis-provision invite --host vps.example.org --user owner \
   --device-id phone-b --product-mode socks-only --out-dir "$PRIVATE/phone-b"
 ```
 
-Los parámetros tienen el mismo significado que antes. `invite` reutiliza el servidor instalado. Mantén su modo de producto y sus canales; las actualizaciones normales no cambian el perfil instalado.
+Los parámetros tienen el mismo significado que antes. `invite` reutiliza el servidor instalado. Mantén su modo de producto y sus canales; las actualizaciones normales no cambian el perfil instalado. El ejemplo sirve para un servidor `socks-only`. Para invitar a un Mac o a un teléfono, el servidor debe estar instalado con `--product-mode full-wide-tun`; usa aquí el mismo valor.
 
 En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el acceso SSH y guarda la invitación. La aplicación escribe un archivo privado `.aegis-invite` en Descargas y muestra dónde está.
 
@@ -279,7 +281,16 @@ Configura la aplicación que quieras usar con la dirección SOCKS5 de `client.to
 
 **No hace falta generar certificados de dispositivo a mano.** Al aceptar la invitación, el dispositivo genera una clave privada y el servidor firma su identidad pública. La clave privada permanece en ese dispositivo. Su certificado es su pase personal de acceso. Los certificados duran **30 días de forma predeterminada**, y no pueden seguir vigentes después de que caduque la autoridad que los firma. Un servidor existente puede estar configurado con una vigencia más corta. Puede renovarse al cumplirse dos tercios de su vigencia (20 días para un certificado de 30 días). Los clientes compatibles lo renuevan automáticamente mientras funcionan o al conectar; el servidor debe ser accesible y el dispositivo debe seguir autorizado. Si el certificado ya ha caducado, pide al propietario una nueva invitación. [Reglas de los certificados](aegis-core/src/secure_channel/enrollment.rs) · [Guía de renovación](docs/users/linux/install.md)
 
-**4. Revoca un dispositivo perdido o que ya no deba tener acceso.** Consulta la lista con `aegis-provision devices`, usando las mismas opciones SSH del ejemplo siguiente. Después revoca el identificador elegido:
+**4. Revoca un dispositivo perdido o cancela una invitación sin usar.** Consulta primero la lista de dispositivos e invitaciones pendientes:
+
+```sh
+aegis-provision devices --host vps.example.org --user owner \
+  --identity-file /absolute/private/vps-login.key \
+  --fingerprint 'SHA256:YOUR_VERIFIED_VPS_HOST_KEY' \
+  --state-dir "$PRIVATE/ssh-state"
+```
+
+Después revoca el identificador elegido. El mismo comando cancela una invitación que nadie ha usado todavía:
 
 ```sh
 aegis-provision revoke-device --host vps.example.org --user owner \
