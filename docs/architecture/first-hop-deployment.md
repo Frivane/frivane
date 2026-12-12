@@ -1,40 +1,44 @@
-# Развёртывание фиксированного первого прыжка
+# Fixed first-hop deployment
 
-Первый узел A запускает `aegis-server first-hop`. Он пересылает неизменённые
-TCP-потоки и UDP-датаграммы к одному второму узлу B. TLS, QUIC и TLS устройства
-завершаются на B. Выбор назначения по SNI, HTTP, содержимому пакета или адресу,
-присланному клиентом, отсутствует. DNS для upstream не используется.
+[English](first-hop-deployment.md) · [Русский](first-hop-deployment.ru.md)
 
-## Подписанная конфигурация назначения
+The first node A runs `aegis-server first-hop`. It forwards unchanged TCP streams
+and UDP datagrams to one second node B. TLS, QUIC and device TLS terminate at B.
+There is no choice of destination by SNI, HTTP, packet content or an address sent
+by the client. DNS is not used for the upstream.
 
-На доверенной машине владельца сначала добавьте прямой B в подписанный флот.
-Запись A имеет собственные адреса входа и следующую роль:
+## Signed destination configuration
+
+On the owner's trusted machine, first add the direct B to the signed fleet. The
+record of A has its own entry addresses and the following role:
 
 ```json
 "role":{"kind":"first_hop","next_server_id":"exit-b"}
 ```
 
-Остальные обязательные поля записи сохраняются. Поля личности A не используются
-для аутентификации B. Клиент берёт CA pins, внешнее и внутреннее имена, имя
-регистрации и страну выхода из подписанной записи B. Адреса relay/enrollment
-берутся из A. Приватный ключ устройства остаётся прежним.
+The other required fields of the record are kept. The identity fields of A are
+not used to authenticate B. The client takes the CA pins, the outer and inner
+names, the registration name and the exit country from the signed record of B.
+The relay/enrollment addresses are taken from A. The device private key stays the
+same.
 
-Существующий `aegis-provision` уже умеет подписывать такую запись:
+The existing `aegis-provision` can already sign such a record:
 
 ```sh
 aegis-provision fleet --directory "$OWNER_FLEET_DIR" add \
   --server "$ENTRY_RECORD" --expires-at-unix-secs "$EXPIRY_UNIX"
 ```
 
-`ENTRY_RECORD` — полный JSON `Server`, а `OWNER_FLEET_DIR` — существующий
-закрытый каталог владельца. Сначала добавьте B, затем A; удаляйте в обратном
-порядке. Срок списка ограничен семью днями. Команда не настраивает облако,
-сетевой экран или системную службу. Закрытый ключ подписи не переносится на A.
+`ENTRY_RECORD` is the full JSON `Server`, and `OWNER_FLEET_DIR` is the existing
+private owner directory. Add B first, then A; remove them in the reverse order.
+The list lifetime is limited to seven days. The command does not configure the
+cloud, the firewall or a system service. The private signing key is not moved to
+A.
 
-Передайте на A только подписанный `own-fleet.json` и отдельную конфигурацию
-с доверенным публичным ключом. Его нельзя брать из полученного списка или
-непроверенного сетевого ответа. Пример TOML, значения в угловых скобках нужно
-заменить данными доверенной выдачи владельца:
+Pass to A only the signed `own-fleet.json` and a separate configuration with the
+trusted public key. The key must not be taken from the received list or from an
+unverified network reply. A TOML example; replace the values in angle brackets
+with data from the owner's trusted issue:
 
 ```toml
 manifest = "own-fleet.json"
@@ -52,128 +56,136 @@ idle_timeout_ms = 60000
 connect_timeout_ms = 10000
 ```
 
-`manifest` разрешается относительно TOML. Каталоги и файлы должны принадлежать
-доверенному оператору и не разрешать запись посторонним. Действуют существующие
-проверки `secret_file`: обычно 0600, либо root:служебная-группа 0640;
-доступ остальных запрещён. Проверка подписи, роли, ссылки, времени и лимитов
-выполняется до открытия сокетов. Без конфигурации процесс отказывает в запуске.
-Необязательные `max_tcp_connections_per_source` (один IPv4-адрес или IPv6 /64)
-и `max_udp_associations_per_prefix` (IPv4 /24 или IPv6 /64) по умолчанию равны
-четверти соответствующего общего лимита. Они появились в 0.3.52: добавляйте их
-только после обновления A.
-Лимиты соединений и ассоциаций допускают 1–16384, простой — 1–3600000 мс,
-соединение с B — 1–60000 мс. По умолчанию слушаются TCP и UDP на 443.
+`manifest` is resolved relative to the TOML. The directories and files must
+belong to a trusted operator and not allow writing by others. The existing
+`secret_file` checks apply: usually 0600, or root:service-group 0640; access for
+others is forbidden. The check of the signature, role, reference, time and limits
+is done before the sockets are opened. Without a configuration the process
+refuses to start. The optional `max_tcp_connections_per_source` (one IPv4 address
+or IPv6 /64) and `max_udp_associations_per_prefix` (IPv4 /24 or IPv6 /64) are by
+default equal to a quarter of the corresponding total limit. They appeared in
+0.3.52: add them only after A is updated. The limits for connections and
+associations allow 1–16384, the idle time 1–3600000 ms, the connection to B
+1–60000 ms. By default TCP and UDP are listened on 443.
 
 ```sh
 aegis-server first-hop --config /etc/aegis/first-hop.toml
 ```
 
-Порт 443 должен быть заранее доступен отдельному непривилегированному
-пользователю службы через принятую оператором настройку возможностей или
-перенаправление портов. Здесь команды повышения прав не исполняются.
-Для IPv6 запустите отдельный экземпляр с `listen = "[::]:443"` при подходящей
-сетевой конфигурации. Не рассчитывайте на одинаковое dual-stack поведение ОС.
+Port 443 must be made available in advance to a separate unprivileged service
+user through the operator's accepted capability setting or port forwarding.
+Privilege-raising commands are not run here. For IPv6, run a separate instance
+with `listen = "[::]:443"` given a suitable network configuration. Do not count
+on identical dual-stack behavior of the OS.
 
-Если enrollment B слушает отдельный порт, запустите второй экземпляр с
-`service = "enrollment"` и отдельным `listen`, соответствующим `enrollment` A
-в подписанном списке. Такой экземпляр фиксированно направляет байты на
-`enrollment` B вместо `relay` B. Имена и CA клиента по-прежнему относятся к B.
-Нельзя направить оба разных сервиса на один вход A: модуль не разбирает потоки.
-Первичная выдача профиля и приглашения остаётся отдельной доверенной процедурой;
-данный модуль не переписывает старые enrollment-профили автоматически.
+If the enrollment of B listens on a separate port, run a second instance with
+`service = "enrollment"` and a separate `listen` that matches the `enrollment` of
+A in the signed list. Such an instance fixedly directs bytes to the `enrollment`
+of B instead of the `relay` of B. The names and the CA of the client still refer
+to B. You cannot direct two different services to one entry of A: the module does
+not parse the streams. The initial issue of the profile and the invitation stays
+a separate trusted procedure; this module does not rewrite old enrollment
+profiles automatically.
 
-## Как B узнаёт адрес A
+## How B learns the address of A
 
-Все клиенты за A приходят на B с одного адреса. Начиная с 0.3.52 узел B не
-считает этот адрес одним клиентом: не банит его за чужие ошибки входа и даёт
-ему до трёх четвертей каждого лимита (TCP и QUIC до аутентификации, внутренние
-рукопожатия и сеансы, регистрация). Четверть остаётся прямым клиентам. Квоты
-устройств не меняются.
+All clients behind A come to B from one address. Starting with 0.3.52, node B
+does not treat this address as one client: it does not ban it for other people's
+login errors and gives it up to three quarters of each limit (TCP and QUIC before
+authentication, inner handshakes and sessions, registration). A quarter stays for
+direct clients. Device quotas do not change.
 
-Адреса первых прыжков B берёт из подписанного `own-fleet.json`, который лежит
-рядом с CA устройств: из записей с ролью `first_hop`, поля `relay` и
-`enrollment`. Файл перечитывается раз в минуту, перезапуск не нужен. Поэтому
-обычный порядок работ не меняется: подпишите список с A и доставьте его на B.
+B takes the addresses of the first hops from the signed `own-fleet.json` that
+lies next to the device CA: from the records with the role `first_hop`, the
+fields `relay` and `enrollment`. The file is re-read once a minute; no restart is
+needed. So the usual order of work does not change: sign the list with A and
+deliver it to B.
 
-Если A выходит в сеть не с того адреса, на котором принимает клиентов, укажите
-адрес выхода явно. Порядок важен: сначала обновите B до 0.3.52, потом добавьте
-ключ. Более старая версия с неизвестным ключом не запустится.
+If A goes out to the network from an address other than the one on which it
+accepts clients, give the exit address explicitly. The order matters: first
+update B to 0.3.52, then add the key. An older version with an unknown key will
+not start.
 
 ```toml
-# конфигурация сервера B
+# configuration of server B
 [rate_limit]
-first_hop_peers = ["<адрес выхода A>"]
+first_hop_peers = ["<exit address of A>"]
 ```
 
 ```toml
-# конфигурация службы регистрации B, верхний уровень файла
-first_hop_peers = ["<адрес выхода A>"]
+# configuration of the registration service of B, top level of the file
+first_hop_peers = ["<exit address of A>"]
 ```
 
-На сервере, который поставил установщик собственного сервера, обновление
-требует, чтобы эти два файла байт в байт совпадали с теми, что создаёт
-установщик. Явный ключ перед обновлением придётся убрать, а после вернуть.
+On a server set up by the own-server installer, the update requires these two
+files to match, byte for byte, the ones the installer creates. The explicit key
+must be removed before the update and returned afterwards.
 
-Не добавляйте адрес A в `trusted_proxy_cidrs`. Клиент за A сам пишет все байты
-запроса, включая заголовок с адресом. С таким доверием он смог бы подставить
-чужой адрес и забанить его владельца. Сервер отклоняет конфигурацию, в которой
-один адрес указан в обоих списках.
+Do not add the address of A to `trusted_proxy_cidrs`. A client behind A writes
+all bytes of the request itself, including the header with the address. With such
+trust it could substitute someone else's address and ban its owner. The server
+rejects a configuration in which one address is listed in both lists.
 
-B по-прежнему не различает клиентов за A. Один настойчивый клиент может занять
-долю A и помешать соседям, хотя забанить их уже не может. Число соединений с
-одного источника ограничивает сам A. Полное решение — передавать адрес клиента
-от A к B в заголовке PROXY v2 или в подписанной метке. Оно пока не реализовано.
+B still does not tell the clients behind A apart. One persistent client can take
+a share of A and disturb its neighbors, although it can no longer ban them. The
+number of connections from one source is limited by A itself. The full solution
+is to pass the client address from A to B in a PROXY v2 header or in a signed
+label. It is not implemented yet.
 
-## Эксплуатация и клиент
+## Operation and client
 
-На A разрешите вход TCP/UDP только на выбранные порты, а выход службы — только
-на подписанные адрес и порты B. Административный доступ организуйте отдельно.
-На B при необходимости ограничьте сетевой доступ адресом A. Форвардер не
-аутентифицирует источник до выделения ресурса; глобальные лимиты не заменяют
-защиту сети от UDP spoofing, отражения и объёмных атак.
+On A, allow TCP/UDP entry only on the chosen ports, and allow the service's
+outbound traffic only to the signed address and ports of B. Organize
+administrative access separately. On B, limit network access to the address of A
+if needed. The forwarder does not authenticate the source before allocating a
+resource; global limits do not replace network protection against UDP spoofing,
+reflection and volumetric attacks.
 
-Каждому UDP-клиенту соответствует отдельный connected upstream-сокет.
-Ответы принимаются только от B; ассоциация привязана к исходному IP/порту,
-имеет очередь на восемь датаграмм и удаляется при простое. Переполненная очередь
-означает отбрасывание, а не неограниченное накопление.
+Each UDP client has its own connected upstream socket. Replies are accepted only
+from B; the association is bound to the source IP/port, has a queue of eight
+datagrams and is removed when idle. An overflowing queue means dropping, not
+unbounded accumulation.
 
-Адрес отправителя UDP легко подделать, поэтому полная таблица не закрывает вход
-новым клиентам. Ассоциация считается подтверждённой, когда клиент прислал
-датаграмму после полученного ответа. При нехватке места новая вытесняет самую
-старую неподтверждённую, но не моложе 500 мс: столько отводится на первый обмен.
-Если таких нет, вытесняется подтверждённая, молчащая дольше половины лимита
-простоя. Если нет и её, датаграмма отбрасывается. Один IPv4 /24 или IPv6 /64
-занимает не больше четверти таблицы и внутри этой доли вытесняет только себя.
+The UDP sender address is easy to forge, so a full table does not close the entry
+to new clients. An association is considered confirmed when the client has sent a
+datagram after a received reply. When there is not enough room, the new one
+evicts the oldest unconfirmed one, but not one younger than 500 ms: that much is
+allowed for the first exchange. If there are none, a confirmed one that has been
+silent for longer than half of the idle limit is evicted. If there is none of
+those either, the datagram is dropped. One IPv4 /24 or IPv6 /64 takes no more
+than a quarter of the table and within this share evicts only itself.
 
-Один источник TCP держит не больше четверти соединений, по умолчанию 256.
-Лишнее соединение закрывается. Если за одним адресом оператора связи (CGNAT)
-у вас много пользователей, увеличьте `max_tcp_connections_per_source`.
+One TCP source holds no more than a quarter of the connections, by default 256.
+An extra connection is closed. If you have many users behind one carrier-grade
+NAT (CGNAT) address, increase `max_tcp_connections_per_source`.
 
-TCP сохраняет
-half-close; активность любого направления продлевает общий таймаут простоя.
-Остановка или истечение списка закрывает оба входа и текущие сеансы.
+TCP keeps half-close; activity in either direction extends the common idle
+timeout. A stop or the expiry of the list closes both entries and the current
+sessions.
 
-Процесс не перечитывает список на лету. Обновляйте его атомарно доверенной
-доставкой и перезапускайте до истечения срока. Откат ревизии между рестартами
-на A отдельно не хранится: оператор отвечает за свежесть доставки. Клиент
-сохраняет прежнюю проверку checkpoint и отката. На работающем A контролируются
-и срок по монотонному таймеру, и перевод системных часов назад.
+The process does not re-read the list on the fly. Update it atomically by trusted
+delivery and restart before the expiry. A rollback of the revision between
+restarts on A is not stored separately: the operator is responsible for the
+freshness of delivery. The client keeps the previous checkpoint and rollback
+check. On a running A, both the lifetime by the monotonic timer and a system
+clock set backwards are checked.
 
-Клиентский выбор, discovery, импорт резервного конверта и held-подготовка
-используют проекцию цепочки. B, на который ссылается A, исключается из
-автоматического выбора и сетевого инвентаря, даже при старом preferred=B.
-Другие самостоятельные узлы сохраняют подписанный порядок владельца.
-Прежний API прямого выбора `Fleet::attempts` продолжает отвергать цепочку.
-Ошибка доверия или уже выполненная аутентификация запрещает повтор попытки
-с другим узлом. ECH authority, ключ устройства и порядок транспортов сохраняются;
-несовместимая смена ECH-имени вызывает отказ.
+Client selection, discovery, import of the backup envelope and held preparation
+use the chain projection. The B referenced by A is excluded from automatic
+selection and from the network inventory, even with an old preferred=B. Other
+standalone nodes keep the owner's signed order. The old direct-selection API
+`Fleet::attempts` continues to reject a chain. A trust error or an already
+completed authentication forbids repeating the attempt with another node. The ECH
+authority, the device key and the transport order are kept; an incompatible
+change of the ECH name causes a refusal.
 
-В журнале форвардера нет адресов клиентов, payload, ключей и подробностей
-сетевых ошибок. Обычная запись содержит только факт начала работы; сообщения
-ошибок фиксированные. Логи ОС и облака этим модулем не управляются.
+The forwarder log contains no client addresses, payload, keys or details of
+network errors. An ordinary entry contains only the fact that work started; error
+messages are fixed. OS and cloud logs are not managed by this module.
 
-Loopback-тесты используют свободные непривилегированные порты. Они проверяют
-TCP/UDP, half-close, лимиты и освобождение слотов, простой, проверку имени и
-корня B, отсутствие payload в наблюдаемом TLS-потоке и отказ TLS при изменении
-шифротекста. Это не полевой замер доступности белого списка, производительности
-или поведения QUIC migration. Linux-код на macOS не проверяется.
+The loopback tests use free unprivileged ports. They check TCP/UDP, half-close,
+limits and slot release, idle time, the check of the name and root of B, the
+absence of payload in the observed TLS stream and a TLS failure when the
+ciphertext is changed. This is not a field measurement of whitelist
+reachability, performance or QUIC migration behavior. Linux code is not checked
+on macOS.

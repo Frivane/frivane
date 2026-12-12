@@ -1,195 +1,214 @@
-# Brain: память способа связи по сети
+# Brain: network carrier memory
 
-Срез инвентаризации: `9fd48e3a8`, 4 декабря 2026 года. Изменения ниже подготовлены
-в исходниках. Rust-тесты, сборка, clippy, установленный клиент и внешняя сеть
-в этой работе не проверялись: сборочные площадки выключены. Короткие проверки
-формата и двух трещоток выполнены отдельно; они не заменяют сборку.
+[English](brain-network-memory.md) · [Русский](brain-network-memory.ru.md)
 
-## Что уже было
+Inventory snapshot: `9fd48e3a8`, 4 December 2026. The changes below are prepared
+in source. Rust tests, build, clippy, the installed client and the external
+network were not checked in this work: the build hosts are switched off. Short
+format checks and two ratchet checks were run separately; they do not replace a
+build.
 
-| Механизм | Поведение на исходной голове | Память между запусками |
+## What already existed
+
+| Mechanism | Behavior on the original head | Memory between runs |
 | --- | --- | --- |
-| Основной Brain | `brain/selection_methods.rs`: epsilon-исследование, UCB-подобная оценка, допуск кандидатов, hard blocks и probe bias. `StrategyKey.network_hint` означает класс адреса назначения: loopback/private/public. Это не идентификатор сети доступа. | Состояние назначения обычно в RAM. `[direct] persist_state = true` разрешает отдельное хранилище direct/auto; relay и forensic его не читают. Это не память сети доступа. |
-| Порядок семейств транспорта | `aegis-client/src/main.rs`: при `adaptive_transport` Brain переставляет разрешённые семейства. Без калибровки и recent selector действует порог восьми наблюдений; холодный запуск сохраняет порядок настройки. | Следует политике состояния Brain выше. |
-| Recent routes и бандиты | `brain/recent_routes` содержит SW-UCB/D-UCB. `endpoint_learner` и `relay/endpoint_bandit` ранжируют исходные `EndpointId`, учитывают cooldown, допуск и единый срок установления. Награда требует исходящих данных и входящего ответа; отмена не создаёт награду. | Ограниченная RAM, контекст профиля/назначения, не постоянная история сети доступа. |
-| Пул носителей | `brain/carrier_failover` и `relay/carrier_failover`: сначала доступные носители в порядке профиля, затем cooldown как последний резерв. Backoff по умолчанию от 5 секунд до 5 минут. После его истечения один поток пробует предпочтительный носитель; остальные используют резерв. | Отдельный файл `carrier-memory`, существовавший до этой работы. Ограничены число сетей, размер и число файлов. |
-| Отказ открытого соединения | `SessionFreeze`, `ThroughputCollapse` и reset влияют на последующие сессии. HTTP/2 PING измеряет внешний участок; при authenticated shaping этот отдельный PING отключён. | Последний сигнал носителя входит в файл. Уже отправленные байты не повторяются через другой носитель. |
+| Main Brain | `brain/selection_methods.rs`: epsilon exploration, a UCB-like score, candidate admission, hard blocks and probe bias. `StrategyKey.network_hint` means the class of the destination address: loopback/private/public. It is not an identifier of the access network. | Destination state is usually in RAM. `[direct] persist_state = true` enables a separate store for direct/auto; relay and forensic do not read it. This is not access-network memory. |
+| Transport family order | `aegis-client/src/main.rs`: with `adaptive_transport`, Brain reorders the allowed families. Without calibration and a recent selector, a threshold of eight observations applies; a cold start keeps the configured order. | Follows the Brain state policy above. |
+| Recent routes and bandits | `brain/recent_routes` contains SW-UCB/D-UCB. `endpoint_learner` and `relay/endpoint_bandit` rank the original `EndpointId` values and apply cooldown, admission and a single establishment deadline. A reward requires outgoing data and an incoming reply; cancellation creates no reward. | Bounded RAM, profile/destination context, not a persistent history of the access network. |
+| Carrier pool | `brain/carrier_failover` and `relay/carrier_failover`: available carriers first, in profile order, then carriers in cooldown as a last reserve. Default backoff is from 5 seconds to 5 minutes. After it expires, one flow tries the preferred carrier; the others use the reserve. | A separate `carrier-memory` file that existed before this work. The number of networks, the size and the number of files are bounded. |
+| Failure of an open connection | `SessionFreeze`, `ThroughputCollapse` and reset affect later sessions. HTTP/2 PING measures the outer segment; with authenticated shaping this separate PING is disabled. | The last carrier signal is part of the file. Bytes already sent are not repeated through another carrier. |
 
-У carrier failover уже были солёный хеш сети, атомарная запись 0600 и постоянная
-соль по явному параметру `persistent_network_salt`. По умолчанию соль процесса
-меняется после запуска, поэтому известная сеть после перезапуска не узнаётся.
-Соль на диске меняется через 30 дней; смена удаляет файлы памяти.
+Carrier failover already had a salted network hash, an atomic 0600 write and a
+persistent salt controlled by the explicit parameter `persistent_network_salt`.
+By default the process salt changes after a restart, so a known network is not
+recognized after restart. A salt on disk is replaced after 30 days; replacing it
+deletes the memory files.
 
-На Linux исходный отпечаток использовал интерфейс, IPv4-шлюз маршрута по умолчанию
-с наименьшей метрикой и MAC шлюза из локальной ARP-таблицы. Неизвестный MAC
-означает отсутствие подходящей памяти до естественного разрешения соседа обычным
-трафиком. Дополнительный пакет для определения сети не отправляется.
+On Linux, the original fingerprint used the interface, the IPv4 gateway of the
+default route with the lowest metric, and the gateway MAC from the local ARP
+table. An unknown MAC means there is no matching memory until the neighbor is
+resolved naturally by ordinary traffic. No extra packet is sent to identify the
+network.
 
-На macOS NE Network.framework сообщает тип и имя физического интерфейса и шлюзы.
-MAC шлюза в ключ не входит: две сети с одинаковыми признаками могут совпасть.
-В исходном срезе NE использовал соль процесса; сводная ветка уже подключает
-постоянную соль, как описано в разделе интеграции macOS ниже. Другие платформы клиентского пути используют `UNKNOWN`.
-В этой работе постоянное узнавание сети реализуется для Linux, а формат и
-контроллер остаются общими. Это не завершённая приёмка всех платформ.
+On macOS, the NE Network.framework reports the type and name of the physical
+interface and the gateways. The gateway MAC is not part of the key: two networks
+with the same properties may match. In the original snapshot the NE used the
+process salt; the combined branch already connects a persistent salt, as
+described in the macOS integration section below. Other platforms of the client
+path use `UNKNOWN`. In this work, persistent network recognition is implemented
+for Linux, while the format and the controller stay shared. This is not a
+completed acceptance on all platforms.
 
-## Решение о исследованиях
+## Decision on the research
 
-В [реестре реализаций](../research/implementation-and-composition.md) записано
-решение владельца от 09.10.2026: полная реализация и интеграция всех одиннадцати
-работ является дополнительным условием завершения. Существующие требования
-приёмки сохраняются. [План приёмки](../research/installed-eleven-acceptance-plan.md)
-отделяет математическую модель, вызов из продукта и работу точного установленного
-выпуска. [Документ endpoint bandit](../research/relay-endpoint-paper-bandit.md)
-описывает реальный потребитель и границы его награды.
+The [implementation register](../research/implementation-and-composition.md)
+records the owner's decision of 09.10.2026: full implementation and integration
+of all eleven works is an additional condition of completion. The existing
+acceptance requirements are kept. The
+[acceptance plan](../research/installed-eleven-acceptance-plan.md) separates the
+mathematical model, the call from the product, and the operation of the exact
+installed release. The [endpoint bandit document](../research/relay-endpoint-paper-bandit.md)
+describes the real consumer and the limits of its reward.
 
-Прочитана также приватная опись одиннадцати методов от 21.11.2026: реализации уже
-есть, десять методов имеют потребителей продукта, AWGN остаётся моделью без
-физического канала. Переписывание алгоритмов с нуля не требуется. Пункт 3.4
-дорожной карты владельца от 26.11.2026 требует довести автовыбор с памятью до
-продукта. Каталога `artifacts/research` в исходной голове нет; поиск выполнен
-также в `docs/research`, `docs/ROADMAP.md` и приватных решениях владельца.
-Эта работа не заявляет приёмку всех одиннадцати исследований.
+The private inventory of the eleven methods of 21.11.2026 was also read: the
+implementations already exist, ten methods have product consumers, and AWGN
+remains a model without a physical channel. Rewriting the algorithms from
+scratch is not required. Item 3.4 of the owner's roadmap of 26.11.2026 requires
+bringing auto selection with memory to the product. The `artifacts/research`
+directory does not exist on the original head; the search was also done in
+`docs/research`, `docs/ROADMAP.md` and the owner's private decisions. This work
+does not claim acceptance of all eleven research works.
 
-## Что изменено
+## What changed
 
-Сохранённый `active` теперь даёт одно стартовое предпочтение на каждую узнанную
-сеть: если у этого носителя нет открытого breaker, первый план пользовательского
-трафика пробует его первым. Служебные подтверждения политики и поток refresh
-используют это предпочтение, но не расходуют его до первого плана трафика.
-Остальные носители сохраняются в списке. Следующие сессии используют
-прежний порядок профиля и single-flight recovery probe. Новая неудача не даёт
-запомненному носителю обойти cooldown. Успех здесь означает открытие носителя с
-внутренней аутентификацией, а не завершение приложения или доказательство
-доступности любого сайта.
+The saved `active` value now gives one starting preference for each recognized
+network: if that carrier has no open breaker, the first user-traffic plan tries
+it first. Service policy confirmations and the refresh flow use this preference,
+but do not spend it until the first traffic plan. The other carriers stay in the
+list. The following sessions use the previous profile order and the single-flight
+recovery probe. A new failure does not let the remembered carrier bypass its
+cooldown. Success here means opening a carrier with inner authentication, not
+the completion of an application or proof that any site is reachable.
 
-Например, при блокировке QUIC и рабочем HTTP/2 первая сессия следующего запуска
-может сразу использовать HTTP/2. Дальнейшая recovery probe проверяет, восстановился
-ли QUIC. Носители должны уже входить в допущенный профиль. При блокировке адресов
-всего пула память не создаст новый адрес или канал.
+For example, if QUIC is blocked and HTTP/2 works, the first session of the next
+run can use HTTP/2 at once. The later recovery probe checks whether QUIC has
+recovered. The carriers must already belong to the admitted profile. If the
+addresses of the whole pool are blocked, the memory will not create a new
+address or channel.
 
-Бандиты и их награды не изменены. `carrier_failover` и `endpoint_bandit` остаются
-взаимоисключающими настройками. Память носителей не подменяет обучение бандита,
-не добавляет ему проб и не расширяет допуск. Отказы сертификата, ECH, личности
-и цели остаются терминальными согласно действующему контракту.
+The bandits and their rewards are unchanged. `carrier_failover` and
+`endpoint_bandit` remain mutually exclusive settings. Carrier memory does not
+replace bandit learning, does not add probes to it and does not widen its
+admission. Certificate, ECH, identity and target failures stay terminal under
+the current contract.
 
-Отпечаток Linux дополнен грубым типом канала из `/sys/class/net`: Wi-Fi,
-Ethernet, point-to-point либо other. Классификация не является определением
-оператора: мобильный адаптер тоже может представляться Ethernet. Тип, имя
-интерфейса, двоичные октеты шлюза и MAC шлюза хешируются с 32 случайными байтами
-соли устройства. Хеш SHA-256 разделён по назначению и длине компонентов; в файл
-попадают первые 16 байт. Новый состав отпечатка начинает отдельную историю.
-SSID, ASN и внешняя проверка адреса не используются.
+The Linux fingerprint is extended with a coarse link type from `/sys/class/net`:
+Wi-Fi, Ethernet, point-to-point or other. The classification is not an operator
+detection: a mobile adapter may also present itself as Ethernet. The type, the
+interface name, the binary octets of the gateway and the gateway MAC are hashed
+with 32 random bytes of the device salt. The SHA-256 hash is separated by purpose
+and by component length; the first 16 bytes go into the file. A new fingerprint
+composition starts a separate history. SSID, ASN and an external address check
+are not used.
 
-## Содержимое и срок хранения
+## Contents and retention
 
-Файл `<хеш профиля>.json` содержит версию формата, число носителей, календарное
-время записи и ограниченный список сетей. У каждой сети хранятся хеш, возраст,
-индекс последнего открытого носителя и состояния breaker каждого носителя:
-уровень, счётчик деградаций, остаток cooldown и последний тип отказа. Индексы
-имеют смысл только в конкретном допущенном пуле; изменение профиля даёт другую
-историю. В файле нет SSID, шлюза, MAC, имени интерфейса, ASN, адресов назначения,
-URL, сертификатов, ключей устройства, приглашений и пользовательских данных.
+The file `<profile hash>.json` contains the format version, the number of
+carriers, the calendar time of the write and a bounded list of networks. For
+each network it stores the hash, the age, the index of the last opened carrier
+and the breaker state of each carrier: level, degradation counter, remaining
+cooldown and the last failure type. The indexes make sense only within a
+specific admitted pool; changing the profile gives a different history. The file
+contains no SSID, gateway, MAC, interface name, ASN, destination addresses, URLs,
+certificates, device keys, invitations or user data.
 
-Лимиты сохранены: по умолчанию 16 сетей на профиль, допустимо 1–64; до 16 КиБ
-на файл и до 32 файлов профилей. Для соблюдения размера при экспорте первыми
-удаляются наименее недавно использованные сети. Предельный возраст составляет
-7 суток с последнего использования сети. Формат версии 2 учитывает календарное
-время между сохранением и загрузкой, в том числе время выключенного клиента.
-Простой также уменьшает cooldown. Возраст до импорта хранится отдельно от
-монотонной отметки текущего процесса: импорт не вычитает простой из `Instant`.
-Повторный запуск сам по себе не продлевает
-возраст чужих сетей. Часы в будущем, неизвестный формат и повреждение приводят
-к отказу памяти. Формат 1 без календарного времени не мигрируется и удаляется
-при чтении. Сеть `UNKNOWN` больше не сохраняется и не восстанавливается с диска.
+The limits are kept: by default 16 networks per profile, 1–64 allowed; up to
+16 KiB per file and up to 32 profile files. To respect the size on export, the
+least recently used networks are removed first. The maximum age is 7 days since
+the network was last used. Format version 2 accounts for the calendar time
+between saving and loading, including the time the client was off. Idle time
+also reduces the cooldown. The age before import is stored separately from the
+monotonic mark of the current process: import does not subtract idle time from
+`Instant`. A restart by itself does not extend the age of other networks. A clock
+in the future, an unknown format and corruption make the memory be refused.
+Format 1 without calendar time is not migrated and is deleted on read. The
+`UNKNOWN` network is no longer saved and is not restored from disk.
 
-При загрузке просроченные строки удаляются из публикуемого файла; пустая память
-удаляется. В работающем контроллере просроченные сети удаляются при следующем
-обращении. Пока программа выключена, фонового удаления нет: старые байты могут
-оставаться до следующего запуска или явного сброса.
+On load, expired rows are removed from the published file; empty memory is
+deleted. In a running controller, expired networks are removed on the next
+access. While the program is off there is no background deletion: old bytes may
+remain until the next start or an explicit reset.
 
-На Linux каталог берётся из установленного состояния `auto-client/client`
-под `/var/lib/aegis-install`, либо из явно заданного `AEGIS_CARRIER_MEMORY_DIR`.
-Действуют существующие проверки частного каталога. Соль хранится отдельно в
-`network-salt`: время создания и 32 случайных байта, файл 0600. Параметр
-`[relay.carrier_failover] persistent_network_salt = true` разрешает узнавание
-сети между запусками; настройка связана с закреплённым профилем. Профиль меняют
-через обычный допуск, без обхода его проверки локальной правкой TOML.
-По умолчанию постоянная соль по-прежнему выключена. При отказе соли память
-не читается и не записывается, соединение следует обычному порядку.
+On Linux, the directory is taken from the installed state `auto-client/client`
+under `/var/lib/aegis-install`, or from the explicitly set
+`AEGIS_CARRIER_MEMORY_DIR`. The existing private-directory checks apply. The salt
+is stored separately in `network-salt`: the creation time and 32 random bytes,
+file mode 0600. The parameter `[relay.carrier_failover] persistent_network_salt = true`
+enables network recognition between runs; the setting is tied to the pinned
+profile. The profile is changed through the usual admission, without bypassing
+its check by a local TOML edit. By default the persistent salt is still off. If
+the salt fails, the memory is neither read nor written, and the connection
+follows the normal order.
 
-Память пишется в новый случайно названный файл с `create_new`, режимом 0600 и
-`O_NOFOLLOW`, синхронизируется и заменяется через rename в том же каталоге.
-Читатель видит целый старый или новый файл. Чтение ограничено по размеру;
-на Unix принимается только обычный файл своего пользователя с одной жёсткой
-ссылкой и режимом 0600. Это атомарность публикации, а не шифрование истории.
+The memory is written to a new randomly named file with `create_new`, mode 0600
+and `O_NOFOLLOW`, synchronized, and replaced through rename in the same
+directory. A reader sees a whole old file or a whole new one. Reading is limited
+in size; on Unix only a regular file of the same user with one hard link and mode
+0600 is accepted. This is atomicity of publication, not encryption of the
+history.
 
-## Сброс и риски
+## Reset and risks
 
-Остановив клиент обычным способом, выполнить от его учётной записи:
+Stop the client in the usual way and run, from its account:
 
 ```sh
-aegis-client network-memory reset --directory /абсолютный/путь/carrier-memory
+aegis-client network-memory reset --directory /absolute/path/carrier-memory
 ```
 
-Команда не запускает клиент и не делает сетевых запросов. Она заменяет соль и
-удаляет файлы вида 64 строчные шестнадцатеричные цифры плюс `.json`, а также
-остатки прерванной записи с точными именами `.<64 hex>.<16 hex>.tmp` и
-`.network-salt.<16 hex>.tmp`. Временные имена принимают только строчные
-шестнадцатеричные цифры. Ротация соли очищает те же имена; ошибка удаления
-отказывает в ротации. Посторонние файлы и цели символических ссылок сохраняются. Каталог должен уже
-существовать, принадлежать текущему пользователю и не разрешать запись группе
-или остальным. Ошибка сообщает об отказе сброса. После успешного сброса следующий
-запуск начинает с порядка профиля. Остановка необходима, чтобы активный процесс
-не восстановил свою RAM-память на диске; это не команда управления службой.
+The command does not start the client and makes no network requests. It replaces
+the salt and deletes files of the form 64 lowercase hexadecimal digits plus
+`.json`, as well as leftovers of an interrupted write with the exact names
+`.<64 hex>.<16 hex>.tmp` and `.network-salt.<16 hex>.tmp`. The temporary names
+accept only lowercase hexadecimal digits. Salt rotation clears the same names; a
+deletion error makes the rotation fail. Unrelated files and the targets of
+symbolic links are kept. The directory must already exist, belong to the current
+user and not allow writing for the group or others. The error reports that the
+reset was refused. After a successful reset, the next start begins with the
+profile order. The stop is needed so that a running process does not restore its
+RAM memory on disk; this is not a service-management command.
 
-По файлу видно число и повторяемость посещённых сетей, а календарная отметка
-даёт время записи. Солёный хеш уменьшает раскрытие исходных признаков и связь
-между устройствами, но не делает файл анонимным: имеющий доступ к памяти и соли
-может проверять известные ему признаки. Поэтому нужны права доступа, ограничение
-срока, ротация соли и сброс. Сброс не стирает резервные копии, системные журналы
-или уже сохранённые события с короткой меткой сети и не гарантирует физическое
-стирание блоков накопителя. Изменение шлюза или интерфейса может создать новую
-историю; совпадение признаков может объединить разные сети. Память влияет только
-на предпочтение, поэтому неизвестная или устаревшая сеть сохраняет резервные
-способы связи.
+The file shows the number and repetition of visited networks, and the calendar
+mark gives the time of the write. The salted hash reduces the exposure of the
+original properties and the link between devices, but does not make the file
+anonymous: whoever has access to the memory and the salt can check properties
+known to them. That is why access rights, a retention limit, salt rotation and
+reset are needed. Reset does not erase backups, system logs or already saved
+events with a short network label, and does not guarantee physical erasure of
+storage blocks. A change of gateway or interface may create a new history; a
+coincidence of properties may merge different networks. The memory affects only
+the preference, so an unknown or stale network keeps its fallback ways to
+connect.
 
-## Исправления разбора от 4 декабря 2026 года
+## Review fixes of 4 December 2026
 
-Календарный возраст переживает смену монотонной эпохи и повторный экспорт;
-проверка срока и вытеснение сетей учитывают сохранённый возраст вместе со
-временем текущего процесса. Использование сети начинает её возраст заново.
+The calendar age survives a change of the monotonic epoch and a repeated export;
+the retention check and the eviction of networks use the saved age together with
+the time of the current process. Using a network starts its age over.
 
-Два служебных подтверждения до готовности сохраняют запомненный носитель для
-первого плана трафика. После этого снова разрешена обычная single-flight проба.
-Новый отказ запомненного носителя снимает предпочтение и сохраняет cooldown.
+Two service confirmations before readiness keep the remembered carrier for the
+first traffic plan. After that, the usual single-flight probe is allowed again.
+A new failure of the remembered carrier removes the preference and keeps the
+cooldown.
 
-Перед записью каждого исхода Linux повторно читает маршрут, даже если ключ был
-известен сразу или уже закэширован. Изменение маршрута, доступного MAC шлюза
-или типа канала отбрасывает исход. Исчезновение одной ARP-строки при прежнем
-маршруте сохраняет известный ключ. Отменённая проба освобождает свой резерв без
-обновления возраста старой сети. Длинная сессия не заводит запись новой сети;
-её наблюдает следующая сессия.
+Before recording each outcome, Linux re-reads the route, even if the key was
+known at once or was already cached. A change of the route, of the available
+gateway MAC or of the link type discards the outcome. The disappearance of one
+ARP row with an unchanged route keeps the known key. A cancelled probe releases
+its reserve without refreshing the age of an old network. A long session does not
+create an entry for a new network; the next session observes it.
 
-Сброс и ротация очищают также временные записи памяти и соли. Удаляется сама
-ссылка с подходящим именем, её цель сохраняется. Ошибки обхода каталога и удаления
-возвращаются вызывающему коду; рекурсивного удаления каталогов нет.
+Reset and rotation also clear the temporary records of memory and salt. The link
+itself with a matching name is removed; its target is kept. Directory traversal
+and deletion errors are returned to the caller; there is no recursive deletion of
+directories.
 
-Для каждой из четырёх находок регрессионные тесты сохранены отдельным коммитом
-перед исправлением. RED и GREEN этих коммитов не исполнялись: обе площадки
-выключены. Тесты охватывают границу монотонной эпохи, два подтверждения и первый
-план трафика, запись после смены известной или закэшированной сети, освобождение
-пробы, временные файлы, ссылки и ошибки очистки.
+For each of the four findings, the regression tests are saved in a separate
+commit before the fix. RED and GREEN of these commits were not run: both hosts
+are switched off. The tests cover the monotonic epoch boundary, two confirmations
+and the first traffic plan, a write after a change of a known or cached network,
+release of a probe, temporary files, links and cleanup errors.
 
-## Проверки и остаток
+## Checks and what remains
 
-Тесты сохранены отдельными коммитами до изменения кода: стартовый выбор через
-владельца сессии, возврат recovery probe, новая сеть, новый отказ, время простоя,
-повторные запуски, UNKNOWN, тип канала, права и ссылки, публичная команда сброса.
-RED и GREEN не исполнялись. Нужно проверить тестовый коммит команды сброса
-на старом коде и итоговую голову на сборочном хосте, затем полный rust job CI,
-включая `cargo clippy --keep-going --workspace --all-targets --all-features -- -D warnings`.
-Отдельно остаются IPv6-only идентификация Linux и
-испытание установленного клиента при блокировке одного протокола.
+The tests are saved in separate commits before the code change: starting
+selection through the session owner, return of the recovery probe, a new network,
+a new failure, idle time, repeated runs, UNKNOWN, link type, permissions and
+links, the public reset command. RED and GREEN were not run. The test commit of
+the reset command must be checked on the old code, and the final head on a build
+host, then the full rust job of CI, including
+`cargo clippy --keep-going --workspace --all-targets --all-features -- -D warnings`.
+Separately, IPv6-only identification on Linux and a trial of the installed client
+with one protocol blocked remain.
 
 ## English summary
 
@@ -203,38 +222,40 @@ an explicit profile option. Stop the client and use `network-memory reset
 --directory PATH` to forget history. Hashes are linkable local evidence, not
 anonymity. Rust execution and installed acceptance remain pending; macOS NE uses provider-owned persistent salt in the integrated candidate.
 
-## Интеграция памяти сети в macOS Network Extension
+## Network memory integration in the macOS Network Extension
 
-Провайдер хранит соль ключа сети в своём App Group:
-`carrier-memory/network-salt`. Host пользователя и root-провайдер разрешают
-разные контейнеры App Group, поэтому файл соли принадлежит именно провайдеру.
-Host не передаёт соль через XPC и не получает её в диагностике.
+The provider keeps the network-key salt in its App Group:
+`carrier-memory/network-salt`. The user host and the root provider resolve
+different App Group containers, so the salt file belongs to the provider. The
+host does not pass the salt over XPC and does not receive it in diagnostics.
 
-`carrier_memory::install` сначала создаёт или допускает приватный каталог 0700,
-затем устанавливает соль и лишь после этого включает дисковую память. Всё это
-происходит до system-extension mode, XPC, захватов identity и монитора пути.
-Файл имеет права 0600; общий Rust reader отвергает symlink, hardlink, чужого
-владельца, неверные права и длину. Содержимое и каталог синхронизируются до
-передачи соли монитору. При отказе дисковая память не устанавливается,
-ключ сети использует случайную соль процесса и соединение может работать в RAM.
+`carrier_memory::install` first creates or admits a private 0700 directory, then
+installs the salt, and only after that enables disk memory. All this happens
+before system-extension mode, XPC, identity captures and the path monitor. The
+file has mode 0600; the shared Rust reader rejects a symlink, a hardlink, a
+foreign owner, wrong permissions and wrong length. The content and the directory
+are synchronized before the salt is passed to the monitor. On failure, disk
+memory is not installed, the network key uses a random process salt, and the
+connection may work in RAM.
 
-Формат соли и её ротация взяты из `aegis_client::carrier_session`.
-Через 30 суток, а также при дате создания впереди часов, соль заменяется при
-следующем запуске. Общий код удаляет только файлы памяти с точным именем
-`<64 hex>.json`. Прочие файлы сохраняются. Ротация выполняется до создания
-контроллеров, поэтому старый контроллер не может записать память во время этой
-операции. Соль процесса после запуска больше не меняется.
+The salt format and its rotation are taken from `aegis_client::carrier_session`.
+After 30 days, or when the creation date is ahead of the clock, the salt is
+replaced at the next start. The shared code deletes only memory files with the
+exact name `<64 hex>.json`. Other files are kept. Rotation runs before the
+controllers are created, so an old controller cannot write memory during this
+operation. The process salt no longer changes after start.
 
-Таким образом, одинаковый физический интерфейс и шлюзы дают прежний ключ после
-перезапуска провайдера в пределах срока соли. В файле памяти остаются индексы
-carrier, уровни breaker и необратимый ключ сети; адреса интерфейсов и шлюзов
-туда не записываются. Постоянная соль macOS означает сохранение истории сети
-на диске в пределах сроков памяти; это изменение поведения прежней соли процесса.
+Thus the same physical interface and gateways give the same key after a restart
+of the provider, within the salt lifetime. The memory file keeps the carrier
+indexes, the breaker levels and the irreversible network key; interface and
+gateway addresses are not written there. The persistent salt on macOS means that
+network history is kept on disk within the memory limits; this is a change of
+behavior compared with the earlier process salt.
 
-Три регрессии отдельно проверяют повторное открытие и права, отказ подмены,
-ротацию с сохранением постороннего файла. RED этих регрессий исполнен на
-тестовом коммите, GREEN — на реализации. Дополнительный тест восстанавливает
-breaker в новом контроллере с повторно открытой солью. Полный NE-прогон и strict clippy
-должны подтверждаться квитанцией конкретной сдаваемой головы. Подписанный
-установленный провайдер, нативная проверка entitlements и нотариализация в
-эту исходниковую проверку не входят.
+Three regressions separately check reopening and permissions, refusal of
+substitution, and rotation that keeps an unrelated file. RED of these regressions
+was run on the test commit, GREEN on the implementation. An additional test
+restores the breaker in a new controller with the reopened salt. A full NE run
+and strict clippy must be confirmed by the receipt of the specific delivered
+head. The signed installed provider, the native entitlement check and
+notarization are not part of this source check.
