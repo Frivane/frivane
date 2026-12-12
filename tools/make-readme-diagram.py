@@ -11,19 +11,19 @@ L = {
     "en": dict(brain=("Adaptive", "brain"), device="Device", server="Your server", internet="Internet",
                sees="DPI sees", masks=["browser HTTP/3", "an ordinary website", "a video call"],
                blocked="blocked → switching", raw="Real packet", masked="Disguised", dpi="DPI / TSPU",
-               packets="Packets", status="Protected", route="route",
+               packets="Packets", status="Protected", soon="soon", route="route",
                steps=["Observe", "Recognise failure", "Choose a transport", "Disguise", "Connect", "Remember"],
                title="How traffic passes the DPI barrier"),
     "ru": dict(brain=("Адаптивный", "мозг"), device="Устройство", server="Свой сервер", internet="Интернет",
                sees="DPI видит", masks=["браузер HTTP/3", "обычный сайт", "видеозвонок"],
                blocked="блокировка → переключение", raw="Реальный пакет", masked="Замаскирован", dpi="DPI / ТСПУ",
-               packets="Пакеты", status="Защищено", route="маршрут",
+               packets="Пакеты", status="Защищено", soon="скоро", route="маршрут",
                steps=["Наблюдать", "Распознать сбой", "Выбрать транспорт", "Замаскировать", "Подключиться", "Запомнить"],
                title="Как трафик проходит барьер DPI"),
     "es": dict(brain=("Cerebro", "adaptativo"), device="Dispositivo", server="Tu servidor", internet="Internet",
                sees="El DPI ve", masks=["navegador HTTP/3", "un sitio web normal", "una videollamada"],
                blocked="bloqueo → cambio", raw="Paquete real", masked="Disfrazado", dpi="DPI / TSPU",
-               packets="Paquetes", status="Protegido", route="ruta",
+               packets="Paquetes", status="Protegido", soon="pronto", route="ruta",
                steps=["Observar", "Reconocer el fallo", "Elegir transporte", "Disfrazar", "Conectar", "Recordar"],
                title="Cómo el tráfico cruza la barrera DPI"),
 }
@@ -128,6 +128,12 @@ def build(lang):
     for x, p in [(52, "Linux"), (100, "macOS"), (148, "Android")]:
         o.append(f'<rect x="{x - 22}" y="384" width="44" height="22" rx="6" fill="{CARD}" stroke="{NEON}" stroke-opacity="0.5"/>')
         o.append(text(x, 399, p, 10, NEON))
+    # platforms in development: dimmed, dashed, marked "soon"
+    for x, p in [(46, "Windows"), (100, "OpenWrt"), (154, "RPi")]:
+        o.append(f'<rect x="{x - 25}" y="412" width="50" height="22" rx="6" fill="none" stroke="{MUTED}" '
+                 f'stroke-opacity="0.6" stroke-dasharray="3 3"/>')
+        o.append(text(x, 427, p, 10, MUTED, weight=400))
+    o.append(text(100, 452, t["soon"], 11, MUTED, weight=400))
     # DPI barrier
     o.append(f'<rect x="866" y="140" width="28" height="320" rx="6" fill="{DANGER}" fill-opacity="0.12" stroke="{DANGER}" stroke-opacity="0.7"/>')
     o.append(f'<rect x="860" y="190" width="40" height="20" rx="4" fill="{NEON}" fill-opacity="0.5" stroke="{NEON}" stroke-opacity="0.6"/>')
