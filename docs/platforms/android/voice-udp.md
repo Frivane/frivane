@@ -1,85 +1,88 @@
-# Голосовой UDP в Android
+# Voice UDP in Android
 
-Android используется владельцем. Его тракт отличается от NetworkExtension:
-`VpnService` передаёт TUN в Rust, пакетный движок вызывает `AndroidRelay`,
-затем общие `run_relay_udp_flow` и `run_relay_udp_datagram_once`.
-Постоянные ассоциации разделены по исходному и целевому IP:port. DNS идёт
-через тот же сервис; движок также обслуживает свои fake-IP записи.
+[English](voice-udp.md) · [Русский](voice-udp.ru.md)
 
-В базовой сборке enrolled UDP переносит границы датаграмм внутри TLS через
-надёжный H2/TCP. Явный выбор QUIC в прежней сборке переносит их в надёжный
-H3 CONNECT. Оба варианта могут задерживать голос при потере сегмента.
+Android is used by the owner. Its path differs from NetworkExtension:
+`VpnService` hands the TUN to Rust, the packet engine calls `AndroidRelay`, and
+then the shared `run_relay_udp_flow` and `run_relay_udp_datagram_once`.
+Persistent associations are separated by source and destination IP:port. DNS
+goes through the same service; the engine also serves its own fake-IP records.
 
-## Включение
+In the base build, enrolled UDP carries datagram boundaries inside TLS over
+reliable H2/TCP. An explicit QUIC choice in the earlier build carries them over
+reliable H3 CONNECT. Both variants can delay voice when a segment is lost.
 
-Как и в macOS, `udp-quic-datagram` — явный флаг сборки, выключенный по
-умолчанию. JNI передаёт его общему клиенту. Для штатного сценария сборки:
+## Enabling
+
+As in macOS, `udp-quic-datagram` is an explicit build flag, off by default. JNI
+passes it to the shared client. For the standard build scenario:
 
 ```sh
 AEGIS_ANDROID_UDP_QUIC_DATAGRAM=1 android/scripts/build-rust-jni.sh
 ```
 
-Сборка выполняется только на mac-builder. Можно передать общий `CARGO_TARGET_DIR`
-из команды координатора. Нулевое или отсутствующее значение настройки
-сохраняет прежнюю сборку; иное значение, кроме `0` и `1`, отклоняется.
-Для эмуляторной проверки достаточно `AEGIS_ANDROID_DEBUG_ONLY=1`: сценарий
-завершится после debug APK. Обычная сборка сохраняет этап release.
-Физические каталоги разрешённого офлайн-комплекта можно задать через
-`AEGIS_ANDROID_COMPOSE_LIBS` и `AEGIS_ANDROID_KOTLINC_HOME`. Проверка Compose
-по закреплённому составу, размерам и SHA256 обязательна; каталог-ссылка
-для неё не допускается.
+The build runs only on mac-builder. A shared `CARGO_TARGET_DIR` from the
+coordinator's command can be passed. A zero or missing value of the setting
+keeps the earlier build; any value other than `0` and `1` is rejected.
+For an emulator check, `AEGIS_ANDROID_DEBUG_ONLY=1` is enough: the script ends
+after the debug APK. A normal build keeps the release stage.
+The physical directories of the allowed offline kit can be set with
+`AEGIS_ANDROID_COMPOSE_LIBS` and `AEGIS_ANDROID_KOTLINC_HOME`. The Compose check
+against the pinned composition, sizes and SHA256 is mandatory; a symlink
+directory is not allowed for it.
 
-Подписанный `carrier_program` должен разрешать предпочтительный
-`masque_quic → direct_h2`. Разрешённый `own_https_bridge` также может быть
-последующей попыткой. Сборка не добавляет неизвестный UDP
-слушатель старому профилю. Порядок и адреса берутся из профиля. При включённом
-флаге UDP следует роли каждой попытки независимо от выбора QUIC для TCP
-в интерфейсе. Профиль без роли QUIC сохраняет H2 для UDP.
+The signed `carrier_program` must allow the preferred
+`masque_quic → direct_h2`. An allowed `own_https_bridge` may also be a later
+attempt. The build does not add an unknown UDP listener to an old profile. The
+order and the addresses come from the profile. With the flag enabled, UDP
+follows the role of each attempt, independently of the QUIC choice for TCP in
+the interface. A profile without a QUIC role keeps H2 for UDP.
 
-## Передача и откат
+## Transfer and fallback
 
-Используется общий протокол из голосовой ветки: H3 SETTINGS и согласование
-расширения `aegis-udp-datagram: 2`, внутренний TLS устройства, Open версии 2
-и QUIC DATAGRAM. Ответ старой версии, включая `1`, не согласует расширение:
-клиент выбирает следующую разрешённую H2-попытку до внутреннего TLS и Open.
-Ключи каждого направления выводятся из внутреннего TLS. Контрольный поток
-владеет авторизацией и сроком жизни датаграмм. У каждой UDP-ассоциации своё
-QUIC-соединение; закрытие одной не закрывает соседнюю.
+The shared protocol from the voice branch is used: H3 SETTINGS and negotiation
+of the extension `aegis-udp-datagram: 2`, the device's inner TLS, Open version 2
+and QUIC DATAGRAM. A reply of an old version, including `1`, does not negotiate
+the extension: the client picks the next allowed H2 attempt before the inner TLS
+and Open. The keys of each direction are derived from the inner TLS. The control
+stream owns the authorization and the lifetime of the datagrams. Each UDP
+association has its own QUIC connection; closing one does not close its
+neighbor.
 
-Молчание UDP до аутентификации или отсутствие согласованного расширения
-допускает следующую H2-попытку. Профиль с authenticated shaping остаётся
-на H2. Ошибки сертификата, отказ цели и ошибки после начала передачи
-полезной нагрузки не превращаются в повторную доставку через другой канал.
-Открытые TCP-потоки сохраняют соединение при откате UDP и восстановлении
-предпочтительного QUIC.
+UDP silence before authentication, or the absence of the negotiated extension,
+allows the next H2 attempt. A profile with authenticated shaping stays on H2.
+Certificate errors, a target refusal and errors after payload transfer has begun
+are not turned into a repeated delivery over another channel. Open TCP streams
+keep their connection when UDP falls back and when the preferred QUIC is
+restored.
 
-С включённым флагом H2-пул UDP отделён от TCP-пула. Подготовка следующего
-H2-соединения сохраняет принадлежность пулу. Датаграммы одной H2-ассоциации
-при этом всё ещё зависят от повторной передачи TCP. Общие лимиты движка,
-защита сокетов через `VpnService.protect` и проверка устройства сохраняются.
+With the flag enabled, the UDP H2 pool is separated from the TCP pool.
+Preparing the next H2 connection keeps its pool membership. Datagrams of one H2
+association still depend on TCP retransmission. The shared engine limits, socket
+protection through `VpnService.protect` and the device check are kept.
 
-Пакет до `min(1200, доступный QUIC MTU минус заголовок и AEAD)` идёт
-датаграммой. Более крупный пакет до 65507 байт сохраняется целиком в
-полосе переполнения: прежний u16-фрейминг внутри уже согласованного TLS
-того же QUIC-соединения. Это работает в обоих направлениях, с прежним
-сокетом цели, допуском и отзывом авторизации. Порядок между полосами
-не гарантируется. При перегрузке малые датаграммы могут теряться;
-крупные кадры ограничены обратным давлением. Смены носителя после Open нет.
+A packet up to `min(1200, available QUIC MTU minus header and AEAD)` goes as a
+datagram. A larger packet, up to 65507 bytes, is kept whole in the overflow
+lane: the earlier u16 framing inside the already negotiated TLS of the same QUIC
+connection. This works in both directions, with the same target socket,
+admission and authorization revocation. Order between the lanes is not
+guaranteed. Under congestion, small datagrams can be lost; large frames are
+limited by backpressure. There is no change of carrier after Open.
 
-## Проверки
+## Checks
 
-Пробник эмулятора требует DNS TXT-ответ не короче 1232 байт и точное эхо
-1300 байт на двух ассоциациях, затем снова передаёт голосовые 160 байт.
-Для TUN с MTU 1280 пробник разрешает IPv4-фрагментацию на своих UDP-сокетах.
-Движок собирает исходный пакет перед передачей через общую полосу переполнения.
+The emulator probe requires a DNS TXT reply of at least 1232 bytes and an exact
+echo of 1300 bytes on two associations, then sends the voice 160 bytes again.
+For a TUN with MTU 1280, the probe allows IPv4 fragmentation on its own UDP
+sockets. The engine reassembles the original packet before sending it through
+the shared overflow lane.
 
-Регрессии Rust используют собственные loopback-сокеты: задержка H2 при
-потере сегмента, потери DATAGRAM без повторной доставки, DNS, две ассоциации
-к одной цели, раздельные H2-пулы, недоступный UDP и сохранение TCP.
-Отдельные проверки покрывают подмену сертификата, запрет цели и закрытие
-авторизации. Прогон Android выполняется на эмуляторе mac-builder с локальной
-одноразовой фикстурой. Сервер владельца для этого не требуется.
-В первой фазе фикстура закрывает H2, включая уже открытые соединения пула:
-успешные DNS и UDP-эхо должны пройти через DATAGRAM. Затем H2 открывается,
-а UDP отбрасывается локальной прокси для проверки отката. Сетевые настройки
-хоста не меняются.
+The Rust regressions use their own loopback sockets: H2 delay on segment loss,
+DATAGRAM losses without repeated delivery, DNS, two associations to one target,
+separate H2 pools, unavailable UDP and TCP preservation. Separate checks cover
+certificate substitution, a target ban and closing of authorization. The Android
+run is done on the mac-builder emulator with a local one-time fixture. The owner's
+server is not needed for this. In the first phase the fixture closes H2,
+including the already open pool connections: the successful DNS and UDP echo
+must pass through DATAGRAM. Then H2 is opened and UDP is dropped by a local
+proxy to check the fallback. The host's network settings are not changed.

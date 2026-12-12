@@ -11,7 +11,7 @@ NetworkExtension guides and dated builds, not acceptance of the current app
 (B-06):
 
 - [User guide](user-guide.md): the menu-bar app for invited friends (v39, source only, not yet run installed): install, approvals, invitation import, connect, states, diagnostics
-- [Свой сервер с Mac](own-server-guide-ru.md): a friend installs AEGIS on their own VPS from the menu (password or key, fingerprint, firewall, errors), in Russian
+- [Own server from a Mac](own-server-guide.md) · [Русский](own-server-guide-ru.md): a friend installs AEGIS on their own VPS from the menu (password or key, fingerprint, firewall, errors)
 - [Install, enable and enroll](install-and-enable.md): owner approvals, host commands, online enrollment and identity import
 - [Operate](operate.md): session behaviour, provider log events, certificate renewal
 - [Troubleshooting](troubleshooting.md): symptom, cause and fix from the installed incidents

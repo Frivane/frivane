@@ -1,91 +1,92 @@
-# Голосовой UDP в туннеле Mac
+# Voice UDP in the Mac tunnel
 
-## Путь данных
+[English](voice-udp.md) · [Русский](voice-udp.ru.md)
 
-В enrolled H2-режиме пакетный движок держит одну ассоциацию на пару исходного и целевого
-IP:port. В `HeldRelayServices` у неё один запрос HTTP/2, внутренний TLS
-устройства и Open с `Transport::Udp`. Датаграммы имеют двухбайтовую
-границу длины внутри TLS. Это надёжный поток поверх TCP, а не QUIC
-DATAGRAM. TCP-потоки приложений используют тот же пул внешних соединений.
-Потерянный TCP-сегмент задерживает все потоки одного такого соединения.
+## Data path
 
-При флаге `udp-quic-datagram` общий клиент и NetworkExtension используют
-на enrolled `masque_quic` HTTP/3 DATAGRAM с отдельными ключами направлений
-из внутреннего TLS устройства. Каждая цель получает своё QUIC-соединение.
-Без флага общий клиент оставляет enrolled UDP на H2; NetworkExtension
-отказывает UDP, если сессия выбрала QUIC. Legacy CONNECT-UDP не заменяет
-аутентификацию устройства.
+In the enrolled H2 mode, the packet engine keeps one association per pair of
+source and destination IP:port. In `HeldRelayServices` it has one HTTP/2
+request, the device's inner TLS and an Open with `Transport::Udp`. Datagrams
+have a two-byte length boundary inside TLS. This is a reliable stream over TCP,
+not QUIC DATAGRAM. The apps' TCP streams use the same pool of outer connections.
+A lost TCP segment delays all streams of one such connection.
 
-Согласование `aegis-udp-datagram: 2` включает два пути одной ассоциации.
-Пакеты до `min(1200, доступный MTU минус заголовок и AEAD)` идут независимыми
-DATAGRAM. Более крупные пакеты, до 65507 байт, идут с двухбайтовой длиной
-в существующем внутреннем TLS поверх надёжного QUIC-потока. Это относится
-к обоим направлениям: DNS/EDNS 1232, QUIC Initial и крупный ответ цели
-не обрывают ассоциацию. Серверный UDP-сокет, target policy и отзыв допуска
-остаются общими. Очереди ограничены; переполнение очереди малых DATAGRAM
-остаётся потерей пакета. Усечения и повторной отправки уже переданного
-пакета через другой носитель нет. Между надёжным и ненадёжным путями
-порядок доставки не гарантирован, как и для обычного UDP.
+With the `udp-quic-datagram` flag, the shared client and NetworkExtension use
+HTTP/3 DATAGRAM on enrolled `masque_quic`, with separate direction keys from
+the device's inner TLS. Each target gets its own QUIC connection. Without the
+flag, the shared client keeps enrolled UDP on H2; NetworkExtension refuses UDP
+if the session chose QUIC. Legacy CONNECT-UDP does not replace device
+authentication.
 
-Надёжный путь крупных пакетов выбран вместо смены открытой ассоциации
-на H2: смена носителя создала бы другой UDP-сокет и могла бы нарушить
-привязку DNS/QUIC-приложения. Малые голосовые пакеты продолжают идти
-через DATAGRAM. Крупные пакеты могут ждать повторной передачи QUIC-потока.
-Если узел поддерживает только прежнюю версию расширения, DATAGRAM
-не согласован, UDP недоступен до аутентификации или включён shaping,
-клиент пробует следующий разрешённый H2-носитель до Open. Отказ
-сертификата или политики цели не разрешает такой откат.
+Negotiation of `aegis-udp-datagram: 2` enables two paths for one association.
+Packets up to `min(1200, available MTU minus header and AEAD)` go as independent
+DATAGRAMs. Larger packets, up to 65507 bytes, go with a two-byte length in the
+existing inner TLS over a reliable QUIC stream. This applies to both
+directions: DNS/EDNS 1232, QUIC Initial and a large target reply do not break
+the association. The server UDP socket, the target policy and admission
+revocation stay shared. The queues are bounded; an overflow of the queue of
+small DATAGRAMs remains a packet loss. There is no truncation and no resending
+of an already sent packet through another carrier. Between the reliable and the
+unreliable path, delivery order is not guaranteed, as with ordinary UDP.
 
-Новый собственный сервер предлагает `masque_quic → direct_h2`, а обновление
-сохраняет установленный набор. `tcp-only` не добавляет carrier_program.
-Порядок берётся из подписанного профиля, а не из наличия слушателя UDP.
-`quic_required=false` позволяет серверу работать при недоступном QUIC;
-это не настройка выбора транспорта клиента. По обезличенному журналу
-нельзя определить установленный carrier_program конкретного устройства.
+The reliable path for large packets was chosen instead of switching an open
+association to H2: a carrier change would create a different UDP socket and
+could break the binding of a DNS/QUIC application. Small voice packets keep
+going through DATAGRAM. Large packets may wait for QUIC stream retransmission.
+If the node supports only the earlier version of the extension, DATAGRAM is not
+negotiated, UDP is unavailable before authentication or shaping is enabled, the
+client tries the next allowed H2 carrier before Open. A certificate or target
+policy refusal does not allow such a fallback.
 
-## Изоляция UDP от TCP-трафика
+A new own server offers `masque_quic → direct_h2`, and an update keeps the
+installed set. `tcp-only` does not add a carrier_program. The order comes from
+the signed profile, not from the presence of a UDP listener.
+`quic_required=false` lets the server work when QUIC is unavailable; it is not a
+setting for the client's transport choice. From an anonymized log it is not
+possible to determine the installed carrier_program of a specific device.
 
-Флаг сборки NetworkExtension `udp-flow-isolation` создаёт отдельный пул
-внешних H2-соединений для UDP, включая DNS. Он выключен по умолчанию.
-Пулы разделяют подписанную конфигурацию, привязку интерфейса и поколения,
-WorkGate, лимитер авторизации и общий бюджет окон. UDP-соединения создаются
-лениво; обычное предварительное открытие TCP-пула сохраняется. Остановка
-сессии закрывает оба пула. Общий предел живых потоков сохраняется;
-при одновременном TCP и UDP внешних соединений может стать больше.
-Флаг действует на H2-пул. Отдельные Web/SFU/QUIC-каналы продолжают
-использовать существующие пути; UDP на enrolled QUIC он не включает.
+## Isolation of UDP from TCP traffic
 
-Для штатного сценария упаковки используется
-`--features apple,udp-flow-isolation`. При включённом SFU флаг добавляется
-в конец существующего набора, например
-`apple,sfu-media-vp8,enrolled-quic,udp-flow-isolation`.
-Проверки входных материалов native VP8 продолжают действовать.
-Возврат к прежнему поведению — сборка без нового флага.
+The NetworkExtension build flag `udp-flow-isolation` creates a separate pool of
+outer H2 connections for UDP, including DNS. It is off by default. The pools
+share the signed configuration, the interface binding and generations, the
+WorkGate, the authorization limiter and the common window budget. UDP
+connections are created lazily; the usual pre-opening of the TCP pool is kept.
+Stopping the session closes both pools. The shared limit of live streams is
+kept; with simultaneous TCP and UDP there can be more outer connections.
+The flag acts on the H2 pool. The separate Web/SFU/QUIC channels keep using the
+existing paths; it does not enable UDP on enrolled QUIC.
 
-Изоляция убирает общую очередь доставки с TCP-потоками приложений.
-Она не устраняет повторную передачу TCP внутри самой UDP-ассоциации,
-общую перегрузку мобильного канала или потерю PolicyAck. Ненадёжный enrolled
-DATAGRAM включается отдельным флагом
-`udp-quic-datagram` (сборка `apple,udp-quic-datagram`), который также
-включает `enrolled-quic` и изоляцию H2 для отката.
+For the standard packaging scenario, `--features apple,udp-flow-isolation` is
+used. With SFU enabled, the flag is added to the end of the existing set, for
+example `apple,sfu-media-vp8,enrolled-quic,udp-flow-isolation`.
+The checks of the native VP8 input materials still apply.
+To return to the earlier behavior, build without the new flag.
 
-## Ошибки сервера и политика целей
+Isolation removes the shared delivery queue with the apps' TCP streams. It does
+not remove TCP retransmission inside the UDP association itself, general
+congestion of the mobile link, or the loss of a PolicyAck. Unreliable enrolled
+DATAGRAM is enabled by a separate flag `udp-quic-datagram` (build
+`apple,udp-quic-datagram`), which also enables `enrolled-quic` and H2 isolation
+for the fallback.
 
-`grpc_request/request_failed` означает ошибку обработчика одного запроса
-HTTP/2: среди возможных причин TLS, Open, отказ цели, пересылка и простой.
-Это не отдельный запрос на каждый UDP-пакет и не доказательство потери
-голосового пакета. По умолчанию текст ошибки и адреса не журналируются.
-Обычные закрытия H2 фильтруются, но таймаут простоя остаётся ошибкой.
-Для внутреннего TLS простой по умолчанию равен 60 секундам и обновляется
-движением данных в любом направлении. Активный голос не должен истекать
-из-за возраста ассоциации. Лимит H2 ограничивает одновременные запросы
-на соединении; число ошибок за минуту не показывает его насыщение.
+## Server errors and target policy
 
-По умолчанию target policy разрешает публичные адреса и ненулевые порты,
-кроме 25 без явного разрешения. STUN/TURN на публичных 3478, 5349, 443
-и медиапортах не запрещены как класс. Запрещены непубличные адреса,
-включая частные, loopback, link-local, метаданные, CGNAT, multicast,
-а также адреса самого релея. Явный allowed_ports может сузить список.
-Отказ policy_denied может относиться и к TCP, и к UDP; для ICE это может
-быть попытка обратиться к локальному кандидату. Обходить эту защиту для
-публичных звонков не требуется.
+`grpc_request/request_failed` means a handler error of one HTTP/2 request: the
+possible causes include TLS, Open, a target refusal, forwarding and idle. It is
+not a separate request per UDP packet and not proof of the loss of a voice
+packet. By default the error text and the addresses are not logged. Ordinary H2
+closes are filtered, but the idle timeout remains an error. For the inner TLS,
+the default idle time is 60 seconds and is refreshed by data movement in either
+direction. Active voice must not expire because of the age of the association.
+The H2 limit bounds simultaneous requests on a connection; the number of errors
+per minute does not show its saturation.
+
+By default the target policy allows public addresses and non-zero ports, except
+25 without an explicit permission. STUN/TURN on the public ports 3478, 5349, 443
+and media ports are not forbidden as a class. Non-public addresses are
+forbidden, including private, loopback, link-local, metadata, CGNAT, multicast,
+and also the addresses of the relay itself. An explicit allowed_ports can narrow
+the list. A policy_denied refusal can concern both TCP and UDP; for ICE it may
+be an attempt to reach a local candidate. Bypassing this protection is not
+required for public calls.

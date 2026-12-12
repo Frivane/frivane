@@ -1,65 +1,72 @@
-# Шифрование Windows-клиента
+# Windows client encryption
 
-Windows использует общее криптографическое ядро AEGIS. Наличие поддержки в
-сборке и включение режима в конкретном профиле — разные проверяемые факты.
+[English](windows-encryption.md) · [Русский](windows-encryption.ru.md)
 
-## Трафик
+Windows uses the shared AEGIS cryptographic core. Support being present in the
+build and the mode being enabled in a specific profile are different facts that
+are checked separately.
 
-Обычные транспортные подключения защищены внешним TLS. При завершении этого
-TLS на CDN граница внешнего шифрования находится на CDN. HTTPS приложения
-остаётся собственным дополнительным защищённым соединением с сайтом.
+## Traffic
 
-`relay.inner_tls` включает отдельный TLS 1.3 между Windows-клиентом и реле
-на вашем VPS внутри gRPC. Он защищает адрес назначения и прикладной поток от
-посредника, завершающего внешний TLS. Используются X25519 и
-ChaCha20-Poly1305 либо AES-128-GCM, отдельный доверенный CA и сертификат
-устройства. Неверный сертификат не разрешает переход на старый режим.
-TCP/UDP предусмотрены source-контрактом, не принятой Windows-поставкой;
-WebSocket/QUIC допускаются только своим подписанным route, не как обход
-внутренней аутентификации. Native driver/lifecycle и точные артефакты ещё нужны
+Ordinary transport connections are protected by the outer TLS. When this TLS
+terminates at a CDN, the boundary of the outer encryption is at the CDN. The
+app's HTTPS stays its own additional protected connection with the site.
+
+`relay.inner_tls` enables a separate TLS 1.3 between the Windows client and the
+relay on your VPS, inside gRPC. It protects the destination address and the app
+stream from an intermediary that terminates the outer TLS. X25519 and
+ChaCha20-Poly1305 or AES-128-GCM are used, with a separate trusted CA and a
+device certificate. A wrong certificate does not allow a switch to the old mode.
+TCP/UDP are provided by the source contract, not by an accepted Windows
+delivery; WebSocket/QUIC are allowed only by their own signed route, not as a
+bypass of the inner authentication. The native driver/lifecycle and the exact
+artifacts are still needed
 (B-04,
-B-08). Экспорт ключей TLS и 0-RTT отключены.
+B-08). TLS key export and 0-RTT
+are disabled.
 
-Ваш VPS-релей является конечной стороной внутреннего TLS: он видит назначение и
-может видеть содержимое протоколов без собственного шифрования. Для защиты
-содержимого до сайта нужен HTTPS или другой защищённый протокол приложения.
-Размеры, время и адрес внешнего соединения внутренний TLS не скрывает.
+Your VPS relay is the end party of the inner TLS: it sees the destination and
+can see the content of protocols that have no encryption of their own. To
+protect the content up to the site, HTTPS or another protected application
+protocol is needed. The inner TLS does not hide sizes, timing and the address of
+the outer connection.
 
-Для рабочего включения нужны совместимый релэй, доверенный внутренний CA
-и выпущенный сертификат устройства. Ключ устройства создаётся на устройстве.
-Тестовые сертификаты не должны становиться рабочими. Подробности схемы и
-параметров — [в описании внутреннего TLS](../../operations/inner-tls-v1.md).
+For production enabling, a compatible relay, a trusted inner CA and an issued
+device certificate are needed. The device key is created on the device. Test
+certificates must not become production ones. Details of the scheme and the
+parameters are in [the description of the inner TLS](../../operations/inner-tls-v1.md).
 
-## Локальные файлы
+## Local files
 
-Кэш состояния шифруется ChaCha20-Poly1305. Для его ключа поддерживается
-Windows Credential Store; перенос выполняется явно и проверяет отсутствие
-соседней файловой копии ключа. Совместимый режим по умолчанию использует
-защищённый файл: копия всего каталога с таким ключом не имеет дополнительной
-защиты только за счёт шифрования кэша.
+The state cache is encrypted with ChaCha20-Poly1305. For its key, the Windows
+Credential Store is supported; the move is done explicitly and checks that there
+is no neighboring file copy of the key. The default compatible mode uses a
+protected file: a copy of the whole directory with such a key has no extra
+protection only because the cache is encrypted.
 
-Это хранилище ключа кэша не следует путать с ключом сертификата устройства.
-Конфигурации и PEM-ключи подключения защищаются ACL и проверками владельца,
-ссылок и каталогов. Поддержка не означает, что все эти файлы автоматически
-зашифрованы DPAPI или что приватный TLS-ключ находится в TPM.
+This cache key storage must not be confused with the device certificate key.
+The connection configurations and PEM keys are protected by ACLs and by checks
+of the owner, links and directories. Support does not mean that all these files
+are automatically encrypted with DPAPI or that the private TLS key is in a TPM.
 
-Подпись Windows `.exe` подтверждает издателя и целостность поставки;
-шифрование сетевых соединений работает отдельно.
+The signature of a Windows `.exe` confirms the publisher and the integrity of
+the delivery; the encryption of network connections works separately.
 
-## Наблюдения на текущем Windows-стенде
+## Observations on the current Windows test stand
 
-18 сентября 2026 прошли семь клиентских проверок внутреннего TLS, девять
-проверок криптографического канала и native-перенос синтетического ключа кэша
-в Windows Credential Store с последующим удалением тестовой записи.
-Записи: `target/windows-inner-tls-client.log`,
+On 18 September 2026, seven client checks of the inner TLS, nine checks of the
+cryptographic channel and a native move of a synthetic cache key into the
+Windows Credential Store passed, followed by deletion of the test entry.
+Records: `target/windows-inner-tls-client.log`,
 `target/windows-inner-tls-core.log`, `target/windows-native-keyring.log`.
 
-Дополнительно прошли 42 цикла TCP/UDP/DNS через настоящий Wintun с внутренним
-TLS и восемь искусственных обрывов релэя с восстановлением. Подробности и
-границы — в отчёте испытаний (archived: `docs/audit/windows-endurance-encryption-2026-09-18.md`).
-Это наблюдение 18 сентября. Текущий клиент больше не загружает Wintun:
-вход Windows идёт через адаптер aegis-tun, которого в том прогоне не было.
+In addition, 42 cycles of TCP/UDP/DNS through a real Wintun with the inner TLS
+and eight artificial relay drops with recovery passed. Details and limits are in
+the trial report (archived: `docs/audit/windows-endurance-encryption-2026-09-18.md`).
+This is the observation of 18 September. The current client no longer loads
+Wintun: the Windows entry goes through the aegis-tun adapter, which was not
+present in that run.
 
-Эти проверки не подтверждают включение внутреннего TLS в пользовательском
-профиле или на рабочем серверном пуле. Рабочие ключи/профили в этом прогоне
-не использовались и не менялись.
+These checks do not confirm that the inner TLS is enabled in a user profile or
+on a production server pool. Production keys/profiles were not used or changed
+in this run.

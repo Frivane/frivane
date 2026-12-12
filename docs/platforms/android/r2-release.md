@@ -97,7 +97,7 @@ All sessions were read-only AVDs on free ports of mac-builder. Fixtures were dis
 **API 36: a completed r1 enrollment carried into r2.**
 - r1 refuses a profile with a top-level `dns_upstream`.
 - This branch's authority rejected r1's request ("enrollment challenge or key input invalid"), so the first fixture runs left r1 mid-enrollment and are kept as failed receipts.
-- Успешный прогон использовал фикстуру с release-сборками `aegis-server` и `aegis-client` основной ветки из общего каталога артефактов mac-builder от 10 ноября, 20:48: сервер `43fc602a…`, клиент `65040647…`. Точный коммит этих сборок не записан.
+- The successful run used a fixture with release builds of `aegis-server` and `aegis-client` of the main branch from the shared artifact directory on mac-builder of 10 November, 20:48: server `43fc602a…`, client `65040647…`. The exact commit of these builds is not recorded.
 - r1 enrolled and reached Protected with its file key.
 - `install -r` of r2 succeeded. `bundle/`, `config/` and `identity/`, including `device.pem` and `device.key`, kept the same names, sizes and owner.
 - r2 opened on the home screen as Disconnected, labelled `relay.t91.invalid`, not on Welcome.

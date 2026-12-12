@@ -105,7 +105,7 @@ The old r1 APK digest in `android/PROGRESS.md` is **not** a digest for this chan
 ## 0.1.0-r2 build on mac-builder, 2026-11-12: debug APK only
 
 The source was `531e5bc5`, which bumps versionCode to 2 and versionName to `0.1.0-r2`.
-Снимок `git archive` был передан в отдельный каталог сборки Android на mac-builder.
+The `git archive` snapshot was handed to a separate Android build directory on mac-builder.
 The build ran the debug half of `build-rust-jni.sh` offline:
 
 - `cargo build -p aegis-android-jni --features chrome --target aarch64-linux-android`;

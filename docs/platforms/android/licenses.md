@@ -1,68 +1,75 @@
-# Android: лицензии и уведомления (только мобильная ветка)
+# Android: licenses and notices (mobile branch only)
 
-В main/round12 эти изменения не переносятся. Debug и release собраны на mac-builder
-из `6ae94656` и проверены read-only (см. журнал CHG-2026-11-16-ANDROID-LICENSES,
-дополнение r2); на устройстве экран не открывался.
+[English](licenses.md) · [Русский](licenses.ru.md)
 
-## Входы
+These changes are not carried into main/round12. Debug and release were built on
+mac-builder from `6ae94656` and checked read-only (see the log
+CHG-2026-11-16-ANDROID-LICENSES, addendum r2); the screen was not opened on a
+device.
 
-- `android/compose-dependencies.json`:61 точных координат/version/file/size/SHA256
-  из предоставленного MANIFEST и фактических локальных AAR/JAR. Никаких
-  «ближайших» версий из cache, POM resolution, fallback или скачивания.
-- `android/rust-notice-graph.json`:309 сторонних normal/build пакетов JNI
-  `aarch64-linux-android`, feature `chrome`. Источник — проверенные SHA receipts
-  `~/.aegis-lab/evidence/license-audit-20261116/android-graph/`; Cargo здесь
-  не запускался. Graph bound к Cargo.lock и Cargo.toml inputs; изменение
-  dependencies требует нового metadata/tree receipt и review графа.
-  Повтор генерации принимает исходные файлы параметрами `--android-metadata`
-  и `--android-tree`, проверяет их точные SHA и строит список из metadata JSON
-  и normal/build tree. Оба файла обязательны вместе; Cargo не вызывается.
-- Общий `scripts/generate-third-party-notices.py` и supplements перенесены
-  из RC/license-fix `57f3635c` минимально для Android. Его Android-режим
-  использует записанный graph; остальные Linux/macOS режимы не запускаются.
-  Уведомления сохранены в main assets/legal/RUST-THIRD-PARTY-NOTICES.txt.
-- `android/gradle-runtime-dependencies.json`: всё, что Gradle сам разрешает в
-  runtime classpath варианта (сейчас kotlin-stdlib 2.3.20, принудительно, и его
-  транзитивный org.jetbrains:annotations 13.0), с file/size/SHA256 в той же схеме.
-  Оба jar есть в Gradle-кеше mac-builder и побайтно равны Maven Central. Local compile
-  fallback 2.3.21 не подменяет runtime: это другая координата и другой файл.
-  Новая транзитивная зависимость в classpath останавливает сборку, пока её не
-  закрепят здесь: в TPN попадает всё, что входит в любой вариант APK.
+## Inputs
 
-## Упаковка
+- `android/compose-dependencies.json`: 61 exact coordinates/version/file/size/
+  SHA256 from the supplied MANIFEST and the actual local AAR/JAR files. No
+  "nearest" versions from a cache, no POM resolution, no fallback or download.
+- `android/rust-notice-graph.json`: 309 third-party normal/build packages of JNI
+  `aarch64-linux-android`, feature `chrome`. The source is verified SHA receipts
+  in `~/.aegis-lab/evidence/license-audit-20261116/android-graph/`; Cargo was
+  not run here. The graph is bound to the Cargo.lock and Cargo.toml inputs; a
+  change in dependencies requires a new metadata/tree receipt and a review of
+  the graph. Re-generation takes the source files as parameters
+  `--android-metadata` and `--android-tree`, checks their exact SHA and builds
+  the list from the metadata JSON and the normal/build tree. Both files are
+  required together; Cargo is not called.
+- The shared `scripts/generate-third-party-notices.py` and the supplements were
+  carried over minimally for Android from RC/license-fix `57f3635c`. Its Android
+  mode uses the recorded graph; the other Linux/macOS modes are not run. The
+  notices are kept in main assets/legal/RUST-THIRD-PARTY-NOTICES.txt.
+- `android/gradle-runtime-dependencies.json`: everything that Gradle itself
+  resolves into the runtime classpath of the variant (currently kotlin-stdlib
+  2.3.20, forced, and its transitive org.jetbrains:annotations 13.0), with
+  file/size/SHA256 in the same schema. Both jars are in the Gradle cache of
+  mac-builder and are byte-equal to Maven Central. The local compile fallback 2.3.21
+  does not replace the runtime: it is a different coordinate and a different
+  file. A new transitive dependency in the classpath stops the build until it is
+  pinned here: everything that goes into any APK variant ends up in the TPN.
 
-Gradle `stageApkNoticesDebug`/`stageApkNoticesRelease` — prerequisites
-mergeDebugAssets/mergeReleaseAssets. Они передают Python каждый артефакт,
-который Gradle разрешил для варианта (`--runtime coordinate=path`, без фильтра);
-`android_runtime_roster.py` отказывает при незакреплённом или недостающем.
-Каталог отдаётся AGP как File (`output.get().asFile`): AGP 9 запрещает Provider
-в SourceSet API. APK assets получают:
+## Packaging
+
+Gradle `stageApkNoticesDebug`/`stageApkNoticesRelease` are prerequisites of
+mergeDebugAssets/mergeReleaseAssets. They pass to Python every artifact that
+Gradle resolved for the variant (`--runtime coordinate=path`, no filter);
+`android_runtime_roster.py` refuses if one is unpinned or missing. The directory
+is given to AGP as a File (`output.get().asFile`): AGP 9 forbids a Provider in
+the SourceSet API. The APK assets get:
 
 - `THIRD-PARTY-NOTICES.txt`: Rust JNI, 61 Android artifacts + 2 Gradle runtime,
-  Material Icons/ic_settings и полные проектные MIT/Apache/NOTICE тексты;
+  Material Icons/ic_settings and the full project MIT/Apache/NOTICE texts;
 - `legal/LICENSE-APACHE.txt`, `legal/LICENSE-MIT.txt`, `legal/NOTICE.txt`;
-- `legal/upstream/<sha256>.txt`: байты LICENSE/NOTICE из конкретных AAR/JAR,
-  в том числе classes.jar и libs/*.jar внутри AAR. Никакие upstream NOTICE
-  не сочиняются. Отсутствие встроенного NOTICE честно указано, Apache text
-  всё равно включён; архивы с дублями/unsafe paths/слишком большими текстами
-  отвергаются без извлечения путей на диск.
+- `legal/upstream/<sha256>.txt`: the LICENSE/NOTICE bytes from the specific
+  AAR/JAR, including classes.jar and libs/*.jar inside an AAR. No upstream
+  NOTICE is invented. The absence of an embedded NOTICE is stated honestly, and
+  the Apache text is still included; archives with duplicates, unsafe paths or
+  texts that are too large are rejected without extracting paths to disk.
 
-`stage-compose-libs.py` проверяется также в build-rust-jni.sh до копирования
-зависимостей и сразу после. Generated output нельзя смешивать со старыми
-legal assets: при смене состава выбрать свежий output или штатный Gradle clean.
+`stage-compose-libs.py` is also checked in build-rust-jni.sh before the
+dependencies are copied and right after. Generated output must not be mixed with
+old legal assets: when the composition changes, pick a fresh output or the
+standard Gradle clean.
 
-В настройках «О приложении» → «Лицензии и уведомления». Чтение локального файла
-в IO dispatcher, lazy scroll, выделение/копирование, системный и явный Back,
-динамический размер текста и существующая светлая/тёмная палитра. WebView и
-сеть не используются. Ошибка чтения видима, не заменяется заявлением об успехе.
-Экран и загрузчик вынесены в `LicensesScreen.kt` и `NoticeLoader.kt`; в большом
-Screens.kt осталась только точка подключения. Python receipt loader — отдельный
-`scripts/android_notice_graph.py`. Перенос был отдельным behavior-preserving
-коммитом по coding-rules.md, без изменения текста уведомлений или UI-логики.
+In the settings: "About" → "Licenses and notices". Reading of the local file in
+the IO dispatcher, lazy scroll, selection/copying, system and explicit Back,
+dynamic text size and the existing light/dark palette. WebView and the network
+are not used. A read error is visible and is not replaced by a claim of success.
+The screen and the loader are moved to `LicensesScreen.kt` and `NoticeLoader.kt`;
+only the connection point is left in the large Screens.kt. The Python receipt
+loader is the separate `scripts/android_notice_graph.py`. The move was a
+separate behavior-preserving commit under coding-rules.md, without changing the
+notice text or the UI logic.
 
-## Команды координатора
+## Coordinator commands
 
-Проверки Python:
+Python checks:
 
 ```sh
 umask 022
@@ -79,18 +86,20 @@ python3 -I -B scripts/generate-third-party-notices.py --android \
   --check --output android/app/src/main/assets/legal/RUST-THIRD-PARTY-NOTICES.txt
 ```
 
-Если staging отсутствует — отдельный вызов stage-compose-libs.py с новым
-`--out` и существующим `--cache`; при отсутствии exact входов STOP, не download.
+If the staging is missing: a separate call of stage-compose-libs.py with a new
+`--out` and the existing `--cache`; if the exact inputs are missing, STOP, do not
+download.
 
-**Пересобрать shell.jar обязательно:** Gradle сам Kotlin/Rust не компилирует.
-Полная прежняя сборочная команда на mac-builder (только координатор):
+**Rebuilding shell.jar is mandatory:** Gradle does not compile Kotlin/Rust
+itself. The full earlier build command on mac-builder (coordinator only):
 
 ```sh
 bash android/scripts/build-rust-jni.sh
 ```
 
-Она включает компиляцию Kotlin wildcard, проверку61 pins и обе offline Gradle
-сборки с новым assets task. Для уже заново собранного JNI/shell.jar на хосте:
+It includes the Kotlin wildcard compilation, the check of the 61 pins and both
+offline Gradle builds with the new assets task. For a JNI/shell.jar that has
+already been rebuilt on the host:
 
 ```sh
 cd android
@@ -98,21 +107,24 @@ cd android
 ./gradlew :app:assembleRelease --offline --no-daemon --max-workers=4
 ```
 
-Нужны offline runtime jar из gradle-runtime-dependencies.json в Gradle-кеше,
-signer/own-server inputs и NDK/SDK как в текущем build script. После сборки
-распаковать APK read-only, проверить assets/THIRD-PARTY-NOTICES.txt, LICENSE-APACHE
-и upstream notices, затем открыть экран на устройстве (Back, поворот, крупный
-шрифт, обе темы). Read-only проверка выполнена для r2; устройство — нет.
-Gradle release подписан только v2 текущим ключом; для обновления поверх r1–r5
-по-прежнему нужен `sign-release-rotation.sh`.
+The offline runtime jars from gradle-runtime-dependencies.json must be in the
+Gradle cache, along with the signer/own-server inputs and the NDK/SDK as in the
+current build script. After the build, unpack the APK read-only, check
+assets/THIRD-PARTY-NOTICES.txt, LICENSE-APACHE and the upstream notices, then
+open the screen on a device (Back, rotation, large font, both themes). The
+read-only check was done for r2; the device check was not.
+The Gradle release is signed only with v2 of the current key; to update over
+r1–r5, `sign-release-rotation.sh` is still needed.
 
-## Открытые условия раздачи
+## Open distribution conditions
 
-**TODO AEGISOWN1:** дождаться решения линии
-`degree/round12-lane-license-fix-20261116` для уведомлений Linux server package
-и установки на VPS. JNI notices не выдаются за полный server scope. Формат
-подписанного пакета и установщик здесь не менялись. Release с собственным
-сервером не объявляется лицензионно принятым до закрытия этого TODO.
+**TODO AEGISOWN1:** wait for the decision of the line
+`degree/round12-lane-license-fix-20261116` for the notices of the Linux server
+package and the installation on the VPS. The JNI notices are not presented as
+the full server scope. The format of the signed package and the installer were
+not changed here. A release with an own server is not declared license-accepted
+until this TODO is closed.
 
-Ранее разданный APK r1 от этих source changes не обновился: координатору
-нужно передать друзьям корректирующую сборку/файл уведомлений после проверки.
+The previously distributed APK r1 was not updated by these source changes: the
+coordinator needs to give friends the corrected build/notices file after
+verification.

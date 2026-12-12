@@ -87,8 +87,8 @@ On a configured offline build machine:
 
 ## mac-builder debug APK and emulator check, 2026-11-12
 
-**Сборка.** `f0a97094` пересобран по процедуре r2 debug из `owl-icon-g1.md`
-в отдельном каталоге Android на mac-builder. Сборка прошла без сети и без обхода проверок.
+**Build.** `f0a97094` was rebuilt by the r2 debug procedure from `owl-icon-g1.md`
+in a separate Android directory on mac-builder. The build ran without network and without bypassing checks.
 
 - Kotlin shell compile: K2JVMCompiler exited 0 with **no errors**. Six warnings, all also present in the
   `531e5bc5` build:

@@ -104,7 +104,7 @@ the 16-64 KiB that would cap a flow at 0.5-2 Mbit/s.
 
 Resumption: none on the Android path. The outer Chrome-like TLS has no
 resumption and no 0-RTT by design; the inner TLS disables resumption. C-06
-variant В (inner TLS 1.3 resumption, `58cef348`) is only on
+variant C (inner TLS 1.3 resumption, `58cef348`) is only on
 `degree/round12-cursor-mimicry-c06-20261111`. Without 0-RTT it saves no round
 trip; it saves the Keystore signature, the certificate flight and the PQ key
 exchange work of each inner handshake.
@@ -212,11 +212,11 @@ connection cost 2.4 s against 0.8 s without the VPN. Bulk is the same with and
 without AEGIS at the same loss; 1 % loss each way is harsher than the field
 path that gave 10 Mbit/s.
 
-Исходные строки, журналы отдельных прогонов, сценарии и хеши бинарников
-сохранены вне Git в приватной квитанции мобильных замеров от 12.11.2026.
-Квитанция на машине владельца содержит `matrix*-<profile>*.log`,
-`bench-*.log` и `bench-binaries.sha256`. После переноса лабораторный гость,
-его замок и деревья сборки были удалены.
+The source rows, the logs of individual runs, the scenarios and the binary
+hashes are kept outside Git in the private receipt of the mobile measurements
+of 12.11.2026. The receipt on the owner's machine contains
+`matrix*-<profile>*.log`, `bench-*.log` and `bench-binaries.sha256`. After the
+transfer, the lab guest, its lock and the build trees were removed.
 
 ### Enrolled QUIC (the app's QUIC setting)
 
@@ -384,7 +384,7 @@ C-06 checks were not weakened.
 | P4 | **Fresh carrier writes the body first,** as a reused one already does, instead of waiting for HTTP 200. Touches the pre-authentication failure classification used by failover. | 1 RTT on a cold carrier | 150 / 250 / 400 |
 | P5 | **Longer idle for app flows.** Engine (60 s, `android_session`) and relay `idle_timeout_ms` (60 s) to about 300 s, the time a browser keeps a used connection. A site visited again after a 1-5 minute pause reuses the browser's own connection. | the whole setup per origin: 4 RTT warm, 7 cold | 600-1050 / 1000-1750 / 1600-2800 |
 | P6 | **Relay handshake budget in the signed profile.** Raise `max_handshakes_per_peer` on the relay and let the client queue follow the signed value: a 20-connection page opens in one wave, not two. | 2 RTT on a burst past 12 | 300 / 500 / 800 |
-| P7 | **C-06 variant В (inner TLS resumption, `58cef348`).** No 0-RTT, so no round trip; removes the per-connection Keystore signature and certificate flight. Worth it if the phone's Keystore (TEE or StrongBox) is slow; not measured. | 0 RTT, CPU and one Keystore operation per connection | — |
+| P7 | **C-06 variant C (inner TLS resumption, `58cef348`).** No 0-RTT, so no round trip; removes the per-connection Keystore signature and certificate flight. Worth it if the phone's Keystore (TEE or StrongBox) is slow; not measured. | 0 RTT, CPU and one Keystore operation per connection | — |
 | P8 | **Pooled QUIC, then QUIC in Auto when UDP works.** Today the enrolled QUIC channel dials a **new QUIC connection for every flow** (`dial_enrolled_quic`, a fresh endpoint each time): the stand measured 2.2 s per new connection at mobile250 against 1.06 s on the warm H2 carrier, and an 8 MiB download over it stopped at 6.2 MiB (n=1). With one pooled QUIC connection and a stream per flow it would keep the warm 4 round trips, add no cross-stream head-of-line blocking under loss and dial in one round trip less than TCP + TLS. Only then may Auto prefer it on a path that passes UDP. | 1 RTT on a cold carrier, loss stalls per stream | see QUIC table |
 | P9 | **Dead pooled carrier.** A reused POST that sees no byte before the connect timeout fails the pooled connection, so the next flow dials. Today a connection kept by a long-lived stream stays in the pool after its NAT mapping died, and each new flow waits 5 s there. | up to 5 s per flow in that case | — |
 | P11 | **Larger engine sockets and pump.** 32 KiB smoltcp buffers and a pump that fills the whole free send space instead of 8 KiB per pass would lift the next per-connection limit (about 45 Mbit/s) roughly twofold to fourfold. Worst-case memory: up to 256 sockets (flows plus pending listeners) × 64 KiB = 16 MiB, against 8 MiB now. | throughput, not round trips | — |
@@ -402,9 +402,9 @@ relay's inner idle is 300 s, and the server default post-auth idle in
 that measurement is 120 s. Hashes
 `3102cde7ae9b250508757b12e28b8a457dc5287334af504f9ccae87aa7722033` and
 `518a22e7fc6c8c183039f0cc7fdd4eb350df198df9a2e3bee336da5a03d95453`.
-Журналы сохранены в приватной квитанции мобильных замеров от 13.11.2026.
-Гость после прогона удалён. Как и выше, debug-сборка добавляет несколько
-миллисекунд процессорного времени.
+The logs are kept in the private receipt of the mobile measurements of
+13.11.2026. The guest was removed after the run. As above, the debug build adds
+a few milliseconds of CPU time.
 
 `rtt150` / `rtt250` / `rtt400` are delay only (75 / 125 / 200 ms each way).
 `rtt150loss` adds 1 % loss. `rtt250loss` is the mobile250 shape (21 ms jitter,
@@ -464,8 +464,8 @@ Same guest and netem as the 2026-11-13 table above. One debug run of
 source `aba7c981`. The stand sets `post_auth_idle_ms = 150000` explicitly
 and the in-memory client window to 120 000 ms. A binary with no
 `post_auth_idle_ms` key keeps `read_timeout_ms`.
-Журналы сохранены в приватной квитанции повторных мобильных замеров.
-Гость после прогона удалён.
+The logs are kept in the private receipt of the repeated mobile measurements.
+The guest was removed after the run.
 
 The column `39620ac9` is that measurement's "After, after 16 s" (post-auth
 was 120 s there). The cold 15 s numbers stay in the table above.
@@ -491,45 +491,45 @@ is not the P1 measurement.
 The 70 s app-idle probe and the engine throughput stand were not re-run.
 This round does not change the 300 s TCP flow idle or the 32 KiB sockets.
 
-## Field check for the friend (Russian, browser only)
+## Field check for the friend (browser only)
 
-Ничего не устанавливать. Нужен браузер телефона (Chrome) и 15 минут. Каждый
-результат — скриншот; все скриншоты потом отправить владельцу.
+Install nothing. You need the phone's browser (Chrome) and 15 minutes. Every
+result is a screenshot; send all the screenshots to the owner afterwards.
 
-**Подготовка.** Wi-Fi выключить, мобильные данные (eSIM) включить. Стоять на
-одном месте.
+**Preparation.** Turn Wi-Fi off and mobile data (eSIM) on. Stand in one place.
 
-**Шаг 1. AEGIS выключен.**
-- Если включена «блокировка без VPN», без AEGIS интернета не будет. Временно
-  её снять: AEGIS → Настройки → «Постоянный VPN и блокировка без VPN» →
-  «Открыть настройки VPN» → у AEGIS выключить «Блокировать соединения без
-  VPN». **После шага 1 включить обратно.**
-- В AEGIS нажать на сову, статус «Отключено».
+**Step 1. AEGIS off.**
+- If "block connections without VPN" is on, there will be no internet without
+  AEGIS. Turn it off temporarily: AEGIS → Settings → "Always-on VPN and block
+  connections without VPN" → "Open VPN settings" → for AEGIS, turn off "Block
+  connections without VPN". **Turn it back on after step 1.**
+- In AEGIS, tap the owl; the status is "Disconnected".
 
-1. Открыть `https://www.cloudflare.com/cdn-cgi/trace`. Скриншот. Важны строки
-   `ip=`, `loc=` (страна, через которую eSIM выходит в интернет) и `colo=`
-   (код ближайшего узла Cloudflare, обычно код аэропорта города).
-2. Открыть `https://ipinfo.io`. Скриншот верхней части: город, страна и
-   организация (оператор, которому принадлежит адрес).
-3. Открыть `https://speed.cloudflare.com` и дождаться конца теста (около
-   минуты). Скриншот итогов: Download, Upload, Latency, Jitter и, если
-   показано, Packet Loss.
-4. Открыть `https://fast.com`, дождаться результата, нажать «Подробнее»
-   («Show more info»). Скриншот: Latency (Unloaded и Loaded) и где серверы.
+1. Open `https://www.cloudflare.com/cdn-cgi/trace`. Take a screenshot. The
+   important lines are `ip=`, `loc=` (the country through which the eSIM
+   reaches the internet) and `colo=` (the code of the nearest Cloudflare
+   node, usually the airport code of a city).
+2. Open `https://ipinfo.io`. Take a screenshot of the top part: city, country
+   and organization (the operator that owns the address).
+3. Open `https://speed.cloudflare.com` and wait for the test to finish (about
+   a minute). Take a screenshot of the results: Download, Upload, Latency,
+   Jitter and, if shown, Packet Loss.
+4. Open `https://fast.com`, wait for the result, tap "Show more info". Take a
+   screenshot: Latency (Unloaded and Loaded) and where the servers are.
 
-**Шаг 2. AEGIS включён, мобильные данные.** Вернуть «Блокировать соединения
-без VPN», если снимали. В AEGIS нажать на сову, дождаться «Защищено».
-Скриншот главного экрана AEGIS (там «Задержка»). Повторить пункты 1–4. С
-AEGIS `loc=` должен показать US: это сервер AEGIS.
+**Step 2. AEGIS on, mobile data.** Turn "Block connections without VPN" back
+on if you turned it off. In AEGIS, tap the owl and wait for "Protected". Take
+a screenshot of the AEGIS main screen (it shows "Latency"). Repeat items 1-4.
+With AEGIS, `loc=` should show US: that is the AEGIS server.
 
-**Шаг 3 (если рядом есть Wi-Fi).** Включить Wi-Fi, AEGIS включён. Скриншот
-главного экрана AEGIS и пункт 3.
+**Step 3 (if Wi-Fi is nearby).** Turn Wi-Fi on, with AEGIS on. Take a
+screenshot of the AEGIS main screen and do item 3.
 
-**Что это покажет.** Если в шаге 1 `loc=` не RU, а `colo=` — узел другой
-страны, eSIM ведёт трафик через оператора за границей, и каждый запрос
-проходит лишний путь до сервера AEGIS в США. Latency шага 2 против шага 3 даст
-задержку мобильного пути через AEGIS против Wi-Fi; Jitter и Packet Loss
-покажут, насколько путь неровный.
+**What this will show.** If in step 1 `loc=` is not RU and `colo=` is a node of
+another country, the eSIM routes traffic through an operator abroad, and every
+request takes an extra path to the AEGIS server in the US. The Latency of step
+2 against step 3 gives the latency of the mobile path through AEGIS against
+Wi-Fi; Jitter and Packet Loss show how uneven the path is.
 
 ## Not verified
 
