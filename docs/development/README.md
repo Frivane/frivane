@@ -4,7 +4,7 @@ Source build/launch, review, language ownership, script inventory and storage. [
 
 ## Local documents
 
-- [Сборка с Aegis-Shield (LLVM / обфускация)](build-shield.md)
+- [Build with Aegis-Shield (LLVM / obfuscation)](build-shield.md)
 - [Documentation maintenance](documentation-maintenance.md)
 - [Local development and source launch](local-development.md)
 - [Script Inventory](script-inventory.md)

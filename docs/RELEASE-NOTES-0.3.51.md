@@ -1,14 +1,15 @@
-# AEGIS 0.3.51 — кандидат выпуска
+# AEGIS 0.3.51 — release candidate
 
-Дата подготовки: 07.12.2026. Стабильный выпуск ещё не принят и не опубликован.
+Prepared: 07.12.2026. The stable release is not yet accepted or published.
 
-Кандидат продолжает r14 и включает исправленный standalone lock quinn-proto,
-проверку охвата аудита зависимостей, исправление удаления RPM на AlmaLinux
-и desktop release policy. Версия продукта и текущие desktop-рецепты — 0.3.51.
+The candidate continues r14 and includes the corrected standalone quinn-proto
+lock, the dependency-audit coverage check, the RPM removal fix on AlmaLinux
+and the desktop release policy. The product version and the current desktop
+recipes are 0.3.51.
 
-Android-ветка от 07.12 не включена: независимое ревью R10 завершилось NO-GO.
-Ранее принятые требования безопасности, платформ, всех одиннадцати
-исследований, независимой и длительной приёмки сохраняются.
-Production gate, полная приёмка точной головы, подпись, installed/deployed
-результаты и CI требуют отдельных подтверждений. Исторические результаты
-0.3.50 не являются подтверждением нового кандидата.
+The Android branch of 07.12 is not included: the independent R10 review ended
+NO-GO. The previously accepted requirements for security, platforms, all eleven
+research modules, and independent and endurance acceptance are kept.
+The production gate, full acceptance of the exact head, signing, installed and
+deployed results, and CI need separate confirmations. The historical 0.3.50
+results do not confirm the new candidate.

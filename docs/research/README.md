@@ -47,7 +47,7 @@ dated ledgers remain historical. No research row is promoted to release-accepted
 
 ## Route learning and fleet/model analysis
 
-- Отпечаток TCP выхода и локальная подсказка о часовом поясе описывает варианты SYN и CONNECT-IP, найденный код и границу будущего подключения флота; есть краткая версия EN.
+- TCP exit fingerprint and the local time-zone hint describes the SYN and CONNECT-IP variants, the code found and the boundary of the future fleet wiring; there is also a Russian version.
 - [Native paper-bandit context lifetime](native-bandit-context-retirement.md)
 - [Explicit relay endpoint experiments](relay-endpoint-paper-bandit.md)
 - [Finite topology and interdependency simulations](topology-paper-models.md)

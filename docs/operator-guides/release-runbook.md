@@ -65,32 +65,33 @@ including owner decisions, must be satisfied before an authorized release.
    environment precede publication. Required reviewers, restricted deployment
    branches and isolated secret scopes must already exist in GitHub.
 
-## Проверка комплектности загрузчика перед публикацией
+## Checking the downloader's completeness before publication
 
-Запишите точные имена всех планируемых файлов выпуска в `release-assets.txt`,
-по одному имени без пути на строку. Перед публикацией выполните из чистого
-дерева выпускаемой версии:
+Write the exact names of all planned release files into `release-assets.txt`,
+one name per line, without a path. Before publication, run this from a clean
+tree of the version being released:
 
 ```sh
 python3 -I -B scripts/verify-release-deb-inventory.py --asset-list release-assets.txt
 ```
 
-Если в списке есть `get-frivane.sh`, в нём обязаны быть все файлы, которые он
-скачивает: `desktop-release.manifest.json`, его подпись
-`desktop-release.manifest.json.sig` и пакеты клиента и Desktop для всех
-поддерживаемых систем и архитектур. Перечень берётся из самого загрузчика этой
-версии. Отказ называет каждый недостающий файл; выпуск с таким списком не
-публикуйте: либо добавьте файлы, либо уберите из списка `get-frivane.sh`.
-В 0.3.51 загрузчик опубликовали без манифеста и подписи, и команда установки
-одной строкой не работала.
+If the list contains `get-frivane.sh`, it must also contain every file that the
+downloader fetches: `desktop-release.manifest.json`, its signature
+`desktop-release.manifest.json.sig`, and the client and Desktop packages for all
+supported systems and architectures. The list is taken from the downloader of
+this very version. The refusal names each missing file; do not publish a
+release with such a list: either add the files or remove `get-frivane.sh` from
+the list. In 0.3.51 the downloader was published without the manifest and the
+signature, and the one-line install command did not work.
 
-Тот же контроль входит в проверку полного DEB-комплекта. Поэтому комплект,
-собранный с `AEGIS_BUILD_DESKTOP=1`, запечатывают только после того, как манифест
-Desktop и его подпись положены рядом: состав запечатанного комплекта изменить нельзя.
+The same check is part of the full DEB bundle verification. That is why a
+bundle built with `AEGIS_BUILD_DESKTOP=1` is sealed only after the Desktop
+manifest and its signature are placed next to it: the contents of a sealed
+bundle cannot be changed.
 
-Режим `--asset-list` проверяет только имена. Подпись манифеста, хеши пакетов и
-доступность файлов по адресу тега проверьте отдельно. После публикации получите
-список фактических имён и повторите команду:
+The `--asset-list` mode checks names only. Check the manifest signature, the
+package hashes and the availability of the files at the tag address separately.
+After publication, get the list of the actual names and repeat the command:
 
 ```sh
 gh release view <tag> --repo <release-repository> --json assets --jq '.assets[].name' > release-assets.txt

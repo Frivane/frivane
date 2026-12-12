@@ -31,10 +31,10 @@ The [workspace manifest](../Cargo.toml) lists the Rust packages built together. 
 | [aegis-knowledge](../aegis-knowledge/README.md) | Corpus manifests, integrity checks and prior observations |
 | [aegis-geneva](../aegis-geneva/README.md) | Packet-strategy representation, offline evaluation and the optional Linux bridge |
 
-Локальная подсказка о стране выхода выделена в
-[модуль exit_timezone](../aegis-client/src/exit_timezone.rs) библиотеки клиента.
-Он принимает готовые локальные данные; подключение флота и UI описано в
-проекте TCP выхода.
+The local exit-country hint is a separate
+[exit_timezone module](../aegis-client/src/exit_timezone.rs) of the client library.
+It accepts ready local data; fleet wiring and the UI are described in the
+TCP exit project.
 
 ## Tooling workspace
 

@@ -1,9 +1,9 @@
-# Threat model — RKN / ТСПУ (centralized inline DPI)
+# Threat model — RKN / TSPU (centralized inline DPI)
 
 **Current compatibility summary, reconciled 2026-10-11.** The canonical current
 security and privacy model is [AEGIS Threat Model](security/22-threat-model.md).
 This path remains for existing links and the documentation status contract. Its
-RKN/TSPU matrix is subordinate to that model and the current
+RKN (Roskomnadzor) / TSPU (Russia's DPI system) matrix is subordinate to that model and the current
 92-finding disposition register.
 Dated observations below do not establish current installed or field acceptance.
 
@@ -35,50 +35,54 @@ with remaining gaps; `NOT_PROVEN` means evidence is absent or insufficient;
 | 9 | **Device seizure / forensic traces** | `--no-runtime-events` disables the event sink; runtime forensic policy and `--cfg forensic_safe` also restrict diagnostics/state behavior. The compiled profile does not initialize the event JSONL sink | PARTIAL | The logging constructor remains compiled. Private warnings/errors can reach stderr/journal; old logs, keys, caches, backups, system metadata and application logs remain. This is not a no-trace or complete disk-privacy guarantee (#91, T13/T15) |
 | 10 | **Android mass-user channel** | Historical experiment | NOT_CLAIMED | No accepted production Android client is claimed |
 
-## Остановка внешнего TCP после объёма около 16 КиБ
+## External TCP stall after about 16 KiB
 
-Наблюдалась остановка TLS-поверх-TCP к зарубежным хостингам в мобильной сети
-после передачи примерно 16 КиБ. Причина и точная область действия не установлены.
-Противник с контролем пути может применять такой лимит независимо от размеров
-ClientHello, записей TLS и кадров H2. Нарезка внутри одного TCP-соединения не
-сбрасывает накопленный объём. QUIC первым и переход следующих сессий по сигналу
-`SessionFreeze` сохраняют значение, но не восстанавливают уже оборванный поток.
+A stall of TLS-over-TCP to foreign hosting providers was observed on a mobile
+network after roughly 16 KiB had been transferred. The cause and the exact
+scope are not established. An adversary controlling the path can apply such a
+limit regardless of the sizes of the ClientHello, TLS records, and H2 frames.
+Chopping inside one TCP connection does not reset the accumulated volume. QUIC
+first, and moving the following sessions on the `SessionFreeze` signal, keep
+the value but do not restore a stream that has already been cut.
 
-Добавлен выключенный по умолчанию режим коротких соединений web-response/H2.
-Поскольку неизвестно, суммирует ли наблюдатель направления, по умолчанию общий
-бюджет 12 КиБ относится к сумме чтения и записи одного TCP-соединения. Счётчик
-под TLS учитывает уникальные байты потока TCP: ClientHello, сертификаты,
-шифротекст TLS, заголовки, управляющие кадры и полезные данные H2. Заголовки
-IP/TCP, чистые ACK и повторные передачи сети в него не входят. При потерях
-объём на проводе может превысить бюджет; соответствие неизвестному счётчику
-наблюдателя и защита на реальном радиоканале не доказаны. Раздельный режим
-`accounting = "per_direction"` оставлен только как явная совместимая настройка;
-его сумма может достигнуть двух бюджетов. Режим и бюджет согласуются в OPEN.
+A web-response/H2 short-connection mode, off by default, was added. Since it is
+unknown whether the observer sums the directions, by default the shared budget
+of 12 KiB applies to the sum of reads and writes of one TCP connection. The
+counter under TLS counts the unique bytes of the TCP stream: ClientHello,
+certificates, TLS ciphertext, headers, control frames, and H2 payload. IP/TCP
+headers, pure ACKs and network retransmissions are not included. With losses,
+the volume on the wire can exceed the budget; matching the observer's unknown
+counter and protection on a real radio channel are not proven. The separate
+mode `accounting = "per_direction"` is kept only as an explicit compatible
+setting; its sum can reach two budgets. The mode and the budget are agreed in
+OPEN.
 
-При общем бюджете 12 КиБ полезный кадр ограничен 2 КиБ: после запаса 8 КиБ
-остаток делится между запросом и ответом. Перед фиксацией кадра сервер
-проверяет остаток записи и резервирует полный максимальный ответ, включая
-заголовок протокола, HEADERS/DATA H2, записи TLS и служебный запас. Последующее
-чтение не расходует этот резерв. Если места мало, последовательность, очередь
-скачивания и загрузка приложению не меняются. Только явный отказ без фиксации
-разрешает один повтор того же кадра на новом соединении. Если сам отказ не
-поместился или соединение оборвалось, результат остаётся неоднозначным и
-автоматического повтора нет. Постоянно крупный TLS-полёт завершает поток ошибкой.
+With the shared budget of 12 KiB, a payload frame is limited to 2 KiB: after a
+reserve of 8 KiB, the remainder is divided between the request and the
+response. Before committing a frame, the server checks the remaining write
+space and reserves the full maximum response, including the protocol header,
+H2 HEADERS/DATA, TLS records and a service reserve. Later reads do not spend
+this reserve. If there is little room, the sequence, the download queue and the
+upload seen by the application do not change. Only an explicit refusal without
+a commit allows one retry of the same frame on a new connection. If the refusal
+itself did not fit or the connection broke, the result stays ambiguous and
+there is no automatic retry. A permanently large TLS flight ends the stream
+with an error.
 
-Один внутренний поток продолжается через новые внешние соединения без нового
-целевого открытия. Сервер с включённым режимом отказывает OPEN без согласования
-до создания сессии и выдачи потока приложению. Выбран ранний отказ: ограничение
-одним POST на соединение требует согласованного клиента, а молчаливое принятие
-старого клиента создавало бы непригодную сессию. Для прежних клиентов нужен
-отдельный вход с выключенной ротацией.
+One inner stream continues through new outer connections without a new target
+open. A server with the mode enabled refuses an OPEN without negotiation before
+creating a session and handing a stream to the application. Early refusal was
+chosen: the limit of one POST per connection requires a negotiated client, and
+silently accepting an old client would create an unusable session. Old clients
+need a separate entry with rotation off.
 
-Подготовлены тесты общего обрыва после N байт, крупного серверного TLS-полёта,
-повтора без двойной доставки и раннего отказа прежнему клиенту. Их исполнение,
-замер стоимости, проверка Chrome-профиля на проводе и испытание в целевой сети
-ещё требуются. Крупное рукопожатие, меньший фактический порог, смена внешнего IP
-или отказ пути могут завершить поток. Это исходная реализация, а не
-подтверждённая полевая защита.
-Настройка и ограничения.
+Tests were prepared for a common cut after N bytes, a large server TLS flight,
+a retry without double delivery, and an early refusal of an old client. Their
+execution, measurement of the cost, a check of the Chrome profile on the wire,
+and a test in the target network are still required. A large handshake, a
+smaller actual threshold, a change of the outer IP, or a path failure can end
+the stream. This is a source implementation, not a confirmed field protection.
+Configuration and limits.
 
 ## Admission freshness and deployment risk
 

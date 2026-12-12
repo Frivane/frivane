@@ -1,34 +1,34 @@
-# Сборка с Aegis-Shield (LLVM / обфускация)
+# Building with Aegis-Shield (LLVM / obfuscation)
 
-Полная **Control Flow Flattening** и прочие LLVM-pass **не входят** в обычный `cargo build`: это отдельный этап CI или локальный `clang` + проприетарные плагины.
+Full **Control Flow Flattening** and other LLVM passes are **not part of** a regular `cargo build`: they are a separate CI stage or a local `clang` plus proprietary plugins.
 
-Важно:
-- это документ про **optional release-hardening path**, а не про текущий обязательный build/runtime baseline проекта
-- наличие `shield/*` в репозитории не означает, что полный LLVM/encrypted-Lua target-state уже реализован в open-source runtime
+Important:
+- this document is about the **optional release-hardening path**, not about the project's current mandatory build/runtime baseline
+- the presence of `shield/*` in the repository does not mean that the full LLVM/encrypted-Lua target state is already implemented in the open-source runtime
 
-## Рекомендуемый контур
+## Recommended flow
 
-1. Соберите артефакт `cargo build --release` без обфускации (воспроизводимость, отладка).
-2. Пропустите бинарник через выбранный LLVM obfuscator (или коммерческий пайплайн), **сохраняя** совместимость с целевой glibc/macOS.
-3. Подпишите выпуск (codesign / gpg) отдельно от разработки.
+1. Build the artifact with `cargo build --release` without obfuscation (reproducibility, debugging).
+2. Pass the binary through the chosen LLVM obfuscator (or a commercial pipeline), **keeping** compatibility with the target glibc/macOS.
+3. Sign the release (codesign / gpg) separately from development.
 
-## Переменные окружения (runtime Shield)
+## Environment variables (runtime Shield)
 
-| Переменная | Назначение |
+| Variable | Purpose |
 |------------|------------|
-| `AEGIS_SHIELD=0` | Пропустить sentinel только в debug-сборке; release-сборка игнорирует обход, пишет предупреждение и продолжает проверку |
-| `AEGIS_STATE_KEY` | 64 hex — ключ шифрования файла состояния |
-| `AEGIS_STRING_KEY` / `AEGIS_ENCRYPTED_BLOB` | XOR-раскодировка вспомогательных данных |
-| `AEGIS_OPAQUE_SECRET` | Секрет для расширения 0xFAC7 в ClientHello |
+| `AEGIS_SHIELD=0` | Skip the sentinel in a debug build only; a release build ignores the bypass, logs a warning and continues the check |
+| `AEGIS_STATE_KEY` | 64 hex characters: the encryption key of the state file |
+| `AEGIS_STRING_KEY` / `AEGIS_ENCRYPTED_BLOB` | XOR decoding of auxiliary data |
+| `AEGIS_OPAQUE_SECRET` | Secret for the 0xFAC7 extension in ClientHello |
 
-Текущий клиент вызывает sentinel с `exit_if_debugger = false`: обнаружение
-отладчика или VM лишь предупреждает в журнале. Название `sleep_if_vm` не
-означает, что этот путь задерживает работу. Сам API умеет завершать процесс,
-если другой вызывающий код явно передаст `exit_if_debugger = true`; это не
-поведение текущего клиента. Sentinel не защищает от администратора, локального
-вредоносного процесса или копии диска. XOR-раскодировка строк — обфускация,
-а не криптографическое шифрование или защита ключей.
+The current client calls the sentinel with `exit_if_debugger = false`:
+detecting a debugger or a VM only logs a warning. The name `sleep_if_vm` does
+not mean that this path delays execution. The API itself can terminate the
+process if other calling code explicitly passes `exit_if_debugger = true`; this
+is not the current client's behavior. The sentinel does not protect against an
+administrator, a local malicious process or a disk copy. XOR string decoding is
+obfuscation, not cryptographic encryption or key protection.
 
 ## Lua
 
-Сборка с интерпретатором: `cargo build -p aegis-core --features lua` и при необходимости `-p aegis-client --features lua` (пробросьте feature в `aegis-client/Cargo.toml`).
+Build with the interpreter: `cargo build -p aegis-core --features lua` and, if needed, `-p aegis-client --features lua` (forward the feature in `aegis-client/Cargo.toml`).

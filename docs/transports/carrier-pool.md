@@ -57,12 +57,12 @@ connections that fail together starts one rest, not one per connection.
 
 ## Memory
 
-Уточнение от 04.12.2026: формат 2 учитывает время выключенного клиента и даёт
-одно стартовое предпочтение сохранённому носителю. При чтении очищаются
-просроченные строки, `UNKNOWN` не сохраняется. Добавлена команда сброса;
-постоянная соль macOS NE ещё не подключена. Точный состав, риски и границы
-проверок приведены в [описании памяти](../architecture/brain-network-memory.md).
-Описание ниже относится к прежнему поведению.
+Update of 04.12.2026: format 2 accounts for the time the client was off and gives
+one starting preference to the stored carrier. On reading, expired
+rows are cleared and `UNKNOWN` is not stored. A reset command is added;
+the persistent macOS NE salt is not yet wired in. The exact contents, risks and limits of
+the checks are given in the [memory description](../architecture/brain-network-memory.md).
+The description below refers to the earlier behaviour.
 
 Each access network has its own memory on Linux and in the macOS tunnel; other
 systems share one. The network key is a salted SHA-256 over routing facts. Nothing

@@ -532,7 +532,7 @@ single-use reject, expiry reject, and revoke reject, the bundle archive to keep
 its manifest/checksum verification surface, and operator docs to mention both
 mirror and voucher handling.
 
-> **Tor fallback was removed.** In the RKN/ТСПУ threat model Tor is
+> **Tor fallback was removed.** In the RKN/TSPU (Russia's DPI system) threat model Tor is
 > counterproductive — its traffic is DPI-classified on sight and Russian ISPs
 > block the public exit-node set — so a Tor bundle fetch fails exactly where it
 > is needed and its use is itself a flag. Bootstrap resilience is measured
