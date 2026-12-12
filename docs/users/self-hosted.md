@@ -92,6 +92,12 @@ Without `--carriers`, a new server offers QUIC first and HTTP/2 over TCP as its
 fallback. The example chooses `tcp-only`. Do not switch carriers to work around
 a refusal.
 
+The example installs a `socks-only` server for the per-application route in
+step 2. The Mac app, the Android app and Linux Desktop do not connect to such a
+server. For them, omit `--product-mode` to keep the default `full-wide-tun`
+and give each app the private `device.aegis-invite` file from its output
+directory.
+
 On success, the existing CLI writes:
 
 ```text
@@ -136,7 +142,11 @@ needs the documented authenticated resume procedure, not repeated fresh key
 creation. Config/bundle and installed-client ownership rules are mandatory.
 
 Use only applications explicitly configured for the resulting local SOCKS
-listener; this does not install a system-wide tunnel. Local proxy credentials
+listener; this does not install a system-wide tunnel. Each application needs
+the username and password stored in `$PRIVATE/client-identity/socks-auth.json`;
+the listener refuses connections without them. `aegis-client socks-credentials
+--config "$PRIVATE/client-config/client.toml"` shows them locally; see the
+[SOCKS-only setup guide](socks-only.en.md). Local proxy credentials
 stay in their private configuration/credential store: installers do not print
 passwords. Use a trusted local editor/credential UI, not logs or a secret in a
 curl/process argument. A running client does not by itself prove packet, DNS or

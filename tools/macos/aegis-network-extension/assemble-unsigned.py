@@ -17,7 +17,7 @@ import argparse, pathlib, plistlib, re, hashlib, json, runpy
 qa_composition = runpy.run_path(str(pathlib.Path(__file__).resolve().parents[3] / 'scripts/lib/qa_wire_inventory.py'))
 LEGAL_PINS = {
     'THIRD-PARTY-NOTICES': 'bc06f103433edd7bf2c0d778f3eac7631475d1ac11fb53c1226730729e9229b4',
-    'NOTICE': '03a9d7c168f37715ad619379775dee0919c7f0c1766e2ac14d70253df8dafa79',
+    'NOTICE': 'acb0c23d8a21c172bb168005fa805b77d2f66e309f14ea67c33cc9fc3a513589',
     'LICENSE-MIT': 'bdb914c4ba714c6509046bf116dddb9b2ec0073db5b1db68ef1588baf7a3294b',
     'LICENSE-APACHE': 'a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2',
     'LICENSE-LIBVPX': '8267348d5af1262c11d1a08de2f5afc77457755f1ac658627dd9acf71011d615',

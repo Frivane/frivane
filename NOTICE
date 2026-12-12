@@ -88,9 +88,9 @@ This is an attribution index, not a claim that every binary distribution has
 complete dependency notices or a successful dependency-license audit. Release
 packaging notice coverage remains an explicit acceptance requirement.
 
-* Лабораторная клиентская фича browser-family-firefox использует ruzstd 0.9.1
-  (MIT, Copyright 2019 Moritz Borcherding) и его транзитивный twox-hash 2.1.5
-  (MIT). Точные тексты сохранены в third_party/ruzstd/LICENSE и
-  third_party/twox-hash/LICENSE.txt; версии, архивы и хеши лицензий перечислены
-  в packaging/licenses/firefox-client.json. Исходники этих двух пакетов не
-  изменены. В серверном рецепте эти зависимости отсутствуют.
+* The lab client feature browser-family-firefox uses ruzstd 0.9.1
+  (MIT, Copyright 2019 Moritz Borcherding) and its transitive dependency
+  twox-hash 2.1.5 (MIT). The exact texts are kept in third_party/ruzstd/LICENSE
+  and third_party/twox-hash/LICENSE.txt; versions, archives and license hashes
+  are listed in packaging/licenses/firefox-client.json. The sources of these two
+  packages are unmodified. These dependencies are absent from the server recipe.

@@ -45,7 +45,7 @@ Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) ·
 
 | Plataforma | Archivo en [Releases](https://github.com/Frivane/frivane/releases/latest) | Notas |
 | --- | --- | --- |
-| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor y los paquetes Desktop para Linux (`aegis-desktop`) están en la misma versión. [Guía de instalación](docs/users/linux/install.md) |
+| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor y los paquetes de Linux Desktop (`aegis-desktop`) están en la misma versión. [Linux Desktop con un solo comando](#linux-desktop-instalación-con-un-solo-comando) · [Guía de instalación](docs/users/linux/install.md) |
 | macOS | `Frivane-macOS-72.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
 | Android 10+ (arm64) | `Frivane-Android-0.3.52-r8.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
@@ -61,6 +61,22 @@ openssl pkeyutl -verify -pubin -inkey scripts/release-ed25519-public.pem -rawin 
 ```
 
 Después compara el SHA-256 de cada paquete con el del manifiesto verificado. `SHA256SUMS-linux` y `SHA256SUMS-macos-android` son las listas de sumas de esta versión; una suma de comprobación por sí sola no acredita su autoría. Mantén activadas las comprobaciones de firma de macOS y Android.
+
+### Linux Desktop: instalación con un solo comando
+
+Linux Desktop es la aplicación de Linux con ventana. Se une a tu servidor con un archivo de invitación y envía todo el dispositivo por el túnel. En Ubuntu 24.04 / 26.04, Debian 13 y AlmaLinux 9.8, un solo comando comprueba el manifiesto firmado de la versión, elige los paquetes del cliente y de Desktop para tu sistema y los instala. En Ubuntu y Debian, actualiza antes las listas de paquetes; con listas antiguas la instalación puede fallar:
+
+```sh
+sudo apt-get update
+curl -fsSL https://github.com/Frivane/frivane/releases/latest/download/get-frivane.sh | sudo bash
+```
+
+En AlmaLinux, omite la primera línea. Por ahora solo se admite AlmaLinux 9.8: en 9.9 el instalador se niega, y la próxima versión lo corrige. Al terminar, el instalador abre la ventana de invitación o muestra `aegis-desktop --no-gui join` para ejecutarlo en una terminal. Linux Desktop solo se une a un servidor instalado en el modo predeterminado `full-wide-tun`. [Guía del cliente](docs/users/client-guide.en.md)
+
+**Limitaciones conocidas de Linux Desktop**
+
+- En el modo de todo el dispositivo, Linux Desktop compara el kernel en uso y algunos paquetes del sistema con una lista de versiones revisadas. Con un kernel nuevo que no está en la lista, la configuración se detiene con `kernel_unreviewed` hasta que actualices Frivane a una versión que lo incluya.
+- Las imágenes cloud con cloud-init, como la mayoría de los servidores cloud alquilados y de las imágenes de máquinas virtuales ya preparadas, todavía no se admiten como Linux Desktop.
 
 ## Cómo funciona
 
@@ -193,7 +209,7 @@ Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_
 
 **2. Obtén el paquete firmado de Own Server.** Descarga `Frivane-macOS-72.zip` de la [versión v0.3.52](https://github.com/Frivane/frivane/releases/tag/v0.3.52). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
 
-Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#compilar-desde-el-código-fuente) y añade su directorio al `PATH`. Crea un directorio privado nuevo en tu ordenador y extrae solo los paquetes y la clave pública del archivo descargado:
+Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#compilar-desde-el-código-fuente) y añade su directorio al `PATH`. Crea un directorio privado nuevo en tu ordenador y extrae solo los paquetes y la clave pública del archivo descargado. Si falta `unzip`, como en las imágenes cloud de Ubuntu, instálalo antes con `sudo apt-get install unzip`:
 
 ```sh
 umask 077
@@ -206,7 +222,7 @@ unzip -j Frivane-macOS-72.zip \
 
 La clave pública sirve para comprobar firmas, no para firmar certificados. Antes de subir el paquete, el instalador comprueba su firma con la política de claves de publicación incorporada. [Confianza en los paquetes](aegis-own-server-policy/README.md)
 
-**3. Instala desde tu ordenador.** Sustituye la dirección, el usuario, la ruta de la clave y la huella del ejemplo. Este ejemplo envía el tráfico de una aplicación por SOCKS5 y usa únicamente TCP:
+**3. Instala desde tu ordenador.** Sustituye la dirección, el usuario, la ruta de la clave y la huella del ejemplo. Este ejemplo instala el modo predeterminado para todo el dispositivo, `full-wide-tun`, al que se unen la aplicación para Mac, la aplicación para Android y Linux Desktop. Un servidor nuevo ofrece primero QUIC, con HTTP/2 sobre TCP como alternativa:
 
 ```sh
 aegis-provision install --host vps.example.org --user owner \
@@ -215,9 +231,10 @@ aegis-provision install --host vps.example.org --user owner \
   --state-dir "$PRIVATE/ssh-state" \
   --package "$PRIVATE/packages/own-server-x86_64.aegis" \
   --pubkey "$PRIVATE/packages/own-server.pub" \
-  --device-id laptop-a --product-mode socks-only --carriers tcp-only \
-  --out-dir "$PRIVATE/first-device"
+  --device-id laptop-a --out-dir "$PRIVATE/first-device"
 ```
+
+**Solo un proxy para un programa:** añade `--product-mode socks-only` al mismo comando (y `--carriers tcp-only` si UDP 443 no llega al servidor). Ese servidor solo sirve al cliente SOCKS5 de línea de comandos de Linux; Linux Desktop, la aplicación para Mac y los teléfonos no se conectan a él.
 
 | Parámetro | Significado |
 | --- | --- |
@@ -229,11 +246,11 @@ aegis-provision install --host vps.example.org --user owner \
 | `--package` | Paquete firmado de Own Server: usa `own-server-aarch64.aegis` para un VPS ARM. |
 | `--pubkey` | Clave pública de firma del paquete, `own-server.pub`. |
 | `--device-id` | Identificador único de este dispositivo; guárdalo para el registro y la revocación. |
-| `--product-mode` | `socks-only` para aplicaciones concretas; `full-wide-tun` para un túnel del sistema con un cliente compatible. Las aplicaciones para Mac y Android necesitan `full-wide-tun`. |
+| `--product-mode` | Omítelo para usar el modo predeterminado `full-wide-tun`: un túnel para todo el dispositivo que usan la aplicación para Mac, la aplicación para Android, Linux Desktop y el cliente de sistema de Linux. `socks-only` es un proxy para programas concretos mediante el cliente de línea de comandos de Linux. El servidor conserva el modo con el que se instaló. |
 | `--carriers` | `tcp-only` para HTTP/2 sobre TCP; `quic` ofrece primero QUIC y HTTP/2 como alternativa, y necesita UDP 443. Omítelo en un servidor nuevo para ofrecer QUIC por defecto. La aplicación para Mac 0.3.52 se une a un servidor que ofrece QUIC. |
-| `--out-dir` | Directorio local nuevo para `bundle/`, el archivo privado `invitation` y `result.json` de este dispositivo. |
+| `--out-dir` | Directorio local nuevo para `bundle/`, los archivos privados `invitation` y `device.aegis-invite` y `result.json` de este dispositivo. |
 
-SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación con los pasos de Linux de abajo. Para configurar un túnel de todo el sistema en Linux, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
+SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación en tu dispositivo como en el [paso 3 de abajo](#invita-a-otra-persona): las aplicaciones y Linux Desktop usan `first-device/device.aegis-invite`; el cliente de línea de comandos de Linux usa `bundle/` e `invitation`. Para el cliente de sistema de Linux sin ventana, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
 
 > **La aplicación para Mac 0.3.51 no admitía QUIC.** Se negaba a unirse a un servidor que lo ofreciera, con el código `enroll_profile_refused`. La aplicación para Mac 0.3.52 sí se une a ese servidor: actualiza la aplicación antes de unirte. Elige **TCP only (no QUIC)** («Solo TCP (sin QUIC)») o `--carriers tcp-only` solo si UDP 443 no llega a tu servidor. Actualizar un servidor ya instalado no cambia este ajuste.
 
@@ -250,10 +267,10 @@ aegis-provision invite --host vps.example.org --user owner \
   --state-dir "$PRIVATE/ssh-state" \
   --package "$PRIVATE/packages/own-server-x86_64.aegis" \
   --pubkey "$PRIVATE/packages/own-server.pub" \
-  --device-id phone-b --product-mode socks-only --out-dir "$PRIVATE/phone-b"
+  --device-id phone-b --out-dir "$PRIVATE/phone-b"
 ```
 
-Los parámetros tienen el mismo significado que antes. `invite` reutiliza el servidor instalado. Mantén su modo de producto y sus canales; las actualizaciones normales no cambian el perfil instalado. El ejemplo sirve para un servidor `socks-only`. Para invitar a un Mac o a un teléfono, el servidor debe estar instalado con `--product-mode full-wide-tun`; usa aquí el mismo valor.
+Los parámetros tienen el mismo significado que antes. `invite` reutiliza el servidor instalado. Mantén su modo de producto y sus canales; las actualizaciones normales no cambian el perfil instalado. El ejemplo sirve para un servidor en el modo predeterminado `full-wide-tun`. Para un servidor `socks-only`, añade aquí también `--product-mode socks-only`; esa invitación solo sirve para el cliente de línea de comandos de Linux.
 
 En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el acceso SSH y guarda la invitación. La aplicación escribe un archivo privado `.aegis-invite` en Descargas y muestra dónde está.
 
@@ -263,11 +280,12 @@ En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el ac
 
 | Dispositivo | Pasos |
 | --- | --- |
-| Linux, SOCKS5 | Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
+| Linux Desktop (Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8) | Instálalo con el [comando de una línea](#linux-desktop-instalación-con-un-solo-comando). Elige **Join with Invitation** y selecciona el archivo `.aegis-invite`, o ejecuta `aegis-desktop --no-gui join` en una terminal. Sigue los pasos de configuración y el reinicio que se pide, y pulsa **Connect**. Necesita un servidor `full-wide-tun`. [Guía del cliente](docs/users/client-guide.en.md) |
+| Linux, SOCKS5 (línea de comandos) | Solo para un servidor `socks-only`. Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
 | macOS | Instala la aplicación publicada en Aplicaciones. Para un archivo `.aegis-invite`, elige **Join with Invitation…**, selecciona el archivo, sigue la configuración y pulsa **Connect**. La clave se crea en el Mac de la persona invitada. |
 | Android 10+, arm64 | Instala `Frivane-Android-0.3.52-r8.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
-Ejemplo de Linux, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
+Ejemplo de Linux SOCKS5 para un servidor `socks-only`, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
 
 ```sh
 aegis-provision enroll-local --client-bin /trusted/aegis-client \
@@ -277,7 +295,7 @@ aegis-provision enroll-local --client-bin /trusted/aegis-client \
 aegis-client --config "$PRIVATE/client-config/client.toml"
 ```
 
-Configura la aplicación que quieras usar con la dirección SOCKS5 de `client.toml`. [Guía de registro por CLI](docs/users/self-hosted.md#2-enroll-and-connect-that-client)
+Configura la aplicación que quieras usar con la dirección SOCKS5 de `client.toml` y con el usuario y la contraseña guardados en `$PRIVATE/client-identity/socks-auth.json`. El proxy rechaza las conexiones sin ellos. `aegis-client socks-credentials --config "$PRIVATE/client-config/client.toml"` muestra la dirección y las credenciales en local; no las pongas en registros ni capturas de pantalla. [Configuración de SOCKS5](docs/users/socks-only.en.md) · [Guía de registro por CLI](docs/users/self-hosted.md#2-enroll-and-connect-that-client)
 
 **No hace falta generar certificados de dispositivo a mano.** Al aceptar la invitación, el dispositivo genera una clave privada y el servidor firma su identidad pública. La clave privada permanece en ese dispositivo. Su certificado es su pase personal de acceso. Los certificados duran **30 días de forma predeterminada**, y no pueden seguir vigentes después de que caduque la autoridad que los firma. Un servidor existente puede estar configurado con una vigencia más corta. Puede renovarse al cumplirse dos tercios de su vigencia (20 días para un certificado de 30 días). Los clientes compatibles lo renuevan automáticamente mientras funcionan o al conectar; el servidor debe ser accesible y el dispositivo debe seguir autorizado. Si el certificado ya ha caducado, pide al propietario una nueva invitación. [Reglas de los certificados](aegis-core/src/secure_channel/enrollment.rs) · [Guía de renovación](docs/users/linux/install.md)
 
@@ -328,7 +346,6 @@ El [mapa del código fuente](docs/PROJECT-MAP.md) enumera todos los crates.
 
 ## Próximos pasos
 
-- Aplicación de escritorio para Linux (Ubuntu, Debian, AlmaLinux) con una ventana en lugar de comandos.
 - El nombre `Frivane` en los programas y paquetes.
 - Bibliotecas Rust independientes: QUIC similar al de Chrome, perfiles y huellas de navegadores y estrategias de paquetes Geneva.
 - Una auditoría de seguridad independiente.
