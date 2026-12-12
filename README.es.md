@@ -80,18 +80,7 @@ En AlmaLinux, omite la primera línea. Por ahora solo se admite AlmaLinux 9.8: e
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-    subgraph device["Tu dispositivo"]
-        apps["Aplicación (SOCKS5)<br/>o túnel del sistema"] --> client["Cliente Frivane"]
-        client -->|"resultado de los intentos"| brain["Brain"]
-        brain -->|"orden de las rutas"| client
-    end
-    client -->|"canal 1: QUIC"| net["Red de acceso<br/>(puede usar DPI)"]
-    client -.->|"canal 2: HTTP/2"| net
-    net --> relay["Nodo en tu servidor"]
-    relay -->|"política de destinos"| dest["Destino"]
-```
+<p align="center"><img src="assets/diagrams/how-it-works.es.svg" width="100%" alt="Cómo el tráfico cruza la barrera DPI: los paquetes de tu dispositivo siguen una ruta disfrazada a través de la barrera DPI hasta tu servidor; el cerebro adaptativo observa, reconoce el fallo, elige transporte, disfraza, conecta y recuerda."></p>
 
 1. **Instala.** `aegis-provision` o la aplicación Mac se conecta a tu servidor por SSH, comprueba la clave del servidor que has confirmado y el sistema operativo e instala un paquete de servidor firmado. El servidor crea su propia autoridad de certificación y registro de dispositivos.
 2. **Invita.** Cada dispositivo recibe una invitación de un solo uso y un perfil. Genera su clave privada localmente y fija el resumen SHA-256 del perfil. Si el perfil deja de coincidir con ese valor, lo rechaza.
