@@ -29,7 +29,7 @@ your administrative computer, an `own-server-ARCH.aegis` package for the VPS,
 and `own-server.pub` (64 hex characters). Use the delivery's independently
 approved hashes/signatures and source identity, not a checksum from an unknown
 download alongside that download. The Mac app also carries signed packages;
-its [Own Server window](../platforms/macos/own-server-guide-ru.md) is an alternative interface.
+its [Own Server window](../platforms/macos/own-server-guide.md) is an alternative interface.
 
 The [compiled roster](../../aegis-own-server-policy/src/release_keys.rs) contains
 one Ed25519 public key. Its SHA-256 key ID is
@@ -200,7 +200,7 @@ clients separately using the client guide.
 | `update_profile_changed`, `update_registry_incompatible`, `legacy_journal` | Preserve state/backups; use the reviewed update recovery, not a forced retry. |
 | `rollback_failed`, `state_recovery_failed`, `remote_failed` | Keep the exact code/detail, resolve its named step via console; do not reset security state. |
 
-[Full error reference](../clients/own-server-user-guide.en.md#error-codes).
+[Full error reference](../clients/own-server-user-guide.md#error-codes).
 Not yet released as a stable product: the final signed delivery and exact-build
 platform acceptance remain subject to B-02/B-05/B-06/B-13.
 There is no installer support for other server OSes, 32-bit/IPv6-only VPSes,

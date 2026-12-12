@@ -182,7 +182,7 @@ Estos requisitos corresponden a la aplicación **Own Server** y al instalador `a
 | Puertos públicos | **TCP 443**, **UDP 443 si usas QUIC** y el puerto TCP de SSH (22 por defecto). Ábrelos también en el cortafuegos del panel de alojamiento. En un servidor nuevo, los puertos 443 y 9445 deben estar libres; SSH debe usar otro puerto. |
 | Puerto privado | **TCP 9445 solo en loopback**, para emitir certificados. No lo abras a internet en una instalación nueva. |
 
-Los servidores instalados con el antiguo puerto público de registro conservan esa configuración hasta una migración explícita. Consulta la [guía Own Server](docs/clients/own-server-user-guide.en.md#what-to-prepare) antes de cambiar su cortafuegos.
+Los servidores instalados con el antiguo puerto público de registro conservan esa configuración hasta una migración explícita. Consulta la [guía Own Server](docs/clients/own-server-user-guide.md#what-to-prepare) antes de cambiar su cortafuegos.
 
 ### Instala tu servidor paso a paso
 
@@ -194,7 +194,7 @@ Usa esa consola para consultar la huella de la clave SSH del servidor:
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_key.pub` o `ssh_host_rsa_key.pub` en el mismo directorio. Compara el valor con el instalador, carácter por carácter: identifica tu servidor. [Guía de la huella](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
+Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_key.pub` o `ssh_host_rsa_key.pub` en el mismo directorio. Compara el valor con el instalador, carácter por carácter: identifica tu servidor. [Guía de la huella](docs/clients/own-server-user-guide.md#the-server-key-fingerprint)
 
 **2. Obtén el paquete firmado de Own Server.** Descarga `Frivane-macOS-72.zip` de la [versión v0.3.52](https://github.com/Frivane/frivane/releases/tag/v0.3.52). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
 
@@ -243,7 +243,7 @@ SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si 
 
 > **La aplicación para Mac 0.3.51 no admitía QUIC.** Se negaba a unirse a un servidor que lo ofreciera, con el código `enroll_profile_refused`. La aplicación para Mac 0.3.52 sí se une a ese servidor: actualiza la aplicación antes de unirte. Elige **TCP only (no QUIC)** («Solo TCP (sin QUIC)») o `--carriers tcp-only` solo si UDP 443 no llega a tu servidor. Actualizar un servidor ya instalado no cambia este ajuste.
 
-**En un Mac, puedes usar la aplicación.** Descomprime `Frivane-macOS-72.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)») solo si UDP 443 no llega al servidor, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
+**En un Mac, puedes usar la aplicación.** Descomprime `Frivane-macOS-72.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)») solo si UDP 443 no llega al servidor, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.md)
 
 ### Invita a otra persona
 

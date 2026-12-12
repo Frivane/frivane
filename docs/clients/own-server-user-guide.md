@@ -1,35 +1,44 @@
-# Свой сервер
+# Own server
 
-> Прежняя точка входа; сохранён справочник старых окон приложения. Начните с
-> [инструкции сервера](../users/server-guide.ru.md) и
-> [инструкции клиента](../users/client-guide.ru.md). Android работает на реальных телефонах.
+> Superseded as an onboarding path. Use the [server guide](../users/server-guide.en.md)
+> and [client guide](../users/client-guide.en.md). This retained reference includes
+> earlier app windows. Android works in real use on phones; exact-build acceptance is separate.
 
-**Продукт — клиент и ваш сервер на вашем VPS, не центральный сервис AEGIS.**
-Реле проекта — временный стенд беты, без обязательств доступности; продукт на
-них не опирается. Приглашения для своих устройств выпускаете вы через УЦ
-своего VPS. Эта справка описывает source/test flow, не готовность всех платформ.
-Полный CLI-путь без стенда: [VPS → приглашение/бандл → клиент](../users/self-hosted.md).
+**The product is your client plus your server on your VPS, not a central AEGIS
+service.** Project relays are a temporary beta test stand without an availability
+commitment. Your VPS authority issues invitations for your own devices. This
+guide describes source/test behavior, not readiness on every platform.
+See [VPS → invitation/bundle → client](../users/self-hosted.md) for the complete
+CLI route without the project stand.
 
-**Ремонт текущего исходника, не приёмка установленной системы:** по умолчанию
-реле не даёт доступ к локальным/частным адресам и metadata VPS. Явный full-egress
-opt-in опасен для приглашённых устройств. Новые установки используют случайные
-серийные номера и IP SAN без синтетического DNS SNI; update сохраняет прежние
-сертификаты и профиль,
-не требуя внезапного перезачисления устройств. У старого профиля порт9445
-прежний; C2 fresh-profile использует relay:443 и отдельный случайный enrollment
-route, issuer9445 только loopback. Это source/build-request, не приёмка. См.
-границы wire-ремонта, открытые gates и проверки на лабораторной ВМ
-до принятия нового пакета на своём VPS/платформе.
+The default relay policy denies access to the VPS's own, private and cloud-metadata
+addresses. Opting in to full egress is dangerous when you invite other people's
+devices. Fresh installs identify the server by its IP address in the certificate
+and send no synthetic DNS name; updates keep the existing certificates and profile
+identity so enrolled devices keep working. A site with a private certificate
+authority does not look the same as a publicly trusted website.
 
-Эта справка описывает source-контракт «Свой сервер» для одобренных тестовых сборок, не приёмку точного подписанного релиза. Android работает на реальных телефонах. Mac/VPS lab-результаты не принимают текущую связку приложения, установки и подключения; мобильная готовность ими не доказывается (B-06, B-13).
+This reference describes source behavior and earlier app windows. Android works
+in real use on phones; exact signed-build acceptance remains separate. Laboratory
+results with a Mac and a VPS do not establish another build on your server.
 
-Формат source-поставки предусматривает вложенный подписанный пакет сервера и проверку до отправки. Наличие такого пакета в конкретном приложении, ключ и финальные байты проверяются отдельно; сама инструкция не доказывает комплектацию мобильного релиза (B-05, B-10).
+The source package format carries an embedded signed server package and checks it
+before transfer. The installer limits secret output and wipes the buffers it owns.
+That does not prove deletion of every copy held by an SSH library, the interface,
+the operating system or process memory.
 
-Исходник ограничивает вывод секретов и стирает принадлежащие ему буферы. Это не доказательство удаления всех копий из SSH-библиотеки, UI, ОС или памяти процесса; полная приёмка хранения/диагностики остаётся открыта (B-09).
+## What to prepare
 
-## Что приготовить
+Fresh installs put enrollment and renewal on the relay address and port (TCP 443 by
+default), on a separate per-install route. The issuer listens only on a private
+loopback port (9445 by default). Fresh firewall rules open SSH, the relay TCP port
+and, when the profile offers QUIC, the relay UDP port.
 
-Нужен VPS с одной из этих систем, как она названа в `/etc/os-release`:
+A server installed with the earlier layout keeps its public TCP port 9445 until an
+explicit authenticated transition. An ordinary Update does not move it, so do not
+close that port by hand. "Earlier layout" below means this case.
+
+The VPS needs one of these systems, named this way in `/etc/os-release`:
 
 - Ubuntu 22.04
 - Ubuntu 24.04
@@ -37,299 +46,281 @@ route, issuer9445 только loopback. Это source/build-request, не пр�
 - Debian 12
 - Debian 13
 
-Другие версии, в том числе Ubuntu 20.04 и 25.10, Debian 11, testing и sid, приложение отклоняет.
+Other versions, including Ubuntu 20.04 and 25.10, Debian 11, testing, and sid, are refused.
 
-Preflight исходного установщика распознаёт VPS x86_64/amd64 и aarch64/arm64 и выбирает соответствующий пакет, а не архитектуру устройства с UI. Это не матрица принятой совместимости: обе server-архитектуры и фактическую комплектацию приложения нужно проверить на точных байтах (B-02, B-06, B-10).
+Source preflight recognizes x86_64/amd64 and aarch64/arm64 VPS hosts and selects the server package, independently of the UI device's CPU. This is not a tested compatibility matrix: check the architecture and payload of the exact app you use.
 
-Нужен вход по SSH. Подойдёт root. Подойдёт и обычный пользователь, если ему разрешён sudo. Если sudo спрашивает пароль, входите паролем: отдельного поля для пароля sudo нет, приложение отдаёт sudo тот же пароль. Вход ключом при sudo с паролем не проходит. Либо включите на сервере sudo без пароля, либо выберите в форме «Пароль».
+You need an SSH login. Root works. A normal user works when that user may sudo. If sudo asks for a password, sign in with a password: the form has no separate sudo password, and the app gives sudo the same password. A key login cannot answer a sudo password prompt. Either allow passwordless sudo for that user, or choose Password in the form.
 
-На сервере уже должны быть openssl, python3 и systemd. Обычный образ Ubuntu и Debian их содержит. Приложение само их не ставит. Оперативную память приложение не проверяет.
+The server already needs openssl, python3, and systemd. A normal Ubuntu or Debian image has them. The app does not install openssl or python3. The app does not check RAM.
 
-На корневом диске `/` должно быть свободно хотя бы 1 ГиБ. Порог — большее из двух чисел: 1 ГиБ и «три размера пакета плюс 256 МиБ». Размер пакета проверяйте у конкретной поставки: он не закреплён этой справкой.
+The root disk `/` needs at least 1 GiB free. The threshold is the larger of 1 GiB and “three times the package size plus 256 MiB”. Use the actual package size, which is not fixed by this reference.
 
-Порты. В форме есть только порт SSH, по умолчанию22. Для fresh C2 публично
-нужны SSH и TCP443, при QUIC ещё UDP443; отдельный публичный9445 не нужен.
-Issuer использует внутренний loopback high-port; он всё ещё должен быть свободен.
-Для ранее выданного профиля без `enrollment.grpc_path` сохраняется legacy-схема:
+Ports. The form only asks for the SSH port, 22 by default. The app chooses the other two:
 
-- 443 — защита, её слушает программа от имени пользователя `aegis-own-relay`: TCP для HTTP/2 и, на новом сервере, UDP для QUIC;
-- 9445 — подключение устройств, его слушает служба от root.
+- 443 — protection, listened to by the program as the user `aegis-own-relay`;
+- 9445 — connecting devices, listened to by a service as root on loopback only. In the earlier layout this port is public.
 
-Следующие указания открыть9445 относятся **только к legacy-профилю**. Не
-закрывайте его при обычном Update: старые устройства продолжают продление туда
-до явного lifecycle-перехода. Fresh C2 firewall-plan открывает только relay443.
+Those three ports must be different. Leave SSH on 22. If SSH is 443 or 9445, the install stops. On a fresh server, ports 443 and 9445 must be free: nothing is already listening there. A server this app already installed is using those ports, and a later run does not fail for that.
 
-Эти три порта должны быть разными. Оставьте SSH на 22. Если поставить SSH на 443 или на 9445, установка остановится. На чистом сервере порты 443 и 9445 должны быть свободны: на них никто не слушает. Уже поставленный этим приложением сервер свои порты занимает, и повторный запуск из-за этого не останавливается.
+If the hosting panel has its own firewall, allow incoming TCP to the SSH port and to 443, and UDP to 443 if you use QUIC. Allow TCP 9445 only for a server with the earlier layout. The app does not change that panel. It only changes the rules on the VPS itself.
 
-Если в панели хостера есть свой брандмауэр, откройте там входящий TCP на порт SSH, на 443 и на 9445 и входящий UDP на 443. Приложение эту панель не меняет. Оно меняет только правила на самом VPS. Закрытый в панели UDP 443 ничего не ломает: устройства уходят на TCP 443.
+The address is a name or an IPv4 address, for example `vps.example.org`. Do not put the port in that field; the port has its own field. IPv6 does not fit in the address. A name must point at an ordinary IPv4 address. `0.0.0.0`, broadcast addresses, multicast addresses, and the network `198.18.0.0`–`198.19.255.255` are refused.
 
-Носители. Новый сервер предлагает enrolled QUIC на UDP443 и прямой H2 на TCP443;
-выбор и порядок привязаны дайджестом профиля. Если UDP закрыт, клиент пробует TCP
-до проверки устройства, не повторяя отправленные данные. Старые клиенты могут
-отклонять QUIC-профиль. Для новой установки без QUIC используйте «Только TCP» или
-`aegis-provision install … --carriers tcp-only` (то же у winctl/библиотеки).
-**При обновлении `--carriers` — только проверка равенства установленному выбору.**
-Другой выбор отклоняется до замены бинарника: он меняет закреплённый профиль всех
-устройств, а не только одного нового приглашения. Для изменения нужен отдельный
-аутентифицированный lifecycle-переход, не обычное Update. Без флага сохраняются
-точные байты профиля и ранее отсутствовавшие опциональные разделы.
+The login is 1 to 32 characters: letters, digits, a dot, an underscore, or a hyphen.
 
-Раздел для Mac (CHG-2026-11-12-09). Туннель macOS требует подписанный
-`macos_packet`: DNS anchors198.19.255.2/fd00:ae61::2, MTU1280, до256 потоков,
-idle120с; DNS upstream9.9.9.9:53 спрашивает VPS через туннель, не Mac напрямую.
-Новые установки несут раздел при обоих выборах носителей. На старом сервере
-Update его **не добавляет**, даже при явном прежнем `--carriers`.
-Изменение закреплённого профиля требует lifecycle-миграции с проверкой устройств;
-прежняя рекомендация сделать это через `--existing update --carriers quic`
-неверна. Не удаляйте работающий сервер/УЦ ради обхода этого отказа без отдельного
-согласованного плана восстановления и перезачисления всех устройств.
+The password is not empty, has no line break and no zero byte, and is at most 1024 characters.
 
-Адрес в форме — имя или IPv4, например `203.0.113.10`. Порт в это поле не пишите: для него есть отдельное поле. IPv6 в адрес не входит. Имя должно указывать на обычный IPv4. Адреса `0.0.0.0`, широковещательные, групповые и сеть `198.18.0.0`–`198.19.255.255` не подходят.
+The key is the private key, not the file whose name ends in `.pub`. Ed25519, ECDSA (P-256, P-384, P-521), and RSA work, in the form `ssh-keygen` writes. If the key is encrypted, fill in the passphrase field. The form takes a password or a key.
 
-Логин — от 1 до 32 знаков: буквы, цифры, точка, подчёркивание, дефис.
+## How to install
 
-Пароль — не пустой, без перевода строки и без нулевого символа, не длиннее 1024 знаков.
+On update, `--carriers` is an equality assertion, not a profile migration:
+changing the installed carrier or adding a previously absent macOS packet
+section is refused before replacing the binary. Omit the flag or use the same
+installed choice. A changed pinned profile requires the separate authenticated
+lifecycle transition for all enrolled devices; do not remove a working CA to
+bypass this refusal. Fresh installation can select its carrier normally.
 
-Ключ — приватный, не файл с окончанием `.pub`. Подходят Ed25519, ECDSA (P-256, P-384, P-521) и RSA, в том виде, в котором их пишет `ssh-keygen`. Если ключ зашифрован, заполните поле парольной фразы. В форме либо пароль, либо ключ.
+1. Open Own server. On a Mac the menu item is Own server….
+2. Fill in the address, the SSH port, the login, and a password or a key.
+3. Press Install. The fields stay locked while the install runs.
+4. Compare the fingerprint, as in the next section, and press This is my server. Cancel stops the attempt and changes nothing on the server.
+5. Then five steps, one per screen: Connecting, Checking the server, Installing, Configuring protection, Connecting this device.
 
-## Как пройти установку
+Checking the server only reads the system. If the system, the free space, the ports, or the rights do not fit, the install stops before any AEGIS file is written.
 
-1. Откройте «Свой сервер». На Mac пункт меню называется «Свой сервер…».
-2. Заполните адрес, порт SSH, логин и пароль или ключ.
-3. Нажмите «Установить». Пока установка идёт, поля не редактируются.
-4. Сверьте отпечаток, как в следующем разделе, и нажмите «Это мой сервер». «Отмена» прекращает попытку, на сервере ничего не меняется.
-5. Дальше пять шагов, по одному на экран: «Подключаемся», «Проверяем сервер», «Устанавливаем», «Настраиваем защиту», «Подключаем это устройство».
+The owned UID egress backstop now requires `nft`, even with existing UFW or
+iptables. If missing on a host with an existing firewall tool, setup refuses:
+the owner must provision nft through controlled OS package maintenance, because
+package service scripts may flush an active ruleset. It is not silently installed
+over UFW/iptables. On a bare image without those tools, the existing OS-archive
+prerequisite path remains available before binary upload. Existing connected-device
+traffic, libc DNS exceptions, reload and rollback still need testing on a real
+kernel.
 
-На шаге «Проверяем сервер» приложение только читает систему. Если система, место, порты или права не подходят, установка останавливается до записи файлов AEGIS.
+If this installer already finished once, the app asks:
 
-Для UID egress backstop теперь нужен `nft`, даже при наличии UFW/iptables.
-Если его нет при наличии UFW/iptables, установка отказывает: владелец должен
-поставить nft в контролируемом OS-maintenance, не допустив запуска package
-service scripts, способных сбросить действующие правила. Поверх существующего
-firewall пакет молча не устанавливается. Для bare image без этих tools остаётся
-OS-prerequisite путь до binary upload. Нативные проверки DNS/reboot/rollback —
-в квитанции ремонта.
+- Update — replace the program. The authority and the device list stay.
+- Use as is — leave the program and only issue a new invitation.
+- Cancel — change nothing.
 
-Если этот установщик уже завершал работу, приложение спрашивает:
+A different AEGIS, installed by something other than this screen, is left untouched.
 
-- «Обновить» — заменить программу. Удостоверяющий центр и список устройств остаются.
-- «Использовать как есть» — программу не менять и только выпустить новое приглашение.
-- «Отмена» — ничего не делать.
+If an earlier attempt stopped and there is no finished server, the next install removes that unfinished trace and starts clean. It does not ask first.
 
-Чужой AEGIS, поставленный не этим экраном, приложение не меняет.
+## The server key fingerprint
 
-Если прошлая попытка оборвалась и готового сервера нет, следующая установка сама убирает незаконченный след и начинает заново. Спрашивать она это не будет.
+The fingerprint is a short record of the key the SSH server presents. The app shows all of it: `SHA256:` and 43 more characters. That is how you see that you reached your VPS, and not some other machine in the middle.
 
-## Отпечаток ключа сервера
+The app accepts an ordinary server key of these kinds, in this order: Ed25519, ECDSA P-256, ECDSA P-384, ECDSA P-521, then RSA signed with SHA-512 or SHA-256. It does not accept the old RSA signature that uses SHA-1. It does not accept a certificate in place of a key: press Cancel in that case.
 
-Отпечаток — короткая запись ключа, которым SSH-сервер представляется. Приложение показывает её целиком, строкой `SHA256:` и ещё 43 знака. По ней видно, что вы попали на свой VPS, а не на чужую машину посередине пути.
-
-Приложение принимает обычный ключ сервера таких видов, в этом порядке: Ed25519, ECDSA P-256, ECDSA P-384, ECDSA P-521, RSA с подписью SHA-512 или SHA-256. Старую подпись RSA на SHA-1 оно не принимает. Сертификат вместо ключа оно не принимает: в этом случае нажмите «Отмена».
-
-Настоящий отпечаток берите не из письма и не из чата. Откройте консоль в панели хостера (экран сервера в браузере) или первую SSH-сессию, которую вы уже открывали с компьютера и которой доверяете. На сервере выполните:
+Take the real fingerprint from the hosting panel’s console (the server screen in the browser), or from the first SSH session you already opened from a computer you trust. On the server, run:
 
 ```sh
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Если такого файла нет, следующая команда, и затем третья:
+If that file is missing, run the next command, and then the third:
 
 ```sh
 ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub
 ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub
 ```
 
-Строка консоли выглядит так: число, затем `SHA256:…`, затем имя ключа и тип в скобках. Сверьте кусок `SHA256:` с экраном приложения. Знак `=` в самом конце записи из консоли можно не учитывать: приложение его не показывает. Остальные знаки должны совпасть все.
+The console line is a number, then `SHA256:…`, then the key’s name and the type in parentheses. Compare the `SHA256:` part with the app. A `=` at the very end of the console record can be ignored: the app does not show it. Every other character must match.
 
-Совпало — нажмите «Это мой сервер». На первое сравнение есть около трёх минут. Потом попытка останавливается, её можно начать снова.
+When it matches, press This is my server. The first comparison waits about three minutes. After that the attempt stops, and you can start it again.
 
-Расходится — нажмите «Отмена». Подключение на этом заканчивается, на сервер ничего не ставится.
+When it does not match, press Cancel. The connection ends, and nothing is installed.
 
-Если этот адрес уже подтверждали и отпечаток тот же, приложение второй раз не спрашивает. Если отпечаток другой, приложение останавливается, старый отпечаток оставляет и нового вопроса не задаёт. Так и должно быть: кто-то мог подменить сервер, либо ключи сервера сменились после переустановки системы. Принимать новый отпечаток поверх старого нельзя.
+If this address was confirmed before and the fingerprint is the same, the app does not ask again. If the fingerprint is different, the app stops, keeps the old fingerprint, and does not ask you to accept the new one. That is intentional: the server may have been replaced, or its keys changed because the system was reinstalled. The new fingerprint cannot be accepted over the saved one.
 
-Свой отпечаток после своей переустановки VPS можно забыть и пройти заново. На Mac закройте приложение и удалите файл `Library/Application Support/AEGIS/own-server.json` в домашней папке. Потом снова откройте «Свой сервер» и сверьте новый отпечаток в консоли хостера до нажатия «Это мой сервер». Удаляйте файл только когда сами переустановили систему и сами сняли отпечаток в консоли.
+After you yourself reinstall the VPS, you can forget the saved fingerprint and compare the new one. On a Mac, quit the app and delete `Library/Application Support/AEGIS/own-server.json` in your home folder. Open Own server again and compare the new fingerprint in the host console before you press This is my server. Delete that file only when you reinstalled the system yourself and read the new fingerprint from the console yourself.
 
-## Что приложение ставит на сервер
+## What the app installs
 
-Ваш логин, ваш ключ входа и настройка SSH остаются. Приложение их не переписывает.
+Your login, your login key, and the SSH setup stay. The app does not rewrite them.
 
-Оно создаёт служебного пользователя `aegis-own-relay` без входа в систему и группу `aegis-own`.
+It creates a service user `aegis-own-relay`, with no shell login, and a group `aegis-own`.
 
-Каталоги:
+Directories:
 
-- `/opt/aegis-own` — программа;
-- `/etc/aegis-own` — настройка, сертификаты и правила брандмауэра;
-- `/var/lib/aegis-own` — состояние и список устройств.
+- `/opt/aegis-own` — the program;
+- `/etc/aegis-own` — settings, certificates, and firewall rules;
+- `/var/lib/aegis-own` — state and the device list.
 
-Службы, они поднимаются сами и после перезагрузки:
+Services, started again after a reboot:
 
-- `aegis-own-relay.service` — защита на порту 443;
-- `aegis-own-authority.service` — private loopback9445 у fresh C2; legacy-профиль
-  сохраняет старый публичный порт до явного перехода;
-- `aegis-own-registry-refresh.service` и `aegis-own-registry-refresh.timer` — обновление списка устройств;
-- `aegis-own-firewall.service` — те же правила брандмауэра после включения сервера.
+- `aegis-own-relay.service` — protection on port 443;
+- `aegis-own-authority.service` — connecting devices, on loopback port 9445;
+- `aegis-own-registry-refresh.service` and `aegis-own-registry-refresh.timer` — refreshing the device list;
+- `aegis-own-firewall.service` — the same firewall rules after the machine boots.
 
-Брандмауэр на самом VPS. Если UFW уже включён, решает UFW. Приложение не ставит таблицу `inet aegis_own` и не ставит цепочку, которая закрывает чужой TCP: такое правило в UFW окончательное и отменило бы ваши разрешения, в том числе SSH и сайт. Свой SSH приложение тоже не открывает. Перед записью оно проверяет, что UFW уже пускает SSH этой сессии с адреса, с которого вы подключены. Если нет, установка останавливается до любой записи и просит выполнить `ufw allow <порт>/tcp`, где порт — порт этой сессии. Само приложение просит UFW пропустить только порт реле 443 и порт зачисления 9445 (TCP), а для профиля с QUIC ещё 443/udp. Эти разрешения помечаются `aegis-own` в `/etc/ufw/user.rules` и `user6.rules`. Удаление снимает только их, файлы возвращаются байт в байт. Остальные правила UFW остаются. `ufw reload` после удаления возвращает прежний набор.
+The firewall on the VPS itself. When UFW is already on, UFW decides. The app does not install the `inet aegis_own` table and does not install a chain that drops other TCP: in UFW that drop is final and would cancel the administrator's allows, including SSH and a web site. The app does not open SSH either. Before it writes anything, it checks that UFW already allows this session's SSH port from the address that connected. If not, the install stops with no writes and tells you to run `ufw allow <port>/tcp`, where the port is this session's port. The app itself only asks UFW to allow relay port 443 (TCP, and UDP when the profile offers QUIC), and TCP 9445 in the earlier layout. Those allows are marked `aegis-own` in `/etc/ufw/user.rules` and `user6.rules`. Removal deletes only those rules. Every other UFW rule stays. `ufw reload` after removal loads that previous set.
 
-Если UFW выключен или не установлен, поведение прежнее. Если есть команда `nft`, приложение добавляет таблицу `inet aegis_own` и не трогает чужой файл `/etc/nftables.conf`: тот файл при загрузке стирает все правила, и правка в нём пропала бы при обновлении пакета. Если `nft` нет и в ядре нет ни одной таблицы фильтра (как в облачном образе Debian 13), приложение ставит пакет `nftables` и затем пишет таблицу `aegis_own`. Если `nft` нет, а какая-то таблица уже есть или стоит UFW либо firewalld, приложение останавливается с кодом `packages_unavailable` и apt не вызывает: поставьте `nftables` сами.
+When UFW is off or not installed, the previous behavior stays. If the `nft` command is present, the app adds the table `inet aegis_own` and does not edit `/etc/nftables.conf`. That file flushes every rule when it loads, and a package update can put the stock file back. If `nft` is absent and the kernel holds no packet filter table at all (as in the Debian 13 cloud image), the app installs the `nftables` package and then writes the `aegis_own` table. If `nft` is absent and some table already exists, or UFW or firewalld is installed, the app stops with `packages_unavailable` and does not call apt: install `nftables` yourself.
 
-При выключенном или отсутствующем UFW правила пропускают новый TCP только на порт SSH этой сессии, на порт SSH из формы и на порты 443 и 9445. Если перед сервером есть переадресация, порт сессии может отличаться от порта в форме: приложение оставляет открытым оба, чтобы вас не отрезало. Уже установленные соединения и обращения машины к самой себе тоже проходят. Остальной новый TCP закрывается. UDP, включая DHCP, не закрывается; для профиля с QUIC таблица ещё явно пропускает `udp dport 443` (цепочка `iptables` — правило `-p udp --dports 443`). При включённом UFW этот запрет не ставится: что закрыто, решает ваш UFW.
+When UFW is off or absent, the rules allow new TCP only to the SSH port of this session, the SSH port from the form, and port 443; in the earlier layout also 9445. If something in front of the server forwards the connection, the session port can differ from the port in the form: the app keeps both open so you are not locked out. Connections that are already open, and the machine talking to itself, are also allowed. Other new TCP is closed. UDP, including DHCP, is not closed. When UFW is on, that drop is not installed: your UFW decides what else is closed.
 
-Профиль с QUIC: реле слушает QUIC на публичном UDP 443 (`quic_listen = "0.0.0.0:443"`, `quic_required = false`) и отвечает там только на фиксированный адрес подключения устройства `device.aegis.invalid:443`, после проверки сертификата устройства во внешнем TLS. QUIC для реле необязателен. Если UDP 443 занят другой программой (например, после перезагрузки его первым взял HTTP/3-сервер) или точка QUIC остановилась, реле продолжает работать по TCP 443. В журнале появляется строка `server_quic_degraded` с причиной и временем следующей попытки. Реле повторяет привязку QUIC: первая пауза 1 с, затем она удваивается, но не превышает 60 с. После успешной привязки в журнале появляется `server_quic_recovered`. Посмотреть журнал: `journalctl -u aegis-own-relay`. Профиль без QUIC: реле отвечает наружу только по TCP на 443, а его необязательная точка QUIC слушает лишь 127.0.0.1. Другую программу носителей установщик не обслуживает и отклоняет с кодом `profile` до записи файлов профиля.
+The `nftables` package, when the app installed it, belongs to the system. Removing AEGIS does not remove that package. Packages that were already part of the distribution stay as well.
 
-Пакет `nftables`, если его поставило приложение, принадлежит системе. Удаление AEGIS его не снимает. Уже стоявшие пакеты дистрибутива приложение тоже не снимает.
+Certificates are created on the server. An ordinary update preserves the CA;
+the current common public leaf is renewed by `aegis-own-leaf-renewal.timer`.
 
-Сертификаты создаются на сервере. Обновление их не заменяет.
+## What stays on the device
 
-## Что остаётся в приложении
+The saved record does not contain the password, the private key, the passphrase, or the invitation text.
 
-Пароль, приватный ключ, парольная фраза и текст приглашения в сохранённую запись не входят.
+On a Mac, after success, the app writes `Library/Application Support/AEGIS/own-server.json` in your home folder. It has five fields: the address, the SSH port, the login, the fingerprint, and the device id. The id looks like `own-` plus sixteen hex characters. Other users of that Mac cannot read the file.
 
-На Mac после успеха приложение записывает файл `Library/Application Support/AEGIS/own-server.json` в домашней папке. В нём пять полей: адрес, порт SSH, логин, отпечаток и идентификатор устройства. Идентификатор выглядит как `own-` и шестнадцать шестнадцатеричных знаков. Файл закрыт от других пользователей этой машины.
+After success the screen remembers the fingerprint and the device id. The password and the key are already wiped. In this tree the file `own-server.json` is written by the Mac window. There is no phone file of that name here. The phone screen follows the same model: the login secret is not saved.
 
-Экран после успеха помнит отпечаток и идентификатор устройства. Пароль и ключ к этому моменту стёрты. Файл `own-server.json` в этом дереве пишет окно Mac; отдельного телефонного файла с таким именем здесь нет. Экран телефона следует той же модели: секрет входа не сохраняется.
+Update server, Invite a device, and Remove server each need SSH entered again. The app does not keep that access between those actions.
 
-Для «Обновить сервер», «Пригласить устройство» и «Удалить сервер» доступ SSH нужно ввести снова. Между этими действиями приложение его не хранит.
+## When the install finishes
 
-## Когда установка закончилась
+The screen says The server is installed and shows the device id. The server on the VPS is running at that point.
 
-Экран говорит «Сервер установлен» и показывает идентификатор устройства. Сервер на VPS в этот момент уже запущен.
+If the installer finished with a warning, that success line stays and a warning is shown as well, before this Mac joins. When the registry refresh timer did not start, the warning says the invitation is saved and the device policy expires in one hour, and it asks you to retry the registry update and check the timer. When certificate renewal did not start, it asks you to choose Update and check the timer. The warning does not include the server address, the password, the key, or the invitation.
 
-Если установщик закончил с предупреждением, эта строка успеха остаётся, и до присоединения этого Mac показывается предупреждение. Когда таймер обновления реестра не включился, предупреждение говорит, что приглашение сохранено и политика устройства истекает через час, и просит повторить обновление реестра и проверить таймер. Когда не запустилось обновление сертификата, оно просит выбрать «Обновить» и проверить таймер. В предупреждении нет адреса сервера, пароля, ключа и приглашения.
+Connecting this device is the step that issues an invitation for a device. The invitation lasts 24 hours, works once, and the server wipes its copy immediately. The text comes back to the app.
 
-Шаг «Подключаем это устройство» — это регистрация одноразового приглашения на
-24 часа. Rust-приложение генерирует и хранит его локально; по management SSH
-сервер получает только SHA-256, а не сам токен. SSH stdout возвращает hash-ack,
-не текст приглашения. Старый сервер без hash-only команды требует обновления;
-возврат к небезопасной выдаче токена не выполняется.
+After build 58, the Mac source packages the result as a private `.aegis-invite`
+under `~/Library/Application Support/AEGIS/own-server/` (directory 0700,
+file 0600), then invokes the same enrollment as **Join with Invitation…**.
+Successful enrollment removes that file; failure keeps it for authenticated
+resume. `own-server.json` never stores the token. Build 58's lost-invitation
+behavior is historical, not the current source path.
 
-Окно Mac (после сборки 58) сразу отдаёт приглашение присоединению этого Mac. Оно собирает из ответа файл `.aegis-invite` (профиль, удостоверяющий центр и приглашение), проверяет его так же, как выбранный вручную файл, кладёт в `Library/Application Support/AEGIS/own-server/` в домашней папке (каталог 0700, файл 0600) и запускает то же присоединение, что пункт «Присоединиться по приглашению…»: macOS попросит пароль администратора. После успешного присоединения файл удаляется. Если присоединение не прошло, файл остаётся для повтора тем же пунктом меню. В `own-server.json` приглашение не пишется.
+## Update the server
 
-В сборке 58 окно это приглашение стирало, и Mac к поставленному серверу не присоединялся. С такой сборкой сервер ставится, но подключиться к нему этим Mac нельзя.
+The Server section is visible once this device has installed its own server.
 
-## Обновить сервер
+Update server opens the form again. Enter SSH again. The app replaces the program, writes the firewall rules again, and restarts the services. The authority and the list of devices that already joined stay. The password and the key are wiped again afterwards.
 
-Раздел «Сервер» виден, когда устройство уже ставило свой сервер.
+## Invite another device
 
-«Обновить сервер» снова открывает форму. Введите SSH ещё раз. Приложение заменяет программу, заново записывает правила брандмауэра и перезапускает службы. Удостоверяющий центр и список уже подключённых устройств остаются. Пароль и ключ после этого снова стираются.
+Invite a device opens the form again. Enter SSH again. The program, authority
+and existing firewall rules are unchanged. Rust generates a new32-byte CSPRNG
+invitation locally; management SSH sends only its SHA-256 for24-hour single-use
+registration and returns a hash acknowledgement, never the bearer token.
+An older installed server without the hash-only command must first be updated
+using a compatible package. There is no fallback to plaintext SSH issuance.
 
-## Пригласить другое устройство
+The other device accepts an invitation the same way as any other: Paste link, Scan QR, or Open file. Hand over the text or the file in person. The same text does not work a second time. When the 24 hours are over, issue a new one from the same item.
 
-«Пригласить устройство» снова открывает форму. Введите SSH ещё раз. Программу,
-УЦ и готовые firewall-правила это не меняет. Приложение генерирует новый токен
-локально, сервер регистрирует только его hash на24 часа. Для старого установленного
-бинарника сначала нужно Update совместимым пакетом, не downgrade-протокол.
+After build 58, the Mac source saves `AEGIS-DEVICE_ID.aegis-invite` in Downloads
+(mode 0600, no overwrite) and shows its path. Transfer that file privately to
+the other device. Pressing Invite again issues another invitation; it does not
+recover a previous token.
 
-Другое устройство принимает приглашение так же, как любое другое: «Вставить ссылку», «Сканировать QR» или «Открыть файл». Передайте текст или файл лично. Второй раз тот же текст не действует. Если срок прошёл, выпустите новое тем же пунктом.
+There is no separate right to invite without SSH. Every invitation is a freshly entered login. The password therefore does not stay in the app, and another app on the phone cannot issue invitations by itself.
 
-Окно Mac (после сборки 58) сохраняет приглашение файлом `AEGIS-<идентификатор>.aegis-invite` в папке «Загрузки» (файл 0600, существующий файл не перезаписывается) и показывает путь. Этот файл открывают «Присоединиться по приглашению…» на другом Mac. Повторное нажатие выпускает новое приглашение, старое не возвращает. Сборка 58 приглашение стирала.
+## Remove the server
 
-Отдельного права «приглашать без SSH» нет. Каждый выпуск — это заново введённый доступ. Так пароль не остаётся в приложении, и другое приложение на телефоне не может выпускать приглашения само.
+The first press of Remove server only asks you to confirm. The button changes to Remove server now. Nothing on the server is deleted yet.
 
-## Удалить сервер
+The second press connects by SSH and removes AEGIS. The password and the key have already been wiped, so enter them again before that second press. Without them the app stops and asks for a password or a key, and the server stays.
 
-Первое нажатие «Удалить сервер» только открывает форму SSH. Её кнопка называется «Удалить сервер сейчас». На сервере в этот момент ничего не удаляется.
+The current Mac source requests SSH credentials for confirmed removal.
+The earlier build-58 hidden-login failure is historical; if your installed
+build still exhibits it, obtain an approved update or use the pinned CLI path
+in the server guide.
 
-Нажатие «Удалить сервер сейчас» подключается по SSH и снимает AEGIS. Пароль и ключ к этому моменту уже стёрты, поэтому перед этим нажатием их нужно ввести снова. Без них приложение останавливается с просьбой указать пароль или ключ, и сервер остаётся.
+When removal finishes, the VPS loses:
 
-В сборке 58 окно Mac на экране «Сервер» прятало поля входа, и второе нажатие уходило без пароля (`auth_missing`). После сборки 58 форма открывается первым нажатием, а кнопки раздела «Сервер» на время формы скрыты.
+- the AEGIS services and their files, including the firewall service;
+- the `aegis_own` table or the `AEGIS_OWN_IN` chain, when either was installed;
+- UFW rules marked `aegis-own` in `user.rules` and `user6.rules`; every other UFW rule stays;
+- the directories `/opt/aegis-own`, `/etc/aegis-own`, and `/var/lib/aegis-own` — the program, the certificates, the device list, and the state;
+- the user `aegis-own-relay` and the group `aegis-own`.
 
-Когда удаление проходит, с VPS снимается следующее:
+What stays:
 
-- службы AEGIS и их файлы, включая службу брандмауэра;
-- таблица `aegis_own` или цепочка `AEGIS_OWN_IN`, если они были;
-- правила UFW с пометкой `aegis-own` в `user.rules` и `user6.rules`; остальные правила UFW остаются;
-- каталоги `/opt/aegis-own`, `/etc/aegis-own` и `/var/lib/aegis-own` — программа, сертификаты, список устройств и состояние;
-- пользователь `aegis-own-relay` и группа `aegis-own`.
+- your login, your login keys, and SSH itself;
+- the `nftables` package, if this app installed it;
+- openssl, python3, and the other system packages.
 
-Остаётся следующее:
+On a Mac, `own-server.json` is deleted after a successful removal. If removal never reached the server, the file stays.
 
-- ваш логин, ключи входа и сам SSH;
-- пакет `nftables`, если его когда-то поставило это приложение;
-- openssl, python3 и остальные пакеты системы.
+## If the install stops halfway
 
-На Mac файл `own-server.json` удаляется после успешного удаления. Если удаление не дошло до сервера, файл остаётся.
+An unfinished first install removes its services, rules, and directories. The next run sees a clean machine. The `nftables` package stays if it was installed: it belongs to the system.
 
-## Если установка оборвалась
+If a finished server was already there and an update stopped halfway, the previous program is put back, the authority stays, and the services are started again.
 
-Незаконченная первая установка убирает свои службы, правила и каталоги. Следующий запуск видит чистую машину. Пакет `nftables`, если он успел встать, остаётся: это пакет системы.
+If the trace itself cannot be removed, the app says so separately. Try again. While there is no finished state, the next run tries to remove the unfinished trace again.
 
-Если не встал уже готовый сервер, а оборвалось обновление, прежняя программа возвращается, удостоверяющий центр остаётся, службы снова запускаются.
+## Error codes
 
-Если убрать след не удалось, приложение скажет об этом отдельно. Повторите попытку. Пока готового состояния нет, следующий запуск снова пытается убрать незаконченный след.
+The error code does not change with the language. The sentence under it follows the app’s language. The app may add a short detail after the sentence: a port number, a system name, or how many bytes are free. That detail does not contain the password, the key, or the invitation.
 
-## Коды ошибок
-
-Код ошибки не меняется от языка. Фраза под ним — на языке приложения. После фразы приложение может добавить короткую подробность: номер порта, имя системы, сколько байт свободно. Пароля, ключа и приглашения в этой подробности нет.
-
-| Код | Текст в приложении | Что сделать |
+| Code | Text in the app | What to do |
 | --- | --- | --- |
-| `empty_host` | Укажите адрес сервера. | Введите имя или IPv4. Без порта в этом поле, без пробелов и без IPv6. |
-| `bad_port` | Порт — число от 1 до 65535. Порты SSH, защиты и подключения устройств должны различаться. | Оставьте SSH на 22. Порты 443 и 9445 заняты защитой и подключением устройств. Имя должно указывать на обычный IPv4. |
-| `empty_user` | Укажите имя пользователя. | Введите логин SSH: буквы, цифры, точка, подчёркивание или дефис, до 32 знаков. |
-| `auth_missing` | Нужен пароль или приватный ключ. | Заполните одно из двух. |
-| `auth_ambiguous` | Укажите либо пароль, либо приватный ключ. | Выберите «Пароль» или «Ключ». Оба сразу приложение не принимает. |
-| `key_invalid` | Файл ключа не читается. | Вставьте приватный ключ или выберите его файл. Файл `.pub` не подходит. Пустой файл и файл больше 256 КиБ тоже. |
-| `key_encrypted` | Ключ зашифрован. Введите парольную фразу. | Заполните поле парольной фразы и повторите. |
-| `key_passphrase` | Парольная фраза к ключу не подошла. | Введите фразу ещё раз. В ней не должно быть перевода строки. |
-| `key_unsupported` | Этот тип ключа не поддерживается. Нужен Ed25519, ECDSA или RSA. | Возьмите ключ одного из этих типов. |
-| `host_key_rejected` | Подключение отменено: ключ сервера не подтверждён. | Начните снова. Нажимайте «Это мой сервер» только после сверки в консоли хостера. Если сохранённый отпечаток повреждён, забудьте запись сервера, как в разделе про отпечаток, и сверьте новый. |
-| `host_key_mismatch` | Отпечаток ключа сервера не совпадает с сохранённым. Подключение остановлено. | Остановитесь. Приложение не предложит принять новый ключ. Сверьте машину в консоли хостера. Забудьте сохранённый отпечаток только после своей переустановки VPS. |
-| `host_key_unconfirmed` | Подтвердите отпечаток ключа сервера и повторите подключение. | Сверьте отпечаток и нажмите «Это мой сервер». «Отмена» и истёкшее ожидание оставляют установку неначатой. |
-| `host_key_certificate` | Сервер показал сертификат вместо ключа. Такое подключение не принимается. | Нажмите «Отмена». Нужен обычный ключ сервера, не сертификат. |
-| `connect_failed` | Не удалось подключиться к серверу. | Проверьте адрес, порт SSH и что VPS включён. Имя, которое не находится, и молчащий порт дают эту же фразу. Обычное ожидание — около 20 секунд. |
-| `auth_failed` | Сервер не принял пароль или ключ. | Проверьте логин и пароль. Для ключа на сервере должна лежать парная открытая часть. Приложение ваш ключ на сервер само не кладёт. |
-| `sudo_required` | Войдите как root или как пользователь с правом sudo. | Смените логин на root или на пользователя, которому разрешён sudo. |
-| `sudo_password_required` | Для sudo нужен пароль. Войдите по паролю или включите sudo без пароля. | Отдельного пароля sudo в форме нет. Войдите паролем либо разрешите этому пользователю sudo без пароля. |
-| `sudo_failed` | sudo не принял пароль. | Это тот же пароль, что и для входа. Проверьте его. |
-| `os_unsupported` | Нужна Ubuntu 22.04, Ubuntu 24.04, Ubuntu 26.04, Debian 12 или Debian 13. | Поставьте одну из этих систем. Рядом с фразой приложение может показать, что именно оно увидело. |
-| `arch_unsupported` | Для архитектуры этого сервера в приложении нет пакета. Нужен x86_64 или aarch64. | Нужен 64-битный Intel/AMD или ARM. Приложение уже везёт оба пакета и выбирает само. Эта ошибка значит, что сервер другой архитектуры: файлы AEGIS не записаны. Слово после фразы — то, как сервер назвал свой процессор. |
-| `systemd_required` | Нужен systemd: так Ubuntu и Debian запускают службы. | Нужен обычный VPS, где службы запускает systemd. Контейнер без systemd не подходит. |
-| `disk_full` | На диске сервера недостаточно места. Нужен хотя бы 1 ГиБ. | Освободите место на корневом диске `/`. Число после фразы — сколько байт свободно сейчас. |
-| `port_busy` | Нужный порт уже занят. | Число после фразы — 443 или 9445. Освободите этот порт. Веб-сервер на 443 как раз его занимает. Свой уже поставленный сервер этой ошибкой не считается. UDP 443 проверяет `udp_port_busy`. |
-| `udp_port_busy` | На сервере уже занят UDP-порт, нужный для QUIC (обычно другим сервером QUIC или HTTP/3). Освободите его или включите «Только TCP». Порт: | Число после фразы — порт реле, обычно 443. Проверка идёт до записи файлов и только для профиля с QUIC; свой сервер с QUIC этот порт держит сам и ошибкой не считается. Либо остановите чужую программу на UDP 443, либо отметьте «Только TCP (без QUIC)» (`--carriers tcp-only`) и повторите. |
-| `tool_missing` | На сервере нет openssl или python3. Поставьте их из пакетов системы. | Поставьте недостающее из пакетов Ubuntu или Debian и повторите. Приложение ставит само только `nftables`, и только когда его нет и правил брандмауэра на сервере тоже нет. |
-| `packages_unavailable` | Не удалось поставить пакет nftables на этом сервере. | В консоли хостера обновите пакеты системы и поставьте `nftables`, затем повторите. Файлы AEGIS из-за этого отказа не появляются. Недоставленный `nftables` приложение само убирает. |
-| `existing_choice_required` | На сервере уже стоит AEGIS. Выберите: обновить или оставить как есть. | Выберите «Обновить» или «Использовать как есть». Та же фраза бывает, если «Пригласить устройство» нажато на сервере, где своей установки ещё нет: сначала поставьте сервер. |
-| `existing_cancelled` | Установка отменена. | Сервер не изменён. Начните снова, если нужно. |
-| `unmanaged_install` | На сервере найден другой AEGIS. Эта установка его не меняет. | Это другая установка AEGIS. Этот экран её не обновляет и не удаляет. |
-| `package_invalid` | Пакет сервера повреждён. | На сервер ничего не отправлено. Поставьте приложение заново. Окно Mac может сказать то же другими словами: «В приложении нет пакета сервера.» |
-| `package_signature` | Подпись пакета не подтвердилась. | На сервер ничего не отправлено. Поставьте приложение из того источника, которому доверяете. |
-| `package_arch` | Архитектура пакета не подходит этому серверу. | Файл программы внутри пакета собран не для этого сервера. Поставьте приложение заново. Обычный выбор архитектуры здесь ни при чём: приложение само берёт пакет под процессор VPS. |
-| `remote_failed` | Установщик на сервере остановился. | Повторите попытку. Незаконченный первый запуск убирает свой след. Слова после фразы называют шаг: команда на сервере, приглашение, служба, которая не запустилась, отсутствующий сертификат при обновлении, несовпадение программы. |
-| `ufw_ssh_not_allowed` | Не удалось подтвердить, что UFW разрешает SSH этой сессии. | Файлы не записаны. Подробности называют причину (запрет раньше разрешения, разрешение только на интерфейсе или адресе, разрешения нет, своё правило в `before.rules` (в любой таблице) может закрыть SSH (правило показано), `IPV6=no` для сессии по IPv6) и команду: `ufw insert 1 allow from <ваш адрес> to any port <порт> proto tcp`, для IPv6 — `ufw prepend …`, при пустом списке правил — `ufw allow from …`. Если сокет или статус неизвестен, сначала устраните это. |
-| `update_registry_incompatible` | Реестр несовместим с прежним сервером. | Смена формата требует отдельной миграции. При отказе проверки восстановленным бинарём не запускайте службы вручную: сохранены журнал и резервные копии. |
-| `update_profile_changed` | Проверка профиля/совместимости перед обновлением не пройдена. | Следуйте совету приложения: несовместимость или неполный план не исправляются простым повтором; автоматического перехода конфигурации нет. При позднем отказе уже могли быть записаны резервация пакета, эпоха реестра и журнал P0: сначала `aegis-server own-server owner-update-status`. `owner-update-recover` восстанавливает сохранённый P0, не мигрирует конфигурацию. Старый ответ без признака этапа не подтверждает отсутствие изменений. Не сбрасывайте этажи защиты. |
-| `legacy_journal` | Старый журнал не содержит контрольных сумм резервных копий. | Нужны ручное восстановление или подтверждённое удаление сервера. Повтор обновления не исправит журнал. |
-| `commit_applied` | Изменения уже применены, но завершение или доставка ответа не удались. | Не откатывайте сервер. Выберите существующий сервер, чтобы получить новое приглашение. |
-| `state_recovery_failed` | Сервер не смог записать состояние прошлого обновления: диск заполнен или доступен только для чтения. | Эта попытка ничего не применила, сервер работает на прежней конфигурации. Освободите место на `/` сервера и повторите. Это не «установлено». |
-| `busy` | На сервере уже идёт установка, обновление или удаление AEGIS. | Ничего не записано. Прошлая попытка ещё работает на сервере (до 10 минут после обрыва связи). Подождите до 10 минут и повторите. |
-| `run_superseded` | После этой попытки на сервере началась другая установка или обновление AEGIS. | Эта попытка ничего не изменила и не откатывала. Дождитесь окончания другой и повторите. |
-| `commit_timeout` | Сервер не ответил вовремя: установка на нём, возможно, ещё завершается. | Это ответ приложения, не сервера. Подождите до 10 минут и повторите; пока прошлая попытка идёт, повтор ответит `busy`. |
-| `rollback_failed` | Не удалось убрать незаконченную установку. | Повторите попытку. Пока готового сервера нет, следующий запуск снова убирает незаконченный след. |
-| `enroll_failed` | Это устройство не удалось подключить. | Сервер при этом может уже стоять. Повторите. Если сервер уже есть, откройте «Пригласить устройство» и дождитесь, пока приложение покажет приглашение. |
-| `confirmation_required` | Удаление сервера требует подтверждения. | Нажмите «Удалить сервер», затем «Удалить сервер сейчас», и до второго нажатия введите SSH. |
-| `password_invalid` | Пароль пустой, слишком длинный или содержит недопустимые символы. | Введите пароль одной строкой, короче 1024 знаков, без перевода строки. |
-| `internal` | Внутренняя ошибка установки. | Повторите. Если фраза остаётся, поставьте приложение заново. На сервере из-за этой ошибки до записи файлов дело обычно не доходит. |
+| `empty_host` | Enter the server address. | Enter a name or an IPv4 address. No port in this field, no spaces, and no IPv6. |
+| `bad_port` | Use a port from 1 to 65535. The SSH, protection, and device ports must differ. | Leave SSH on 22. Ports 443 and 9445 are used for protection and for connecting devices. The name must point at an ordinary IPv4 address. |
+| `empty_user` | Enter the login. | Enter the SSH login: letters, digits, a dot, an underscore, or a hyphen, up to 32 characters. |
+| `auth_missing` | A password or a private key is required. | Fill in one of the two. |
+| `auth_ambiguous` | Provide either a password or a private key. | Choose Password or Key. The app does not accept both at once. |
+| `key_invalid` | The private key could not be read. | Paste the private key or choose its file. A `.pub` file does not work. An empty file, or a file larger than 256 KiB, does not work either. |
+| `key_encrypted` | The key is encrypted. Enter its passphrase. | Fill in the passphrase and try again. |
+| `key_passphrase` | The key passphrase was rejected. | Enter the passphrase again. It must not contain a line break. |
+| `key_unsupported` | This key type is not supported. Use Ed25519, ECDSA, or RSA. | Use a key of one of those types. |
+| `host_key_rejected` | Connection cancelled: the server key was not confirmed. | Start again. Press This is my server only after you have compared the fingerprint in the host console. If the saved fingerprint is damaged, forget the server record, as in the fingerprint section, and compare the new one. |
+| `host_key_mismatch` | The server key does not match the saved fingerprint. Connection stopped. | Stop. The app will not offer to accept the new key. Check the machine in the host console. Forget the saved fingerprint only after you yourself reinstalled the VPS. |
+| `host_key_unconfirmed` | Confirm the server key fingerprint, then connect again. | Compare the fingerprint and press This is my server. Cancel, and a wait that runs out, leave the install unstarted. |
+| `host_key_certificate` | The server offered a certificate instead of a key. That connection is refused. | Press Cancel. An ordinary server key is required, not a certificate. |
+| `connect_failed` | Could not connect to the server. | Check the address, the SSH port, and that the VPS is on. A name that does not resolve, and a port that does not answer, use this same sentence. The usual wait is about 20 seconds. |
+| `auth_failed` | The server rejected the password or key. | Check the login and the password. For a key, the matching public half must already be on the server. The app does not install your key there. |
+| `sudo_required` | Sign in as root, or as a user who can sudo. | Change the login to root, or to a user who is allowed to sudo. |
+| `sudo_password_required` | sudo needs a password. Sign in with a password, or allow passwordless sudo. | The form has no separate sudo password. Sign in with a password, or allow sudo without a password for this user. |
+| `sudo_failed` | sudo rejected the password. | This is the same password as the login. Check it. |
+| `os_unsupported` | Ubuntu 22.04, Ubuntu 24.04, Ubuntu 26.04, Debian 12, or Debian 13 is required. | Install one of those systems. Next to the sentence, the app may show what it actually saw. |
+| `arch_unsupported` | This app has no package for the server's architecture. It needs x86_64 or aarch64. | Use a 64-bit Intel/AMD or ARM server. The app already carries both packages and chooses. This error means the server is a different architecture, and no AEGIS files were written. The word after the sentence is what the server called its processor. |
+| `systemd_required` | The server needs systemd, which is how Ubuntu and Debian run services. | Use a normal VPS whose services are started by systemd. A container without systemd does not work. |
+| `disk_full` | The server does not have enough free disk. It needs at least 1 GiB. | Free space on the root disk `/`. The number after the sentence is how many bytes are free now. |
+| `port_busy` | A required port is already in use. | The number after the sentence is 443 or 9445. Free that port. A web server on 443 is using it. A server this app already installed is not reported this way. |
+| `tool_missing` | The server is missing openssl or python3. Install them from the system packages. | Install the missing one from the Ubuntu or Debian packages and try again. The app itself installs only `nftables`, and only when it is absent and the server has no firewall rules. |
+| `packages_unavailable` | Could not install the nftables package on this server. | In the host console, update the system packages and install `nftables`, then try again. This refusal writes no AEGIS files. A half-installed `nftables` is removed by the app. |
+| `existing_choice_required` | AEGIS is already installed. Choose update, or leave it as it is. | Choose Update or Use as is. The same sentence also appears when Invite a device is used on a server that has no finished install yet: install the server first. |
+| `existing_cancelled` | Installation cancelled. | The server was not changed. Start again if you still want to. |
+| `unmanaged_install` | Another AEGIS install is present. This installer will not change it. | This is a different AEGIS install. This screen does not update it and does not remove it. |
+| `package_invalid` | The server package is damaged. | Nothing was sent to the server. Install the app again. The Mac window may say the same thing in other words: The server package is not in the app. |
+| `package_signature` | The package signature could not be confirmed. | Nothing was sent to the server. Install the app from a source you trust. |
+| `package_arch` | The package architecture does not match this server. | The program file inside the package was not built for this server. Install the app again. Choosing the architecture is not your task: the app itself takes the package for the VPS processor. |
+| `remote_failed` | The installer on the server stopped. | Try again. An unfinished first run removes its own trace. The words after the sentence name the step: a command on the server, the invitation, a service that did not start, a missing certificate during an update, or a program that did not match. |
+| `ufw_ssh_not_allowed` | Could not confirm that UFW permits this SSH session. | No files were written. The details name the cause (a deny before the allow, an allow limited to an interface or address, no allow, a custom `before.rules` rule (any table) that may block SSH (the rule is shown), `IPV6=no` for an IPv6 session) and a command: `ufw insert 1 allow from <your address> to any port <port> proto tcp`, `ufw prepend …` for IPv6, or `ufw allow from …` when there are no rules yet. Resolve an unknown socket or status first. |
+| `update_registry_incompatible` | The registry is incompatible with the previous server. | A format change requires explicit migration. If validation with the restored binary failed, do not start services manually: the journal and backups were retained. |
+| `update_profile_changed` | The update profile/compatibility check failed. | Follow the app's advice: incompatibility or an incomplete plan cannot be fixed by simply retrying; there is no automatic configuration migration. A late refusal may follow a package reservation, registry epoch and P0 journal write: first inspect `aegis-server own-server owner-update-status`. `owner-update-recover` restores saved P0; it does not migrate configuration. An old reply without a stage tag does not confirm an unchanged server. Do not reset security floors. |
+| `legacy_journal` | A legacy journal has backups without checksums. | Recover manually or explicitly confirm server removal. Repeating Update will not repair the journal. |
+| `commit_applied` | The changes are already applied, but finalization or response delivery failed. | Do not roll back the server. Reuse it to obtain a new invitation. |
+| `state_recovery_failed` | The server could not record the state of an earlier update: its disk is full or read-only. | This attempt applied nothing; the previous configuration is still running. Free space on the server's `/` and try again. This is not "installed". |
+| `busy` | An AEGIS install, update or removal is already running on the server. | Nothing was written. An earlier attempt is still running on the server (up to 10 minutes after a dropped connection). Wait up to 10 minutes and try again. |
+| `run_superseded` | Another AEGIS install or update started on the server after this attempt. | This attempt changed and rolled back nothing. Wait for the other one to end and try again. |
+| `commit_timeout` | The server did not answer in time; the install may still be finishing there. | The app says this, not the server. Wait up to 10 minutes and retry; while the earlier attempt runs, a retry reports `busy`. |
+| `rollback_failed` | The unfinished install could not be removed. | Try again. While there is no finished server, the next run tries again to remove the unfinished trace. |
+| `enroll_failed` | This device could not be connected. | The server may already be installed. Try again. If the server is already there, open Invite a device and wait until the app shows the invitation. |
+| `confirmation_required` | Removing the server requires confirmation. | Press Remove server, then Remove server now, and enter SSH before the second press. |
+| `password_invalid` | The password is empty, too long, or contains a forbidden character. | Enter the password as one line, shorter than 1024 characters, with no line break. |
+| `internal` | Internal installer error. | Try again. If the sentence stays, install the app again. This error usually stops before any file is written on the server. |
 
-Несколько внутренних имён сервера показываются той же фразой `remote_failed`: `not_root`, `command_failed`, `digest_mismatch`, `invite`, `service_not_active`, `profile`, `request`, `usage`, `decision`, `not_installed`, `certs_missing`, `ca_algorithm`, `package_hash`. Смотрите слово после фразы.
+Several names from the server are shown with the same `remote_failed` sentence: `not_root`, `command_failed`, `digest_mismatch`, `invite`, `service_not_active`, `profile`, `request`, `usage`, `decision`, `not_installed`, `certs_missing`, `ca_algorithm`, `package_hash`. Read the word after the sentence.
 
-Окно Mac отдельно говорит «Рядом с приложением нет библиотеки установки.» Это не сервер. Поставьте приложение заново.
+The Mac window can also say The provision library is not next to the app. That is not the server. Install the app again.
 
-## Чего приложение не делает
+## What the app does not do
 
-- Не ставит систему кроме Ubuntu 22.04, 24.04 и 26.04, Debian 12 и 13.
-- Не ставит 32-битный сервер и прочие архитектуры.
-- Не работает без systemd.
-- Не принимает IPv6 в поле адреса и не принимает сертификат вместо ключа сервера.
-- Не принимает старую подпись SSH на SHA-1, шифры CBC и ChaCha20-Poly1305. Обычный SSH Ubuntu 22.04, 24.04, 26.04, Debian 12 и 13 подходит.
-- Не выбирает порты 443 и 9445 в форме. Меняется только порт SSH, и он не должен совпасть с этими двумя.
-- Не меняет носители и опциональные разделы уже закреплённого профиля через Update;
-  явный `--carriers` при обновлении должен совпадать с установленным выбором.
-- Не входит без root или sudo и не имеет отдельного поля пароля sudo.
-- Не хранит пароль и ключ для следующего раза.
-- Не приглашает другое устройство без нового ввода SSH.
-- Не снимает пакет `nftables` и не проверяет объём оперативной памяти.
-- Не меняет чужой AEGIS.
-- Не скачивает программу сервера из интернета: она уже в приложении.
-- Не открывает порты в панели хостера. Там их открываете вы, если панель их закрывает.
+- It does not install any system other than Ubuntu 22.04, 24.04, and 26.04, and Debian 12 and 13.
+- It does not install a 32-bit server, or any other architecture.
+- It does not run without systemd.
+- It does not accept IPv6 in the address field, and it does not accept a certificate in place of the server key.
+- It does not accept the old SSH signature that uses SHA-1, CBC ciphers, or ChaCha20-Poly1305. The ordinary SSH of Ubuntu 22.04, 24.04, and 26.04 and of Debian 12 and 13 works.
+- It does not let you choose ports 443 and 9445 in the form. Only the SSH port is yours to change, and it must not be either of those two.
+- It does not sign in without root or sudo, and it has no separate sudo password field.
+- It does not keep the password or the key for next time.
+- It does not invite another device without SSH entered again.
+- It does not remove the `nftables` package, and it does not check how much RAM the server has.
+- It does not change a different AEGIS install.
+- It does not download the server program: the program is already in the app.
+- It does not open ports in the hosting panel. You open them there if that panel blocks them.

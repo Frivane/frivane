@@ -182,7 +182,7 @@ These requirements apply to the **Own Server** app and `aegis-provision` install
 | Public ports | **TCP 443**, **UDP 443 when using QUIC**, and your SSH TCP port (22 by default). Open these in the hosting panel's firewall too. Ports 443 and 9445 must be free on a fresh server; SSH must use a different port. |
 | Private port | **TCP 9445 on loopback only** for issuing certificates. Do not open it to the internet on a new installation. |
 
-Servers installed with the older public enrollment port keep that layout until an explicit migration. Follow the [Own Server guide](docs/clients/own-server-user-guide.en.md#what-to-prepare) before changing their firewall.
+Servers installed with the older public enrollment port keep that layout until an explicit migration. Follow the [Own Server guide](docs/clients/own-server-user-guide.md#what-to-prepare) before changing their firewall.
 
 ### Install your server, step by step
 
@@ -194,7 +194,7 @@ Use that console to read the server's SSH host-key fingerprint:
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Keep the `SHA256:…` value. If that key does not exist, check `ssh_host_ecdsa_key.pub` or `ssh_host_rsa_key.pub` in the same directory. Compare this value with the installer, character for character: it identifies your server. [Fingerprint guide](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
+Keep the `SHA256:…` value. If that key does not exist, check `ssh_host_ecdsa_key.pub` or `ssh_host_rsa_key.pub` in the same directory. Compare this value with the installer, character for character: it identifies your server. [Fingerprint guide](docs/clients/own-server-user-guide.md#the-server-key-fingerprint)
 
 **2. Get the signed Own Server package.** Download `Frivane-macOS-72.zip` from [release v0.3.52](https://github.com/Frivane/frivane/releases/tag/v0.3.52). It contains both Linux server architectures and their public signing key in `Frivane.app/Contents/Resources/`. These are also the packages used by the Mac app. The separate `.deb` and `.rpm` server packages use a different installer; they are not inputs to `aegis-provision`.
 
@@ -243,7 +243,7 @@ SSH uses port 22 by default; add `--port` for a different SSH port. Stop if a co
 
 > **Mac app 0.3.51 did not support QUIC.** It refused to join a server that offers it, with the code `enroll_profile_refused`. The Mac app 0.3.52 joins such a server: update the Mac app before you join. Choose **TCP only (no QUIC)** or `--carriers tcp-only` only when UDP 443 cannot reach your server. Updating an existing server does not change this setting.
 
-**On a Mac, use the app instead.** Unzip `Frivane-macOS-72.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, tick **TCP only (no QUIC)** only if UDP 443 cannot reach the server, press **Install server**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
+**On a Mac, use the app instead.** Unzip `Frivane-macOS-72.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, tick **TCP only (no QUIC)** only if UDP 443 cannot reach the server, press **Install server**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.md)
 
 ### Invite another person
 

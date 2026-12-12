@@ -834,20 +834,20 @@ leave protected identity and release-floor state.
 
 ## Interrupted installation and removal
 
-При отказе `AEGIS_INSTALL_REFUSED phase=unit_template rc=2` дерево выпуска
-содержит уже отрисованный или неполный шаблон юнита клиента. Установщик
-останавливается до записи файлов. Возьмите проверенное дерево выпуска с
-исходным `packaging/systemd/aegis-client.service` и всеми метками
-`__AEGIS_CLIENT_*__`; не заменяйте его юнитом из установленного пакета.
+On the refusal `AEGIS_INSTALL_REFUSED phase=unit_template rc=2`, the release tree
+contains an already rendered or incomplete client unit template. The installer
+stops before writing files. Take a verified release tree with the
+original `packaging/systemd/aegis-client.service` and all the
+`__AEGIS_CLIENT_*__` labels; do not replace it with the unit from an installed package.
 
-При отказе удаления строка `AEGIS removal needs attention:` сообщает результат
-чтения таблиц AEGIS и состояние файлов пакета. Она не подтверждает остановку
-клиента или отключение защиты. Прочитайте причину выше и проверьте службу
-командой `systemctl is-active aegis-client.service`. Для socks-only проверка
-`carrier-memory` требует того же устройства, что у каталога метаданных.
-Число собственных аварийных временных файлов не ограничивает удаление.
-При отказе проверки имени, типа, владельца, прав или размера обратитесь к
-оператору; не удаляйте записи владельца или защиты ради обхода отказа.
+On a removal refusal, the line `AEGIS removal needs attention:` reports the result of
+reading the AEGIS tables and the state of the package files. It does not confirm that
+the client stopped or that protection is off. Read the reason above and check the service
+with `systemctl is-active aegis-client.service`. For socks-only, the `carrier-memory`
+check requires the same device as the metadata directory.
+The number of the installer's own emergency temporary files does not limit removal.
+On a refusal of the name, type, owner, mode or size check, contact the
+operator; do not delete owner or protection records to get around the refusal.
 
 An interrupted AUTO installation may leave a guarded passive phase for
 authenticated recovery. Check current service and receipt state before

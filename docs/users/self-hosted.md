@@ -2,7 +2,7 @@
 
 **No central service.** You administer the server on your VPS and invite your own devices. The installer creates a separate server identity and device registry for you.
 
-This guide covers the command-line setup. For the app, see the [Own Server guide](../clients/own-server-user-guide.en.md). Run one command at a time and stop if it reports an error.
+This guide covers the command-line setup. For the app, see the [Own Server guide](../clients/own-server-user-guide.md). Run one command at a time and stop if it reports an error.
 
 ## 0. Obtain software and your own management access
 
@@ -18,7 +18,7 @@ The installer source recognizes Ubuntu 22.04/24.04/26.04 and Debian 12/13 VPS ho
 x86_64 or aarch64. This is a preflight allowlist, not accepted compatibility for
 every hosting image. You supply IPv4 reachability, SSH, systemd/openssl/python3,
 adequate disk space and the hosting firewall policy. Follow the exact
-[own-server requirements](../clients/own-server-user-guide.en.md#what-to-prepare).
+[own-server requirements](../clients/own-server-user-guide.md#what-to-prepare).
 Keep an independent console or recovery route, and try the procedure on a server
 you can afford to reinstall.
 
@@ -177,7 +177,7 @@ Transfer only that device's bundle/invitation, then enroll with that device ID.
 Never clone one device's private identity to another. Keep your authority data,
 pin/renewal records, recovery material and backups private. Revocation,
 updates and explicit server removal are your administrative responsibilities;
-the [own-server flow](../clients/own-server-user-guide.en.md) and
+the [own-server flow](../clients/own-server-user-guide.md) and
 [server lifecycle guide](../clients/own-server-lifecycle.md) describe
 the source contracts. No project operator performs them for you.
 

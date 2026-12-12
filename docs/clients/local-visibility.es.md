@@ -1,6 +1,6 @@
 # Qué ven otras aplicaciones en este dispositivo
 
-[Русский](local-visibility.md) · [English](local-visibility.en.md)
+[English](local-visibility.md) · [Русский](local-visibility.ru.md) · [Español](local-visibility.es.md)
 
 Un nombre neutro hace que el cliente llame menos la atención en una lista normal
 de procesos. No oculta el programa instalado a un administrador ni a una

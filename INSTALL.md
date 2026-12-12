@@ -13,7 +13,7 @@ Before executing an installer, follow [download verification](README.md#verify-w
 Prepare a Linux VPS with SSH access and confirm its SSH host-key fingerprint through your hosting console. The Own Server installer supports Ubuntu 22.04/24.04/26.04 and Debian 12/13 on x86_64 or arm64; these server prerequisites differ from the Linux client platform list above.
 
 - The [self-hosting guide](docs/users/self-hosted.md) covers the command-line route, signed server packages and the first invitation.
-- The [Own Server guide](docs/clients/own-server-user-guide.en.md) explains the app's server form, fingerprint check, installation and device management.
+- The [Own Server guide](docs/clients/own-server-user-guide.md) explains the app's server form, fingerprint check, installation and device management.
 
 Keep SSH credentials and server authority keys private. Transfer only the access bundle and invitation intended for the receiving device.
 

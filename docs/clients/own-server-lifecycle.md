@@ -1,21 +1,23 @@
-# Свой сервер: отзыв устройства и срок сертификатов
+# Own server: device revocation and certificate lifetime
 
-> Прежняя точка входа; сохранён технический справочник. Текущий путь:
-> [сервер](../users/server-guide.ru.md) → [клиент](../users/client-guide.ru.md).
+[English](own-server-lifecycle.md) · [Русский](own-server-lifecycle.ru.md)
 
-Это команды нового подписанного пакета AEGISOWN1 и `aegis-provision`.
-В compiled roster уже есть один выпускной ключ с SHA-256
+> Former entry point; the technical reference is kept. Current path:
+> [server](../users/server-guide.en.md) → [client](../users/client-guide.en.md).
+
+These are the commands of the new signed AEGISOWN1 package and `aegis-provision`.
+The compiled roster already contains one release key with SHA-256
 `1b16de3ea75bb78aa15ab39ea0727194bf99d59cf1c721c45c9c57b41171e0fa`.
-Проверяйте конкретный пакет штатным `release-gate`; успех не заменяет приёмку
-установленной сборки. Подробности —
-ключ и build floor.
-Старый сервер без `own-server` subcommand сначала обновите обычным подписанным
-пакетом. Никакой загрузки unsigned helper или нового Python-шага для этих
-действий нет. G-06/G-07/G-08 этим изменением не затрагиваются.
+Check each specific package with the standard `release-gate`; a pass does not
+replace acceptance of the installed build. Details:
+key and build floor.
+Update an old server that has no `own-server` subcommand first, with a normal
+signed package. These actions need no download of an unsigned helper and no new
+Python step. G-06/G-07/G-08 are not affected by this change.
 
-## Отозвать потерянное устройство или отменить приглашение
+## Revoke a lost device or cancel an invitation
 
-Сначала откройте список (те же SSH/auth/pin-флаги, что у status):
+First open the list (same SSH/auth/pin flags as for status):
 
 ```sh
 aegis-provision devices --host server.example --user admin \
@@ -23,51 +25,58 @@ aegis-provision devices --host server.example --user admin \
 sudo /opt/aegis-own/bin/aegis-server own-server devices
 ```
 
-Список содержит ID, имя, pending/revoked, срок текущего device certificate и
-доступные даты первичной выдачи/продления из проверенных receipts и их сохранённых
-owner-summary. Перед штатным pruning истёкшего receipt его первые/последние даты
-атомарно сохраняются в `registry.json.owner-history.json`; при ошибке receipt
-не удаляется и новый issuance journal ещё не создаётся. Это metadata, не второй
-источник разрешений: она никогда не разрешает enrollment/renewal/session.
-Даты — signed certificate not_before (UTC epoch), не журнал входов/активности.
-История до этого механизма может быть неполной: уже удалённые старые записи восстановить невозможно,
-поэтому неизвестные даты/имя равны null/«—», `history_complete=false`.
-Токены, их хеши, CSR/PEM, ключи и адреса устройств в список не включаются.
+The list contains the ID, name, pending/revoked state, the expiry of the current
+device certificate, and the available first-issue/renewal dates from verified
+receipts and their saved owner-summary. Before the normal pruning of an expired
+receipt, its first and last dates are saved atomically in
+`registry.json.owner-history.json`; if that fails, the receipt is not deleted
+and no new issuance journal is created yet. This is metadata, not a second
+source of permissions: it never allows enrollment, renewal or a session.
+The dates are the signed certificate not_before (UTC epoch), not a log of
+sign-ins or activity. History from before this mechanism may be incomplete:
+old records that were already deleted cannot be restored, so unknown dates and
+names are null/"—" and `history_complete=false`.
+Tokens, their hashes, CSR/PEM, keys and device addresses are not included in
+the list.
 
-При `aegis-provision install`/`invite` можно передать `--device-name 'Телефон'`;
-имя подтверждается через Rust до выдачи приглашения клиенту. Если сервер уже
-зафиксировал установку, а имя сохранить не удалось, результат — `commit_applied`,
-не rollback установки: явно повторите reuse или используйте `name-device`.
-Уже существующее устройство можно назвать/переименовать:
+With `aegis-provision install`/`invite` you can pass `--device-name 'Phone'`;
+the name is confirmed through Rust before the invitation is issued to the
+client. If the server has already committed the installation but the name could
+not be saved, the result is `commit_applied`, not a rollback of the
+installation: repeat the reuse explicitly or use `name-device`.
+An existing device can be named or renamed:
 
 ```sh
 aegis-provision name-device --host server.example --user admin \
   --fingerprint 'SHA256:<known-SSH-host-key>' --identity-file /private/owner-key \
-  --device-id phone_lost --name 'Потерянный телефон'
+  --device-id phone_lost --name 'Lost phone'
 ```
 
-Имя — только owner-аннотация, никогда не разрешение доступа и не замена ID.
-На Mac: «Свой сервер → Устройства и сертификаты», затем повторный SSH-доступ;
-доступны список, сертификаты, имя и отзыв с повторным вводом ID. Имя приглашения
-спрашивается до установки/приглашения. В Windows-трее: в форме «Свой сервер»
-кнопки «Устройства», «Сертификаты», «Назвать устройство», «Отозвать устройство»;
-для отзыва нужна отдельная подтверждающая кнопка с точным ID. Пароли вводятся
-снова для каждого действия. Windows CLI: `aegis-winctl own-server manage`
-с `--action devices|status|name-device|revoke-device`, для отзыва ещё
-`--device-id ID --confirm-revoke`; SSH-опции те же, что у own-server install.
+The name is only an owner annotation. It never grants access and does not
+replace the ID.
+On Mac: **Own Server → Devices and certificates…**, then SSH access again; you
+can list devices, view certificates, name a device and revoke it by typing the
+ID again. The invitation name is asked for before the install/invitation. In
+the Windows tray: in the **Own Server** form, the buttons **Devices**,
+**Certificates**, **Name device**, **Revoke device…**; revocation needs a
+separate confirmation button with the exact ID. Passwords are entered again
+for every action. Windows CLI: `aegis-winctl own-server manage` with
+`--action devices|status|name-device|revoke-device`, and for revocation also
+`--device-id ID --confirm-revoke`; the SSH options are the same as for
+own-server install.
 
-Укажите **идентификатор**, выданный при приглашении/зачислении. Допускаются
-1–64 ASCII letters/digits/`-`/`_`. Отзыв постоянный для этого ID: старое
-приглашение, CSR или сохранённый ответ не возвращают доступ. Для новой записи
-после осознанного повторного enrollment используйте другой device ID.
+Give the **identifier** issued at invitation/enrollment. Allowed: 1–64 ASCII
+letters/digits/`-`/`_`. Revocation is permanent for this ID: an old invitation,
+CSR or saved response does not bring access back. For a new record after a
+deliberate repeated enrollment, use a different device ID.
 
-На VPS, от имени владельца/root:
+On the VPS, as the owner/root:
 
 ```sh
 sudo /opt/aegis-own/bin/aegis-server own-server revoke-device --device-id phone_lost
 ```
 
-С клиентской машины владельца:
+From the owner's client machine:
 
 ```sh
 aegis-provision revoke-device --host server.example --user admin \
@@ -75,27 +84,29 @@ aegis-provision revoke-device --host server.example --user admin \
   --password-file /private/sudo-password --device-id phone_lost
 ```
 
-`--password-file` нужен только для password login или password-requiring sudo.
-Без него key login использует sudo -n. Для SSH root sudo не вызывается.
-Можно использовать сохранённый известный pin через `--state-dir`; новый
-неизвестный host key для lifecycle-команд автоматически не принимается.
-Пароль/ключ/приглашение не передаются inline и не печатаются из remote stderr.
+`--password-file` is needed only for password login or a sudo that requires a
+password. Without it, key login uses sudo -n. For SSH root, sudo is not called.
+You can use a saved known pin through `--state-dir`; a new unknown host key is
+not accepted automatically for lifecycle commands.
+The password, key and invitation are not passed inline and are not printed from
+remote stderr.
 
-Server command использует существующую atomic inspect→selected CAS cancellation:
-отменяет неиспользованное приглашение, отзывает опубликованный fingerprint,
-сохраняет permanent tombstone и generation/floor. Чужая pending issuance или
-изменившаяся selection отказывает, не повторяется автоматически.
+The server command uses the existing atomic inspect→selected CAS cancellation:
+it cancels an unused invitation, revokes the published fingerprint, and keeps a
+permanent tombstone and the generation/floor. Another party's pending issuance
+or a changed selection causes a refusal, which is not retried automatically.
 
-Живые TCP/UDP сессии используют dynamic registry leases. Их software safety
-bound состоит из 3 s freshness, 100 ms lease checks и 500 ms cleanup; regression
-guard 5 s при прогрессе runtime. Это не hard-real-time гарантия зависшего ядра.
-JSON `live_sessions_confirmed=false` честно означает: конкретный live process
-ACK не получен. Durable revoke result не выдаётся за наблюдённое закрытие VPS.
-При обрыве SSH исход может быть уже зафиксирован; не запускайте обходные
-скрипты или новый registry init. Проверьте состояние владельцем/повторным
-явным запросом того же ID; permanent cancellation идемпотентна.
+Live TCP/UDP sessions use dynamic registry leases. Their software safety bound
+is 3 s freshness, 100 ms lease checks and 500 ms cleanup; the regression guard
+is 5 s while the runtime makes progress. This is not a hard-real-time guarantee
+for a hung kernel. JSON `live_sessions_confirmed=false` honestly means that no
+ACK was received from the specific live process. A durable revoke result is not
+presented as an observed closure on the VPS.
+If SSH breaks, the outcome may already be committed; do not run workaround
+scripts or a new registry init. Check the state as the owner, or with a repeated
+explicit request for the same ID; permanent cancellation is idempotent.
 
-## Проверить сертификаты
+## Check certificates
 
 ```sh
 sudo /opt/aegis-own/bin/aegis-server own-server status
@@ -103,17 +114,21 @@ aegis-provision status --host server.example --user admin \
   --fingerprint 'SHA256:<known-SSH-host-key>' --identity-file /private/owner-key
 ```
 
-Статус read-only. Показывает роли CA/relay/enrollment, UTC epochs, seconds_left
-и warning state; не показывает private keys, PEM bodies или SSH credentials.
-Политика v2: для CA expiring ≤180 дней, critical ≤120; для leaf — меньший
-из 20% срока и 30 дней, critical — меньший из 10% и 14 дней. Срок продления —
-две трети срока сертификата. Обычный update бинарника CA не заменяет.
-При неверном формате/чтении status отказывает, а не сообщает healthy.
+Status is read-only. It shows the CA/relay/enrollment roles, UTC epochs,
+seconds_left and the warning state; it does not show private keys, PEM bodies
+or SSH credentials.
+Policy v2: for a CA, expiring ≤180 days, critical ≤120; for a leaf, the smaller
+of 20% of the lifetime and 30 days, critical is the smaller of 10% and 14 days.
+The renewal period is two thirds of the certificate lifetime. A normal binary
+update does not replace the CA. If the format or reading is wrong, status
+refuses instead of reporting healthy.
 
-Если сертификат уже истёк, не отключайте TLS checks и не переводите clock назад.
-Вход для восстановления — проверенный SSH host key или VPS console. Безопасный
-порядок перекрытия старого/нового CA, recovery и оценка отдельной реализации:
-[дизайн ротации](../design/own-server-cert-rotation.md). Автоматическая ротация CA
-не включена; продление общего серверного leaf уже выполняет Rust timer
-`aegis-own-leaf-renewal.timer` (подробности в новой инструкции). GUI bindings подготовлены исходниками;
-native installed/UI acceptance — отдельная проверка. Нового сетевого admin API нет.
+If a certificate has already expired, do not disable TLS checks and do not set
+the clock back. The entry point for recovery is a verified SSH host key or the
+VPS console. The safe order of overlapping the old and new CA, recovery, and the
+assessment of a separate implementation:
+[rotation design](../design/own-server-cert-rotation.md). Automatic CA rotation
+is not enabled; renewal of the shared server leaf is already done by the Rust
+timer `aegis-own-leaf-renewal.timer` (details in the new instructions). GUI
+bindings are prepared in source; native installed/UI acceptance is a separate
+check. There is no new network admin API.

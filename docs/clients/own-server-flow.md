@@ -1,97 +1,265 @@
-# Свой сервер
+# Own server
 
-Модель продукта: клиент и собственный VPS пользователя, без центрального
-сервиса AEGIS. Реле проекта — временный стенд беты. Ниже — source/UI-контракт,
-не гарантия поставки или приёмки всех экранов Android/iOS/Mac. Роль УЦ и выдача
-приглашений принадлежат владельцу VPS, не проекту. См.
-[self-hosted путь](../users/self-hosted.md) и открытый B-13.
+[English](own-server-flow.md) · [Русский](own-server-flow.ru.md)
 
-Текст для человека, который ставит сервер сам: [own-server-user-guide.md](own-server-user-guide.md) (русский) и [own-server-user-guide.en.md](own-server-user-guide.en.md) (английский). Пункт «Справка» в разделе «Сервер» открывает этот текст на языке приложения. Отдельный экран и новые поля формы для этого не нужны.
+Product model: the client and the user's own VPS, with no central AEGIS service.
+The project relays are a temporary beta test stand. Below is a source/UI
+contract, not a guarantee of delivery or of acceptance of every Android/iOS/Mac
+screen. The CA role and the issuing of invitations belong to the VPS owner, not
+to the project. See the [self-hosted path](../users/self-hosted.md) and the open
+B-13.
 
-Это source/UI-контракт интеграции `aegis-provision`, не доказательство готового Android/iOS/Mac приложения. JNI/C API и `aegis_provision_install_set` задают точки подключения; фактические вызовы, вложенные пакеты, подпись и установленный Mac→VPS путь проверяются на точной поставке (B-06, B-10, B-13). Стирание принадлежащих коду буферов не доказывает удаление всех копий SSH/UI/ОС из памяти (B-09).
+Text for a person who sets up the server themselves:
+[own-server-user-guide.ru.md](own-server-user-guide.ru.md) (Russian) and
+[own-server-user-guide.md](own-server-user-guide.md) (English). The
+"Help" item in the "Server" section opens this text in the app's language. No
+separate screen and no new form fields are needed for this.
 
-Вызов `aegis_provision_install` нельзя делать из потока, внутри которого уже крутится Tokio.
+This is a source/UI contract for the `aegis-provision` integration, not proof of
+a finished Android/iOS/Mac app. The JNI/C API and `aegis_provision_install_set`
+define the connection points; the actual calls, embedded packages, signing and
+the installed Mac→VPS path are checked on the exact delivery
+(B-06,
+B-10,
+B-13). Wiping the buffers owned by the
+code does not prove that all SSH/UI/OS copies are removed from memory
+(B-09).
 
-## Цвет и размер
+Do not call `aegis_provision_install` from a thread that already runs Tokio.
 
-Тёмная тема: фон `#0B1220`, карточки `#111A2E` и `#17223A`, текст `#E6EDF7`, вторичный текст `#94A3B8`. Спокойное состояние `#2DD4BF`, ожидание `#F59E0B`, не подключено `#64748B`, ошибка `#EF4444`. Светлая тема: фон `#F8FAFC`. Разрушительное действие на светлом фоне `#B91C1C`, на тёмном `#EF4444`. Контраст текста и фона не ниже 4.5. Шрифт системный. Любая нажимаемая область не ниже 48 dp. Тексты есть на русском и на английском.
+## Color and size
 
-## Первый экран
+Dark theme: background `#0B1220`, cards `#111A2E` and `#17223A`, text `#E6EDF7`,
+secondary text `#94A3B8`. Calm state `#2DD4BF`, waiting `#F59E0B`, not connected
+`#64748B`, error `#EF4444`. Light theme: background `#F8FAFC`. A destructive
+action is `#B91C1C` on a light background and `#EF4444` on a dark one. The
+contrast between text and background is at least 4.5. The font is the system
+font. Any tappable area is at least 48 dp. Texts exist in Russian and English.
 
-Рядом с «Вставить ссылку», «Сканировать QR» и «Открыть файл» стоит четвёртая кнопка «Свой сервер» / “Own server”. Она открывает форму, а не список чужих серверов. В меню macOS тот же вход называется «Свой сервер…» / “Own server…”.
+## First screen
 
-## Форма
+Next to "Paste link", "Scan QR" and "Open file" there is a fourth button, "Own
+server". It opens a form, not a list of other people's servers. In the macOS
+menu the same entry is called "Own server…".
 
-Поля сверху вниз:
+## Form
 
-1. Адрес. Имя или IPv4.
-2. Порт SSH. По умолчанию 22.
-3. Логин.
-4. Переключатель «Пароль» / «Ключ». Одно из двух, не оба сразу.
-5. В режиме пароля — одно скрытое поле.
-6. В режиме ключа — вставка текста ключа или выбор файла, и отдельное поле парольной фразы, если ключ зашифрован.
+Fields from top to bottom:
 
-Кнопка внизу: «Установить» / “Install”. Пока идёт установка, форма не редактируется.
+1. Address. A name or IPv4.
+2. SSH port. 22 by default.
+3. Login.
+4. A "Password" / "Key" switch. One of the two, not both at once.
+5. In password mode, one hidden field.
+6. In key mode, pasting the key text or choosing a file, and a separate
+   passphrase field if the key is encrypted.
 
-Если человек вошёл ключом, а на сервере sudo спрашивает пароль, показываем `sudo_password_required`: нужен вход по паролю или sudo без пароля. Пароль для sudo отдельно не сохраняем.
+The button at the bottom: "Install". While the installation runs, the form
+cannot be edited.
 
-## Отпечаток
+If the person signed in with a key and sudo on the server asks for a password,
+we show `sudo_password_required`: a password login or passwordless sudo is
+needed. We do not store the sudo password separately.
 
-После TCP-соединения и до проверки пароля или ключа сервер показывает свой ключ. Экран показывает отпечаток SHA256 целиком, например `SHA256:…`, и две кнопки: «Это мой сервер» и «Отмена». Молчаливого принятия нет.
+## Fingerprint
 
-Если этот адрес уже подтверждали и отпечаток совпал, экран не спрашивает снова. Если не совпал, это ошибка `host_key_mismatch`: подключение останавливается, старый отпечаток не заменяется, повторный вопрос не задаётся. Сертификат хоста вместо ключа не принимается (`host_key_certificate`).
+After the TCP connection and before the password or key is checked, the server
+shows its key. The screen shows the full SHA256 fingerprint, for example
+`SHA256:…`, and two buttons: "This is my server" and "Cancel". There is no
+silent acceptance.
 
-## Ход установки
+If this address was already confirmed and the fingerprint matches, the screen
+does not ask again. If it does not match, this is the `host_key_mismatch` error:
+the connection stops, the old fingerprint is not replaced, and the question is
+not asked again. A host certificate instead of a key is not accepted
+(`host_key_certificate`).
 
-Пять состояний, по одному на экран. Код стабильный, подпись зависит от языка.
+## Installation progress
 
-| Код | RU | EN |
+Five states, one per screen. The code is stable; the caption depends on the
+language.
+
+| Code | Russian UI label (translated) | EN |
 | --- | --- | --- |
-| connecting | Подключаемся | Connecting |
-| checking | Проверяем сервер | Checking the server |
-| installing | Устанавливаем | Installing |
-| configuring | Настраиваем защиту | Configuring protection |
-| enrolling | Подключаем это устройство | Connecting this device |
+| connecting | Connecting | Connecting |
+| checking | Checking the server | Checking the server |
+| installing | Installing | Installing |
+| configuring | Configuring protection | Configuring protection |
+| enrolling | Connecting this device | Connecting this device |
 
-Проверка до любых изменений смотрит только Ubuntu 22.04, 24.04 и 26.04, Debian 12 и 13, архитектуру x86_64 или aarch64, systemd, свободное место, свободные порты реле и зачисления, openssl и python3. Архитектуру ядро читает командой `uname -m` до записи файлов. `amd64` — это x86_64, `arm64` — это aarch64. Из набора остаётся пакет этой архитектуры. Если его нет, код `arch_unsupported`, на сервер ничего не пишется. Отказ — одна понятная ошибка, без частичной установки.
+The check, before any changes, looks only for Ubuntu 22.04, 24.04 and 26.04,
+Debian 12 and 13, architecture x86_64 or aarch64, systemd, free space, free
+relay and enrollment ports, openssl and python3. The core reads the architecture
+with `uname -m` before writing any files. `amd64` is x86_64, `arm64` is aarch64.
+The package of that architecture is taken from the set. If there is none, the
+code is `arch_unsupported` and nothing is written to the server. A refusal is
+one clear error, without a partial installation.
 
-Debian genericcloud (12 и 13) не содержит nftables. Если на сервере нет `nft`, нет UFW и firewalld, а ядро отвечает, что таблиц фильтра нет ни одной (так в облачном образе Debian 13; спрашивает подписанная программа сервера, только чтение), установщик после этой проверки и до загрузки пакета ставит `nftables` через apt этого VPS (`DEBIAN_FRONTEND=noninteractive`, без recommends). Этап в журнале установщика — `packages`. Если apt не может поставить пакет, код `packages_unavailable`, файлы AEGIS не пишутся. В остальных случаях apt не вызывается: код `packages_unavailable`, пакет `nftables` ставит администратор. Принятие в таблице `nft` не отменяет более поздний фильтр UFW. При включённом UFW приложение добавляет свои порты в правила UFW и своего запрета не ставит. Юнит фильтра идёт после `ufw.service`. Выключенный UFW не включается. Включённый UFW с файлом не в формате iptables-restore даёт отказ с указанием выполнить `ufw disable`. Пакеты дистрибутива при откате AEGIS не снимаются: они принадлежат системе, а не журналу установки. В офлайн-лаборатории apt смотрит на заранее проверенные пакеты, а не в сеть.
+Debian genericcloud (12 and 13) does not contain nftables. If the server has no
+`nft`, no UFW and no firewalld, and the kernel answers that there are no filter
+tables at all (as in the Debian 13 cloud image; the signed server program asks,
+read-only), the installer, after this check and before downloading the package,
+installs `nftables` through the apt of this VPS (`DEBIAN_FRONTEND=noninteractive`,
+without recommends). The stage in the installer log is `packages`. If apt cannot
+install the package, the code is `packages_unavailable` and no AEGIS files are
+written. In all other cases apt is not called: the code is
+`packages_unavailable`, and the administrator installs the `nftables` package.
+Acceptance in the `nft` table does not cancel a later UFW filter. When UFW is
+enabled, the app adds its ports to the UFW rules and does not install its own
+block. The filter unit runs after `ufw.service`. A disabled UFW is not enabled.
+An enabled UFW with a file that is not in iptables-restore format gives a
+refusal that tells the user to run `ufw disable`. Distribution packages are not
+removed when AEGIS rolls back: they belong to the system, not to the
+installation journal. In an offline lab, apt looks at pre-verified packages, not
+at the network.
 
-Контракт предусматривает пакеты x86_64/aarch64 и проверку Ed25519/SHA до отправки, но не доказывает, что они уже есть в каждой платформенной поставке. Нужен фактический inventory подписанного artifact set (B-05, B-10).
+The contract provides for x86_64/aarch64 packages and an Ed25519/SHA check
+before sending, but does not prove that they are already present in every
+platform delivery. An actual inventory of the signed artifact set is needed
+(B-05,
+B-10).
 
-Повторный запуск, когда свой сервер уже стоит, спрашивает: обновить или использовать как есть. Обновление меняет программу и оставляет УЦ и реестр устройств. Использование как есть оставляет и программу, и УЦ, и только выпускает новое приглашение. Тихо ничего не стирается. Чужой AEGIS (`aegis-server.service` и другие юниты не из `aegis-own-*`) не трогаем: ошибка `unmanaged_install`.
+A repeated run, when an own server is already installed, asks: update or use as
+is. An update replaces the program and keeps the CA and the device registry.
+Using as is keeps the program and the CA, and only issues a new invitation.
+Nothing is erased silently. Someone else's AEGIS (`aegis-server.service` and
+other units not from `aegis-own-*`) is not touched: the error is
+`unmanaged_install`.
 
-Если установка оборвалась посередине, ядро откатывает юниты, таблицу `inet aegis_own` и каталоги `/var/lib/aegis-own`, `/etc/aegis-own`, `/opt/aegis-own`. Следующий запуск видит чистую машину. Незаконченный след без файла состояния откатывается сам, без вопроса.
+If the installation breaks off in the middle, the core rolls back the units, the
+`inet aegis_own` table and the directories `/var/lib/aegis-own`,
+`/etc/aegis-own`, `/opt/aegis-own`. The next run sees a clean machine. An
+unfinished trace without a state file is rolled back by itself, without a
+question.
 
-## Ошибки
+## Errors
 
-Код ошибки стабильный. Фраза для человека берётся из `aegis-provision` на выбранном языке. В текст ошибки не попадают пароль, ключ, парольная фраза и приглашение.
+The error code is stable. The human phrase is taken from `aegis-provision` in
+the selected language. The error text never contains the password, key,
+passphrase or invitation.
 
-Частые коды: `empty_host`, `bad_port`, `empty_user`, `auth_missing`, `auth_ambiguous`, `key_invalid`, `key_encrypted`, `key_passphrase`, `auth_failed`, `sudo_required`, `sudo_password_required`, `os_unsupported`, `arch_unsupported`, `systemd_required`, `disk_full`, `port_busy`, `packages_unavailable`, `package_signature`, `existing_choice_required`, `unmanaged_install`, `host_key_unconfirmed`, `host_key_mismatch`. Полная таблица всех кодов из `aegis-provision/src/error.rs`, фраза из `text.rs` и что сделать человеку — в справке.
+Common codes: `empty_host`, `bad_port`, `empty_user`, `auth_missing`,
+`auth_ambiguous`, `key_invalid`, `key_encrypted`, `key_passphrase`,
+`auth_failed`, `sudo_required`, `sudo_password_required`, `os_unsupported`,
+`arch_unsupported`, `systemd_required`, `disk_full`, `port_busy`,
+`packages_unavailable`, `package_signature`, `existing_choice_required`,
+`unmanaged_install`, `host_key_unconfirmed`, `host_key_mismatch`. The full table
+of all codes from `aegis-provision/src/error.rs`, the phrase from `text.rs` and
+what the person should do is in the help.
 
-## Настройки, раздел «Сервер»
+## Settings, the "Server" section
 
-Раздел виден, когда устройство сидит на своём сервере.
+The section is visible when the device is on its own server.
 
-- «Обновить сервер» снова спрашивает SSH и ставит новую программу, не меняя УЦ.
-- «Пригласить устройство» снова спрашивает SSH и выпускает одно приглашение. Доступ SSH между приглашениями не хранится. Ядро возвращает приглашение в результате вызова и стирает копию на сервере. Экран показывает этот текст или файл человеку до очистки результата. Окно macOS после сборки 58 при установке собирает из результата `.aegis-invite`, проверяет его как выбранный файл и сразу запускает присоединение этого Mac; для «Пригласить устройство» сохраняет файл в «Загрузки». Сборка 58 приглашение затирала.
-- «Удалить сервер» требует отдельное подтверждение и только потом снимает юниты, экран и каталоги. Первое нажатие ничего не удаляет. Пароль к этому моменту уже стёрт, поэтому форма SSH остаётся на экране, и второе нажатие («Удалить сервер сейчас») отправляет заново введённый доступ. Без пароля или ключа ядро возвращает `auth_missing` и сервер не трогает. Окно macOS после сборки 58 первым нажатием открывает форму SSH с кнопкой «Удалить сервер сейчас»; кнопки раздела «Сервер» и форма на экране вместе не бывают. Сборка 58 на фазе «Сервер» поля прятала.
-- «Справка» / “Help” открывает пользовательскую справку на языке приложения. Кнопки установки, обновления, приглашения и удаления не меняются.
+- "Update server" asks for SSH again and installs the new program without
+  changing the CA.
+- "Invite device" asks for SSH again and issues one invitation. SSH access is
+  not stored between invitations. The core returns the invitation in the call
+  result and erases the copy on the server. The screen shows this text or file to
+  the person before the result is cleared. After build 58, the macOS window
+  assembles an `.aegis-invite` from the result during installation, checks it as
+  a chosen file and immediately starts joining this Mac; for "Invite device" it
+  saves the file in "Downloads". Build 58 wiped the invitation.
+- "Delete server" requires a separate confirmation and only then removes the
+  units, the screen and the directories. The first tap deletes nothing. By then
+  the password has already been wiped, so the SSH form stays on the screen, and
+  the second tap ("Delete server now") sends the access typed again. Without a
+  password or key the core returns `auth_missing` and does not touch the server.
+  After build 58, the macOS window opens the SSH form with a "Delete server now"
+  button on the first tap; the buttons of the "Server" section and the form are
+  never on the screen together. Build 58 hid the fields in the "Server" phase.
+- "Help" opens the user help in the app's language. The install, update, invite
+  and delete buttons do not change.
 
-Отдельное узкое право приглашать/отзывать через УЦ остаётся вариантом на будущее; текущий контракт требует заново введённый SSH. Это не гарантия против чтения памяти или компрометации локального приложения чужим процессом (B-09).
+A separate narrow right to invite/revoke through the CA remains an option for
+the future; the current contract requires SSH typed again. This is not a
+guarantee against reading memory or against compromise of the local app by
+another process (B-09).
 
-## Что ставится на VPS
+## What is installed on the VPS
 
-Реле слушает выбранный порт (по умолчанию 443) от пользователя `aegis-own-relay`. УЦ слушает порт зачисления (по умолчанию 9445) от root: ключ УЦ и замок реестра читает только владелец, а `secret_file` не отдаёт их группе. У реле своя копия ключа сервера, ключа УЦ у него нет. Оба ключа — ECDSA P-256. Профиль устройства — `aegis_device_bundle_v4`: те же поля, что у v3, плюс `relay_endpoints` из одной записи, совпадающей с `relay_server` и `outer_server_name`. Четыре публичных файла — `bundle.json`, `outer-ca.pem`, `inner-ca.pem`, `device-ca.pem` — несут этот профиль и один и тот же сертификат УЦ. Старый разбор v3 в клиентах Linux и Android не убран: уже выданный v3 по-прежнему принимается, новая установка отдаёт v4. По умолчанию режим `full-wide-tun`. Имена TLS: `relay.own.aegis.invalid`, `inner.own.aegis.invalid`, `enroll.own.aegis.invalid`. В профиле записан IPv4, которым телефон будет набирать сервер.
+The relay listens on the chosen port (443 by default) as the user
+`aegis-own-relay`. The CA listens on the enrollment port (9445 by default) as
+root: the CA key and the registry lock are read only by the owner, and
+`secret_file` does not give them to the group. The relay has its own copy of the
+server key; it does not have the CA key. Both keys are ECDSA P-256. The device
+profile is `aegis_device_bundle_v4`: the same fields as v3, plus
+`relay_endpoints` with one entry that matches `relay_server` and
+`outer_server_name`. Four public files — `bundle.json`, `outer-ca.pem`,
+`inner-ca.pem`, `device-ca.pem` — carry this profile and the same CA
+certificate. The old v3 parsing in the Linux and Android clients has not been
+removed: an already issued v3 is still accepted, and a new installation issues
+v4. The default mode is `full-wide-tun`. TLS names: `relay.own.aegis.invalid`,
+`inner.own.aegis.invalid`, `enroll.own.aegis.invalid`. The profile records the
+IPv4 the phone will use to dial the server.
 
-Когда UFW включён, решает UFW. Таблица `inet aegis_own` не ставится, свой SSH не открывается и чужой TCP не закрывается: в UFW и ACCEPT, и DROP в начале цепочки окончательные и отменяют разрешения администратора. Перед записью установщик проверяет, что UFW уже пускает порт SSH этой сессии с адреса клиента. Если нет, он останавливается до любой записи и пишет «выполните `ufw allow <порт>/tcp`». Сам он просит UFW пропустить только порты реле и зачисления, пометкой `aegis-own` в `user.rules` и `user6.rules`. Удаление снимает только этот блок.
+When UFW is enabled, UFW decides. The `inet aegis_own` table is not installed,
+its own SSH is not opened, and other TCP is not closed: in UFW, both ACCEPT and
+a DROP at the start of the chain are final and override the administrator's
+permissions. Before writing, the installer checks that UFW already lets in the
+SSH port of this session from the client's address. If not, it stops before any
+write and says "run `ufw allow <port>/tcp`". It itself asks UFW to let through
+only the relay and enrollment ports, with an `aegis-own` mark in `user.rules`
+and `user6.rules`. Removal takes off only this block.
 
-Когда UFW выключен или не установлен, экран `nft` `inet aegis_own` пропускает только TCP на порт, которым sshd принял эту сессию, и на порты реле и зачисления. Если перед сервером есть переадресация, этот порт может отличаться от порта в форме. UDP, включая DHCP, не закрывается. Локальный адрес машины по-прежнему может ходить на свои служебные порты. После перезагрузки тот же файл правил поднимает `aegis-own-firewall.service`. Это отдельный юнит, а не включение в `/etc/nftables.conf`: файл дистрибутива начинается с `flush ruleset` и принадлежит пакету nftables. Юнит грузит только таблицу `aegis_own` и не закрывает записанный в неё порт SSH. Файлы UFW в этом режиме не меняются.
+When UFW is disabled or not installed, the `nft` screen `inet aegis_own` lets
+through only TCP to the port on which sshd accepted this session, and to the
+relay and enrollment ports. If there is forwarding in front of the server, this
+port may differ from the port in the form. UDP, including DHCP, is not closed.
+The machine's local address can still reach its own service ports. After a
+reboot, the same rules file is brought up by `aegis-own-firewall.service`. This
+is a separate unit, not an include in `/etc/nftables.conf`: the distribution
+file starts with `flush ruleset` and belongs to the nftables package. The unit
+loads only the `aegis_own` table and does not close the SSH port recorded in it.
+UFW files are not changed in this mode.
 
-Когда UFW выключен или не установлен, экран `nft` `inet aegis_own` пропускает только TCP на порт, которым sshd принял эту сессию, и на порты реле и зачисления. Если перед сервером есть переадресация, этот порт может отличаться от порта в форме. UDP, включая DHCP, не закрывается. Локальный адрес машины по-прежнему может ходить на свои служебные порты. После перезагрузки тот же файл правил поднимает `aegis-own-firewall.service`. Это отдельный юнит, а не включение в `/etc/nftables.conf`: файл дистрибутива начинается с `flush ruleset` и принадлежит пакету nftables. Юнит грузит только таблицу `aegis_own` и не закрывает записанный в неё порт SSH. Файлы UFW в этом режиме не меняются.
+When UFW is disabled or not installed, the `nft` screen `inet aegis_own` lets
+through only TCP to the port on which sshd accepted this session, and to the
+relay and enrollment ports. If there is forwarding in front of the server, this
+port may differ from the port in the form. UDP, including DHCP, is not closed.
+The machine's local address can still reach its own service ports. After a
+reboot, the same rules file is brought up by `aegis-own-firewall.service`. This
+is a separate unit, not an include in `/etc/nftables.conf`: the distribution
+file starts with `flush ruleset` and belongs to the nftables package. The unit
+loads only the `aegis_own` table and does not close the SSH port recorded in it.
+UFW files are not changed in this mode.
 
-Собранный и очищенный от отладочных символов `aegis-server` этой сборки занимает 15 841 512 байт на Linux x86_64 и 13 357 552 на Linux aarch64. Оба требуют не новее GLIBC_2.34. Подписанный пакет (`AEGISOWN1`) — 15 898 861 и 13 414 902 байта, оба меньше порога в 80 МиБ. gzip -9 сжимает их до 6 363 530 и 5 984 856 байт. Подпись проверяется до загрузки. Закрытого ключа подписи владельца в репозитории нет. Лабораторный ключ этой проверки лежит только на машине сборки, режим 0600, и в release не входит.
+The built `aegis-server` of this build, stripped of debug symbols, takes
+15 841 512 bytes on Linux x86_64 and 13 357 552 on Linux aarch64. Both require
+no newer than GLIBC_2.34. The signed package (`AEGISOWN1`) is 15 898 861 and
+13 414 902 bytes, both below the 80 MiB threshold. gzip -9 compresses them to
+6 363 530 and 5 984 856 bytes. The signature is checked before the download. The
+owner's private signing key is not in the repository. The lab key of this check
+lives only on the build machine, mode 0600, and is not part of the release.
 
-Архитектура пакета — это архитектура VPS, не телефона. Телефон arm64 ставит сервер и на обычный x86_64, и на aarch64, поэтому в приложении лежат оба подписанных пакета. Android кладёт gzip -9 в `assets` под именами `own/x86_64.aegispack` и `own/aarch64.aegispack`: сборка Android распаковывает файл с суффиксом `.gz`, поэтому у сжатых байтов другой суффикс, и он помечен как уже сжатый, чтобы zip APK не жал их второй раз. Сборка сверяет sha256 сырого пакета до записи и после чтения gzip. Два пакета обязаны быть ровно x86_64 и aarch64 с одним `installer_sha256`. Телефон проверяет подпись обоих до вызова. Ядро `install_set` после входа читает `uname -m` (`amd64` — это x86_64, `arm64` — это aarch64) и до записи проверяет подпись и sha256 только выбранного пакета. Нет пакета этой архитектуры — `arch_unsupported`, файл не пишется. Старый вызов с одним пакетом не изменён: пакет должен совпасть с архитектурой сервера. Байты идут из assets в память, без копии на диск телефона. Release принимает только пакеты, подписанные ключом владельца: открытый ключ проверки должен лежать в репозитории, закрытый остаётся у владельца. Лабораторный ключ в release не входит, и release его не принимает. Пока пакетов владельца нет, сборка release отказывает. Debug вкладывает отдельный лабораторный ключ. Итоговый debug APK — 56 885 641 байт; два хранимых gzip-пакета внутри него занимают 12 348 386 байт. iOS и macOS тоже кладут оба пакета и вызывают `install_set`.
+The package architecture is the VPS architecture, not the phone's. An arm64
+phone installs the server on both a regular x86_64 and an aarch64 VPS, so the
+app carries both signed packages. Android puts gzip -9 in `assets` under the
+names `own/x86_64.aegispack` and `own/aarch64.aegispack`: the Android build
+unpacks a file with the `.gz` suffix, so the compressed bytes have a different
+suffix, and it is marked as already compressed so that the APK zip does not
+compress it a second time. The build checks the sha256 of the raw package before
+writing and after reading the gzip. The two packages must be exactly x86_64 and
+aarch64 with one `installer_sha256`. The phone checks the signature of both
+before the call. After login, the core of `install_set` reads `uname -m`
+(`amd64` is x86_64, `arm64` is aarch64) and, before writing, checks the
+signature and sha256 of only the selected package. If there is no package for
+this architecture, the result is `arch_unsupported` and no file is written. The
+old single-package call is unchanged: the package must match the server's
+architecture. The bytes go from assets into memory, without a copy on the
+phone's disk. A release accepts only packages signed with the owner's key: the
+public verification key must be in the repository, and the private one stays
+with the owner. The lab key is not part of the release, and the release does not
+accept it. While there are no owner packages, the release build refuses. Debug
+embeds a separate lab key. The resulting debug APK is 56 885 641 bytes; the two
+stored gzip packages inside it take 12 348 386 bytes. iOS and macOS also carry
+both packages and call `install_set`.
 
-Размеры в предыдущем абзаце — сохранённый legacy-пример, не inventory текущего RC. Source API может принять два пакета и выбрать архитектуру VPS; это не подтверждает, что каждый Android/iOS/macOS artifact уже содержит оба или прошёл установленный цикл. Проверяйте реальные подписи, состав и legal/SBOM точной поставки (B-05, B-06, B-10).
+The sizes in the previous paragraph are a saved legacy example, not an inventory
+of the current RC. The source API can accept two packages and choose the VPS
+architecture; this does not confirm that every Android/iOS/macOS artifact
+already contains both or has passed an installed cycle. Check the real
+signatures, contents and legal/SBOM of the exact delivery
+(B-05,
+B-06,
+B-10).

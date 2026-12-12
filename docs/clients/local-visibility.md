@@ -1,100 +1,97 @@
-# Что видят другие приложения на этом устройстве
+# What other applications on this device can see
 
-[English](local-visibility.en.md) · [Español](local-visibility.es.md)
+[English](local-visibility.md) · [Русский](local-visibility.ru.md) · [Español](local-visibility.es.md)
 
-Нейтральное имя делает клиент менее заметным в обычном списке процессов.
-Оно не скрывает установленную программу от администратора или приложения
-с достаточными правами и не обещает незаметность сетевого соединения.
+A neutral name makes the client less conspicuous in an ordinary process list.
+It does not hide an installed program from an administrator or an application
+with sufficient permissions, or promise an undetectable network connection.
 
-## Имя процесса в Linux
+## The Linux process name
 
-Для обычного пользовательского запуска Linux-клиента включите в существующем
-файле настроек тот же профиль, что используется на macOS. Эти строки относятся
-к верхнему уровню TOML, до секций вида `[socks]`:
+For an ordinary user-mode Linux client, enable the same profile used on macOS
+in your existing settings file. These are top-level TOML entries, before
+sections such as `[socks]`:
 
 ```toml
 local_stealth_profile = "local_hardened"
-# Необязательно: своё нейтральное имя вместо выбора из списка.
+# Optional: your own neutral name instead of one from the list.
 process_alias = "desk-helper"
 ```
 
-Перезапустите клиент обычным способом. Без `process_alias` профиль выбирает
-`netd-helper`, `sysupdaterd` или `cacheagentd`. Имя выбирается при загрузке
-настроек; непрерывного переименования работающего процесса нет.
-Своё имя в Linux должно содержать 1–15 ASCII-букв, цифр, точек, дефисов или
-подчёркиваний, без `aegis`, `frivane`, `vpn`, `proxy` в любом регистре.
-Пустое имя не применяет переименование; недопустимое имя вызывает предупреждение.
+Restart the client in the usual way. Without `process_alias`, the profile picks
+`netd-helper`, `sysupdaterd`, or `cacheagentd` when loading settings. It does not
+keep renaming a running process. A custom Linux name must contain 1–15 ASCII
+letters, digits, dots, hyphens, or underscores, without `aegis`, `frivane`, `vpn`,
+or `proxy` in any letter case. An empty name does not apply a rename; an invalid
+name produces a warning.
 
-По умолчанию в настройках профили выключены, имя не меняется.
-Уже выбранный `stealth_mode = "balanced"` также включает `local_hardened`;
-готовый профиль установки может уже содержать эту настройку.
-Для отключения задайте оба профиля как `"disabled"` и удалите `process_alias`.
-`local_hardened` также отключает автоматический запасной вход и выбирает
-скрытый каталог состояния: это существующие свойства общего профиля.
+Settings default to disabled profiles and leave the name unchanged.
+Selecting `stealth_mode = "balanced"` also enables `local_hardened`; an installed
+profile may already select it. To disable naming, set both profiles to
+`"disabled"` and remove `process_alias`. The shared `local_hardened` profile also
+disables automatic ingress fallback and selects a hidden state directory;
+these are existing properties of that profile.
 
-После чтения настроек, до приёма SOCKS-подключений, Linux-клиент меняет имя
-главного потока через `PR_SET_NAME` и заменяет исходный `argv[0]` и остальные
-аргументы нейтральным именем с нулевым заполнением. Поэтому в обычном procfs
-`/proc/<pid>/comm` содержит это имя, а `/proc/<pid>/cmdline` больше не содержит
-исходный путь запуска и аргументы. Root для этого не нужен.
-До этого шага исходные данные кратковременно видны. Уже записанные системой
-сведения о запуске не удаляются.
+After reading settings and before accepting SOCKS connections, the Linux client
+names its main thread with `PR_SET_NAME` and replaces the original `argv[0]` and
+all remaining arguments with a neutral name and zero padding. With ordinary
+procfs, `/proc/<pid>/comm` then contains the alias and `/proc/<pid>/cmdline` no
+longer contains the original launch path or arguments. This needs no root access.
+The original data is briefly visible before that step. Previously recorded
+launch information is not erased.
 
-Ограниченный procfs или политика безопасности могут запретить изменение строки
-аргументов. Клиент продолжает работу и пишет предупреждение; при таком отказе
-`comm` может уже измениться, а `cmdline` остаться исходной или измениться частично.
-Не считайте переименование подтверждённым, если есть предупреждение.
-macOS сохраняет свою существующую реализацию имени потока; это не обещание
-одинакового поведения всех списков процессов на разных ОС.
+Restricted procfs or a security policy can refuse the argument update. The
+client continues with a warning; `comm` may already have changed while `cmdline`
+remains original or is partially changed. A warning means the rename is not
+confirmed. macOS retains its existing thread-name implementation; process lists
+on different operating systems do not necessarily behave alike.
 
-## Что остаётся доступным
+## What remains visible
 
-| Признак | Что меняет нейтральное имя |
+| Signal | Effect of the neutral name |
 | --- | --- |
-| Имя процесса и строка аргументов | Меняются в описанном пользовательском запуске Linux, если ОС разрешает. |
-| systemd-юнит и его настройки запуска | Не меняются; служба и её исходная команда остаются видны. |
-| `/proc/<pid>/exe` и путь установленного файла | Не меняются. Права ОС определяют, кто может прочитать ссылку. |
-| Имя пакета и база пакетного менеджера | Не меняются; сведения об установке могут быть доступны и обычному пользователю. |
-| Имя и наличие интерфейса TUN, маршруты | Не меняются; режим только SOCKS сам по себе TUN не создаёт. |
-| Файлы, окружение, журналы, отдельные рабочие потоки | Не очищаются этим переключателем; доступ зависит от прав. |
+| Process name and arguments | Changed for the Linux user-mode startup above, when permitted. |
+| systemd unit and launch settings | Unchanged; the service and its original command remain visible. |
+| `/proc/<pid>/exe` and installed executable path | Unchanged; OS permissions control access to the link. |
+| Package name and package manager database | Unchanged; installation details may also be readable by ordinary users. |
+| TUN interface name, its presence, and routes | Unchanged; SOCKS-only mode itself does not create a TUN interface. |
+| Files, environment, logs, individual worker threads | Not cleared by this switch; access depends on permissions. |
 
-Root и пакетный менеджер сохраняют свои возможности видеть установку.
-Переименование пакета, юнитов, путей и TUN относится к будущему общему
-переименованию во Frivane. Здесь эти имена не изменяются.
+Root and the package manager retain their ability to inspect the installation.
+Renaming packages, units, paths, and TUN belongs to the future overall Frivane
+rename. Those names are not changed here.
 
-## Если приложение подключается через SOCKS
+## When an application connects through SOCKS
 
-Приложение с настроенным SOCKS знает адрес, порт и свои учётные данные.
-Локальные сокеты также могут обнаруживаться другими программами в пределах
-прав ОС. Случайный порт и пароль уменьшают случайное обнаружение, но не делают
-слушатель невидимым.
+An application configured for SOCKS knows the address, port, and credentials.
+Other programs may discover local sockets within OS permission limits. A random
+port and password reduce incidental discovery but do not make a listener invisible.
 
-Слушатель не отправляет приветственный баннер. Без предложенного метода
-аутентификации или при неправильном пароле соединение закрывается без текста
-ошибки; при выборе метода и успешном входе идут только стандартные байты SOCKS.
-Ответы CONNECT/UDP ASSOCIATE и ошибки используют числовые коды и адресные поля
-SOCKS5, без названия проекта и без HTTP-заголовков продукта. Содержимое удалённого
-сайта передаётся как данные сайта; клиент не удаляет из него названия.
+The listener sends no greeting banner. Without the offered authentication method
+or with a wrong password, it closes without an error message. Method selection
+and successful authentication use only standard SOCKS bytes. CONNECT/UDP
+ASSOCIATE replies and failures use SOCKS5 numeric codes and address fields,
+without a project name or product HTTP headers. Remote website content passes
+through as website data; the client does not strip names from that content.
 
-Это не скрывает данные, которые вы сами ввели в приложение. В частности,
-существующий логин SOCKS может называться `aegis`: это учётная запись, а не
-баннер сервера. Не используйте такие настройки как доказательство невидимости.
+This does not hide information you enter into the application yourself. An
+existing SOCKS username may be `aegis`: it is a credential, not a server banner.
+Do not treat these settings as evidence of invisibility.
 
-## Почему бытовой адрес сервера выглядит естественнее хостинга
+## Why a residential server address can look more natural than hosting
 
-Это относится к удалённому сайту или сетевому наблюдателю, а не к списку
-процессов на вашем устройстве. Сервер на домашнем подключении знакомого
-с его разрешения использует адрес обычного интернет-провайдера. Такой выход
-может выглядеть как обычный пользовательский доступ и давать меньше поводов
-считать соединение выходом из дата-центра. Это вывод о вероятной классификации,
-а не гарантия обхода блокировок.
+This concerns a remote website or network observer, rather than your local
+process list. With the connection owner's consent, a server on a friend's home
+connection uses an ordinary ISP address. Its traffic may resemble ordinary user
+access and give fewer reasons to classify it as a data-centre exit. This is an
+inference about likely classification, not a guarantee against blocking.
 
-Хостинговый адрес проще выделить по принадлежности сети и репутации диапазона.
-Например, [MaxMind отдельно обозначает хостинг и подозреваемые бытовые прокси](https://dev.maxmind.com/geoip/docs/databases/anonymous-ip/binary/).
-Бытовой адрес тоже может быть распознан или заблокирован. Адрес не устраняет
-несовпадение часового пояса, языка браузера, TCP-стека и характера трафика.
-Домашнее подключение может иметь CGNAT, смену адреса и ограничения входящих
-соединений; нейтральное имя процесса не решает эти вопросы.
+Hosting ranges are easier to distinguish through network ownership and address
+reputation. For example, [MaxMind identifies hosting and suspected residential proxies separately](https://dev.maxmind.com/geoip/docs/databases/anonymous-ip/binary/).
+Residential addresses can also be detected or blocked. An address does not remove
+mismatched time zones, browser language, TCP stacks, or traffic patterns. Home
+connections may have CGNAT, changing addresses, and inbound connection limits;
+a neutral process name does not solve those issues.
 
-Описание поверхностей Linux: [имя потока](https://man7.org/linux/man-pages/man2/PR_SET_NAME.2const.html)
-и [строка аргументов procfs](https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html).
+Linux surface descriptions: [thread naming](https://man7.org/linux/man-pages/man2/PR_SET_NAME.2const.html)
+and [the procfs command line](https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html).

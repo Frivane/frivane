@@ -204,7 +204,7 @@ aegis-provision remove "${SSH[@]}" --confirm-remove
 | `update_profile_changed`, `update_registry_incompatible`, `legacy_journal` | Сохранить состояние/резервы, использовать проверенное восстановление обновления. |
 | `rollback_failed`, `state_recovery_failed`, `remote_failed` | Сохранить точный код/деталь, исправить названный шаг через консоль, не сбрасывать защитное состояние. |
 
-[Полный справочник ошибок](../clients/own-server-user-guide.md#коды-ошибок).
+[Полный справочник ошибок](../clients/own-server-user-guide.ru.md#коды-ошибок).
 Стабильный продукт ещё не выпущен: финальная подписанная поставка и приёмка
 точных сборок платформ остаются в B-02/B-05/B-06/B-13.
 Нет установки на другие серверные ОС, 32-битные/IPv6-only VPS,

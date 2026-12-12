@@ -4,7 +4,7 @@ Start with the [product overview](../README.md) or the [documentation index](REA
 
 | Topic | Guides |
 | --- | --- |
-| Your server and devices | [Self-hosting](users/self-hosted.md), [Own Server](clients/own-server-user-guide.en.md), [server lifecycle](clients/own-server-lifecycle.md) |
+| Your server and devices | [Self-hosting](users/self-hosted.md), [Own Server](clients/own-server-user-guide.md), [server lifecycle](clients/own-server-lifecycle.md) |
 | Linux | [Install](users/linux/install.md), [traffic modes](users/linux/modes.md), [recovery](users/linux/recovery.md) |
 | macOS | [User guide](platforms/macos/user-guide.md), [installation reference](platforms/macos/install-and-enable.md) |
 | Android | [User guide](platforms/android/user-guide.md) |
