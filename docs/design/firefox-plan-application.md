@@ -1,73 +1,73 @@
-# Применение лабораторного профиля Firefox 160
+# Applying the Firefox 160 lab profile
 
-Клиентская фича `browser-family-firefox` подключает отдельный
-`aegis_client::firefox_lab::FirefoxLabClient`. Конструктор принимает точный ID
-из `aegis_browser_catalog::firefox_lab::FIREFOX_160_LAB_ID`, явный
-`allow_unqualified=true` и явные корни доверия. Профиль остаётся
-`qualified=false`. Выпускаемый каталог, подписанный BrowserProfileId,
-обычный parser и Chrome по умолчанию сохраняются.
+The client feature `browser-family-firefox` plugs in a separate
+`aegis_client::firefox_lab::FirefoxLabClient`. The constructor takes the exact ID
+from `aegis_browser_catalog::firefox_lab::FIREFOX_160_LAB_ID`, an explicit
+`allow_unqualified=true` and explicit trust roots. The profile stays
+`qualified=false`. The shipped catalog signed by BrowserProfileId,
+the ordinary parser and Chrome by default are preserved.
 
-`connect_tls` применяет TLS-план через владеющий PreparedContext и общий
-аутентифицированный driver. `connect_h2` передаёт применённый builder
-настоящему h2 writer; `prepare_request` задаёт измеренный порядок заголовков
-и приоритет. Значения HTTP identity вызывающий код получает отдельно;
-неизмеренные headed User-Agent и виды запросов не подставляются.
+`connect_tls` applies the TLS plan through the owning PreparedContext and the common
+authenticated driver. `connect_h2` passes the applied builder to the
+real h2 writer; `prepare_request` sets the measured header order
+and priority. The caller gets the HTTP identity values separately;
+the unmeasured headed User-Agent and request kinds are not substituted.
 
-`AppliedTls::new` до создания контекста отвергает непустой
-`advertise_only_groups` и любой TLS 1.2 cipher с `CipherSupport::AdvertiseOnly`.
-Стек пока не реализует эти политики. Списки поддерживаемых групп и имён
-шифров не заменяют их семантику. Проверки охватывают оба транспорта,
-каждую позицию шифра и исходные отрицательные пробы независимого ревью.
+Before creating a context, `AppliedTls::new` rejects a non-empty
+`advertise_only_groups` and any TLS 1.2 cipher with `CipherSupport::AdvertiseOnly`.
+The stack does not implement these policies yet. The lists of supported groups and cipher
+names do not replace their semantics. The checks cover both transports,
+every cipher position and the initial negative probes of the independent review.
 
-Защитные тесты RSL используют настоящий клиентский driver и отдельный
-тестовый TLS 1.3 peer с X25519, ChaCha20-Poly1305, доверенным сертификатом,
-CertificateVerify и проверкой Finished. Peer управляет границами и padding
-защищённых записей. Исполнены ответы 63/64/16385/16386, неверная длина,
-отказ на незапрошенный ответ, первая EE-запись и совмещённые EE/Certificate
-на границе и выше неё, последующее превышение с padding и исходящее
-дробление при peer limit=64. Предел включает байт типа TLSInnerPlaintext.
-Меньшие локальные пределы проверяются существующим сеттером только в
-тестах; измеренный план сохраняет 16385. Без ответа RSL сохраняются прежний
-предел TLS 1.3 и прежняя фрагментация. Это протокольные проверки, которые
-не заменяют браузерный корпус редких ответов или квалификацию Firefox.
+The RSL protection tests use the real client driver and a separate
+test TLS 1.3 peer with X25519, ChaCha20-Poly1305, a trusted certificate,
+CertificateVerify and Finished verification. The peer controls the boundaries and padding
+of protected records. Executed: responses 63/64/16385/16386, a wrong length,
+refusal of an unrequested response, the first EE record and combined EE/Certificate
+at the boundary and above it, a later excess with padding and outgoing
+fragmentation at peer limit=64. The limit includes the TLSInnerPlaintext type byte.
+Smaller local limits are checked with the existing setter only in
+tests; the measured plan keeps 16385. Without an RSL response, the previous
+TLS 1.3 limit and the previous fragmentation are kept. These are protocol checks that
+do not replace a browser corpus of rare responses or Firefox qualification.
 
-`quic_configs` связывает AppliedTls, AppliedQuic, Quinn TransportConfig и
-EndpointConfig с выбранным профилем. `quic_endpoint` создаёт клиентский
-IPv4 endpoint. Объявление TP проверяет исходный блок Quinn: окна,
-число потоков, ACK, CID и DATAGRAM обязаны уже совпадать с планом.
-Подмена TransportConfig стандартными лимитами даёт отказ до Initial.
-Меняются только представление, порядок, отсутствие служебного GREASE,
-версия GREASE, пассивный 0x1d и draft-02 имя min_ack_delay. Значения
-SCID берутся у endpoint, а не из сохранённых пакетов.
+`quic_configs` binds AppliedTls, AppliedQuic, the Quinn TransportConfig and
+EndpointConfig to the selected profile. `quic_endpoint` creates a client
+IPv4 endpoint. The TP declaration checks the original Quinn block: the windows,
+the number of streams, ACK, CID and DATAGRAM must already match the plan.
+Replacing the TransportConfig with standard limits gives a refusal before Initial.
+Only the representation, the order, the absence of service GREASE,
+the GREASE version, the passive 0x1d and the draft-02 name min_ack_delay change.
+SCID values are taken from the endpoint, not from saved packets.
 
-Форк Quinn предоставляет явные клиентские окна трёх типов потоков и
-локальный max_ack_delay; они применяются и в TP, и во внутреннем состоянии.
-Сервер игнорирует эти настройки. По умолчанию они отсутствуют, CID=5;
-очередь CID=8 выбирается отдельно только профилем. Без клиентской фичи
-новых полей нет. AWS-LC с явным QUIC fixed-tail шаблоном Firefox сохраняет
-два объявляемых NSS legacy-расширения; TLS остаётся 1.3, обработчики
-серверных расширений и криптографические алгоритмы не меняются.
+The Quinn fork provides explicit client windows for three stream types and a
+local max_ack_delay; they are applied both in the TP and in the internal state.
+The server ignores these settings. By default they are absent, CID=5;
+the CID queue of 8 is chosen separately only by the profile. Without the client feature
+there are no new fields. AWS-LC with an explicit QUIC fixed-tail Firefox template keeps
+the two legacy extensions advertised by NSS; TLS stays 1.3, the handlers of
+server extensions and the cryptographic algorithms do not change.
 
-`remaining_violations` проверяет применимость всех трёх транспортных планов
-и вычитает реализованные возможности из stock-диагностики. Для Firefox 160
-она пуста. `limits::stock_violations` сохраняет прежний смысл для stock API:
-его 19 пунктов нельзя скрывать у клиента, который не применил планы.
-`not_captured` сохраняет двенадцать пробелов измерений исходного профиля:
-H3, HRR, реальный ECH, Windows/Linux/Android сборки браузера, установленный
-профиль, редкие ответы сервера, другие локали Accept-Language, закон длины
-ECH GREASE, headed User-Agent и запрос изображения. Офлайн-тесты не
-квалифицируют профиль и не заполняют эти пробелы.
+`remaining_violations` checks the applicability of all three transport plans
+and subtracts the implemented capabilities from the stock diagnostics. For Firefox 160
+it is empty. `limits::stock_violations` keeps its previous meaning for the stock API:
+its 19 items must not be hidden from a client that has not applied the plans.
+`not_captured` keeps the twelve measurement gaps of the original profile:
+H3, HRR, real ECH, Windows/Linux/Android builds of the browser, an installed
+profile, rare server responses, other Accept-Language locales, the length law of
+ECH GREASE, the headed User-Agent and an image request. The offline tests do not
+qualify the profile and do not fill these gaps.
 
-Ограничения измеренного Initial прежние: только IPv4 и первый свежий
-полёт; последующие Initial и повторные передачи используют прежний Quinn.
-Новые тесты сверяют расшифрованные байты ClientHello и TP с одиннадцатью
-сохранёнными Firefox Initial, учитывая случайный порядок основной части
-расширений, random, публичные ключи, энтропию ECH/CID/версии GREASE.
-Отдельно проверяются два фиксированных хвостовых расширения, границы
-датаграмм, нули вне пакета и порядок CRYPTO. Это сравнение отпечатка,
-а не воспроизведение случайного шифротекста браузера.
+The limits of the measured Initial are as before: only IPv4 and the first fresh
+flight; later Initials and retransmissions use the previous Quinn.
+The new tests compare the decrypted ClientHello and TP bytes with the eleven
+saved Firefox Initials, taking into account the random order of the main part of the
+extensions, random, public keys, the entropy of ECH/CID/GREASE version.
+The two fixed tail extensions, the datagram boundaries, the zeros outside the packet and the CRYPTO order
+are checked separately. This is a comparison of the fingerprint,
+not a reproduction of the browser's random ciphertext.
 
-Опись обоих форков и накопительные патчи находятся в их AEGIS-PATCH.md
-и UPSTREAM.json. Серверный граф сравнивается отдельно для обеих Linux
-целей. Пины R10 в этой линии не обновляются; дельта требует независимого
-ревью. Полная квалификация и включение Firefox в выпуск не выполняются.
+The inventory of both forks and the cumulative patches are in their AEGIS-PATCH.md
+and UPSTREAM.json. The server graph is compared separately for both Linux
+targets. The R10 pins are not updated in this line; the delta requires an independent
+review. Full qualification and including Firefox in a release are not done.

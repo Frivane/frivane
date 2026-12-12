@@ -1,288 +1,288 @@
-# Бэкенд внешнего TLS «apple-native» (проект)
+# The "apple-native" outer TLS backend (design)
 
-Статус: исходный проект и чистая логика. Экспериментальный Rust-мост и
-явное внедрение транспорта клиента описаны в
-[заметке реализации](safari-native-bridge.md). Признак `apple-native`
-выключен по умолчанию; автоматический выбор профиля не включён.
-Ниже сохранён проект TCP-бэкенда; отдельный нативный QUIC API реализации
-не квалифицируется как Safari.
+Status: original design and pure logic. The experimental Rust bridge and the
+explicit injection of the client transport are described in the
+[implementation note](safari-native-bridge.md). The `apple-native` flag
+is off by default; automatic profile selection is not enabled.
+The design of the TCP backend is kept below; the separate native QUIC API of the implementation
+is not qualified as Safari.
 
-Исходное основание проекта — опыт родного стека Apple
-(`docs/browsers/safari-native-apple-stack.md` §6): `nw_connection` с ALPN
-`h2, http/1.1` даёт ClientHello Safari поле в поле; QUIC (`nw_quic`) в исходной пробе — нет
-(не хватало частного `0xff080808`; в C-мосте от 05.12 этот хвост наблюдался,
-см. заметку реализации). Поэтому исходный проект — **только TCP**; QUIC
-профиля Safari до решения владельца не предлагается (§9).
+The original basis of the design is the experiment with the native Apple stack
+(`docs/browsers/safari-native-apple-stack.md` §6): `nw_connection` with ALPN
+`h2, http/1.1` gives the Safari ClientHello field for field; QUIC (`nw_quic`) in the original probe does not
+(the private `0xff080808` was missing; in the C bridge of 05.12 this tail was observed,
+see the implementation note). So the original design is **TCP only**; QUIC
+of the Safari profile is not offered until the owner decides (§9).
 
-## 1. Зачем и где
+## 1. Why and where
 
-Сейчас внешнее TLS-соединение клиента к реле делает наш стек: rustls или
-AWS-LC Chrome-класса (`aegis_client::prepared_outer_tls::OuterConnector`,
-реализация — `aegis_core::chrome_outer_tls`). Бэкенд «apple-native» — третий
-вариант этого же шва: TCP и TLS открывает Network.framework, наверх уходит
-расшифрованный поток байтов, а HTTP/2 и протокол носителя работают над ним как
-сейчас (наш вендорный h2 с патчем SETTINGS из этой ветки).
+Today the client's outer TLS connection to the relay is made by our stack: rustls or
+Chrome-class AWS-LC (`aegis_client::prepared_outer_tls::OuterConnector`,
+the implementation is `aegis_core::chrome_outer_tls`). The "apple-native" backend is a third
+variant of the same seam: Network.framework opens TCP and TLS, a decrypted byte stream
+goes up, and HTTP/2 and the carrier protocol work over it as
+now (our vendored h2 with the SETTINGS patch from this branch).
 
-Где живёт код:
+Where the code lives:
 
-| Часть | Где | Почему |
+| Part | Where | Why |
 |---|---|---|
-| Чистая логика: автомат состояний, ограниченные буферы, политика интерфейса и параметров, решение о сертификате | `aegis-family-safari/src/apple_native/` (этот скелет) | без FFI, тестируется на сборочном Mac без сети |
-| Мост FFI (`nw_*`, `sec_*`, блоки, очередь dispatch) | рядом с монитором путей расширения (`tools/macos/aegis-network-extension/src/path_watch.rs` уже вызывает `nw_path_monitor_*` через `block2`/`dispatch2`) или в крейте семейства после добавления зависимостей | нужны `block2 0.6.2`, `dispatch2 0.3.0`, `objc2 0.6.3`; в корневом `Cargo.lock` их нет — это решение «Основы» (запрос в файле линии) |
-| Выбор бэкенда | `OuterConnector` (новый вариант `AppleNative`) | владелец — «Основа»/клиент |
+| Pure logic: state machine, bounded buffers, interface and parameter policy, certificate decision | `aegis-family-safari/src/apple_native/` (this skeleton) | no FFI, testable on the build Mac without a network |
+| FFI bridge (`nw_*`, `sec_*`, blocks, dispatch queue) | next to the extension's path monitor (`tools/macos/aegis-network-extension/src/path_watch.rs` already calls `nw_path_monitor_*` through `block2`/`dispatch2`) or in the family crate after dependencies are added | needs `block2 0.6.2`, `dispatch2 0.3.0`, `objc2 0.6.3`; they are not in the root `Cargo.lock` — this is a decision for "Osnova" (the integration team; the request is in the line's file) |
+| Backend selection | `OuterConnector` (a new variant `AppleNative`) | owner — "Osnova"/client |
 
-Вне Apple модуля нет (`cfg(target_vendor = "apple")`), а правило семейства
-отказывает Safari на других ОС (`OsAdmission::Refused`).
+There is no module outside Apple (`cfg(target_vendor = "apple")`), and the family rule
+refuses Safari on other OSes (`OsAdmission::Refused`).
 
-## 2. Граница модуля
+## 2. Module boundary
 
-**Получает от ядра клиента** (одна попытка соединения):
+**Receives from the client core** (one connection attempt):
 
-| Вход | Источник сейчас | Зачем |
+| Input | Source today | Why |
 |---|---|---|
-| адрес реле `SocketAddr` (IP-литерал) | настройки сессии | конечная точка без DNS системы (§6) |
-| имя для SNI и проверки | `RelaySettings` | `sec_protocol_options_set_tls_server_name` |
-| ALPN: `h2, http/1.1` | `TlsPlan.hello.alpn` Safari | единственная настройка, меняющая ClientHello; остальное — сток ОС |
-| проверка сертификата | те же явные корни, что у rustls и AWS-LC (`RootCertStore`), и закрепления, если они есть | §5 |
-| интерфейс реле `RelayInterface {name, index}` | `relay_socket::resolve_relay_interface` / монитор путей S18 | §6 |
-| политика ECH сессии | `ech_policy` | бэкенд ECH дать не может (§8) |
-| пределы: срок соединения, буферы | константы бэкенда | §4 |
-| отмена | падение потока / токен сессии | §7 |
+| relay address `SocketAddr` (IP literal) | session settings | an endpoint without system DNS (§6) |
+| name for SNI and verification | `RelaySettings` | `sec_protocol_options_set_tls_server_name` |
+| ALPN: `h2, http/1.1` | `TlsPlan.hello.alpn` of Safari | the only setting that changes the ClientHello; the rest is OS stock |
+| certificate verification | the same explicit roots as rustls and AWS-LC (`RootCertStore`), and pins, if there are any | §5 |
+| relay interface `RelayInterface {name, index}` | `relay_socket::resolve_relay_interface` / S18 path monitor | §6 |
+| session ECH policy | `ech_policy` | the backend cannot provide ECH (§8) |
+| limits: connection deadline, buffers | backend constants | §4 |
+| cancellation | stream drop / session token | §7 |
 
-**Отдаёт**: `(Box<dyn OuterStream>, Option<Vec<u8>>)` — поток байтов после
-TLS (`AsyncRead + AsyncWrite`, как `aegis_web_carrier::OuterStream`) и
-согласованный ALPN, плюс `ech_status = NotOffered`. Первые байты, которые
-пишет наш h2, — преамбула `PRI * HTTP/2.0…`; система их не трогает (опыт §6.3).
+**Returns**: `(Box<dyn OuterStream>, Option<Vec<u8>>)` — the byte stream after
+TLS (`AsyncRead + AsyncWrite`, like `aegis_web_carrier::OuterStream`) and the
+negotiated ALPN, plus `ech_status = NotOffered`. The first bytes our h2
+writes are the preamble `PRI * HTTP/2.0…`; the system does not touch them (experiment §6.3).
 
-**Чего бэкенд не делает**: не выбирает профиль, не повторяет попытки другим
-бэкендом, не трогает хранилище доверия и связку ключей, не открывает QUIC.
+**What the backend does not do**: it does not choose a profile, does not retry with another
+backend, does not touch the trust store and keychain, and does not open QUIC.
 
-## 3. Жизненный цикл соединения
+## 3. Connection lifecycle
 
-Состояния Network.framework (`connection.h`, SDK 26.5): `invalid 0`,
-`waiting 1`, `preparing 2`, `ready 3`, `failed 4`, `cancelled 5`. Наш автомат
+The Network.framework states (`connection.h`, SDK 26.5): `invalid 0`,
+`waiting 1`, `preparing 2`, `ready 3`, `failed 4`, `cancelled 5`. Our state machine
 (`apple_native::state`):
 
 ```
-Created ──start──▶ Connecting ──ready+проверки──▶ Open ──close/drop──▶ Closing ──cancelled──▶ Closed
-   │                   │  waiting: ждём до срока           │                     
-   │                   └──failed / срок / проверка──▶ Failed(причина) ──cancelled──▶ Closed
-   └──drop до start──▶ Closed
+Created ──start──▶ Connecting ──ready+checks──▶ Open ──close/drop──▶ Closing ──cancelled──▶ Closed
+   │                   │  waiting: wait until the deadline │                     
+   │                   └──failed / deadline / check──▶ Failed(reason) ──cancelled──▶ Closed
+   └──drop before start──▶ Closed
 ```
 
-1. **Created.** Собираются параметры: `nw_parameters_create_secure_tcp` с блоком
-   TLS (ALPN, SNI, `sec_protocol_options_set_verify_block`) и блоком TCP по
-   умолчанию; затем ограничения §6. Конечная точка — IP-литерал реле.
-2. **Connecting.** `nw_connection_set_queue` (своя последовательная очередь на
-   соединение), обработчики состояния, пути и жизнеспособности, затем
-   `nw_connection_start`. Запись наверх запрещена (автомат отказывает).
-   `waiting` — не ошибка сразу (нет пути): ждём до срока соединения
-   (`CONNECT_DEADLINE`, 15 с), затем `Failed(Timeout)` и отмена.
-3. **ready → Open** только после трёх проверок в обработчике состояния:
-   блок проверки сертификата вернул «да» (иначе `ready` не наступит);
-   согласованный ALPN (`sec_protocol_metadata_get_negotiated_protocol`) входит
-   в список; текущий путь (`nw_connection_copy_current_path`) идёт через
-   требуемый интерфейс (§6). Любая проверка «нет» → `Failed` и
+1. **Created.** The parameters are assembled: `nw_parameters_create_secure_tcp` with a TLS
+   block (ALPN, SNI, `sec_protocol_options_set_verify_block`) and a default
+   TCP block; then the §6 restrictions. The endpoint is the relay's IP literal.
+2. **Connecting.** `nw_connection_set_queue` (its own serial queue per
+   connection), handlers for state, path and viability, then
+   `nw_connection_start`. Writing upward is forbidden (the state machine refuses).
+   `waiting` is not an error right away (no path): we wait until the connection deadline
+   (`CONNECT_DEADLINE`, 15 s), then `Failed(Timeout)` and cancel.
+3. **ready → Open** only after three checks in the state handler:
+   the certificate verify block returned "yes" (otherwise `ready` will not occur);
+   the negotiated ALPN (`sec_protocol_metadata_get_negotiated_protocol`) is in
+   the list; the current path (`nw_connection_copy_current_path`) goes through the
+   required interface (§6). Any check "no" → `Failed` and
    `nw_connection_cancel`.
-4. **Open.** Приём и отправка через мост (§4). Изменение пути на другой
-   интерфейс или `viability = false` дольше `VIABILITY_GRACE` (5 с) →
-   `Failed(PathLost)`. Обработчик «лучший путь» игнорируется: миграции нет.
-5. **Closing/Closed.** Закрытие записи — `nw_connection_send` с
-   `NW_CONNECTION_FINAL_MESSAGE_CONTEXT`; падение потока или отмена — одна
-   `nw_connection_cancel` (повтор безвреден). Буферы освобождаются по
-   `cancelled`; колбэки после отмены ничего не меняют (автомат их отбрасывает).
+4. **Open.** Receive and send through the bridge (§4). A path change to another
+   interface or `viability = false` for longer than `VIABILITY_GRACE` (5 s) →
+   `Failed(PathLost)`. The "better path" handler is ignored: no migration.
+5. **Closing/Closed.** Closing the write side is `nw_connection_send` with
+   `NW_CONNECTION_FINAL_MESSAGE_CONTEXT`; a stream drop or cancellation is a single
+   `nw_connection_cancel` (a repeat is harmless). Buffers are released on
+   `cancelled`; callbacks after cancellation change nothing (the state machine drops them).
 
-## 4. Мост колбэков `nw_connection` ↔ tokio
+## 4. The `nw_connection` ↔ tokio callback bridge
 
-Колбэки Network.framework идут на очереди dispatch соединения; tokio об этом
-не знает. Мост — общее состояние `Arc<Mutex<Shared>>` (автомат, приёмный
-буфер, кредит отправки, `Waker` чтения и записи). Колбэк только меняет
-состояние и будит `Waker`; он никогда не блокируется и не ждёт tokio.
-Сторона tokio — `poll_read`/`poll_write`/`poll_shutdown` над тем же
-состоянием.
+Network.framework callbacks run on the connection's dispatch queue; tokio does not
+know about it. The bridge is a shared state `Arc<Mutex<Shared>>` (state machine, receive
+buffer, send credit, read and write `Waker`s). A callback only changes
+the state and wakes a `Waker`; it never blocks and never waits for tokio.
+The tokio side is `poll_read`/`poll_write`/`poll_shutdown` over the same
+state.
 
-**Приём (обратное давление).** В каждый момент — не больше одного
-`nw_connection_receive(min 1, max RX_CHUNK)`. Следующий приём ставится, только
-если в приёмном буфере есть место на целый кусок (`RxBuffer::wants_more`).
-Пока читатель не забрал данные, новый приём не ставится, данные остаются в
-стеке ОС, окно TCP закрывается — отправитель тормозит.
+**Receive (backpressure).** At any moment there is at most one
+`nw_connection_receive(min 1, max RX_CHUNK)`. The next receive is posted only
+if the receive buffer has room for a whole chunk (`RxBuffer::wants_more`).
+While the reader has not taken the data, no new receive is posted, the data stays in
+the OS stack, the TCP window closes — the sender slows down.
 
-**Отправка (кредит).** `poll_write` принимает не больше свободного кредита
-(`TX_LIMIT` минус байты, чьё завершение `nw_connection_send` ещё не пришло);
-данные копируются в `dispatch_data`, кредит возвращается в колбэке
-завершения, тот будит `Waker` записи. Ошибка в завершении → `Failed`, все
-ожидающие получают ошибку.
+**Send (credit).** `poll_write` accepts no more than the free credit
+(`TX_LIMIT` minus the bytes whose `nw_connection_send` completion has not yet arrived);
+the data is copied into `dispatch_data`, the credit is returned in the completion
+callback, which wakes the write `Waker`. An error in the completion → `Failed`, all
+waiters get the error.
 
-**Числа** (константы `apple_native::buffer`, по одному соединению):
-`RX_CHUNK = 64 KiB`, `RX_LIMIT = 256 KiB`, `TX_LIMIT = 256 KiB` — не больше
-512 KiB наших буферов на соединение плюс внутренние буферы стека.
+**Numbers** (the `apple_native::buffer` constants, per connection):
+`RX_CHUNK = 64 KiB`, `RX_LIMIT = 256 KiB`, `TX_LIMIT = 256 KiB` — no more than
+512 KiB of our buffers per connection plus the stack's internal buffers.
 
-**Предел памяти.** Официальной документации Apple с числами нет. Инженер
-поддержки разработчиков Apple (DTS) на форуме Apple приводит пределы,
-замеренные на iOS 16.0: **packet tunnel — 50 MiB**, app proxy — 15 MiB,
-DNS proxy — 15 MiB, filter data/control — 50 MiB; там же: «эти пределы
-менялись и могут измениться», в код их не зашивать, проверять на разных
-устройствах; в октябре 2025 тот же форум: на iOS 26 пределы не изменились, а
-старые устройства сильно стеснённее
-(<https://developer.apple.com/forums/thread/73148?page=2>). На macOS, по
-DTS, жёсткого предела у расширений нет (в `jetsamproperties` −1, файл не
-является API; <https://developer.apple.com/forums/thread/682778>). Вывод для
-проекта: бюджет бэкенда на iOS — не больше **8 MiB** на все внешние
-соединения (16 соединений по 512 KiB) из 50 MiB процесса, где живут ещё
-движок пакетов и пул потоков; число одновременных соединений ограничивает
-пул сессии (как `flow_pool`), а не бэкенд. Фактический расход — только
-замером в расширении на iPhone (§10).
+**Memory limit.** There is no official Apple documentation with numbers. An Apple
+developer support engineer (DTS) on the Apple forum gives limits
+measured on iOS 16.0: **packet tunnel — 50 MiB**, app proxy — 15 MiB,
+DNS proxy — 15 MiB, filter data/control — 50 MiB; the same post says: "these limits
+have changed and may change", do not hard-code them, check on different
+devices; in October 2025 the same forum: on iOS 26 the limits did not change, and
+older devices are much more constrained
+(<https://developer.apple.com/forums/thread/73148?page=2>). On macOS, according to
+DTS, extensions have no hard limit (in `jetsamproperties` it is −1, the file is not
+an API; <https://developer.apple.com/forums/thread/682778>). The conclusion for the
+project: the backend budget on iOS is no more than **8 MiB** for all outer
+connections (16 connections of 512 KiB) out of the process's 50 MiB, which also holds the
+packet engine and the thread pool; the number of simultaneous connections is limited by
+the session pool (like `flow_pool`), not by the backend. The actual usage is known only by
+measuring in the extension on an iPhone (§10).
 
-## 5. Проверка сертификата своим кодом
+## 5. Certificate verification by our own code
 
 `sec_protocol_options_set_verify_block(options, verify_block, queue)`
-(Security, `SecProtocolOptions.h`; iOS 12+, macOS 10.14+). Блок получает
-`sec_protocol_metadata_t`, `sec_trust_t` и `complete(bool)`.
+(Security, `SecProtocolOptions.h`; iOS 12+, macOS 10.14+). The block receives
+`sec_protocol_metadata_t`, `sec_trust_t` and `complete(bool)`.
 
-- Из `sec_trust_copy_ref` → `SecTrustCopyCertificateChain` (iOS 15+,
-  macOS 12+) берётся цепочка DER (`SecCertificateCopyData`).
-- Решение принимает **тот же Rust-проверяющий**, что у rustls и AWS-LC:
-  WebPKI по явным корням сессии и имени реле, плюс закрепление SPKI, если
-  оно задано. Системное хранилище доверия и `SecTrustEvaluate*` с системными
-  якорями не используются: результат не зависит от того, что пользователь или
-  MDM добавили в доверенные.
-- `complete` вызывается ровно один раз. Паника или ошибка внутри блока →
-  `complete(false)`. Если блок не вызвал `complete`, рукопожатие не дойдёт до
-  `ready`, и срок соединения переведёт его в `Failed(Timeout)`.
-- Чистая часть (сравнение отпечатков, правило «нет цепочки — нет»,
-  однократность ответа) — `apple_native::verify`; WebPKI — уже существующий
-  код клиента.
+- From `sec_trust_copy_ref` → `SecTrustCopyCertificateChain` (iOS 15+,
+  macOS 12+) the DER chain is taken (`SecCertificateCopyData`).
+- The decision is made by **the same Rust verifier** as for rustls and AWS-LC:
+  WebPKI against the session's explicit roots and the relay name, plus an SPKI pin, if
+  one is set. The system trust store and `SecTrustEvaluate*` with system
+  anchors are not used: the result does not depend on what the user or
+  MDM added to the trusted set.
+- `complete` is called exactly once. A panic or error inside the block →
+  `complete(false)`. If the block did not call `complete`, the handshake will not reach
+  `ready`, and the connection deadline will turn it into `Failed(Timeout)`.
+- The pure part (comparison of fingerprints, the rule "no chain — no",
+  a single answer) is `apple_native::verify`; WebPKI is the already existing
+  client code.
 
-## 6. Исключение петли туннеля
+## 6. Excluding the tunnel loop
 
-**Поправка к §6.4 исследования нативного стека.** Там сказано, что трафик
-провайдера в его туннель не заворачивается. Для нашего режима это неверно:
-`relay_socket.rs` прямо фиксирует, что с `includeAllNetworks` полный туннель
-провайдера захватывает и его новые сокеты. Поэтому привязка к физическому
-интерфейсу — обязательная, а не «на всякий случай».
+**A correction to §6.4 of the native stack study.** It says that the
+provider's traffic is not wrapped into its tunnel. For our mode this is wrong:
+`relay_socket.rs` states directly that with `includeAllNetworks` the provider's full tunnel
+also captures its new sockets. So binding to the physical
+interface is mandatory, not "just in case".
 
-Как сейчас (`tools/macos/aegis-network-extension/src/relay_socket.rs`):
-интерфейс реле определяется один раз до первого соединения и до сетевых
-настроек туннеля; каждый сокет реле привязывается `IP_BOUND_IF` /
-`IPV6_BOUND_IF` до `connect`; tunnel-интерфейсы (`utun`, `ipsec`, `lo`,
-`ppp`, `tun`, `tap`, `gif`, `stf`, `feth`, `awdl`, `llw`) и point-to-point
-запрещены; после привязки индекс перепроверяется; ошибка —
-`relay_interface_unresolved`, без отката.
+How it is now (`tools/macos/aegis-network-extension/src/relay_socket.rs`):
+the relay interface is determined once before the first connection and before the tunnel's
+network settings; each relay socket is bound with `IP_BOUND_IF` /
+`IPV6_BOUND_IF` before `connect`; tunnel interfaces (`utun`, `ipsec`, `lo`,
+`ppp`, `tun`, `tap`, `gif`, `stf`, `feth`, `awdl`, `llw`) and point-to-point
+are forbidden; after binding the index is rechecked; an error is
+`relay_interface_unresolved`, with no fallback.
 
-Для `nw_connection` то же самое:
+For `nw_connection` it is the same:
 
-| Сокеты (сейчас) | `nw_connection` (бэкенд) |
+| Sockets (now) | `nw_connection` (backend) |
 |---|---|
-| `RelayInterface` из `resolve_relay_interface` / монитора S18 | тот же `RelayInterface`; `nw_interface_t` берётся из текущего пути монитора по совпадению имени **и** индекса; нет такого — отказ до `start` |
-| `IP_BOUND_IF` до `connect` | `nw_parameters_require_interface(params, iface)` |
-| запрет tunnel/p2p по имени и флагу | то же правило имён (`apple_native::policy`) плюс `nw_parameters_prohibit_interface_type(other)` и `(loopback)`, `nw_parameters_set_include_peer_to_peer(false)` |
-| перепроверка индекса после привязки | после `ready`: интерфейсы `nw_connection_copy_current_path` → ровно требуемый индекс, иначе отмена |
-| — | `nw_parameters_set_prefer_no_proxy(true)`: системный прокси (PAC, SOCKS) не применяется |
-| — | конечная точка — IP-литерал: системный DNS не спрашивается |
-| — | `nw_parameters_set_fast_open_enabled(false)`, multipath выключен |
+| `RelayInterface` from `resolve_relay_interface` / the S18 monitor | the same `RelayInterface`; `nw_interface_t` is taken from the monitor's current path by a match of name **and** index; if there is none — refusal before `start` |
+| `IP_BOUND_IF` before `connect` | `nw_parameters_require_interface(params, iface)` |
+| ban on tunnel/p2p by name and flag | the same name rule (`apple_native::policy`) plus `nw_parameters_prohibit_interface_type(other)` and `(loopback)`, `nw_parameters_set_include_peer_to_peer(false)` |
+| recheck of the index after binding | after `ready`: the interfaces of `nw_connection_copy_current_path` → exactly the required index, otherwise cancel |
+| — | `nw_parameters_set_prefer_no_proxy(true)`: the system proxy (PAC, SOCKS) is not applied |
+| — | the endpoint is an IP literal: system DNS is not asked |
+| — | `nw_parameters_set_fast_open_enabled(false)`, multipath off |
 
-## 7. Ошибки и отмена
+## 7. Errors and cancellation
 
-| Событие | Действие | Наверх |
+| Event | Action | Upward |
 |---|---|---|
-| нет `RelayInterface`, интерфейс запрещён, не найден в пути | отказ до `start` | `relay_interface_unresolved` |
-| политика требует ECH (вариант А, §8) | отказ до `start` | `apple_native_ech_unavailable` |
-| версия ОС не измерена (вариант Б, §8) | отказ до `start` | `apple_native_os_unmeasured` |
-| `waiting` дольше срока | `cancel` | `Timeout` |
-| `failed(nw_error)` | `cancel` | `Failed(Network(код))` |
-| проверка сертификата «нет» | рукопожатие не завершается | `Failed(Certificate)` |
-| ALPN вне списка, путь не через интерфейс | `cancel` | `Failed(Alpn)` / `Failed(PathLost)` |
-| ошибка в завершении `send` / `receive` | `cancel` | io-ошибка всем ожидающим |
-| падение потока | `cancel` (один раз) | — |
-| колбэк после `cancelled` | игнорируется | — |
+| no `RelayInterface`, interface forbidden, not found in the path | refusal before `start` | `relay_interface_unresolved` |
+| policy requires ECH (option A, §8) | refusal before `start` | `apple_native_ech_unavailable` |
+| OS version not measured (option B, §8) | refusal before `start` | `apple_native_os_unmeasured` |
+| `waiting` longer than the deadline | `cancel` | `Timeout` |
+| `failed(nw_error)` | `cancel` | `Failed(Network(code))` |
+| certificate check "no" | the handshake does not complete | `Failed(Certificate)` |
+| ALPN outside the list, path not through the interface | `cancel` | `Failed(Alpn)` / `Failed(PathLost)` |
+| error in the `send` / `receive` completion | `cancel` | an io error to all waiters |
+| stream drop | `cancel` (once) | — |
+| callback after `cancelled` | ignored | — |
 
-Повторную попытку решает сессия, тем же бэкендом. Молчаливого перехода на
-AWS-LC или rustls нет: это сменило бы отпечаток на пути (правило линии —
-«без отката на Chrome»).
+The session decides on a retry, with the same backend. There is no silent switch to
+AWS-LC or rustls: it would change the fingerprint on the path (the line's rule is
+"no fallback to Chrome").
 
-## 8. Два возможных ответа владельца
+## 8. Two possible answers from the owner
 
-**Вопрос 1 — ECH на устройствах Apple.**
+**Question 1 — ECH on Apple devices.**
 
-| Ответ | Что делает бэкенд | Что делает выбор бэкенда |
+| Answer | What the backend does | What backend selection does |
 |---|---|---|
-| А: родной стек без ECH | никогда не предлагает ECH; если политика сессии требует ECH — отказ до соединения | профиль Safari на Apple → всегда apple-native |
-| Б: где нужен ECH — наш стек | без изменений (ECH нет, `NotOffered`) | правило выбора: путь с обязательным ECH → AWS-LC и не-Safari профиль, осознанно; остальное — apple-native |
-| В: ждать Apple | без изменений; включение ECH — отдельная правка, когда API откроют | как А |
+| A: native stack without ECH | never offers ECH; if the session policy requires ECH — refusal before the connection | the Safari profile on Apple → always apple-native |
+| B: where ECH is needed — our stack | unchanged (no ECH, `NotOffered`) | selection rule: a path with mandatory ECH → AWS-LC and a non-Safari profile, knowingly; the rest — apple-native |
+| C: wait for Apple | unchanged; enabling ECH is a separate change when the API opens | as A |
 
-Бэкенд одинаков при всех ответах; ответ меняет только `EchRequirement`
-(вход) и правило выбора. В скелете — `policy::EchRequirement {Forbidden,
-Required}` и отказ `EchUnavailable` при `Required`.
+The backend is the same for all answers; the answer changes only `EchRequirement`
+(the input) and the selection rule. The skeleton has `policy::EchRequirement {Forbidden,
+Required}` and the refusal `EchUnavailable` for `Required`.
 
-**Вопрос 2 — квалификация записи «стек ОС».**
+**Question 2 — qualification of the "OS stack" entry.**
 
-| Ответ | Что делает бэкенд |
+| Answer | What the backend does |
 |---|---|
-| А: запись без побайтного эталона, контрольный замер на каждую версию ОС | версия ОС попадает в квитанцию/attestation соединения; разрешено на любой версии |
-| Б: только измеренные версии ОС | до `start` сверяет версию ОС с перечнем измеренных версий из каталога; неизвестная — отказ `apple_native_os_unmeasured` |
+| A: an entry without a byte-for-byte reference, a control measurement for every OS version | the OS version goes into the connection's receipt/attestation; allowed on any version |
+| B: only measured OS versions | before `start` it checks the OS version against the list of measured versions from the catalog; an unknown one is refused with `apple_native_os_unmeasured` |
 
-В скелете — `policy::OsVersionGate {AnyVersion, OnlyMeasured(Vec<…>)}`; оба
-режима реализованы и проверены тестами, выбор — данные каталога.
+The skeleton has `policy::OsVersionGate {AnyVersion, OnlyMeasured(Vec<…>)}`; both
+modes are implemented and covered by tests, the choice is catalog data.
 
 ## 9. QUIC
 
-Не в этом проекте. `nw_quic` отличается от Safari частным параметром
-`0xff080808`; до решения владельца бэкенд QUIC не открывает, а профиль Safari
-по QUIC не предлагается (план `quic_plan` остаётся отказным из-за
-непронумерованного патча `aegis-quic-boring/tp-rotate-tail`).
+Not in this design. `nw_quic` differs from Safari by the private parameter
+`0xff080808`; until the owner decides, the backend does not open QUIC, and the Safari profile
+is not offered over QUIC (the `quic_plan` plan stays refused because of the
+unnumbered patch `aegis-quic-boring/tp-rotate-tail`).
 
-## 10. Что проверяют тесты без сети и что — только замером
+## 10. What the tests check without a network and what only a measurement checks
 
-**Юнит-тесты скелета** (на сборочном Mac, без сети и без FFI):
+**Skeleton unit tests** (on the build Mac, without a network and without FFI):
 
-- автомат: все переходы, запрет записи до `Open`, однократность `cancel`,
-  колбэки после отмены, `waiting` до срока и после, проверки при `ready`;
-- приёмный буфер: «следующий приём» только при свободном месте, порядок
-  байтов, частичное чтение, конец потока;
-- кредит отправки: запись не больше кредита, возврат кредита, ошибка
-  завершения;
-- политика: запрещённые имена интерфейсов (та же таблица, что в
-  `relay_socket.rs`), совпадение имени и индекса, ECH, версия ОС, ALPN из
-  плана Safari, отказ плана, который требует патчей стека;
-- проверка сертификата: однократный ответ, пустая цепочка, совпадение и
-  несовпадение закрепления.
+- the state machine: all transitions, a ban on writing before `Open`, a single `cancel`,
+  callbacks after cancellation, `waiting` before and after the deadline, checks at `ready`;
+- the receive buffer: "next receive" only when there is free space, byte
+  order, partial read, end of stream;
+- send credit: a write no larger than the credit, credit return, a completion
+  error;
+- policy: forbidden interface names (the same table as in
+  `relay_socket.rs`), a match of name and index, ECH, OS version, ALPN from the
+  Safari plan, refusal of a plan that requires stack patches;
+- certificate verification: a single answer, an empty chain, a pin match and
+  mismatch.
 
-**Только замером** (ничего из этого не исполнено):
+**Only by measurement** (none of this has been run):
 
-- ClientHello бэкенда внутри настоящего расширения (macOS и iPhone) совпадает
-  с фикстурами Safari (`check.py`);
-- петля: при `includeAllNetworks` захват на физическом интерфейсе видит
-  соединение, на `utun` — нет; смена Wi-Fi/сотовой сети даёт `PathLost`, а не
-  уход в другой интерфейс;
-- память: расход расширения на iPhone под нагрузкой (Instruments,
-  `os_proc_available_memory`) против бюджета §4;
-- пропускная способность и задержка против AWS-LC;
-- поведение при системном прокси и при MDM-корне в доверенных (должно не
-  влиять).
+- the backend's ClientHello inside a real extension (macOS and iPhone) matches
+  the Safari fixtures (`check.py`);
+- the loop: with `includeAllNetworks` a capture on the physical interface sees the
+  connection, on `utun` it does not; switching Wi-Fi/cellular gives `PathLost`, not
+  a move to another interface;
+- memory: the extension's usage on an iPhone under load (Instruments,
+  `os_proc_available_memory`) against the §4 budget;
+- throughput and latency against AWS-LC;
+- behavior with a system proxy and with an MDM root among the trusted ones (it must not
+  matter).
 
-## 11. Fail-closed: соединение не уходит мимо туннеля
+## 11. Fail-closed: a connection does not bypass the tunnel
 
-Инварианты, каждый — проверка в коде и строка в тестах:
+Invariants, each one a check in code and a line in the tests:
 
-1. Без `RelayInterface` соединение не создаётся.
-2. `nw_parameters_require_interface` выставляется всегда; tunnel- и
-   p2p-интерфейсы запрещены и по имени, и по типу.
-3. Ни одного байта наверх до `Open`; `Open` — только после проверки
-   сертификата нашим кодом, ALPN и фактического интерфейса пути.
-4. Любая ошибка, срок, смена пути или отмена ведут в `Failed`/`Closed`;
-   из этих состояний нет перехода обратно, нет переподключения внутри
-   бэкенда и нет отката на другой стек.
-5. Системный прокси и системный DNS не участвуют (IP-литерал,
+1. Without a `RelayInterface` no connection is created.
+2. `nw_parameters_require_interface` is always set; tunnel and
+   p2p interfaces are forbidden both by name and by type.
+3. Not a single byte goes up before `Open`; `Open` happens only after the
+   certificate is verified by our code, the ALPN and the actual interface of the path.
+4. Any error, deadline, path change or cancellation leads to `Failed`/`Closed`;
+   from these states there is no transition back, no reconnect inside the
+   backend and no fallback to another stack.
+5. The system proxy and system DNS do not take part (IP literal,
    `prefer_no_proxy`).
-6. Системное хранилище доверия не участвует; ответ блока проверки — один,
-   по умолчанию «нет».
-7. Буферы ограничены; переполнение невозможно — при нехватке места бэкенд
-   перестаёт принимать, а не растёт.
+6. The system trust store does not take part; the verify block gives one answer,
+   "no" by default.
+7. Buffers are bounded; overflow is impossible — when there is no room the backend
+   stops receiving instead of growing.
 
-## 12. Объём и порядок
+## 12. Scope and order
 
-1. Скелет чистой логики — сделан (исходник, не собран).
-2. Мост FFI после решения о зависимостях — 3–4 дня.
-3. Вариант `OuterConnector::AppleNative`, выбор по профилю — 1–2 дня.
-4. Проверка в расширении на macOS и iPhone (руки владельца для установки) —
-   2–3 дня.
+1. The pure-logic skeleton — done (source, not built).
+2. The FFI bridge after the dependency decision — 3–4 days.
+3. The `OuterConnector::AppleNative` variant, selection by profile — 1–2 days.
+4. A check in the extension on macOS and iPhone (the owner's hands for installation) —
+   2–3 days.

@@ -1,336 +1,374 @@
-# Свой сервер: срок действия и ротация сертификатов
+# Own server: certificate lifetime and rotation
 
-Статус: дизайн G-04/OS-10; исходники этапа (1)–(3) подготовлены для сборки,
-не Rust/native acceptance. Реализация, границы и команды сборщику.
-База lifecycle: 5e61b1287174e0b07e8df6993b2f8a8f474ea405; согласованный
-wire-контракт — `e09c0077:docs/operations/ownserver-wire-20261116.md`.
-**Автоматическая ротация листа и явная миграция legacy теперь обязательны до
-выпуска. Предупреждения сами по себе этот release gate не закрывают.**
-G-06/G-07/G-08 принадлежат другой линии: descriptor policy, target policy и
-service hardening в этом изменении не меняются.
+Status: design G-04/OS-10; the source for stages (1)–(3) is prepared for the
+build, not Rust/native acceptance. [Implementation, limits and commands for the
+builder](../operations/ownserver-rotation-source-20261116.md).
+Lifecycle base: 5e61b1287174e0b07e8df6993b2f8a8f474ea405; the agreed wire
+contract is `e09c0077:docs/operations/ownserver-wire-20261116.md`.
+**Automatic leaf rotation and an explicit legacy migration are now mandatory
+before release. Warnings alone do not close this release gate.**
+G-06/G-07/G-08 belong to another line: descriptor policy, target policy and
+service hardening are not changed in this change.
 
-## Что истекает
+## What expires
 
-В исходной lifecycle-базе `aegis-provision/installer/install-own-server.py:88–89,704–773`
-создаёт CA на 825 дней и server leaf на 824. Такие уже установленные серверы
-нужно учитывать отдельно. В wire-контракте e09c0077 **новые** установки получают
-лист на 90…200 дней и CA на 730…1825 дней. Старые сроки нельзя использовать
-как оценку запаса новой установки. Один server.pem в исходной базе используется для outer TLS,
-inner TLS и enrollment TLS (`:935–964`); это не означает одинаковые trust roles.
-Устройства по умолчанию получают leaf на30 дней (`:966`), продление due на
-двух третях lifetime. Обновление бинарника сертификаты не заменяет
-(`:801–811`); повторная установка поверх существующего состояния не является
-безопасной ротацией.
+In the original lifecycle base, `aegis-provision/installer/install-own-server.py:88–89,704–773`
+creates a CA for 825 days and a server leaf for 824. Servers already installed
+this way must be accounted for separately. In the wire contract e09c0077, **new**
+installations get a leaf of 90…200 days and a CA of 730…1825 days. The old
+lifetimes must not be used as an estimate of the margin of a new installation.
+One server.pem in the original base is used for outer TLS, inner TLS and
+enrollment TLS (`:935–964`); this does not mean the trust roles are the same.
+Devices by default get a leaf of 30 days (`:966`), and renewal is due at
+two thirds of the lifetime. A binary update does not replace the certificates
+(`:801–811`); reinstalling over an existing state is not a safe rotation.
 
-Первый отказ может наступить **до**824-го дня: issuer не вправе выпустить
-device leaf с not_after за пределами CA. При оставшемся CA lifetime меньше
-30 дней новый полный default lifetime может уже не выдаваться. Старый valid
-device cert не продлевает CA и не позволяет игнорировать её expiry.
+The first failure may come **before** day 824: the issuer may not issue a device
+leaf with not_after beyond the CA. When the remaining CA lifetime is below
+30 days, a new full default lifetime may no longer be issued. An old valid device
+cert does not extend the CA and does not allow ignoring its expiry.
 
-Для каждого artifact нужно показывать not_before/not_after UTC, seconds_left
-и состояние: not_yet_valid / valid / expiring / critical / expired. Исходный
-lifecycle.v1 использовал90/30 дней независимо от срока листа. Новые source server
-status v2/owner используют общий модуль policy v2; старые v1 replies валидируются
-отдельно по старым правилам. Это ещё требует paired compile/native qualification.
-Политика v2 — ниже. Exact not_after уже expired.
-Status выводит роли CA/server/enrollment, не private keys, PEM bodies или
-device secrets. Ошибка чтения/разбора не превращается в healthy.
+For each artifact, show not_before/not_after in UTC, seconds_left and the state:
+not_yet_valid / valid / expiring / critical / expired. The original lifecycle.v1
+used 90/30 days regardless of the leaf lifetime. The new source server status
+v2/owner use a shared policy v2 module; old v1 replies are validated separately
+by the old rules. This still requires paired compile/native qualification.
+Policy v2 is below. Exact not_after is already expired.
+Status shows the CA/server/enrollment roles, not private keys, PEM bodies or
+device secrets. A read/parse error does not turn into healthy.
 
-## Что видит владелец
+## What the owner sees
 
-Локальный server status и owner `aegis-provision status` получают одинаковую
-certificate summary из Rust server command. В предупреждении явно написано:
-обновление программы само CA/leaf не заменяет; подготовьте rotation/trust
-migration до срока. Для expired — TLS не отключать и clock назад не переводить.
-Проверка времени — локальное наблюдение, не live handshake или готовность
-всех устройств. Команда может успешно прочитать expired certificate, но health
-должен требовать действия, не сообщать «сертификаты исправны».
+The local server status and the owner `aegis-provision status` get the same
+certificate summary from the Rust server command. The warning says explicitly:
+updating the program does not replace the CA/leaf by itself; prepare a
+rotation/trust migration before the deadline. For expired, do not disable TLS
+and do not move the clock back. The time check is a local observation, not a live
+handshake or readiness of all devices. The command can successfully read an
+expired certificate, but health must demand action and not report "certificates
+are fine".
 
-## Требования к полноценной ротации
+## Requirements for a full rotation
 
-### Обязательная миграция уже установленных серверов (OS-01/02/10)
+### Mandatory migration of already installed servers (OS-01/02/10)
 
-Перевыпуск нужен не только через два года. Уже установленные CA/leaf содержат
-общие subject/issuer/DNS markers и serial=1 (OS-01), а сохранённые профили —
-общий DNS ServerName/SNI (OS-02). Исправление генератора для новых установок
-**не исправляет существующие**: rollout должен иметь явный owner action
-«Перевыпустить сертификаты», inventory старых маркеров и проверяемый outcome.
+Reissue is needed not only after two years. Already installed CA/leaf contain
+shared subject/issuer/DNS markers and serial=1 (OS-01), and the saved profiles a
+shared DNS ServerName/SNI (OS-02). Fixing the generator for new installations
+**does not fix the existing ones**: the rollout must have an explicit owner action
+"Reissue certificates", an inventory of the old markers and a verifiable outcome.
 
-Wire-параметры определяет другая линия OS-01/02/03/04. В подписываемом профиле
-используется **плоское необязательное `secure_grpc_path`**. Вложенного
-`own_server_wire` в профиле нет. `version=1`, `server_names=[IPv4; 3]` и
-`secure_grpc_path` относятся к приватному `wire.json`/materials IPC, а не к
-дополнительному trust anchor клиента. Новые TLS identities — объявленный IPv4,
-с проверкой закреплённого CA и IP SAN; DNS SNI не посылается. Lifecycle не изобретает второй wire schema и
-не меняет чужой генератор. На этапе prepare создаются новые CA/leaf с этими
-параметрами и successor profile; прежний профиль и pins не редактируются in-place.
-Публичный trust/profile и transport paths доставляются одним аутентифицированным
-переходом. Смена только server.pem при старом SAN/profile запрещена.
+The wire parameters are defined by another line, OS-01/02/03/04. The signed
+profile uses a **flat optional `secure_grpc_path`**. There is no nested
+`own_server_wire` in the profile. `version=1`, `server_names=[IPv4; 3]` and
+`secure_grpc_path` belong to the private `wire.json`/materials IPC, not to an
+additional client trust anchor. The new TLS identities are the declared IPv4,
+with a check of the pinned CA and the IP SAN; DNS SNI is not sent. The lifecycle
+does not invent a second wire schema and does not change someone else's
+generator. At the prepare stage, new CA/leaf with these parameters and a
+successor profile are created; the previous profile and pins are not edited
+in place. The public trust/profile and transport paths are delivered in one
+authenticated transition. Changing only server.pem with the old SAN/profile is
+forbidden.
 
-При legacy pin на DNS-имя cross-sign CA сам по себе не исправит name mismatch.
-Нужен staged compatibility leaf/маршрут для старого профиля либо явное обновление
-всех устройств до активации новой IP-only цепочки. Legacy listener/leaf на время
-перекрытия всё ещё раскрывает старые markers; нельзя объявлять OS-01/02 закрытыми,
-пока его не вывели и не выполнили active probes TCP/QUIC/enrollment. Устройства,
-не обновлённые до окончания окна, требуют явного owner recovery, не bypass TLS.
+With a legacy pin on a DNS name, a cross-signed CA alone will not fix the name
+mismatch. A staged compatibility leaf/route for the old profile is needed, or an
+explicit update of all devices before the new IP-only chain is activated. During
+the overlap, the legacy listener/leaf still reveals the old markers; OS-01/02
+must not be declared closed until it is retired and active probes of
+TCP/QUIC/enrollment are run. Devices not updated by the end of the window require
+explicit owner recovery, not a TLS bypass.
 
-Автоматический leaf renewal — отдельный этап после готовности транзакционного
-prepare/activate/rollback: запускать задолго до expiry, сохранять тот же valid
-trust/profile contract и private custody, проверять все TLS-роли после рестарта.
-Проверка времени в status — только предупреждение, не этот механизм. Приложение
-должно показывать warning и состояние migration/overlap, а не обещать, что update
-бинарника заменил сертификаты. Приёмка OS-10 остаётся открытой до реализации
-команды перевыпуска, автоматического leaf renewal и native migration matrix.
+Automatic leaf renewal is a separate stage after the transactional
+prepare/activate/rollback is ready: start it well before expiry, keep the same
+valid trust/profile contract and private custody, and check all TLS roles after
+the restart. The time check in status is only a warning, not this mechanism. The
+application must show the warning and the migration/overlap state, and not
+promise that a binary update replaced the certificates. Acceptance of OS-10
+stays open until the reissue command, automatic leaf renewal and the native
+migration matrix are implemented.
 
-### Явный переход P0 → P1 и ровно два маршрута
+### Explicit transition P0 → P1 and exactly two routes
 
-1. До начала владелец выбирает «Перевыпустить сертификаты и перевести профиль»,
-   видит P0/P1 digest, старые/новые TLS identities, path fingerprints, сроки,
-   список устройств/совместимость и цену cutoff. Обычные update/reuse сохраняют
-   точные имена, путь и байты P0, даже с `.invalid`; добавление нового поля туда
-   задним числом запрещено. Binary update, leaf renewal и profile migration —
-   три разных intent, не один скрытый флаг.
-2. Сначала парно пересобрать/проверить текущие desktop и мобильные readers.
-   Старый parser должен отказать P1, а не проигнорировать `secure_grpc_path` и
-   открыть исторический путь. Новый reader продолжает читать P0 без изменения
-   его байтов. Неизвестная capability/offline device не считается подтверждением.
-3. Prepare создаёт staged CA/leaf/keys и P1 с IP identities и одним новым плоским
-   `secure_grpc_path`; четыре члена bundle имеют exact digest. Старые private
-   keys не отправляются устройствам. Predecessor-signed CA/profile transition
-   связывает P0/P1, roots, окно и план. Подтверждённый owner intent/root custody,
-   journal/fsync и CAS предшествуют любому переключению.
-4. **Сейчас server поддерживает один path; alias ещё не реализован.** Будущий
-   server-only transition owner держит primary P1 + один exact P0 alias. P0=None
-   означает ровно исторический secure path, не wildcard. Профиль по-прежнему
-   содержит одно плоское поле; array/alias-list в него не добавляется. Alias
-   разрешает только тот же enrolled H2 carrier с прежними bounds/admission,
-   device mTLS, live registry и target policy. Shared-token/WS/старые ingress
-   маршруты не возвращаются. Знание обоих путей не выдаёт доступ.
-5. Default grace — 14 дней, hard maximum — 30 дней от activation. Deadline также
-   не позже конца signed transition и самого раннего not_after обслуживающих P0
-   server/CA certificates минус 24 часа операционного запаса. Если запаса нет,
-   план отказывает и предлагает recovery, не рисует фиктивные 14 дней. Дедлайн
-   сохраняется durable; restart и clock rollback не начинают grace заново.
-   Перед каждым новым запросом/публикацией действует fail-closed проверка окна.
-   Persisted observed-time floor/terminal retired state и monotonic projection
-   нужны отдельно: при resume с недоказуемым остатком/clock rollback alias не
-   включается заново. Это не hardware защита от root/отката всего диска.
-   Уже открытые P0 H2 streams и legacy-credential TCP/QUIC sessions тоже получают
-   plan-bound expiry lease и bounded cleanup (целевой guard 5 с при прогрессе
-   runtime), иначе снятие URL оставит бесконечно живой grace. Проверять path и
-   credential generation: знание P1 URL не продлевает P0 TLS lease. Такого lease
-   пока нет; существующий G05 registry guard сам по себе его не реализует.
-6. Два пути **не решают name/CA mismatch**. Нужны отдельно проверенные bounded
-   TLS credential resolvers для outer/inner/enrollment/QUIC: legacy DNS SNI может
-   выбрать старую compatibility chain, no-SNI/IP — новую IP chain. SNI выбирает
-   сертификат, никогда authorization. Такая различимость допустима только если
-   доказана для каждого парно обновлённого клиента/роли. Если два клиента дают
-   неразличимый ClientHello, но ждут несовместимые SAN/roots, миграция блокируется
-   до tested compatibility-chain/staged-trust решения; путь URL не выбирает уже
-   завершённый TLS handshake. Нельзя просто подменить один server.pem на IP-only.
-7. Dual trust не означает две разрешённые device identities. Registry по-прежнему
-   допускает один published fingerprint на ID; same-key migration публикует
-   successor через CAS, старые sessions отзываются обычной lease-цепочкой.
-   Нужен явный authenticated migration grant/operation для перехода **до** ordinary
-   renewal due: default device cert живёт 30 дней и обычный renewal due около
-   20-го дня, поэтому ожидание только renewal не помещается в default grace.
-   Нельзя молча расширить обычный Renew или разрешить expired/revoked cert.
-8. Устройство сначала проверяет переход старым trust, атомарно сохраняет P1/pins,
-   получает successor cert и реально подключается по P1/IP/новому пути. Только
-   fresh authenticated acknowledgment, связанный с plan nonce, P1 digest,
-   device/key и текущей registry generation, засчитывается как adoption. Выданный
-   receipt, чтение файла, owner status или успешно записанный SSH результат не
-   доказывают, что устройство применило профиль. Такого migration ACK пока нет.
-9. На старом P0 во время grace устройство работает только пока действительны его
-   cert и совместимая TLS chain. Владелец видит «X/Y подтвердили P1; остальные
-   потеряют доступ в DATE», раньше при собственной expiry; клиент новой версии
-   показывает migration pending. Старый binary может показать лишь свой TLS/
-   connection error — нельзя обещать ему новое предупреждение. После cutoff
-   старый path уходит в тот же decoy/unknown-resource handling, старый credential
-   resolver удаляется. Авто-fallback на P0/старый публичный mount/TOFU запрещён.
-10. Перед activation владелец может отложить план. После неё нет незаметного
-    продления за hard deadline; неподтверждённые устройства переходят в explicit
-    recovery, не un-revoke. Pending P0 invitation не превращается в P1 invitation:
-    её отменяют старому ID и при необходимости выдают новый ID по решению хозяина.
-    Registry/floor/tombstones, metadata names/chronology и software build floor
-    не откатываются из backup ротации. При concurrent revoke/package upgrade
-    старый rotation plan не проходит CAS — нужен проверенный rebase/recovery.
+1. Before starting, the owner chooses "Reissue certificates and move the
+   profile", and sees the P0/P1 digest, the old/new TLS identities, the path
+   fingerprints, the lifetimes, the list of devices/compatibility and the cost of
+   the cutoff. Ordinary update/reuse keeps the exact names, path and bytes of P0,
+   even with `.invalid`; adding a new field there retroactively is forbidden.
+   Binary update, leaf renewal and profile migration are three different
+   intents, not one hidden flag.
+2. First rebuild/check the current desktop and mobile readers as a pair. The old
+   parser must reject P1, not ignore `secure_grpc_path` and open the historical
+   path. The new reader keeps reading P0 without changing its bytes. An unknown
+   capability/offline device is not counted as confirmation.
+3. Prepare creates staged CA/leaf/keys and P1 with IP identities and one new flat
+   `secure_grpc_path`; the four members of the bundle have an exact digest. Old
+   private keys are not sent to devices. A predecessor-signed CA/profile
+   transition links P0/P1, the roots, the window and the plan. Confirmed owner
+   intent/root custody, journal/fsync and CAS precede any switch.
+4. **Today the server supports one path; the alias is not implemented yet.** A
+   future server-only transition owner holds primary P1 + one exact P0 alias.
+   P0=None means exactly the historical secure path, not a wildcard. The profile
+   still contains one flat field; no array/alias list is added to it. The alias
+   allows only the same enrolled H2 carrier with the previous bounds/admission,
+   device mTLS, live registry and target policy. Shared-token/WS/old ingress
+   routes do not return. Knowing both paths does not give access.
+5. The default grace is 14 days, the hard maximum is 30 days from activation. The
+   deadline is also not later than the end of the signed transition and than the
+   earliest not_after of the serving P0 server/CA certificates minus 24 hours of
+   operational margin. If there is no margin, the plan refuses and offers
+   recovery, and does not draw a fictitious 14 days. The deadline is stored
+   durably; a restart and a clock rollback do not start the grace over. Before
+   each new request/publication, a fail-closed check of the window applies. A
+   persisted observed-time floor/terminal retired state and a monotonic
+   projection are needed separately: on resume with an unprovable remainder/clock
+   rollback, the alias is not enabled again. This is not hardware protection
+   against root/a rollback of the whole disk. Already open P0 H2 streams and
+   legacy-credential TCP/QUIC sessions also get a plan-bound expiry lease and a
+   bounded cleanup (target guard 5 s when the runtime makes progress), otherwise
+   removing the URL would leave an infinitely live grace. Check the path and the
+   credential generation: knowing the P1 URL does not extend the P0 TLS lease.
+   There is no such lease yet; the existing G05 registry guard does not implement
+   it by itself.
+6. Two paths **do not solve the name/CA mismatch**. Separately verified bounded
+   TLS credential resolvers for outer/inner/enrollment/QUIC are needed: a legacy
+   DNS SNI may select the old compatibility chain, no-SNI/IP the new IP chain.
+   SNI selects a certificate, never authorization. Such distinguishability is
+   acceptable only if it is proven for each paired-updated client/role. If two
+   clients give an indistinguishable ClientHello but expect incompatible
+   SAN/roots, the migration is blocked until a tested compatibility-chain/
+   staged-trust solution; the URL path does not choose an already completed TLS
+   handshake. One server.pem must not simply be replaced with an IP-only one.
+7. Dual trust does not mean two permitted device identities. The registry still
+   admits one published fingerprint per ID; a same-key migration publishes the
+   successor through CAS, and the old sessions are revoked through the ordinary
+   lease chain. An explicit authenticated migration grant/operation is needed for
+   the transition **before** the ordinary renewal is due: the default device cert
+   lives 30 days and the ordinary renewal is due around day 20, so waiting for
+   renewal alone does not fit in the default grace. The ordinary Renew must not
+   be silently extended, and an expired/revoked cert must not be allowed.
+8. The device first verifies the transition with the old trust, atomically saves
+   P1/pins, gets the successor cert and really connects over P1/IP/the new path.
+   Only a fresh authenticated acknowledgment, bound to the plan nonce, the P1
+   digest, the device/key and the current registry generation, counts as
+   adoption. An issued receipt, reading a file, the owner status or a
+   successfully written SSH result do not prove that the device applied the
+   profile. There is no such migration ACK yet.
+9. On the old P0 during the grace, the device works only while its cert and a
+   compatible TLS chain are valid. The owner sees "X/Y confirmed P1; the rest
+   will lose access on DATE", earlier at their own expiry; a client of the new
+   version shows migration pending. An old binary can show only its own TLS/
+   connection error — it must not be promised a new warning. After the cutoff the
+   old path goes to the same decoy/unknown-resource handling, and the old
+   credential resolver is removed. Auto-fallback to P0/the old public mount/TOFU
+   is forbidden.
+10. Before activation, the owner may postpone the plan. After it, there is no
+    unnoticed extension beyond the hard deadline; unconfirmed devices go to
+    explicit recovery, not un-revoke. A pending P0 invitation does not turn into
+    a P1 invitation: it is cancelled for the old ID and, if needed, a new ID is
+    issued at the owner's decision. The registry/floor/tombstones, the metadata
+    names/chronology and the software build floor are not rolled back from the
+    rotation backup. With a concurrent revoke/package upgrade, the old rotation
+    plan does not pass CAS — a verified rebase/recovery is needed.
 
-Старые CA/DNS/paths остаются видимыми пробам до реального retirement. Наличие P1
-или alias не закрывает OS-01/02/04. Нужно проверить TCP, QUIC и enrollment;
-9445/его metadata не закрываются без отдельного принятого same-tuple перехода OS-03.
+The old CA/DNS/paths stay visible to probes until real retirement. The presence
+of P1 or the alias does not close OS-01/02/04. TCP, QUIC and enrollment must be
+checked; 9445/its metadata are not closed without a separate accepted same-tuple
+transition of OS-03.
 
-### Автоматический leaf renewal — минимум выпуска, не смена identity
+### Automatic leaf renewal — a release minimum, not an identity change
 
-- Отдельная локальная Rust-команда из подписанного binary и bounded scheduler/
-  retry job; не часть read-only status, device revoke/list или публичного enrollment
-  API. Ни device CSR, ни знание пути не дают права получить serverAuth certificate.
-  Подпись — под owner/issuer custody; relay не получает CA private key. Конкретные
-  UID/fd/unit privileges согласуются с hardening отдельно, без blanket chmod/chown.
-- Обычный renewal сохраняет текущие CA, IP/SAN или **точные legacy names**,
-  profile bytes/digest и путь. Legacy `.invalid` остаётся legacy до явного P0→P1,
-  не считается исправленным OS-01. Fresh IP-only generator нельзя молча вызывать
-  для замены identity legacy-сервера. Ротация leaf сама не требует смены bundle,
-  если в нём только прежние roots/names/path, а не hash самого server leaf.
-- Due: `not_before + ceil(2L/3)`, L — фактический lifetime листа. Scheduler смотрит
-  не реже раза в сутки и после startup; bounded retry с backoff/jitter и deadline,
-  last attempt/success/next due/error code показываются владельцу. При 90 днях
-  первая попытка через 60 дней, запас ~30; при 200 — через 133 дня 8 часов,
-  запас ~66 дней. Это расчёт в секундах, не округление срока до целых суток.
-  Ошибку job показывать сразу, не ждать certificate-warning threshold.
-- Новые keys/leaf получают проверенные SAN/EKU/chain, выбранные 90…200 дней и
-  not_after внутри CA. Если CA не позволяет минимальные 90 дней с запасом,
-  обычный renewal отказывает и требует CA transition/recovery. Не подписывать
-  за срок CA и не маскировать проблему бесконечными emergency short leaves.
-- Staging/journal/CAS, атомарная публикация key+chain/config, bounded reload всех
-  TLS ролей, new-handshake probe с pinned CA/ожидаемой identity, rollback только
-  к ещё valid credential. Никакого «сначала удалить старый ключ». Registry/device
-  authorization и durable software build floor этим не сбрасываются.
-  Два отдельных rename key/cert не считаются атомарной парой: нужны immutable
-  credential generations и согласованная config publication/activation barrier
-  для всех TLS ролей, с recovery смешанного состояния. Текущий custody loader
-  не разрешает aliased parents; нельзя молча заменить его проверку symlink-pointer.
-- Автоматический server leaf renewal обязателен до выпуска. CA rollover имеет
-  отдельный owner-confirmed trust migration; unattended CA activation не считается
-  автоматически согласованной заменой этого intent.
+- A separate local Rust command from the signed binary and a bounded scheduler/
+  retry job; not part of the read-only status, device revoke/list or the public
+  enrollment API. Neither a device CSR nor knowledge of the path gives the right
+  to get a serverAuth certificate. The signature is under owner/issuer custody;
+  the relay does not get the CA private key. The specific UID/fd/unit privileges
+  are agreed with hardening separately, without a blanket chmod/chown.
+- Ordinary renewal keeps the current CA, the IP/SAN or the **exact legacy names**,
+  the profile bytes/digest and the path. A legacy `.invalid` stays legacy until an
+  explicit P0→P1, and is not considered a fixed OS-01. The fresh IP-only
+  generator must not be silently called to replace the identity of a legacy
+  server. Leaf rotation does not itself require a change of the bundle if it
+  contains only the previous roots/names/path, and not the hash of the server leaf
+  itself.
+- Due: `not_before + ceil(2L/3)`, L is the actual lifetime of the leaf. The
+  scheduler looks no less than once a day and after startup; bounded retry with
+  backoff/jitter and a deadline; the last attempt/success/next due/error code are
+  shown to the owner. At 90 days the first attempt is after 60 days, margin ~30;
+  at 200, after 133 days 8 hours, margin ~66 days. This is a calculation in
+  seconds, not rounding the lifetime to whole days. Show a job error at once; do
+  not wait for the certificate-warning threshold.
+- New keys/leaf get verified SAN/EKU/chain, a chosen 90…200 days and not_after
+  inside the CA. If the CA does not allow the minimum 90 days with margin, the
+  ordinary renewal refuses and requires a CA transition/recovery. Do not sign
+  beyond the CA lifetime and do not mask the problem with endless emergency short
+  leaves.
+- Staging/journal/CAS, atomic publication of key+chain/config, a bounded reload
+  of all TLS roles, a new-handshake probe with the pinned CA/expected identity,
+  rollback only to a still valid credential. Never "delete the old key first".
+  The registry/device authorization and the durable software build floor are not
+  reset by this. Two separate renames of key/cert are not an atomic pair:
+  immutable credential generations and a consistent config publication/activation
+  barrier for all TLS roles are needed, with recovery from a mixed state. The
+  current custody loader does not allow aliased parents; its symlink-pointer check
+  must not be silently replaced.
+- Automatic server leaf renewal is mandatory before release. CA rollover has a
+  separate owner-confirmed trust migration; unattended CA activation is not
+  considered an automatically agreed replacement of this intent.
 
-## Предложение lifetime policy v2 (ещё не код)
+## Proposal for lifetime policy v2 (not code yet)
 
-L=`not_after - not_before` в целых секундах, строго положительный; остаток R —
-saturating subtraction. Для **server leaf**:
+L=`not_after - not_before` in whole seconds, strictly positive; the remainder R is
+a saturating subtraction. For the **server leaf**:
 
-| Назначение | Порог/момент | L=90 дней | L=200 дней |
+| Purpose | Threshold/moment | L=90 days | L=200 days |
 | --- | --- | --- | --- |
-| Авто-renew due | not_before + ceil(2L/3) | 60 дней | 133 дня 8 часов |
-| expiring | R ≤ min(30 дней, ceil(L/5)) | остаток 18 дней | остаток 30 дней |
-| critical | R ≤ min(14 дней, ceil(L/10)) | остаток 9 дней | остаток 14 дней |
+| Auto-renew due | not_before + ceil(2L/3) | 60 days | 133 days 8 hours |
+| expiring | R ≤ min(30 days, ceil(L/5)) | remainder 18 days | remainder 30 days |
+| critical | R ≤ min(14 days, ceil(L/10)) | remainder 9 days | remainder 14 days |
 
-Сначала expired при now≥not_after, затем not_yet_valid при now<not_before,
-затем critical/expiring/valid. Invalid window/PEM не healthy. Для CA отдельно
-предлагаются warning 180 и critical 120 дней: это бюджет trust/device migration
-и запрета выдачи листа за пределы CA, а не частота ротации короткого server leaf.
-В цепочке kind (CA/leaf) берётся из X.509 metadata, а не только имени роли файла.
-Состояния staged/active certificates и automation failure должны различаться;
-«лист пока valid» не скрывает провал renewal job.
+First expired at now≥not_after, then not_yet_valid at now<not_before, then
+critical/expiring/valid. An invalid window/PEM is not healthy. For the CA, a
+warning at 180 and critical at 120 days are proposed separately: this is a budget
+for the trust/device migration and for the ban on issuing a leaf beyond the CA,
+not a rotation frequency of a short server leaf. In a chain, the kind (CA/leaf)
+is taken from the X.509 metadata, not only from the role name of the file. The
+states of staged/active certificates and automation failure must be
+distinguished; "the leaf is still valid" does not hide a failure of the renewal
+job.
 
-Текущий owner `valid_notice` независимо воспроизводит v1 90/30, поэтому нельзя
-изменить только server classifier: он начнёт отклонять status replies. Нужны
-парные shared Rust policy + versioned owner reply/negotiation и rebuild UI/FFI;
-не спутать эту версию с private wire IPC.version=1 или schema подписанного bundle.
-До этого v1 остаётся диагностикой, но **не годится для выпуска листов 90…200 дней**.
-Тесты v2: lifetimes 90/91/120/199/200 дней, день выпуска не expiring, exact due,
-оба threshold±1s, exact expiry, not-yet-valid, malformed/oversized PEM, legacy
-824-day leaf, CA bounds, chain CA/leaf, integer overflow и mixed-version отказ.
+The current owner `valid_notice` independently reproduces v1 90/30, so only the
+server classifier cannot be changed: it would start rejecting status replies. A
+paired shared Rust policy + versioned owner reply/negotiation and a rebuild of
+UI/FFI are needed; do not confuse this version with the private wire
+IPC.version=1 or the schema of the signed bundle. Until then v1 remains a
+diagnostic, but **is not suitable for releasing leaves of 90…200 days**.
+Tests for v2: lifetimes 90/91/120/199/200 days, the issue day is not expiring,
+exact due, both thresholds ±1s, exact expiry, not-yet-valid, malformed/oversized
+PEM, a legacy 824-day leaf, CA bounds, a CA/leaf chain, integer overflow and a
+mixed-version refusal.
 
-## Дополнительные инварианты CA/trust transition
+## Additional CA/trust transition invariants
 
-1. Сохранить device IDs, same-key identity, revocation tombstones, invitation
-   consumption, registry generation/floor и protected profile pins. Ни init
-   нового registry, ни откат snapshots не являются миграцией.
-   Owner names и first/latest issuance summaries тоже сохраняются. До смены
-   receipt_namespace архивировать даты ещё retained predecessor receipts, пока
-   их можно проверить по старой CA; не придумывать неизвестные legacy даты.
-2. Новую CA1 и keys генерирует Rust из подписанного AEGISOWN1; строгая private
-   custody, explicit transaction journal, durable backups и rollback intent
-   **до** первой публикации. Не передавать CA private key клиентам/в логи.
-3. Старые CA0/issuer и новые CA1/issuer перекрываются по времени. До смены
-   server chain verifier устройств должен принимать обе CA, но authorization
-   по registry остаётся обязательной: trust root сам по себе не выдаёт доступ.
-4. Использовать существующий predecessor-signed CA transition/profile
-   transition с exact predecessor/successor hashes и ограниченным окном.
-   Public profile/CA pins обновляются authenticated migration, не заменой
-   файлов «с тем же именем». Это касается outer, inner и enrollment roots.
-5. На одном443 нельзя предполагать, что старый клиент сообщит свою trust CA.
-   Кандидат совместимой цепочки: CA1 cross-signed CA0 и leaf под CA1. Старый
-   клиент строит путь через cross-cert к CA0, новый — к CA1. Cross-cert не
-   может жить дольше CA0. Нужны отдельные webpki/Apple/Windows/Android path
-   builder tests; без них такую совместимость не объявлять.
-6. Same-key renewal переводит device certificate на CA1 внутри transition
-   window. Registry fingerprint меняется на новой generation; authenticated
-   client restart принимает successor. Отозванный ID не возвращается.
-7. Только после готовности dual trust/transition публиковать новые outer,
-   inner и enrollment server chains и переключать службы. TCP/QUIC и соседние
-   версии клиентов проверяются раздельно. Отказ оставляет известную valid
-   конфигурацию, не mixed-generation keys/certs.
-8. Удалять CA0 из server device trust и завершать старое issuance только после
-   миграции всех разрешённых устройств либо явного решения отозвать offline
-   устройства. Grace не бесконечный: владелец выбирает offline horizon до
-   начала работ. Старый CA0 key удаляется/архивируется по отдельному разрешению.
+1. Keep the device IDs, same-key identity, revocation tombstones, invitation
+   consumption, registry generation/floor and the protected profile pins.
+   Neither init of a new registry nor a rollback of snapshots is a migration.
+   The owner names and the first/latest issuance summaries are also kept. Before
+   the receipt_namespace changes, archive the dates of the still retained
+   predecessor receipts while they can be verified by the old CA; do not invent
+   unknown legacy dates.
+2. The new CA1 and keys are generated by Rust from the signed AEGISOWN1; strict
+   private custody, an explicit transaction journal, durable backups and a
+   rollback intent **before** the first publication. Do not pass the CA private
+   key to clients or to logs.
+3. The old CA0/issuer and the new CA1/issuer overlap in time. Before the server
+   chain is changed, the device verifier must accept both CAs, but registry
+   authorization stays mandatory: a trust root alone does not give access.
+4. Use the existing predecessor-signed CA transition/profile transition with exact
+   predecessor/successor hashes and a bounded window. The public profile/CA pins
+   are updated by an authenticated migration, not by replacing files "with the
+   same name". This applies to the outer, inner and enrollment roots.
+5. On a single 443 it cannot be assumed that an old client will report its trust
+   CA. A candidate for a compatible chain: CA1 cross-signed by CA0 and a leaf
+   under CA1. The old client builds a path through the cross-cert to CA0, the new
+   one to CA1. The cross-cert cannot live longer than CA0. Separate webpki/Apple/
+   Windows/Android path-builder tests are needed; without them do not declare
+   such compatibility.
+6. Same-key renewal moves the device certificate to CA1 inside the transition
+   window. The registry fingerprint changes at a new generation; an authenticated
+   client restart accepts the successor. A revoked ID does not return.
+7. Only after dual trust/transition is ready, publish the new outer, inner and
+   enrollment server chains and switch the services. TCP/QUIC and neighboring
+   client versions are checked separately. A failure leaves a known valid
+   configuration, not mixed-generation keys/certs.
+8. Remove CA0 from the server device trust and finish the old issuance only after
+   all permitted devices are migrated or after an explicit decision to revoke the
+   offline devices. The grace is not infinite: the owner chooses the offline
+   horizon before the work begins. The old CA0 key is deleted/archived by a
+   separate permission.
 
-## Если срок уже истёк
+## If the lifetime has already expired
 
-Для листа 90…200 дней это штатно проектируемое восстановление, не редкий случай
-через два года. Если **истёк только leaf**, CA и нужные identities/profile ещё valid
-и CA хватает на новый policy-compliant leaf с запасом,
-owner SSH/консоль запускают отдельный подписанный Rust recovery-renew под той же CA
-с теми же SAN/именами/путём, атомарным key/chain deployment и pinned handshake probe.
-Устройство с действующим device cert после этого возвращается без новой CA/инвайта.
-Если CA ещё valid, но уже не позволяет минимальные 90 дней, это не обещание
-leaf-only recovery: требуется CA transition/out-of-band recovery. Особенно
-важно для legacy пары 824/825 дней, у которой к leaf expiry CA почти истекла.
-Истёкший старый leaf rollback-кандидатом не является. Не смешивать availability
-recovery со скрытой миграцией `.invalid`→IP: сначала восстановить прежний trust,
-либо явно выполнить полный owner-confirmed transition с внеполосной доставкой.
+For a leaf of 90…200 days this is a normally designed recovery, not a rare case
+after two years. If **only the leaf expired**, the CA and the needed
+identities/profile are still valid and the CA is enough for a new
+policy-compliant leaf with margin, the owner's SSH/console runs a separate signed
+Rust recovery-renew under the same CA with the same SAN/names/path, an atomic
+key/chain deployment and a pinned handshake probe. A device with a valid device
+cert then returns without a new CA/invitation. If the CA is still valid but no
+longer allows the minimum 90 days, this is not a promise of leaf-only recovery: a
+CA transition/out-of-band recovery is required. This is especially important for
+the legacy pair of 824/825 days, whose CA is almost expired at the leaf expiry.
+An expired old leaf is not a rollback candidate. Do not mix availability recovery
+with a hidden `.invalid`→IP migration: first restore the previous trust, or
+explicitly perform a full owner-confirmed transition with out-of-band delivery.
 
-Если за время простоя истёк и 30-дневный device cert, обычный renewal не обязан
-его принять. Требуется отдельный admin recovery grant/CSR same-key proof с CAS
-старого fingerprint/ID и доставкой через проверенный owner channel; не признание
-expired certificate действующим TLS proof. Revoked IDs не восстанавливаются.
-Если истекла CA/переходная подпись уже непригодна для проверяемого сетевого пути,
-нужны owner out-of-band trust/profile delivery и явное восстановление каждого
-устройства. Retained private device key/ID можно сохранить при проверенном proof,
-но бесшовный network recovery без действующего trust не обещается.
+If the 30-day device cert also expired during the downtime, the ordinary renewal
+is not obliged to accept it. A separate admin recovery grant/CSR same-key proof
+with a CAS of the old fingerprint/ID and delivery through a verified owner
+channel is required; not recognition of an expired certificate as valid TLS
+proof. Revoked IDs are not restored. If the CA expired/the transition signature
+is already unusable for a verifiable network path, owner out-of-band trust/
+profile delivery and an explicit recovery of each device are needed. A retained
+private device key/ID can be kept given a verified proof, but seamless network
+recovery without valid trust is not promised.
 
-- Нельзя обходить TLS verification, автоматически доверять новой CA, принимать
-  любой host key или уменьшать системное время.
-- Owner control plane — отдельно проверенный SSH host key либо консоль VPS.
-  Через него устанавливается подписанный Rust package, собирается inventory,
-  создаётся CA1 и доставляется новый public trust/profile каждому устройству
-  по явно аутентифицированному пути владельца.
-- Истёкший cert не становится valid network proof. Для ещё разрешённого ID
-  возможен explicit offline/admin rotate-invite/CSR flow с CAS ожидаемого
-  predecessor и проверкой владения ключом. Это отдельный recovery intent,
-  не автоматическое «разрешить любой старый cert». Revoked IDs исключаются.
-- Если owner trust, backup или ключи потеряны, нужна явная новая установка/
-  повторное enrollment устройств; нельзя выдавать это за бесшовную ротацию.
-  Старый registry/floor/tombstones сохраняются для доказательства исхода.
+- TLS verification must not be bypassed, a new CA must not be trusted
+  automatically, any host key must not be accepted and the system time must not
+  be reduced.
+- The owner control plane is a separately verified SSH host key or the VPS
+  console. Through it, the signed Rust package is installed, the inventory is
+  collected, CA1 is created and the new public trust/profile is delivered to each
+  device over an explicitly authenticated owner path.
+- An expired cert does not become a valid network proof. For a still permitted
+  ID, an explicit offline/admin rotate-invite/CSR flow is possible, with a CAS of
+  the expected predecessor and a check of key ownership. This is a separate
+  recovery intent, not an automatic "allow any old cert". Revoked IDs are
+  excluded.
+- If the owner trust, the backup or the keys are lost, an explicit new
+  installation/re-enrollment of the devices is needed; this must not be presented
+  as a seamless rotation. The old registry/floor/tombstones are kept as evidence
+  of the outcome.
 
-## Объём и оценка
+## Scope and estimate
 
-Прежние 15–25 дней source/tests + 5–10 native больше не описывают минимум:
-контракт теперь включает short-lived leaf automation, явный legacy rollout,
-двухмаршрутный cutoff, TLS compatibility и реальные adoption proofs.
+The earlier 15–25 days of source/tests + 5–10 native no longer describe the
+minimum: the contract now includes short-lived leaf automation, an explicit
+legacy rollout, a two-route cutoff, TLS compatibility and real adoption proofs.
 
-### Минимум до выпуска — 32–48 инженерных дней source/tests/integration
+### Minimum before release — 32–48 engineering days of source/tests/integration
 
-| Пакет | Дни | Условие завершения |
+| Package | Days | Completion condition |
 | --- | --- | --- |
-| Inventory/plan/journal, CAS, atomic credential deployment | 3–5 | Crash-safe prepare/activate/recover; не откатить registry/build floors |
-| Same-CA automatic leaf renewal и leaf-expired recovery | 5–7 | Scheduler, custody, retry, reload/probe, owner error state |
-| Явный CA/profile/IP переход и paired client adoption/recovery | 8–11 | Strict readers всех платформ, same-key migration grant, pin persistence |
-| Два H2 маршрута + TLS compatibility + bounded cutoff | 6–9 | Exact alias/deadline, old/new roles, fresh authenticated ACK, no fallback |
-| Owner UI/status, relative policy v2 и согласование package/role custody | 6–8 | Не version-only/файловый ACK, совместимые status readers, warning UX |
-| Fault/negative/integration tests и квалификация исходника | 4–8 | Rust/полный CI Clippy, изолированные crash/fault tests, matrix inputs и review |
+| Inventory/plan/journal, CAS, atomic credential deployment | 3–5 | Crash-safe prepare/activate/recover; do not roll back the registry/build floors |
+| Same-CA automatic leaf renewal and leaf-expired recovery | 5–7 | Scheduler, custody, retry, reload/probe, owner error state |
+| Explicit CA/profile/IP transition and paired client adoption/recovery | 8–11 | Strict readers on all platforms, same-key migration grant, pin persistence |
+| Two H2 routes + TLS compatibility + bounded cutoff | 6–9 | Exact alias/deadline, old/new roles, fresh authenticated ACK, no fallback |
+| Owner UI/status, relative policy v2 and agreement on package/role custody | 6–8 | Not a version-only/file ACK, compatible status readers, warning UX |
+| Fault/negative/integration tests and source qualification | 4–8 | Rust/full CI Clippy, isolated crash/fault tests, matrix inputs and review |
 
-Плюс **10–15 инженерных дней native/installed acceptance** на поддерживаемых
-Linux/macOS/Windows/Android/iOS после доступности paired builds/устройств:
-90/200-day simulated clocks и реальные probes, leaf-only expiry, CA expiry,
-offline devices, route cutoff/restart/clock rollback, wrong IP/CA/path, revoke
-во время migration, concurrent package update, TCP/QUIC/enrollment, fault cuts.
-Это 42–63 инженерных дня совокупного труда, не календарная дата и не grace length;
-ревью, доступность лаборатории, owner key ceremony и очереди сборки — внешние зависимости.
+Plus **10–15 engineering days of native/installed acceptance** on the supported
+Linux/macOS/Windows/Android/iOS once paired builds/devices are available:
+90/200-day simulated clocks and real probes, leaf-only expiry, CA expiry, offline
+devices, route cutoff/restart/clock rollback, wrong IP/CA/path, revoke during
+migration, concurrent package update, TCP/QUIC/enrollment, fault cuts. This is
+42–63 engineering days of total work, not a calendar date and not a grace length;
+review, lab availability, the owner key ceremony and build queues are external
+dependencies.
 
-### После выпуска — ориентир 10–18 source/tests + 5–8 native дней
+### After release — a guide of 10–18 source/tests + 5–8 native days
 
-Дополнительные owner policy/диагностика массового adoption, удобство backup/
-переезда VPS и смены IP, opt-in unattended CA activation по заранее утверждённой
-политике, дополнительные private/public-domain deployment варианты и длинные
-offline сценарии. Они не заменяют минимум выше и не разрешают silent trust edits.
-Наблюдаемость и удобство можно расширять потом; auto leaf renewal, безопасный
-legacy переход и fail-closed expired recovery откладывать за выпуск нельзя.
+Additional owner policy/diagnostics of mass adoption, convenience of backup/VPS
+move and IP change, opt-in unattended CA activation under a pre-approved policy,
+additional private/public-domain deployment variants and long offline scenarios.
+They do not replace the minimum above and do not allow silent trust edits.
+Observability and convenience can be extended later; automatic leaf renewal, a
+safe legacy transition and a fail-closed expired recovery cannot be postponed
+beyond the release.
 
-Оценка не включает самостоятельную реализацию OS-03 same-tuple443, чужие
-descriptor/target-policy/unit изменения, выпускные ключи, B-04/B-05/B-10 и доказательство
-неотличимости от публичного сайта. Alias ещё отсутствует; automation/policy v2
-подготовлены source-only, не квалифицированы сборкой/нативными приёмками.
-OS-10 и общий выпуск остаются открытыми, не «закрыты дизайн-документом».
+The estimate does not include a separate implementation of OS-03 same-tuple443,
+other people's descriptor/target-policy/unit changes, release keys,
+B-04/B-05/B-10 and proof of indistinguishability from a public site. The alias is
+still absent; automation/policy v2 are prepared source-only, not qualified by a
+build/native acceptance. OS-10 and the overall release remain open, not "closed
+by a design document".

@@ -13,7 +13,7 @@ SHA-256 of the exact TOML bytes. A same-version edit to the wire fields gets a
 different identity; an unknown identity is refused by the catalog API. The
 build checks the H2 preface fixture against the TOML. The weekly refresh treats
 a new full Chrome build as drift even when its measured wire fields match.
-Новая версия и её identity требуют отдельного ревью; автоматического PR нет.
+A new version and its identity need a separate review; there is no automatic PR.
 
 The signed Linux bundle can select the current Chrome 157 identity, and the
 installed client checks it before a broker or dial. An issuer can bind an
@@ -64,22 +64,22 @@ cargo test -p aegis-quic-boring --features boring --test chrome_quic_clienthello
 ```
 
 Ignored live tests (`chrome_live_ja4`) compare a fresh capture with this file.
-Еженедельный `.github/workflows/chrome-profile-refresh.yml` по умолчанию
-запускает `python3 -I -B scripts/refresh-chrome-profile.py --require-chrome`
-**без `--write`** и сохраняет артефакт `chrome-profile-report-<run>-<attempt>`.
-Полный совпадающий замер возвращает 0; дрейф — 2; неполный H2/QUIC/POST или
-ошибка замера — отказ, не MATCH. Это диагностический отчёт, не wire acceptance.
+The weekly `.github/workflows/chrome-profile-refresh.yml` by default
+runs `python3 -I -B scripts/refresh-chrome-profile.py --require-chrome`
+**without `--write`** and saves the artifact `chrome-profile-report-<run>-<attempt>`.
+A full matching measurement returns 0; drift returns 2; an incomplete H2/QUIC/POST or
+a measurement error is a refusal, not MATCH. This is a diagnostic report, not wire acceptance.
 
-При ручном dispatch `publish_branch=true` отдельно разрешает публикацию ветки
-`chrome-profile-refresh-<run>-<attempt>` без PR; `open_pr=true` отдельно
-разрешает ветку и PR. Оба флага по умолчанию `false`; расписание никогда не
-публикует. Для PR требуется отдельное разрешение владельца. Write/тесты
-профиля исполняются лишь после opt-in; будущая версия по-прежнему не может
-перезаписать release-профиль через обычный `--write` и требует квалификации.
-Измерительная job имеет только read token без сохранения в checkout; запись
-ветки и создание PR разделены на jobs с минимальными scopes. Workflow
-использует только `GITHUB_TOKEN`, не запускается на push/PR. Изменение
-режимов само по себе не является запуском workflow, push или публикацией.
+On a manual dispatch, `publish_branch=true` separately allows publishing the branch
+`chrome-profile-refresh-<run>-<attempt>` without a PR; `open_pr=true` separately
+allows the branch and the PR. Both flags default to `false`; the schedule never
+publishes. A PR needs separate permission from the owner. Profile write/tests
+run only after opt-in; a future version still cannot
+overwrite the release profile through a plain `--write` and needs qualification.
+The measurement job has only a read token without persisting it in the checkout; writing
+the branch and creating the PR are split into jobs with minimal scopes. The workflow
+uses only `GITHUB_TOKEN` and does not run on push/PR. Changing the
+modes is not by itself a workflow run, a push or a publication.
 
 ## Capture an isolated candidate for another Chrome build
 
@@ -96,8 +96,8 @@ This writes `candidate-profile.toml`, `h2-connection-preface.hex`, and
 replaced output directory and never writes the checked-in Chrome 157 profile.
 The metadata records the exact reported Chrome build, host OS/release/architecture,
 file hashes, and `qualified: false`; a partial failed attempt is kept without
-the final metadata marker. Явный ручной `--write` для текущей версии сохраняет
-прежний checked-in output; обычный weekly run теперь только сообщает дрейф.
+the final metadata marker. An explicit manual `--write` for the current version keeps
+the previous checked-in output; the ordinary weekly run now only reports drift.
 
 The candidate is preparation for review, not a second enrolled profile. The
 script inherits fields from the 157 template, including opaque TLS extension

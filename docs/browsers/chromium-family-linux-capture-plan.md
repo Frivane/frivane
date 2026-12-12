@@ -1,80 +1,80 @@
-# Замер Chrome, Edge и Opera в гостевой Linux
+# Chrome, Edge and Opera measurement in a Linux guest
 
-Сценарий лежит в `scripts/qa/browser-capture/linux-guest/`. Этот документ описывает, что он снимает и чего не снимает. Сам прогон здесь не исполнялся: браузеры не запускались, пакеты не скачивались, сеть не открывалась.
+The scenario lives in `scripts/qa/browser-capture/linux-guest/`. This document describes what it captures and what it does not. The run itself was not executed here: no browsers were launched, no packages were downloaded, the network was not opened.
 
-Гость — одноразовая Ubuntu 24.04, amd64, без графической среды. Хост сценарий не меняет: трастстор, связка ключей и системные настройки хоста остаются как есть. Ключи apt и пакеты ставятся только внутри гостя и исчезают вместе с ним. Откат — уничтожение гостя, не частичная чистка хоста.
+The guest is a disposable Ubuntu 24.04, amd64, with no graphical environment. The scenario does not change the host: the host's trust store, keychain and system settings stay as they are. The apt keys and packages are installed only inside the guest and disappear with it. Rollback is destroying the guest, not a partial cleanup of the host.
 
-## Что снимается
+## What is captured
 
-Для Chrome `157.0.8103.38`, Edge `157.0.4341.60` и Opera `140.0.6074.18`, два показа:
+For Chrome `157.0.8103.38`, Edge `157.0.4341.60` and Opera `140.0.6074.18`, two modes:
 
-- headless — флаг процесса `--headless`;
-- headed — тот же браузер под `xvfb-run`, без графической среды. Пакет `xvfb` берётся из архива Ubuntu, уже доверенного образом. Если его нет, сценарий останавливается до замера и не подменяет headed на headless.
+- headless — the process flag `--headless`;
+- headed — the same browser under `xvfb-run`, with no graphical environment. The `xvfb` package is taken from the Ubuntu archive, which is already trusted by the image. If it is missing, the scenario stops before the measurement and does not substitute headless for headed.
 
-На каждый показ, против слушателя только на `127.0.0.1`:
+For each mode, against a listener on `127.0.0.1` only:
 
-- TCP ClientHello с SNI;
-- TCP ClientHello по IP, без SNI;
-- поток HTTP/2 этого сеанса с SNI, включая preface;
-- QUIC Initial (датаграммы без ответа).
+- TCP ClientHello with SNI;
+- TCP ClientHello by IP, without SNI;
+- the HTTP/2 stream of this session with SNI, including the preface;
+- QUIC Initial (datagrams without a reply).
 
-Полный набор файлов одного показа: `tcp-sni-clienthello.bin`, `tcp-ip-clienthello.bin`, `tcp-sni-h2.bin`, `quic-initial.bin`. Сначала пишется `SHA256SUMS`, и только потом статус. Файл обязан дотянуть до минимума своего вида (ClientHello от 200 байт, HTTP/2 не короче magic, QUIC Initial от 1200 байт) и войти в `SHA256SUMS` с тем же хешем. Минимума мало. HTTP/2 называется полным только если preface собран так же, как `connection_preface`: magic, затем SETTINGS и WINDOW_UPDATE соединения. Одного magic недостаточно: это отказ, статус `partial`. Тело SETTINGS кратно 6 байтам, тело WINDOW_UPDATE соединения — ровно 4 байта. Длина 0, 3 или любая другая не из 4 — отказ, статус `partial`. Кадр HEADERS с приоритетом короче 5 байт — тот же отказ. ClientHello называется полным только если его поля читает тот же разбор, что запись TCP: сошедшаяся рамка при длине, которая выходит за конец, — `partial`. Это относится и к файлу с SNI, и к файлу по IP. QUIC Initial называется полным только если датаграмма — ровно один расшифрованный Initial, как `_flow_packets`, и длина каждого кадра CRYPTO помещается в открытый текст этой датаграммы. Один такой Initial не обязан содержать весь ClientHello. Длинный заголовок без такого Initial, в том числе 1200 байт `0xC0`, — отказ, статус `partial`. Хеш, посчитанный только из самого файла и записанный в оба поля, полным не считается. Иначе запись получает статус `partial`. Статус `full` пишется только когда полный набор есть у каждого запрошенного браузера и показа (headless и headed, TCP и QUIC) и найден deb с sha256. `partial` не является полным замером и не называется полным.
+The full set of files for one mode: `tcp-sni-clienthello.bin`, `tcp-ip-clienthello.bin`, `tcp-sni-h2.bin`, `quic-initial.bin`. `SHA256SUMS` is written first, and only then the status. A file must reach the minimum for its kind (ClientHello from 200 bytes, HTTP/2 no shorter than the magic, QUIC Initial from 1200 bytes) and be listed in `SHA256SUMS` with the same hash. The minimum is not enough. HTTP/2 is called complete only if the preface is assembled the same way as `connection_preface`: the magic, then SETTINGS and the connection WINDOW_UPDATE. The magic alone is not enough: that is a refusal, status `partial`. The SETTINGS body is a multiple of 6 bytes, the connection WINDOW_UPDATE body is exactly 4 bytes. A length of 0, 3 or any other that is not 4 is a refusal, status `partial`. A HEADERS frame with priority shorter than 5 bytes is the same refusal. A ClientHello is called complete only if its fields are read by the same parser as the TCP record: a frame that adds up while the length runs past the end is `partial`. This applies both to the file with SNI and to the file by IP. A QUIC Initial is called complete only if the datagram is exactly one decrypted Initial, as in `_flow_packets`, and the length of each CRYPTO frame fits in the plaintext of this datagram. One such Initial need not contain the whole ClientHello. A long header without such an Initial, including 1200 bytes of `0xC0`, is a refusal, status `partial`. A hash computed only from the file itself and written into both fields does not count as complete. Otherwise the record gets status `partial`. Status `full` is written only when every requested browser and mode (headless and headed, TCP and QUIC) has the full set and a deb with sha256 is found. `partial` is not a full measurement and is not called one.
 
-Сертификат слушателя генерируется в каталоге результата гостя и в трастстор не ставится. Браузер принимает его флагом процесса `--ignore-certificate-errors`. Это путь фазы 0, не замер H3.
+The listener certificate is generated in the guest's result directory and is not added to the trust store. The browser accepts it with the process flag `--ignore-certificate-errors`. This is the phase 0 path, not an H3 measurement.
 
-## Сеть и пределы
+## Network and limits
 
-Сеть нужна только на установку. После пакетов и, если нужен headed, после `xvfb` сценарий сам удаляет маршрут по умолчанию IPv4 и IPv6 (`ip route del default` и `ip -6 route del default`, по несколько раз). Затем читает `/proc/net/route` и `/proc/net/ipv6_route`. Оставшийся маршрут по умолчанию — остановка с текстом, что внешняя сеть доступна. Нечитаемая таблица IPv4 — отдельная остановка, таблица не читается, а не «сеть доступна». Отсутствие таблицы IPv6 значит, что стека нет, и само по себе маршрутом не считается. Пока маршрут не снят, замер не начинается: headless и headed, Edge и Opera, TCP и QUIC идут только после этой проверки.
+The network is needed only for installation. After the packages and, if headed is needed, after `xvfb`, the scenario itself removes the IPv4 and IPv6 default route (`ip route del default` and `ip -6 route del default`, several times each). Then it reads `/proc/net/route` and `/proc/net/ipv6_route`. A remaining default route is a stop with a message that the external network is reachable. An unreadable IPv4 table is a separate stop: the table is unreadable, which is not the same as "the network is reachable". A missing IPv6 table means there is no stack, and by itself does not count as a route. Until the route is removed, the measurement does not start: headless and headed, Edge and Opera, TCP and QUIC go only after this check.
 
-Каждый шаг имеет предел: обновление списка пакетов 180 с, установка браузера 300 с, подпись 30 с, проверка выхода 5 с, один показ 120 с, виртуальный экран 20 с, сертификат слушателя 20 с, уборка 15 с. Общий предел сценария — 2700 с (45 минут).
+Each step has a limit: package list update 180 s, browser installation 300 s, signature 30 s, exit check 5 s, one mode 120 s, virtual screen 20 s, listener certificate 20 s, cleanup 15 s. The overall limit of the scenario is 2700 s (45 minutes).
 
-Перед браузером сценарий снимает отпечатки allowlisted путей, после замера снимает их снова. Уборка удаляет только путь из этого списка, чей отпечаток появился или изменился, и только процессы, чей pid, время старта и рабочий каталог сценарий записал сам. Чужой pid не получает сигнал. Шаг `cleanup` без снимка «до» не считается выполненной уборкой.
+Before the browser, the scenario takes fingerprints of allowlisted paths and takes them again after the measurement. Cleanup removes only a path from this list whose fingerprint appeared or changed, and only processes whose pid, start time and working directory the scenario recorded itself. A foreign pid gets no signal. A `cleanup` step without a "before" snapshot does not count as completed cleanup.
 
-## Версии и подписи
+## Versions and signatures
 
-Версия берётся из подписанного репозитория и обязана совпасть с пином (редакция Debian после дефиса допускается, более новая версия — нет). Репозитории, страницы ключей и строки `suite` в `signing_sources.toml` — к сверке исполнителем по названной странице. Отпечатки в файле не заполнены нарочно.
+The version is taken from the signed repository and must match the pin (a Debian revision after the hyphen is allowed, a newer version is not). The repositories, key pages and `suite` lines in `signing_sources.toml` are to be checked by the executor against the named page. The fingerprints in the file are deliberately left empty.
 
-| Семейство | Версия | Репозиторий | Страница ключа | Файл ключа |
+| Family | Version | Repository | Key page | Key file |
 |---|---|---|---|---|
 | Chrome | 157.0.8103.38 | `https://dl.google.com/linux/chrome/deb/` | `https://www.google.com/linuxrepositories/` | `https://dl.google.com/linux/linux_signing_key.pub` |
 | Edge | 157.0.4341.60 | `https://packages.microsoft.com/repos/edge/` | `https://learn.microsoft.com/en-us/microsoft-edge/deploy/linux` | `https://packages.microsoft.com/keys/microsoft.asc` |
 | Opera | 140.0.6074.18 | `https://deb.opera.com/opera-stable/` | `https://deb.opera.com/` | `https://deb.opera.com/archive.key` |
 
-Строки состава (`stable main` для Chrome и Edge, `stable non-free` для Opera) тоже сверить с этими страницами и поправить в файле, если страница задаёт иной состав. Отпечаток исполнитель вписывает сам, прочитав его на странице. Пока там `pending-executor-check`, сценарий не качает ключ и не ставит пакет.
+The component lines (`stable main` for Chrome and Edge, `stable non-free` for Opera) should also be checked against these pages and corrected in the file if a page gives a different set. The executor enters the fingerprint themselves after reading it on the page. While it is `pending-executor-check`, the scenario does not download the key and does not install the package.
 
-## Бюджет гостя
+## Guest budget
 
-Размер пакетов здесь не измерялся. Бюджет, заложенный в сценарий, не замер: свободно не меньше 12 ГиБ до установки, 4 ГиБ памяти, предел времени 45 минут. Если гость меньше — прогон не начинать.
+The size of the packages was not measured here. The budget built into the scenario is not a measurement: at least 12 GiB free before installation, 4 GiB of memory, a time limit of 45 minutes. If the guest is smaller, do not start the run.
 
-## Что останется `not_captured`
+## What stays `not_captured`
 
-Этот сценарий ещё не исполнялся, поэтому списки `not_captured` профилей не меняются.
+This scenario has not been run yet, so the `not_captured` lists of the profiles do not change.
 
-После будущего прогона со статусом `full` можно будет снять, и только по байтам этого прогона: `linux_clienthello`, `linux_user_agent`. Если показ headed тоже `full` — ещё `non_headless_user_agent` и `headed_sec_ch_ua`.
+After a future run with status `full`, only the following can be removed, and only from the bytes of that run: `linux_clienthello`, `linux_user_agent`. If the headed mode is also `full`, then also `non_headless_user_agent` and `headed_sec_ch_ua`.
 
-Даже после такого прогона остаются:
+Even after such a run, the following remain:
 
-- `h3` — слушатель не доводит QUIC до 1-RTT и не пишет SETTINGS;
+- `h3` — the listener does not bring QUIC to 1-RTT and does not write SETTINGS;
 - `d6_webrtc`, `android`, `ios`, `windows_clienthello`, `windows_user_agent`;
 - `field_experiments`, `accept_language_other_locales`;
-- совпадение ключа X25519 с гибридной долей уже измерено на замере 2026-11-16: `x25519_shared_with_hybrid = false`, и этого имени нет в `not_captured`. Гостевой прогон не возвращает имя в список;
-- у Edge `chromium_full_version`: версия deb — версия комплекта, не поле ClientHello;
-- у Opera `session_resumption` и `wire_chromium_full_version`: возобновление этот сценарий не снимает.
+- whether the X25519 key matches the hybrid share was already measured in the 2026-11-16 measurement: `x25519_shared_with_hybrid = false`, and this name is not in `not_captured`. The guest run does not return the name to the list;
+- for Edge, `chromium_full_version`: the deb version is the version of the package set, not a ClientHello field;
+- for Opera, `session_resumption` and `wire_chromium_full_version`: this scenario does not capture resumption.
 
-## HTTP/3, коротко
+## HTTP/3, briefly
 
-Чтобы снять H3, нужен сервер, который завершает рукопожатие и отдаёт SETTINGS, и сертификат, которому браузер верит. Флага `--ignore-certificate-errors` для этого недостаточно: он не показывает, что браузер принял сертификат как доверенный.
+To capture H3, a server is needed that completes the handshake and sends SETTINGS, and a certificate the browser trusts. The `--ignore-certificate-errors` flag is not enough for this: it does not show that the browser accepted the certificate as trusted.
 
-В одноразовом госте локальный CA допустимо добавить в доверие гостя: системное хранилище гостя и NSS-профиль только этого прогона. Хост не трогать. Откат — уничтожение гостя целиком; отдельного отката на хосте нет, потому что хост не менялся. Пока такого сервера нет, `h3` остаётся в `not_captured`.
+In a disposable guest, a local CA may be added to the guest's trust: the guest's system store and the NSS profile of this run only. Do not touch the host. Rollback is destroying the whole guest; there is no separate rollback on the host, because the host was not changed. Until such a server exists, `h3` stays in `not_captured`.
 
-## Как исполнить на госте
+## How to run in the guest
 
-Сначала вписать сверенные отпечатки и, если нужно, состав репозитория. Затем, уже внутри гостя:
+First enter the checked fingerprints and, if needed, the repository components. Then, already inside the guest:
 
-Образ гостя уже содержит файл `/run/aegis-browser-capture-guest` с текстом `disposable-linux-guest` и переводом строки. Сценарий этот файл не создаёт. На общей сборочной машине его нет, и одной переменной окружения мало: `--execute` отказывается до `apt-get`.
+The guest image already contains the file `/run/aegis-browser-capture-guest` with the text `disposable-linux-guest` and a newline. The scenario does not create this file. On a shared build machine it is absent, and an environment variable alone is not enough: `--execute` refuses before `apt-get`.
 
 ```
 AEGIS_BROWSER_CAPTURE_GUEST=1 python3 -I -B scripts/qa/browser-capture/linux-guest/guest_capture.py --guest --execute --output /var/tmp/chromium-capture --presentation both
 ```
 
-Каталог `--output` абсолютный и вне дерева репозитория: туда же кладётся профиль браузера для TCP и QUIC, headless и headed. Без маркера, не на Linux или без файла-свидетеля команда отказывается и ничего не ставит. Офлайн-проверка сценария на этой машине: `python3 -I -B scripts/qa/browser-capture/linux-guest/test_scenario.py`.
+The `--output` directory is absolute and outside the repository tree: the browser profile for TCP and QUIC, headless and headed, is placed there too. Without the marker, not on Linux, or without the witness file, the command refuses and installs nothing. Offline check of the scenario on this machine: `python3 -I -B scripts/qa/browser-capture/linux-guest/test_scenario.py`.

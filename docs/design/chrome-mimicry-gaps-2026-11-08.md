@@ -1,529 +1,550 @@
-# План закрытия оставшихся расхождений мимикрии Chrome 157
+# Plan to close the remaining Chrome 157 mimicry gaps
 
-Основа: `bd2e7bf5` (`example-org/degree/round12-candidate-20261108`,
-2026-11-08). Объект уже был в локальном репозитории, повторный `git fetch`
-не делался. Продуктовый код этим документом не меняется. Сборок, `cargo` и
-обращений к linux-builder и mac-builder не было.
+Basis: `bd2e7bf5` (`example-org/degree/round12-candidate-20261108`, 2026-11-08). The
+object was already in the local repository; `git fetch` was not repeated. This
+document changes no product code. There were no builds, no `cargo` and no calls to
+linux-builder and mac-builder.
 
-Снимок дорожной карты (`docs/ROADMAP.md:19-27`) говорит, что внешний TLS
-enrolled-носителей, HTTP/2 fetch POST, enrolled QUIC и WebRTC/SFU задач 33 и
-37 уже как у Chrome 157, а открыты три пункта: GREASE в `signature_algorithms`,
-позиция `0x12e0`/`0xca34`, версия LiveKit 9 вместо 15. Ниже то, что видно по
-коду и по фикстурам этого дерева. Коммиты задачи 37 предками `bd2e7bf5` не
-являются: `50da7e46` (`docs/operations/grant-readiness-2026-10-11.md:70`) и
-`09d9ec28`, где лежит `aegis-webrtc/src/chrome_rtp.rs`. RTP header extensions
-и правки сигнального запроса из той ветки в этом коммите отсутствуют. Реестр
-готовности это уже фиксирует; абзац дорожной карты — нет.
+The roadmap snapshot (`docs/ROADMAP.md:19-27`) says that the outer TLS of
+enrolled carriers, the HTTP/2 fetch POST, enrolled QUIC and WebRTC/SFU of tasks 33
+and 37 are already like Chrome 157, and that three items are open: GREASE in
+`signature_algorithms`, the position of `0x12e0`/`0xca34`, and LiveKit version 9
+instead of 15. Below is what can be seen in the code and in the fixtures of this
+tree. The commits of task 37 are not ancestors of `bd2e7bf5`: `50da7e46`
+(`docs/operations/grant-readiness-2026-10-11.md:70`) and `09d9ec28`, which holds
+`aegis-webrtc/src/chrome_rtp.rs`. The RTP header extensions and the edits to the
+signaling request from that branch are absent from this commit. The readiness
+register already records this; the roadmap paragraph does not.
 
-Уже совпадает с захватом и в этот план как открытая работа не входит:
+Already matching the capture and not included in this plan as open work:
 
-- набор полей TCP ClientHello enrolled-шва, JA4 и семейство после выкидывания
-  GREASE (`aegis-client/src/relay/secure/chrome_family_tests.rs:89-104`);
-- тела `0x12e0` (`0000`) и `0xca34` (186 байт) на enrolled TCP и enrolled QUIC;
-- QUIC: шифры, группы, подписи без GREASE, ALPN `h3`, транспортные параметры
-  Initial после переписывания байт;
-- DTLS ClientHello и ICE по фикстуре задачи 33;
-- HTTP/2 SETTINGS, окно соединения и вес HEADERS fetch POST у gRPC-подобного
-  secure-h2 и web-response.
+- the set of fields of the TCP ClientHello of the enrolled seam, the JA4 and the
+  family after dropping GREASE
+  (`aegis-client/src/relay/secure/chrome_family_tests.rs:89-104`);
+- the bodies of `0x12e0` (`0000`) and `0xca34` (186 bytes) on enrolled TCP and
+  enrolled QUIC;
+- QUIC: ciphers, groups, signatures without GREASE, ALPN `h3`, the Initial
+  transport parameters after the bytes are rewritten;
+- DTLS ClientHello and ICE per the task 33 fixture;
+- HTTP/2 SETTINGS, the connection window and the HEADERS weight of the fetch POST
+  of gRPC-like secure-h2 and web-response.
 
-## Статус §1 и §2 (11 ноября)
+## Status of §1 and §2 (11 November)
 
-Выбраны варианты 1 из §1 и §2, одним патчем вендорного `aws-lc-sys` 0.44.0
-(`third_party/aws-lc-sys/AEGIS-PATCH.md`). Отличие от плана §2: встроенные
-расширения внешнего ClientHello сохраняют собственную перестановку AWS-LC, а
-`0x12e0` и `0xca34` вставляются в неё в случайные места. Так порядок сжатых
-расширений внутреннего ECH (`ech_outer_extensions`) по-прежнему совпадает с
-внешним. Первая версия патча (пятый проход; тема коммита — в журнале у CHG-2026-11-11-17) тянула для
-внешнего ClientHello независимую перестановку и ломала принятое ECH.
-Проверки — `CHG-2026-11-11-17` в
-журнале изменений.
+Variants 1 of §1 and §2 were chosen, as one patch of the vendored `aws-lc-sys`
+0.44.0 (`third_party/aws-lc-sys/AEGIS-PATCH.md`). The difference from the plan of
+§2: the built-in extensions of the outer ClientHello keep AWS-LC's own
+permutation, and `0x12e0` and `0xca34` are inserted into it at random places. So
+the order of the compressed extensions of the inner ECH
+(`ech_outer_extensions`) still matches the outer one. The first version of the
+patch (fifth pass; the commit subject is in the journal at CHG-2026-11-11-17)
+drew an independent permutation for the outer ClientHello and broke accepted ECH.
+Checks: `CHG-2026-11-11-17` in the
+change log.
 
-## Дополнение16 ноября: ранее неучтённый QUIC first-flight gap
+## Addendum, 16 November: a previously unaccounted QUIC first-flight gap
 
-Независимый разбор одного headed CfT157.0.8103.78 захвата добавил четыре
-важных отличия, которых не было в исходном реестре8 ноября. Chrome измерен,
-наша сторона в том отчёте **выведена из кода/тестов, не снята с провода**:
-DCID8 противdefault20; Initial1250 против1200; PN1/2 и head+tail/split/permuted
-CRYPTO/PING/PADDING противPN0/1/contiguousCrypto/endPadding; silent-peer
-повторы≈0.3/0.9/2.1s и отказ≈4s противначальногоPTO≈1s.
+An independent analysis of one headed CfT157.0.8103.78 capture added four
+important differences that were not in the original register of 8 November.
+Chrome was measured; our side in that report is **derived from code/tests, not
+taken off the wire**: DCID 8 versus default 20; Initial 1250 versus 1200; PN 1/2
+and head+tail/split/permuted CRYPTO/PING/PADDING versus PN 0/1/contiguous
+CRYPTO/end padding; silent-peer retries ≈0.3/0.9/2.1 s and failure ≈4 s versus an
+initial PTO ≈1 s.
 
-RED/исходный candidate GREEN/инварианты/команды измерения.
-Новая реализация только actual Chrome crypto-provider client opt-in, default
-rustls/server не меняются. До BUILD+независимого захвата наших GREEN bytes
-gap **не закрыт**, carrier flag=false. Это не расширение квалифицированного
-каталога и не обещание совпадения всех QUIC/H3/Retry/resumption/OS/Finch путей.
-Решения поостальным TLS/H2/gRPC пробелам передбетой.
+RED/original candidate GREEN/invariants/measurement commands.
+The new implementation is only an opt-in of the actual Chrome crypto-provider
+client; default rustls/server do not change. Until BUILD + an independent capture
+of our GREEN bytes, the gap is **not closed**, carrier flag=false. This is not an
+extension of the qualified catalog and not a promise of a match on all QUIC/H3/
+Retry/resumption/OS/Finch paths.
+Decisions on the other TLS/H2/gRPC gaps before beta.
 
-## 1. GREASE в `signature_algorithms` (только TCP)
+## 1. GREASE in `signature_algorithms` (TCP only)
 
-### Что на проводе у Chrome 157
+### What Chrome 157 has on the wire
 
-Разобраны все записи в репозитории, не описание из памяти:
+All records in the repository were analyzed, not a description from memory:
 
 - `aegis-chrome-profile/fixtures/chrome-157-tcp-clienthellos.hex` — 6
-  ClientHello, Chrome for Testing 157.0.8103.38, 2026-11-08, URL на IP, без
-  SNI, 19 расширений;
+  ClientHellos, Chrome for Testing 157.0.8103.38, 2026-11-08, URL on an IP, no
+  SNI, 19 extensions;
 - `aegis-chrome-profile/fixtures/chrome-157-tcp-clienthellos-sni.hex` — 2
-  ClientHello того же билда, с SNI, 20 расширений.
+  ClientHellos of the same build, with SNI, 20 extensions.
 
-Во всех восьми расширение 13 (`signature_algorithms`) имеет длину списка 12
-схем: одна GREASE (`0x?a?a`) и затем ровно список профиля
+In all eight, extension 13 (`signature_algorithms`) has a list length of 12
+schemes: one GREASE (`0x?a?a`) and then exactly the profile list
 `aegis-chrome-profile/chrome-stable.toml:23`:
 
 `0904 0905 0906 0403 0804 0401 0503 0805 0501 0806 0601`.
 
-Значения GREASE в этих восьми записях: `1a1a`, `2a2a`, `eaea`, `3a3a`,
-`baba`, `8a8a`, `caca`, `7a7a`. Хвоста `0x0201` нет. Первое расширение — пустая
-GREASE, последнее — GREASE с телом в 1 байт.
+The GREASE values in these eight records: `1a1a`, `2a2a`, `eaea`, `3a3a`, `baba`,
+`8a8a`, `caca`, `7a7a`. There is no `0x0201` tail. The first extension is an
+empty GREASE, the last is a GREASE with a 1-byte body.
 
-Другие захваты того же билда GREASE в подписи не содержат:
+Other captures of the same build contain no GREASE in the signatures:
 
-- QUIC. Сырого Initial в дереве нет. Зафиксированный список —
-  `aegis-quic-boring/tests/chrome_quic_clienthello.rs:59-61` (захват
-  2026-11-06): девять схем без GREASE, в конце `0x0201`. То же в
-  `chrome-stable.toml:53`. Живое сравнение 2026-11-08 — игнорируемый тест
+- QUIC. There is no raw Initial in the tree. The recorded list is
+  `aegis-quic-boring/tests/chrome_quic_clienthello.rs:59-61` (capture
+  2026-11-06): nine schemes without GREASE, `0x0201` at the end. The same in
+  `chrome-stable.toml:53`. The live comparison of 2026-11-08 is the ignored test
   `live_chrome_initial_matches_the_enrolled_quic_flight`
-  (`aegis-client/src/relay/masque_crypto/chrome_live_quic_tests.rs:324-326`),
-  он требует равенства списков и не хранит байты.
-- DTLS. `aegis-webrtc/fixtures/chrome-157-dtls-clienthello.bin` (1413 байт)
-  содержит ровно одно расширение подписи, совпадающее с
-  `third_party/rtc-dtls/src/flight/chrome_client_hello.rs:31-34`: девять схем
-  без GREASE и без `0x0904`, с `0x0201`. Байтов `0904` в фикстуре нет.
+  (`aegis-client/src/relay/masque_crypto/chrome_live_quic_tests.rs:324-326`); it
+  requires equal lists and does not store bytes.
+- DTLS. `aegis-webrtc/fixtures/chrome-157-dtls-clienthello.bin` (1413 bytes)
+  contains exactly one signature extension, matching
+  `third_party/rtc-dtls/src/flight/chrome_client_hello.rs:31-34`: nine schemes
+  without GREASE and without `0x0904`, with `0x0201`. There are no `0904` bytes in
+  the fixture.
 
-Значит правка нужна только TCP-стеку. Подставлять GREASE в QUIC или DTLS —
-новое расхождение с их фикстурами.
+So the fix is needed only for the TCP stack. Putting GREASE into QUIC or DTLS
+would be a new mismatch with their fixtures.
 
-### Где код
+### Where the code is
 
-Enrolled TCP собирает ClientHello в `aegis-client/src/chrome_outer_tls.rs`:
+Enrolled TCP builds the ClientHello in `aegis-client/src/chrome_outer_tls.rs`:
 
-- `230` — `SSL_CTX_set_grease_enabled` включает GREASE шифра, группы, версий и
-  двух расширений;
-- `249-256` — в `SSL_CTX_set_verify_algorithm_prefs` уходит список профиля
-  без GREASE;
-- комментарий `41-42` прямо называет пробел.
+- `230` — `SSL_CTX_set_grease_enabled` turns on GREASE of the cipher, the group,
+  the versions and two extensions;
+- `249-256` — the profile list without GREASE goes into
+  `SSL_CTX_set_verify_algorithm_prefs`;
+- the comment at `41-42` names the gap directly.
 
-Профиль хранит схемы без GREASE (`chrome-stable.toml:23`). Тест
+The profile stores the schemes without GREASE (`chrome-stable.toml:23`). The test
 `aegis-client/src/relay/tls_backend/aws_lc.rs:691-717`
-(`aws_lc_rejects_a_grease_signature_algorithm`) ожидает, что AWS-LC вернёт 0
-на список, который начинается с `0x0a0a`. Старый шов того же файла на
-`813` сравнивает подписи полёта со списком профиля без GREASE.
+(`aws_lc_rejects_a_grease_signature_algorithm`) expects AWS-LC to return 0 for a
+list that starts with `0x0a0a`. The old seam of the same file at `813` compares
+the signatures of the flight with the profile list without GREASE.
 
-Почему зелёный тест семейства пробел не видит.
-`tools/measure/src/client_hello_family.rs:255-259` выбрасывает GREASE из
-подписей до сравнения и до JA4. `enrolled_outer_clienthello_is_the_live_chrome_157_family`
-сравнивает уже очищенные списки. JA4 GREASE не хеширует, поэтому совпадение
-JA4 этот байт не доказывает. `first_flight_greases_where_chrome_157_does`
-(`chrome_outer_tls_tests.rs:226-238`) проверяет GREASE шифра, группы и крайних
-расширений, не байты расширения 13.
+Why the green family test does not see the gap.
+`tools/measure/src/client_hello_family.rs:255-259` drops GREASE from the
+signatures before the comparison and before JA4. `enrolled_outer_clienthello_is_the_live_chrome_157_family`
+compares already cleaned lists. JA4 does not hash GREASE, so a JA4 match does not
+prove this byte. `first_flight_greases_where_chrome_157_does`
+(`chrome_outer_tls_tests.rs:226-238`) checks the GREASE of the cipher, the group
+and the outer extensions, not the bytes of extension 13.
 
-### Почему AWS-LC 0.44 так пишет
+### Why AWS-LC 0.44 writes it this way
 
-Стек клиента и QUIC — `aws-lc-sys` 0.44.0 (`Cargo.lock`, пакеты `aegis-client`
-и `aegis-quic-boring`). В уже скачанном дереве
+The client and QUIC stack is `aws-lc-sys` 0.44.0 (`Cargo.lock`, packages
+`aegis-client` and `aegis-quic-boring`). In the already downloaded tree
 `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/aws-lc-sys-0.44.0`:
 
-- `ssl/extensions.cc:965-981` — `ext_sigalgs_add_clienthello` пишет только
+- `ssl/extensions.cc:965-981` — `ext_sigalgs_add_clienthello` writes only
   `tls12_add_verify_sigalgs`;
-- `ssl/extensions.cc:352-358` — этот список без префикса;
-- `ssl/ssl_privkey.cc:711-733` — `set_sigalg_prefs` отвергает код, для которого
-  `get_signature_algorithm` возвращает null, то есть любую GREASE;
-- `ssl/internal.h:1745-1753` — индексы GREASE: cipher, group, extension1,
-  extension2, version, ticket, ech. Индекса подписи нет.
+- `ssl/extensions.cc:352-358` — this list has no prefix;
+- `ssl/ssl_privkey.cc:711-733` — `set_sigalg_prefs` rejects a code for which
+  `get_signature_algorithm` returns null, that is, any GREASE;
+- `ssl/internal.h:1745-1753` — the GREASE indexes: cipher, group, extension1,
+  extension2, version, ticket, ech. There is no signature index.
 
-Те же индексы у локальных `aws-lc-sys` 0.45.0 и 0.46.0. Поднятие версии внутри
-уже лежащего кэша пробел не закрывает. `aws-lc-rs` 1.18.1 тянет 0.45.0 и к
-ClientHello enrolled-шва не относится.
+The local `aws-lc-sys` 0.45.0 and 0.46.0 have the same indexes. Raising the
+version within the cache already present does not close the gap. `aws-lc-rs`
+1.18.1 pulls 0.45.0 and does not relate to the ClientHello of the enrolled seam.
 
-### Варианты
+### Options
 
-1. Патч вендорного AWS-LC 0.44 в `ext_sigalgs_add_clienthello`: при
-   `grease_enabled` и не-QUIC дописать один `ssl_get_grease_value` с новым
-   индексом перед настоящими схемами. Список `verify_sigalgs` не трогать:
-   GREASE не должна стать принимаемой подписью сертификата. Это совпадает с
-   фикстурой (случайный `0x?a?a`, затем 11 схем). Объём: один индекс в
-   `internal.h`, две-три строки в `extensions.cc`, запись патча рядом с
-   остальным вендорингом AWS-LC, правка теста, который сейчас требует отказ
-   API. Оценка: 1–2 дня.
-2. Флаг или вызов `SSL_CTX_set_verify_algorithm_prefs` со списком, который
-   начинается с GREASE. Сейчас API возвращает 0 (`ssl_privkey.cc:730-732`).
-   Даже если отказ снять, GREASE попадёт в список проверки чужой подписи.
-   Этот путь не брать.
-3. Дописать байт в уже собранный ClientHello своим кодом. Транскрипт считает
-   AWS-LC. Правка BIO после сборки ломает рукопожатие. Не брать.
+1. A patch of the vendored AWS-LC 0.44 in `ext_sigalgs_add_clienthello`: with
+   `grease_enabled` and not QUIC, add one `ssl_get_grease_value` with a new index
+   before the real schemes. Do not touch the `verify_sigalgs` list: GREASE must
+   not become an accepted certificate signature. This matches the fixture (a
+   random `0x?a?a`, then 11 schemes). Scope: one index in `internal.h`, two or
+   three lines in `extensions.cc`, a patch record next to the rest of the AWS-LC
+   vendoring, and a fix of the test that now requires the API to refuse.
+   Estimate: 1–2 days.
+2. A flag or a call to `SSL_CTX_set_verify_algorithm_prefs` with a list that
+   starts with GREASE. Today the API returns 0 (`ssl_privkey.cc:730-732`). Even if
+   the refusal is lifted, GREASE would enter the list for checking someone else's
+   signature. Do not take this path.
+3. Append the byte to the already built ClientHello with our own code. The
+   transcript is computed by AWS-LC. Editing the BIO after the build breaks the
+   handshake. Do not take it.
 
-QUIC и DTLS в этот патч не входят: у QUIC `grease = false` уже в профиле, у
-DTLS список зашит в `CHROME_SIGNATURES`.
+QUIC and DTLS are not part of this patch: QUIC already has `grease = false` in the
+profile, and DTLS has the list hard-coded in `CHROME_SIGNATURES`.
 
-Риск: низкий, если GREASE только в расширении ClientHello. Средний, если её
-положить в `verify_sigalgs`. Сервер реле схемы из расширения не выбирает себе
-подпись листа; ECDSA P-256 (`0x0403`) в списке остаётся. Владелец и новое
-реле не нужны.
+Risk: low if GREASE is only in the ClientHello extension. Medium if it is put into
+`verify_sigalgs`. The relay server does not choose its leaf signature from the
+schemes of the extension; ECDSA P-256 (`0x0403`) stays in the list. The owner and
+a new relay are not needed.
 
-Тест на проводе: первый полёт `ChromeOuterConnector` (тот же приём, что
-`chrome_outer_tls_tests.rs`). Первый элемент расширения 13 — GREASE, хвост
-байт в байт равен `chrome-stable.toml` `[tls]`. Отдельно прогнать восемь
-фикстур и требовать ту же форму. JA4 и `ClientHelloFamily::diff` оставить, но
-не считать их доказательством. Отрицательные проверки: QUIC-полёт из
-`chrome_quic_clienthello.rs` по-прежнему без GREASE и с `0x0201`; DTLS-фикстура
-по-прежнему без GREASE.
+Test on the wire: the first flight of `ChromeOuterConnector` (the same method as
+`chrome_outer_tls_tests.rs`). The first element of extension 13 is GREASE, the
+tail is byte for byte equal to `chrome-stable.toml` `[tls]`. Separately run the
+eight fixtures and require the same form. Keep JA4 and `ClientHelloFamily::diff`,
+but do not treat them as proof. Negative checks: the QUIC flight from
+`chrome_quic_clienthello.rs` is still without GREASE and with `0x0201`; the DTLS
+fixture is still without GREASE.
 
-## 2. Позиция `0x12e0` и `0xca34`
+## 2. Position of `0x12e0` and `0xca34`
 
-### Что в захвате
+### What is in the capture
 
-Те же восемь TCP-записей. Тело `0x12e0` везде `0000`, тело `0xca34` везде 186
-байт профиля (`chrome-stable.toml:36-42`). Позиции:
+The same eight TCP records. The body of `0x12e0` is `0000` everywhere, the body of
+`0xca34` is the 186 profile bytes everywhere (`chrome-stable.toml:36-42`). The
+positions:
 
-- без SNI, индексы с нуля среди 19 расширений: `0x12e0` на 4, 6, 8, 9, 15, 17;
-  `0xca34` на 1, 3, 6, 11, 15;
-- с SNI, среди 20: `0x12e0` на 2 и 3, `0xca34` на 1 и 18.
+- without SNI, zero-based indexes among 19 extensions: `0x12e0` at 4, 6, 8, 9, 15,
+  17; `0xca34` at 1, 3, 6, 11, 15;
+- with SNI, among 20: `0x12e0` at 2 and 3, `0xca34` at 1 and 18.
 
-Ни в одной из восьми они не являются последней парой расширений без GREASE и
-ни в одной не стоят рядом. Относительный порядок тоже меняется (`0x12e0` раньше
-`0xca34` в 2 из 8). Тест профиля
-`aegis-chrome-profile/src/lib.rs:832-863` уже требует, чтобы позиции в этих
-файлах не были постоянными.
+In none of the eight are they the last pair of extensions without GREASE, and in
+none are they adjacent. The relative order also changes (`0x12e0` before `0xca34`
+in 2 of 8). The profile test `aegis-chrome-profile/src/lib.rs:832-863` already
+requires that the positions in these files are not constant.
 
-### Где код
+### Where the code is
 
-Регистрация: `chrome_outer_tls.rs:737-763` (`add_opaque_extensions`) и для
-QUIC `aegis-quic-boring/src/config/extensions.rs:50-80`. Оба перемешивают
-только порядок регистрации двух расширений.
+Registration: `chrome_outer_tls.rs:737-763` (`add_opaque_extensions`) and, for
+QUIC, `aegis-quic-boring/src/config/extensions.rs:50-80`. Both shuffle only the
+registration order of the two extensions.
 
-AWS-LC пишет их иначе, чем встроенные. `ssl/extensions.cc:3431-3470`:
+AWS-LC writes them differently from the built-in ones.
+`ssl/extensions.cc:3431-3470`:
 
-1. пустая GREASE (`ssl_grease_extension1`);
-2. перестановка `kExtensions`;
-3. `custom_ext_add_clienthello` — сюда попадают `0x12e0` и `0xca34`;
-4. GREASE с одним байтом (`ssl_grease_extension2`).
+1. an empty GREASE (`ssl_grease_extension1`);
+2. the permutation of `kExtensions`;
+3. `custom_ext_add_clienthello` — `0x12e0` and `0xca34` go here;
+4. a GREASE with one byte (`ssl_grease_extension2`).
 
-Внутренний ClientHello ECH (`ssl_add_clienthello_tlsext_inner`,
-`extensions.cc:3319-3365`) этот хук не вызывает. Для DPI виден внешний полёт;
-внутренний в захватах репозитория не лежит.
+The inner ECH ClientHello (`ssl_add_clienthello_tlsext_inner`,
+`extensions.cc:3319-3365`) does not call this hook. DPI sees the outer flight; the
+inner one is not in the repository captures.
 
-Тест `built_in_extensions_are_permuted_and_opaque_ones_trail_them`
-(`chrome_outer_tls_tests.rs:247-279`) закрепляет нынешний пробел: после снятия
-GREASE хвост из двух типов всегда равен `{0x12e0, 0xca34}`, и оба порядка
-хвоста встречаются. QUIC-тест
+The test `built_in_extensions_are_permuted_and_opaque_ones_trail_them`
+(`chrome_outer_tls_tests.rs:247-279`) pins the current gap: after GREASE is
+removed, the tail of two types is always `{0x12e0, 0xca34}`, and both orders of
+the tail occur. The QUIC test
 `quic_client_hello_sends_the_profile_opaque_extensions`
-(`chrome_quic_clienthello.rs:135-174`) требует то же для хвоста. Живой QUIC-тест
-сравнивает множество расширений, не позицию
+(`chrome_quic_clienthello.rs:135-174`) requires the same for the tail. The live
+QUIC test compares the set of extensions, not the position
 (`chrome_live_quic_tests.rs:304-307`).
 
-Старый шов `relay/tls_backend` эти расширения не шлёт вовсе
-(`aws_lc.rs:819-822`). Это отдельный пункт 5.
+The old `relay/tls_backend` seam does not send these extensions at all
+(`aws_lc.rs:819-822`). This is a separate item 5.
 
-### Варианты
+### Options
 
-1. Патч AWS-LC: включить клиентские custom-расширения в ту же перестановку,
-   что `kExtensions`, до завершающей GREASE, и делать это в
-   `ssl_add_clienthello_tlsext` до того, как сообщение попадёт в транскрипт.
-   Внутренний ECH не трогать, пока нет захвата inner. Объём: функция сборки
-   расширений и тест, который сегодня требует хвост. Оценка: 2–3 дня вместе с
-   пунктом 1, если патч один.
-2. Свой код, который переставляет расширения в BIO. Транскрипт разъедется с
-   байтами на сокете. Не брать.
-3. Ждать сборку AWS-LC, где `0x12e0` и TrustAnchorIDs станут встроенными. В
-   0.44–0.46 из локального кэша их нет. Версия сама по себе позицию не
-   исправит.
+1. An AWS-LC patch: include the client custom extensions in the same permutation
+   as `kExtensions`, before the final GREASE, and do it in
+   `ssl_add_clienthello_tlsext` before the message enters the transcript. Do not
+   touch the inner ECH until there is a capture of the inner one. Scope: the
+   extension build function and the test that today requires the tail. Estimate:
+   2–3 days together with item 1, if the patch is one.
+2. Our own code that reorders the extensions in the BIO. The transcript will
+   diverge from the bytes on the socket. Do not take it.
+3. Wait for an AWS-LC build where `0x12e0` and TrustAnchorIDs become built in. In
+   0.44–0.46 from the local cache they are not there. The version alone will not
+   fix the position.
 
-Риск патча: средний из-за ECH. Сейчас custom-расширения лежат после
-перестановки и не входят в сжатый набор inner. Если вставить их в перестановку
-внешнего ClientHello и забыть согласовать `ech_outer_extensions`, реальное ECH
-разойдётся с тем, что сервер расшифрует. Патч должен сохранить нынешнее
-правило «opaque только на внешнем полёте» либо покрыть оба полёта одним
-тестом с настоящим ECHConfigList. Сервер реле уже принимает эти расширения как
-неизвестные или как подсказку TrustAnchorIDs; позиция для rustls-сервера не
-семантична. Владелец не нужен. Отдельный выкат сервера не нужен.
+Patch risk: medium because of ECH. Today the custom extensions lie after the
+permutation and are not part of the compressed inner set. If they are inserted
+into the permutation of the outer ClientHello and `ech_outer_extensions` is not
+reconciled, real ECH will diverge from what the server decrypts. The patch must
+keep the current rule "opaque only on the outer flight" or cover both flights with
+one test with a real ECHConfigList. The relay server already accepts these
+extensions as unknown or as a TrustAnchorIDs hint; the position is not semantic
+for a rustls server. The owner is not needed. A separate server rollout is not
+needed.
 
-Тест на проводе: 24 полёта `ChromeOuterConnector`, как в существующем тесте.
-После правки хвост без GREASE не должен быть постоянно `{0x12e0, 0xca34}`, и
-хотя бы раз эти два типа не соседние. Фикстура остаётся эталоном свойства
-(позиции меняются, тела те же), не эталоном одного порядка: Chrome с 110
-переставляет расширения. JA4 от порядка не зависит и закрытие не докажет.
-Тот же критерий на QUIC-полёте `aegis-quic-boring`: тела те, позиция не хвост.
+Test on the wire: 24 flights of `ChromeOuterConnector`, as in the existing test.
+After the fix, the tail without GREASE must not be constantly `{0x12e0, 0xca34}`,
+and at least once the two types must not be adjacent. The fixture stays the
+reference of the property (the positions change, the bodies are the same), not the
+reference of one order: Chrome has permuted extensions since 110. JA4 does not
+depend on the order and will not prove the closure. The same criterion on the QUIC
+flight of `aegis-quic-boring`: the bodies are those, the position is not the tail.
 
-## 3. LiveKit: `protocol=9` и клиент JS с `protocol=15`
+## 3. LiveKit: `protocol=9` and the JS client with `protocol=15`
 
-### Что шлёт это дерево
+### What this tree sends
 
-Два клиента, оба внутри TLS, оба видны серверу SFU:
+Two clients, both inside TLS, both visible to the SFU server:
 
-- устройство, `aegis-webrtc/src/sfu_livekit.rs:728`:
-  `GET /rtc?protocol=9&sdk=rust&version=0.1.0`. Дальше заголовки Chrome
-  (`chrome_carrier.rs:62-74`) и `Authorization: Bearer`. Query токена нет.
-  `Sec-WebSocket-Extensions` ответ отвергается (`sfu_livekit.rs:544-549`).
-- реле как клиент LiveKit, `aegis-server/src/sfu_bootstrap.rs:1563-1565`:
-  `protocol=9&sdk=rust&version=` плюс `CARGO_PKG_VERSION`. Тест
-  `sfu_bootstrap.rs:2743` требует, чтобы строка так и начиналась. Токен тоже
-  в `Authorization`, не в query (`2744-2748`).
+- the device, `aegis-webrtc/src/sfu_livekit.rs:728`:
+  `GET /rtc?protocol=9&sdk=rust&version=0.1.0`. Then the Chrome headers
+  (`chrome_carrier.rs:62-74`) and `Authorization: Bearer`. There is no token
+  query. A `Sec-WebSocket-Extensions` reply is rejected (`sfu_livekit.rs:544-549`).
+- the relay as a LiveKit client, `aegis-server/src/sfu_bootstrap.rs:1563-1565`:
+  `protocol=9&sdk=rust&version=` plus `CARGO_PKG_VERSION`. The test
+  `sfu_bootstrap.rs:2743` requires that the string start exactly this way. The
+  token is also in `Authorization`, not in the query (`2744-2748`).
 
-Захват Chrome против LiveKit 1.13.9 в дерево файлом не положен. Его записал
-отчёт задачи 33: query с токеном, `sdk=js`, `protocol=15`, `permessage-deflate`.
-Ветка задачи 37 (`09d9ec28`, не предок этого коммита) сменила sdk, место токена
-и deflate и оставила `protocol=9`. В `bd2e7bf5` нет и этого: здесь по-прежнему
-`sdk=rust` и Bearer.
+A capture of Chrome against LiveKit 1.13.9 is not in the tree as a file. It was
+recorded by the report of task 33: a query with the token, `sdk=js`,
+`protocol=15`, `permessage-deflate`. The branch of task 37 (`09d9ec28`, not an
+ancestor of this commit) changed the sdk, the token place and deflate and left
+`protocol=9`. `bd2e7bf5` does not have even that: it still has `sdk=rust` and
+Bearer.
 
-Исходников LiveKit и `livekit-client` в дереве и в `~/.cargo/registry` нет.
-Протобуф, на который опирается декодер, назван в коде и в аудите:
-`livekit/protocol` `a935cd67`
+The sources of LiveKit and `livekit-client` are not in the tree or in
+`~/.cargo/registry`. The protobuf the decoder relies on is named in the code and
+in the audit: `livekit/protocol` `a935cd67`
 (`docs/operations/sfu-livekit-signal-response-audit.md`,
-`aegis-webrtc/src/sfu_peer.rs:117`). Предикаты версии сняты с бинаря LiveKit
-1.13.9 в FINDING задачи 37 (`2512c726`), не с Go-файла. Повторять разбор бинаря
-здесь нельзя: linux-builder недоступен. Ниже — только этот FINDING и то, как наш
-декодер реагирует на названные флаги.
+`aegis-webrtc/src/sfu_peer.rs:117`). The version predicates were taken from the
+LiveKit 1.13.9 binary in the FINDING of task 37 (`2512c726`), not from a Go file.
+The analysis of the binary cannot be repeated here: linux-builder is unavailable. Below
+is only that FINDING and how our decoder reacts to the named flags.
 
-FINDING: сравнение в бинаре — `v > N`. При 9 и при 15 истинны флаги до
-`SupportsDisconnectedUpdate` (`v > 8`) включительно: packed stream id, protobuf,
-data packets, subscriber-as-primary, speaker, transceiver reuse, connection
-quality, session migrate, ICE lite, unpublish, fast start. При 15 истинны, при
-9 ложны:
+FINDING: the comparison in the binary is `v > N`. At both 9 and 15, the flags up
+to and including `SupportsDisconnectedUpdate` (`v > 8`) are true: packed stream
+id, protobuf, data packets, subscriber-as-primary, speaker, transceiver reuse,
+connection quality, session migrate, ICE lite, unpublish, fast start. At 15 these
+are true and at 9 false:
 
-| предикат | порог | что делает наш декодер сейчас |
+| predicate | threshold | what our decoder does now |
 |---|---|---|
-| `SupportsSyncStreamID` | `v > 9` | отдельного поля нет. Уже при 9 ждём packed `PA\|TR` или голый participant SID (`sfu_peer.rs:1934-1950`) |
-| `SupportsConnectionQualityLost` | `v > 10` | поле 12 принимается как статус без разбора тела, если protobuf целостен (`sfu_livekit.rs:446-448`, `sfu_peer.rs:276-280`) |
-| `SupportsAsyncRoomID` | `v > 11` | `verify_join` требует непустой `room.sid` сразу (`sfu_livekit.rs:495-501`) |
-| `SupportsIdentityBasedReconnection` | `v > 11` | поле 19 `reconnect` в допускаемый набор не входит (`sfu_livekit.rs:300-308`, имя в `sfu_peer.rs:100`) |
-| `SupportsRegionsInLeaveRequest` | `v > 12` | `terminal_leave` принимает только поля 1, 2 и 3 и только action 0 (`sfu_livekit.rs:335-378`) |
-| `SupportsNonErrorSignalResponse` | `v > 14` | поле 22 `request_response` в допускаемый набор не входит (`sfu_livekit.rs:300-308`; имя поля — `sfu_peer.rs:103`) |
+| `SupportsSyncStreamID` | `v > 9` | there is no separate field. Already at 9 we expect a packed `PA\|TR` or a bare participant SID (`sfu_peer.rs:1934-1950`) |
+| `SupportsConnectionQualityLost` | `v > 10` | field 12 is accepted as a status without parsing the body, if the protobuf is intact (`sfu_livekit.rs:446-448`, `sfu_peer.rs:276-280`) |
+| `SupportsAsyncRoomID` | `v > 11` | `verify_join` requires a non-empty `room.sid` at once (`sfu_livekit.rs:495-501`) |
+| `SupportsIdentityBasedReconnection` | `v > 11` | field 19 `reconnect` is not in the permitted set (`sfu_livekit.rs:300-308`, the name in `sfu_peer.rs:100`) |
+| `SupportsRegionsInLeaveRequest` | `v > 12` | `terminal_leave` accepts only fields 1, 2 and 3 and only action 0 (`sfu_livekit.rs:335-378`) |
+| `SupportsNonErrorSignalResponse` | `v > 14` | field 22 `request_response` is not in the permitted set (`sfu_livekit.rs:300-308`; the field name is in `sfu_peer.rs:103`) |
 
-При 15 тоже ложны `SupportsMoving` (`v > 15`) и `SupportsPacketTrailer`
-(`v > 16`). Их для совпадения с JS SDK 15 включать не нужно.
+At 15, `SupportsMoving` (`v > 15`) and `SupportsPacketTrailer` (`v > 16`) are also
+false. They do not need to be enabled to match JS SDK 15.
 
-`sdk=js`, токен в query и `permessage-deflate` этих предикатов не переключают.
-Их FINDING задачи 37 уже отделил от версии. В этом дереве они тоже не сделаны,
-но это другой, меньший дифф внутри TLS: сервер SFU их видит, DPI снаружи —
-только факт WebSocket.
+`sdk=js`, the token in the query and `permessage-deflate` do not switch these
+predicates. The FINDING of task 37 already separated them from the version. They
+are also not done in this tree, but that is a different, smaller diff inside TLS:
+the SFU server sees them, DPI from outside sees only the fact of WebSocket.
 
-### Что должен уметь сервер
+### What the server must be able to do
 
-SFU в стенде — LiveKit 1.13.9. Предикаты уже в его бинаре, отдельная сборка
-SFU для приёма цифры 15 не нужна. Наш `aegis-server` SFU не реализует: он
-второй клиент (`sfu_bootstrap.rs`). Ему нужно слать ту же строку, что
-устройство, и терпеть те же ответы. Пока декодер роняет сессию на поле 22,
-лишнем поле Leave или пустом room sid, смена цифры на 15 включает на сервере
-поведение, которое клиент считает отказом.
+The SFU in the stand is LiveKit 1.13.9. The predicates are already in its binary;
+a separate SFU build is not needed to accept the number 15. Our `aegis-server`
+does not implement an SFU: it is a second client (`sfu_bootstrap.rs`). It must
+send the same string as the device and tolerate the same replies. While the
+decoder drops the session on field 22, an extra Leave field or an empty room sid,
+changing the number to 15 turns on, on the server, behavior that the client treats
+as a failure.
 
-### Варианты
+### Options
 
-1. Оставить 9. Отпечаток запроса для сервера SFU остаётся `sdk=rust` /
-   `protocol=9`. Функции звонка, которые уже есть при `v > 8`, сохраняются.
-   Объём нулевой. Это текущее состояние.
-2. Поставить 15 одной заменой строки. Тесты `sfu_bootstrap.rs:2743` и
-   `2836` придётся сменить, сессия на LiveKit 1.13.9 может оборваться на
-   первом `request_response` или leave с регионами. Не делать.
-3. Сначала научить оба декодера терпеть то, что флаг включает, не меняя
-   цифру: поле 22 как отказ операции без обрыва медиа, Leave с неизвестным
-   полем как терминальный disconnect только если action по-прежнему 0,
-   отложенный room sid не принимать вслепую (либо ждать отдельное
-   `room_update`, либо оставить отказ и не объявлять 15). Затем одной
-   правкой сменить строку и на устройстве (`sfu_livekit.rs:728`), и на реле
-   (`sfu_bootstrap.rs:1563`). Оценка декодера: 3–5 дней плюс стенд LiveKit
-   1.13.9. Без стенда цифра не ставится.
+1. Leave 9. The request fingerprint for the SFU server stays `sdk=rust` /
+   `protocol=9`. The call functions that already exist at `v > 8` are kept. Scope
+   zero. This is the current state.
+2. Set 15 with one string replacement. The tests `sfu_bootstrap.rs:2743` and
+   `2836` would have to change, and a session on LiveKit 1.13.9 may break on the
+   first `request_response` or a leave with regions. Do not do this.
+3. First teach both decoders to tolerate what the flag turns on, without changing
+   the number: field 22 as an operation refusal without dropping media, a Leave
+   with an unknown field as a terminal disconnect only if the action is still 0,
+   and a deferred room sid not accepted blindly (either wait for a separate
+   `room_update`, or keep the refusal and do not declare 15). Then change the
+   string with one edit both on the device (`sfu_livekit.rs:728`) and on the relay
+   (`sfu_bootstrap.rs:1563`). Decoder estimate: 3–5 days plus a LiveKit 1.13.9
+   stand. Without the stand the number is not set.
 
-Риск варианта 3: средний. Поле 22 и reconnect нельзя превращать в выдачу
-медиа. `room_moved` (поле 24) и нетерминальный leave остаются отказом.
-Владелец нужен для стенда и для решения, ставить ли 15 до того, как
-дескриптор RTP (пункт 4) закрыт: это независимые провода, их можно делать
-разными задачами. Сервер LiveKit менять не требуется. Выкат `aegis-server`
-нужен в тот же момент, что клиент, иначе реле продолжит представляться
-версией 9.
+Risk of option 3: medium. Field 22 and reconnect must not be turned into a media
+grant. `room_moved` (field 24) and a non-terminal leave stay a refusal. The owner
+is needed for the stand and for deciding whether to set 15 before the RTP
+descriptor (item 4) is closed: these are independent wires and can be separate
+tasks. Changing the LiveKit server is not required. A rollout of `aegis-server` is
+needed at the same moment as the client, otherwise the relay keeps presenting
+itself as version 9.
 
-Тест на проводе: поднять LiveKit 1.13.9, снять первый запрос обоих клиентов
-и один полный обмен SignalResponse. Строка содержит `protocol=15`. Сессия
-переживает качество, leave с лишним полем и request_response, не открывая
-медиа из этих сообщений. Эхо D6 остаётся в прежней полосе. До стенда —
-юнит-тесты на синтетических protobuf тех полей, без смены цифры.
+Test on the wire: bring up LiveKit 1.13.9, capture the first request of both
+clients and one full SignalResponse exchange. The string contains `protocol=15`.
+The session survives quality, a leave with an extra field and a request_response,
+without opening media from these messages. The D6 echo stays in its previous band.
+Before the stand — unit tests on synthetic protobuf of those fields, without
+changing the number.
 
-Отдельно и только после цифры, если владелец хочет совпадение с JS внутри
-TLS: `sdk=js`, токен в query (как на ветке 37, с zeroizing), `permessage-deflate`
-с обоими `no-context-takeover`. Сейчас парсер ответа такой заголовок
-отвергает (`sfu_livekit.rs:544-549`). Это не видно DPI и не нужно для
-предикатов. Оценка сверху: 1–2 дня поверх варианта 3. Версию query `0.1.0` /
-`CARGO_PKG_VERSION` FINDING называл незаменённой на `2.5.9`; файла JS SDK в
-дереве нет, поэтому эту замену без стенда не планировать.
+Separately, and only after the number, if the owner wants a match with JS inside
+TLS: `sdk=js`, the token in the query (as on branch 37, with zeroizing),
+`permessage-deflate` with both `no-context-takeover`. Today the reply parser
+rejects such a header (`sfu_livekit.rs:544-549`). This is not visible to DPI and
+is not needed for the predicates. Upper estimate: 1–2 days on top of option 3. The
+FINDING called the query version `0.1.0` / `CARGO_PKG_VERSION` unreplaced by
+`2.5.9`; the JS SDK file is not in the tree, so do not plan this replacement
+without a stand.
 
-## 4. Дескриптор зависимости и PLI (FINDING задачи 37)
+## 4. Dependency descriptor and PLI (FINDING of task 37)
 
-В `bd2e7bf5` этого кода нет. `aegis-webrtc/src/sfu_rtp.rs:9-12` и `78-86`:
-заголовок RTP 12 байт, расширений нет, пакет VP8 несёт только дескриптор
-полезной нагрузки. Файла `chrome_rtp.rs` нет.
+This code is not in `bd2e7bf5`. `aegis-webrtc/src/sfu_rtp.rs:9-12` and `78-86`:
+the RTP header is 12 bytes, there are no extensions, and the VP8 packet carries
+only the payload descriptor. The file `chrome_rtp.rs` does not exist.
 
-На ветке `09d9ec28` (не влита) предложение SDP содержит extmap Chrome 157, в
-том числе id 13
+On branch `09d9ec28` (not merged), the SDP offer contains the Chrome 157 extmap,
+including id 13
 `https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension`,
-а на пакет ставится только transport-cc (id 4). FINDING пункта 3 той задачи:
-с дескриптором на пакете LiveKit 1.13.9 шлёт PLI (PSFB, fmt 1) и не
-пересылает VP8 ни для суффикса `12 40` (template 5, как у steady-пакетов
-Chrome), ни для трёхбайтовой формы. Без id 13, только transport-cc, эхо прошло
-на 29926 B/s. У Chrome на тех же пакетах id 4, затем id 13. Заголовок
-расширения RTP не шифруется SRTP: DPI видит id и длину.
+and only transport-cc (id 4) is put on the packet. FINDING of item 3 of that task:
+with the descriptor on the packet, LiveKit 1.13.9 sends PLI (PSFB, fmt 1) and does
+not forward VP8 either for the suffix `12 40` (template 5, as in steady Chrome
+packets) or for the three-byte form. Without id 13, with only transport-cc, the
+echo passed at 29926 B/s. Chrome has id 4, then id 13 on the same packets. The RTP
+extension header is not encrypted by SRTP: DPI sees the id and the length.
 
-Дорожная карта, которая приписывает этому коммиту RTP header extensions задачи
-37, описывает не `bd2e7bf5`.
+The roadmap that attributes the RTP header extensions of task 37 to this commit
+describes not `bd2e7bf5`.
 
-### Варианты
+### Options
 
-1. Перенести с `09d9ec28` SDP-список и transport-cc на пакете, дескриптор в
-   SDP оставить, на пакет не ставить. Эхо, по FINDING, живёт. На проводе
-   остаётся отличие от Chrome: нет id 13. Объём: перенос модуля и тестов,
-   разбор конфликтов с round12. Оценка: 1–2 дня, без заявления о закрытии
-   FINDING. Сервер LiveKit менять не нужно.
-2. Подобрать тело id 13, которое LiveKit 1.13.9 пересылает. Две формы уже
-   отвергнуты стендом. Следующая попытка — снова стенд, не ещё один
-   захардкоженный суффикс вслепую. Оценка неизвестна, пока одна форма не
-   даст обратный PT 96. Владелец и LiveKit 1.13.9 нужны. Если ни одна форма
-   Chrome не проходит, закрытие требует другой сборки SFU или патча LiveKit;
-   это решение владельца, не клиентский коммит.
-3. Убрать id 13 и из SDP. Тогда PLI из-за дескриптора не будет, но предложение
-   тоже перестанет быть списком Chrome. Это шаг назад относительно ветки 37.
+1. Move from `09d9ec28` the SDP list and transport-cc on the packet, keep the
+   descriptor in the SDP, do not put it on the packet. The echo, per the FINDING,
+   lives. On the wire a difference from Chrome remains: there is no id 13. Scope:
+   moving the module and tests, resolving conflicts with round12. Estimate: 1–2
+   days, without a claim of closing the FINDING. Changing the LiveKit server is
+   not needed.
+2. Find a body of id 13 that LiveKit 1.13.9 forwards. Two forms have already been
+   rejected by the stand. The next attempt is again the stand, not one more
+   blindly hard-coded suffix. The estimate is unknown until one form gives a
+   return PT 96. The owner and LiveKit 1.13.9 are needed. If no Chrome form
+   passes, closure requires another SFU build or a LiveKit patch; this is an owner
+   decision, not a client commit.
+3. Remove id 13 from the SDP too. Then there will be no PLI because of the
+   descriptor, but the offer also stops being the Chrome list. This is a step back
+   relative to branch 37.
 
-Порядок: вариант 1 можно делать без стенда. Вариант 2 только на стенде и
-только после варианта 1. Пока вариант 2 не дал пересылки, пакет остаётся как в
+Order: option 1 can be done without a stand. Option 2 only on the stand and only
+after option 1. Until option 2 gives forwarding, the packet stays as in the
 FINDING.
 
-Тест на проводе для варианта 1: SDP-предложение содержит extmap Chrome и не
-содержит id 12; пакет PT 96 — `0xBEDE` и один элемент id 4; эхо D6 262144 байт
-в прежней полосе. Для варианта 2 к этому добавляется id 13 на пакете и
-ненулевой обратный PT 96 без обрыва на PLI. Юнит против фикстуры без LiveKit
-вариант 2 не доказывает: FINDING как раз показал, что правдоподобное тело
-сервер не пересылает.
+Test on the wire for option 1: the SDP offer contains the Chrome extmap and does
+not contain id 12; the PT 96 packet has `0xBEDE` and one element with id 4; the D6
+echo of 262144 bytes is in the previous band. For option 2 this is added with id 13
+on the packet and a non-zero return PT 96 without a drop on PLI. A unit test
+against a fixture without LiveKit does not prove option 2: the FINDING showed
+exactly that a plausible body is not forwarded by the server.
 
-## 5. Остальные носители этого дерева
+## 5. The other carriers of this tree
 
-### Enrolled TCP: один шов, те же два пробела
+### Enrolled TCP: one seam, the same two gaps
 
-`prepared_outer_tls.rs:225-237` — `enrolled_outer_connector`. Через него идут
-secure-h2, secure-ws канала, web-response, регистрация и удержанные носители
-NE. Все они делят пункты 1 и 2. Отдельного ClientHello у регистрации нет:
-`Purpose::Enrollment` — тот же POST (`prepared_outer_tls.rs:418-421`).
+`prepared_outer_tls.rs:225-237` — `enrolled_outer_connector`. Through it go
+secure-h2, the secure-ws of the channel, web-response, registration and the held
+carriers of the NE. All of them share items 1 and 2. Registration has no separate
+ClientHello: `Purpose::Enrollment` is the same POST
+(`prepared_outer_tls.rs:418-421`).
 
-HTTP/2 поверх этого шва:
+HTTP/2 over this seam:
 
-- secure-h2 и gRPC POST ставят вес fetch POST из профиля
-  (`chrome-stable.toml:79`, 219) через `secure.rs:1733-1734` и
+- secure-h2 and gRPC POST set the fetch POST weight from the profile
+  (`chrome-stable.toml:79`, 219) through `secure.rs:1733-1734` and
   `prepared_outer_tls.rs:460-463`;
-- web-response берёт `chrome_profile_h2_builder(true)`
+- web-response takes `chrome_profile_h2_builder(true)`
   (`aegis-web-carrier/src/client.rs:89-128`);
-- secure-ws (RFC 8441) вес не ставит (`secure.rs:1737-1741`,
-  NE `prepared_crypto.rs:1074-1078`). В профиле нет захвата HEADERS именно
-  extended CONNECT. Это незакрытый замер, а не доказанное отличие. Менять вес
-  до захвата Chrome не следует;
-- порядок обычных заголовков fetch POST применяется только к POST
-  (`relay.rs:626-631` и вызов на `691`). WebSocket, extended CONNECT и MASQUE
-  CONNECT остаются в порядке сборки. Захвата Chrome для этих кадров в дереве
-  нет. Работа начинается со снятия кадра, не с перестановки.
+- secure-ws (RFC 8441) does not set a weight (`secure.rs:1737-1741`, NE
+  `prepared_crypto.rs:1074-1078`). The profile has no capture of the HEADERS of
+  exactly the extended CONNECT. This is an unclosed measurement, not a proven
+  difference. The weight must not be changed before a Chrome capture;
+- the order of the ordinary fetch POST headers is applied only to POST
+  (`relay.rs:626-631` and the call at `691`). WebSocket, extended CONNECT and
+  MASQUE CONNECT stay in the build order. There is no Chrome capture for these
+  frames in the tree. The work starts with taking a frame, not with a reordering.
 
-### Сигналинг WebRTC на устройстве
+### WebRTC signaling on the device
 
-CLI (`aegis-client/src/webrtc.rs:353-364`) и NE
-(`sfu_media_owner.rs:66-74`) берут `ChromeOuterConnector` с ALPN только
-`http/1.1`. Так же выглядел WebSocket Chrome в захвате задачи 33 (JA4 с `h1`,
-пустой ALPS). Пункты 1 и 2 этого ClientHello касаются тоже: это тот же AWS-LC.
-ALPN `h2,http/1.1` здесь был бы отличием от того захвата.
+The CLI (`aegis-client/src/webrtc.rs:353-364`) and the NE
+(`sfu_media_owner.rs:66-74`) take `ChromeOuterConnector` with ALPN only
+`http/1.1`. The Chrome WebSocket in the capture of task 33 looked the same (JA4
+with `h1`, empty ALPS). Items 1 and 2 concern this ClientHello too: it is the
+same AWS-LC. ALPN `h2,http/1.1` here would be a difference from that capture.
 
-### Реле → LiveKit
+### Relay → LiveKit
 
-`sfu_bootstrap.rs:1877-1882`: rustls, ALPN только `http/1.1`, без GREASE и без
-профиля. FINDING задачи 33: `chrome_outer_tls` живёт в `aegis-client`, сервер
-на этот крейт не сажают. Это ClientHello самого реле к SFU, не телефона.
-DPI на стороне устройства его не видит. Закрытие: общий маленький крейт
-наружного TLS либо зависимость сервера от уже существующего коннектора, затем
-выкат `aegis-server`. Оценка: 2–3 дня и выкат. Циклическую зависимость
-`aegis-server` → `aegis-client` не вводить: клиент уже зависит от сервера
-(`Cargo.lock`). Владелец нужен на выкат, не на форму патча.
+`sfu_bootstrap.rs:1877-1882`: rustls, ALPN only `http/1.1`, no GREASE and no
+profile. FINDING of task 33: `chrome_outer_tls` lives in `aegis-client`, and the
+server is not made to depend on that crate. This is the ClientHello of the relay
+itself to the SFU, not of the phone. DPI on the device side does not see it.
+Closure: a shared small outer-TLS crate, or a server dependency on the already
+existing connector, then a rollout of `aegis-server`. Estimate: 2–3 days and a
+rollout. Do not introduce a circular dependency `aegis-server` → `aegis-client`:
+the client already depends on the server (`Cargo.lock`). The owner is needed for
+the rollout, not for the shape of the patch.
 
-### Старый шов `tls_backend`
+### The old `tls_backend` seam
 
-`relay/tls_backend.rs:159-169` при `chrome_like_experimental` вызывает
-`aws_lc::connect_aws_lc_tls`, который opaque-расширения не ставит. Сюда
-попадают:
+`relay/tls_backend.rs:159-169`, with `chrome_like_experimental`, calls
+`aws_lc::connect_aws_lc_tls`, which does not set the opaque extensions. This
+covers:
 
-- `LegacyTls` всегда (`relay.rs:1039-1049` → `run_legacy_tls_tunnel`,
-  набор на `2162-2168`). ALPN `http/1.1` (`surface.rs:244-253`);
-- семейство `HttpsWs` всегда (`relay.rs:1051-1060` → `websocket.rs:171-179`).
-  Это не `outer_secure_ws`. ALPN предложения `h2,http/1.1`, но без `0x12e0` и
-  `0xca34`, поэтому множество расширений и JA4 не равны фикстуре;
-- `GrpcStream` только когда `inner_tls` пуст (`relay.rs:1063-1087` →
-  `grpc.rs:147`). ALPN одного `h2` (`grpc.rs:18-24`), не `h2,http/1.1`.
+- `LegacyTls` always (`relay.rs:1039-1049` → `run_legacy_tls_tunnel`, the set at
+  `2162-2168`). ALPN `http/1.1` (`surface.rs:244-253`);
+- the `HttpsWs` family always (`relay.rs:1051-1060` → `websocket.rs:171-179`).
+  This is not `outer_secure_ws`. The offer's ALPN is `h2,http/1.1`, but without
+  `0x12e0` and `0xca34`, so the set of extensions and JA4 are not equal to the
+  fixture;
+- `GrpcStream` only when `inner_tls` is empty (`relay.rs:1063-1087` →
+  `grpc.rs:147`). ALPN of `h2` alone (`grpc.rs:18-24`), not `h2,http/1.1`.
 
-Enrolled-профиль с `inner_tls` и каналом secure-h2 / secure-ws / web-response /
-QUIC на этот шов не садится. Если такой профиль ещё выбирает LegacyTls или
-старый HttpsWs, на проводе будет другой отпечаток. Варианты: перевести эти
-ветки на `enrolled_outer_connector` или убрать их из профиля устройства.
-Решение владельца, какой список носителей ещё живой. Оценка после решения:
-1–2 дня. Без решения код не трогать: старое реле может не принять новый
-ClientHello на legacy-порту.
+An enrolled profile with `inner_tls` and a secure-h2 / secure-ws / web-response /
+QUIC channel does not land on this seam. If such a profile still selects LegacyTls
+or the old HttpsWs, there will be a different fingerprint on the wire. Options:
+move these branches to `enrolled_outer_connector` or remove them from the device
+profile. The owner decides which list of carriers is still alive. Estimate after
+the decision: 1–2 days. Without the decision do not touch the code: an old relay
+may not accept the new ClientHello on the legacy port.
 
 ### QUIC
 
-Enrolled QUIC шлёт те же opaque-тела и тот же пробел позиции (пункт 2).
-Подписи совпадают с профилем QUIC, GREASE там быть не должно (пункт 1).
+Enrolled QUIC sends the same opaque bodies and the same position gap (item 2). The
+signatures match the QUIC profile; there must be no GREASE there (item 1).
 
-Байты Initial переписаны, состояние quinn — нет
-(`aegis-quic-boring/src/session/chrome_transport.rs:1-10`,
-`tls_session.rs:62-70`). Снимаются `active_connection_id_limit`,
-`grease_quic_bit` и `min_ack_delay`; в hello кладутся `version_information`,
-`0x3128 = ORIGNOIP` и `max_datagram_frame_size` 65536. Quinn по-прежнему
-считает свои значения. `EndpointConfig::default()`
-(`aegis-client/src/relay/secure.rs:1997`,
-`prepared_enrolled_quic.rs:310`) оставляет `grease_quic_bit: true` — это
-дефолт `quinn-proto` 0.11.18 (`config/mod.rs:63` и сеттер `132`). Исходящая
-смазка бита зависит от параметра сервера, не от этого флага; флаг влияет на
-приём пакета со сброшенным fixed bit.
+The Initial bytes are rewritten, the quinn state is not
+(`aegis-quic-boring/src/session/chrome_transport.rs:1-10`, `tls_session.rs:62-70`).
+`active_connection_id_limit`, `grease_quic_bit` and `min_ack_delay` are removed;
+`version_information`, `0x3128 = ORIGNOIP` and `max_datagram_frame_size` 65536 are
+put into the hello. Quinn still counts its own values. `EndpointConfig::default()`
+(`aegis-client/src/relay/secure.rs:1997`, `prepared_enrolled_quic.rs:310`) leaves
+`grease_quic_bit: true` — this is the default of `quinn-proto` 0.11.18
+(`config/mod.rs:63` and the setter at `132`). The outgoing bit greasing depends on
+the server's parameter, not on this flag; the flag affects the reception of a
+packet with a cleared fixed bit.
 
-Патч своего кода, без форка quinn: `grease_quic_bit(false)` на endpoint, если
-захват Chrome параметр `0x2ab2` не содержит (живой тест это уже требует).
-Лимит датаграммы 65536 в quinn зажат `u16` (комментарий в `chrome_transport.rs`).
-Снять зажим — правка quinn или согласие, что hello обещает 65536, а стек
-примет 65535. Объём: 1–2 дня на флаг и тест последующего Initial/Handshake,
-не только ClientHello. Сервер реле неизвестные параметры игнорирует; выкат
-нужен только если правка меняет то, что сервер обязан понять. Сейчас сервер
-уже принимает переписанный hello.
+A patch of our own code, without forking quinn: `grease_quic_bit(false)` on the
+endpoint, if the Chrome capture does not contain the parameter `0x2ab2` (the live
+test already requires this). The datagram limit 65536 is clamped in quinn by
+`u16` (the comment in `chrome_transport.rs`). Removing the clamp is a quinn edit,
+or an agreement that the hello promises 65536 while the stack accepts 65535.
+Scope: 1–2 days for the flag and a test of the following Initial/Handshake, not
+only the ClientHello. The relay server ignores unknown parameters; a rollout is
+needed only if the fix changes what the server must understand. Today the server
+already accepts the rewritten hello.
 
-`max_ack_delay` в профиле записан и не применяется: у этого quinn нет сеттера,
-и живой тест требует отсутствия параметра у обеих сторон. Это не открытое
-расхождение.
+`max_ack_delay` is recorded in the profile and not applied: this quinn has no
+setter, and the live test requires the parameter to be absent on both sides. This
+is not an open mismatch.
 
-### Сборка без `chrome-like-tls`
+### A build without `chrome-like-tls`
 
-`effective_tls_backend` сообщает откат на rustls
-(`tls_backend.rs:35-41`). Rustls-hello — `t13d0910h2_…`
-(`chrome_family_tests.rs:110-118`). Для выпускаемого клиента с фичей это не
-пробел. Пробел появляется, если пакет собрали без фичи и событие всё ещё
-называет backend экспериментальным: код события уже отдаёт эффективный
-backend. Следить при сборке, отдельный патч не нужен.
+`effective_tls_backend` reports the fallback to rustls (`tls_backend.rs:35-41`).
+The rustls hello is `t13d0910h2_…` (`chrome_family_tests.rs:110-118`). For a
+shipped client with the feature this is not a gap. A gap appears if the package
+was built without the feature and the event still calls the backend experimental:
+the event code already reports the effective backend. Watch for it during the
+build, a separate patch is not needed.
 
-## Порядок и оценка
+## Order and estimate
 
-Один инженер, локальные тесты, без GitHub CI. Дни — работа, не календарь со
-стендом.
+One engineer, local tests, no GitHub CI. The days are work, not a calendar with a
+stand.
 
-| шаг | работа | дни | сервер / владелец | закрывает |
+| step | work | days | server / owner | closes |
 |---|---|---|---|---|
-| 1 | Один патч AWS-LC 0.44: GREASE только в TCP `signature_algorithms`; custom-расширения внешнего ClientHello в общей перестановке. Тесты пунктов 1 и 2. QUIC и DTLS не получают GREASE | 3–4 | не нужны | два открытых пункта дорожной карты по ClientHello |
-| 2 | `EndpointConfig`: `grease_quic_bit(false)`; явно описать оставшийся зажим датаграммы 65535/65536 | 1–2 | не нужны, если hello сервер уже принимает | поведение QUIC после Initial |
-| 3 | Перенос SDP и transport-cc с `09d9ec28` без id 13 на пакете | 1–2 | не нужны для юнитов | частичная RTP-мимикрия, которой в round12 нет. FINDING не закрывает |
-| 4 | Декодер полей, которые включает protocol 15, на синтетике. Цифру не менять | 3–5 | не нужны до цифры | готовность клиента |
-| 5 | `protocol=15` на устройстве и в `sfu_bootstrap` вместе, прогон на LiveKit 1.13.9 | 1–2 после шага 4 | стенд, выкат реле в тот же момент | версия сигналинга |
-| 6 | Тело id 13, которое LiveKit пересылает | неизвестно | стенд LiveKit 1.13.9; если не найдётся — решение владельца о патче SFU | FINDING задачи 37 |
-| 7 | ClientHello реле→LiveKit тем же внешним стеком, без цикла зависимостей | 2–3 | выкат сервера | отпечаток реле, не устройства |
-| 8 | Решение, живы ли LegacyTls, старый HttpsWs и gRPC без inner TLS. Потом перевод на enrolled-шов или выключение | 1–2 после решения | владелец называет список | старый `tls_backend` |
-| 9 | Захват Chrome HEADERS для extended CONNECT и MASQUE, затем вес и порядок | 1–2 после захвата | стенд Chrome | незамеренный H2 |
+| 1 | One AWS-LC 0.44 patch: GREASE only in the TCP `signature_algorithms`; custom extensions of the outer ClientHello in the shared permutation. Tests of items 1 and 2. QUIC and DTLS get no GREASE | 3–4 | not needed | the two open roadmap items on the ClientHello |
+| 2 | `EndpointConfig`: `grease_quic_bit(false)`; describe explicitly the remaining datagram clamp 65535/65536 | 1–2 | not needed if the server already accepts the hello | QUIC behavior after the Initial |
+| 3 | Move the SDP and transport-cc from `09d9ec28` without id 13 on the packet | 1–2 | not needed for the unit tests | partial RTP mimicry that round12 does not have. Does not close the FINDING |
+| 4 | A decoder for the fields that protocol 15 turns on, on synthetic data. Do not change the number | 3–5 | not needed until the number | client readiness |
+| 5 | `protocol=15` on the device and in `sfu_bootstrap` together, a run on LiveKit 1.13.9 | 1–2 after step 4 | stand, relay rollout at the same moment | signaling version |
+| 6 | The body of id 13 that LiveKit forwards | unknown | LiveKit 1.13.9 stand; if none is found, an owner decision about an SFU patch | FINDING of task 37 |
+| 7 | The ClientHello relay→LiveKit with the same outer stack, without a dependency cycle | 2–3 | server rollout | the fingerprint of the relay, not of the device |
+| 8 | A decision whether LegacyTls, the old HttpsWs and gRPC without inner TLS are alive. Then a move to the enrolled seam or switching off | 1–2 after the decision | the owner names the list | the old `tls_backend` |
+| 9 | A Chrome capture of HEADERS for extended CONNECT and MASQUE, then the weight and the order | 1–2 after the capture | Chrome stand | unmeasured H2 |
 
-Шаги 1 и 2 дают видимый ClientHello enrolled TCP и не ломают QUIC/DTLS.
-Шаги 3–6 — WebRTC; 3 можно делать параллельно с 1. Шаг 5 не начинать до шага
-4. Шаг 6 не блокирует 1 и не должен ставить id 13 «как у Chrome», пока
-пересылки нет. Шаги 7–9 не видны как ClientHello телефона на enrolled-канале.
+Steps 1 and 2 give the visible ClientHello of enrolled TCP and do not break
+QUIC/DTLS. Steps 3–6 are WebRTC; 3 can be done in parallel with 1. Do not start
+step 5 before step 4. Step 6 does not block 1 and must not set id 13 "like Chrome"
+while there is no forwarding. Steps 7–9 are not visible as the ClientHello of the
+phone on the enrolled channel.
 
-Сумма шагов 1–2: около недели. Сумма 3–5 до объявления `protocol=15` на живом
-LiveKit: ещё около недели и стенд. Полное совпадение RTP-пакета с Chrome на
-LiveKit 1.13.9 шагом 6 не обещается.
+The sum of steps 1–2: about a week. The sum of 3–5 before declaring `protocol=15`
+on a live LiveKit: about another week and a stand. A full match of the RTP packet
+with Chrome on LiveKit 1.13.9 is not promised by step 6.
 
-Доказательство закрытия шага 1 — разбор байт первого полёта против восьми
-TCP-фикстур, не JA4. Доказательство шага 5 — запись запроса и выживание
-сессии на LiveKit 1.13.9. Доказательство шага 6 — обратный RTP без сплошного
-PLI. GitHub CI на этот документ не запускался и для закрытия пунктов не
-заменяет эти прогоны.
+The proof of closing step 1 is a byte analysis of the first flight against the
+eight TCP fixtures, not JA4. The proof of step 5 is a recording of the request and
+the survival of the session on LiveKit 1.13.9. The proof of step 6 is a return RTP
+without continuous PLI. GitHub CI was not run for this document and does not
+replace these runs for closing the items.

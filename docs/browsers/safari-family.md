@@ -1,115 +1,116 @@
-# Семейство Safari (`aegis-family-safari`)
+# Safari family (`aegis-family-safari`)
 
-Линия «мимикрия под другие браузеры», ветка `degree/browsers-safari-20261117`
-(от `31c75428`). Ветка не вливается в кандидат и слой до решения владельца.
+The "mimicry of other browsers" line, branch `degree/browsers-safari-20261117`
+(from `31c75428`). The branch is not merged into the candidate and the layer
+until the owner decides.
 
-## Что есть
+## What exists
 
-| Часть | Где | Статус |
+| Part | Where | Status |
 |---|---|---|
-| Фикстуры Safari 26.3.1 (macOS 26.3.1) | `aegis-family-safari/fixtures/` | из замеров фазы 0, побайтно; `PROVENANCE.json` — путь и sha256 каждого источника, сверены с `SHA256SUMS` обследования |
-| Фикстуры симулятора iOS 26.5 | `aegis-family-safari/fixtures/simulator/` | помечены «симулятор»; в профиль iOS не записаны |
-| Профиль | `aegis-family-safari/profiles/safari-26.3.1.toml` | `qualified = false`; ID `safari-26.3.1-<sha256 TOML>` |
-| Правила и планы | `aegis-family-safari/src/` | перенесены на типы v1.1; исходник; не собран |
-| Тесты крейта | `aegis-family-safari/tests/` | исходник; не исполнены |
-| Офлайн-проверка фикстур | `scripts/qa/safari-fixtures/check.py` | исполнена: PASS |
-| Патч AWS-LC | `aegis-family-safari/patches/aws-lc-safari-wire-controls.diff` | исходник; `git apply --check` и `clang++ -fsyntax-only` — чисто; не собран |
-| Патч h2 | `aegis-family-safari/patches/h2-settings-wire-order.diff` | исходник с юнит-тестами; `git apply --check` — чисто; не собран |
-| Спецификация патчей | `docs/browsers/safari-fork-patches.md` | — |
-| Нативный стек Apple | `docs/browsers/safari-native-apple-stack.md`, пробник `tools/qa/apple-native-probe/`, фикстуры `fixtures/native-probe/` | опыт исполнен: TCP через `nw_connection` совпал с Safari, QUIC — кроме `0xff080808` |
+| Safari 26.3.1 fixtures (macOS 26.3.1) | `aegis-family-safari/fixtures/` | from phase 0 measurements, byte for byte; `PROVENANCE.json` holds the path and sha256 of each source, checked against `SHA256SUMS` of the survey |
+| iOS 26.5 simulator fixtures | `aegis-family-safari/fixtures/simulator/` | marked "simulator"; not written into the iOS profile |
+| Profile | `aegis-family-safari/profiles/safari-26.3.1.toml` | `qualified = false`; ID `safari-26.3.1-<sha256 TOML>` |
+| Rules and plans | `aegis-family-safari/src/` | ported to v1.1 types; source; not built |
+| Crate tests | `aegis-family-safari/tests/` | source; not run |
+| Offline fixture check | `scripts/qa/safari-fixtures/check.py` | run: PASS |
+| AWS-LC patch | `aegis-family-safari/patches/aws-lc-safari-wire-controls.diff` | source; `git apply --check` and `clang++ -fsyntax-only` clean; not built |
+| h2 patch | `aegis-family-safari/patches/h2-settings-wire-order.diff` | source with unit tests; `git apply --check` clean; not built |
+| Patch specification | `docs/browsers/safari-fork-patches.md` | — |
+| Apple native stack | `docs/browsers/safari-native-apple-stack.md`, probe `tools/qa/apple-native-probe/`, fixtures `fixtures/native-probe/` | experiment run: TCP through `nw_connection` matched Safari, QUIC matched except `0xff080808` |
 
-## Что измерено и что нет
+## What was measured and what was not
 
-Измерено (macOS 26.3.1): ClientHello по TCP самого Safari (10 с SNI, 2 по
-IP); тот же ClientHello у WKWebView (6) и URLSession (11); HTTP/2 WKWebView
-(6 соединений) и URLSession (11); QUIC Initial URLSession (5 прогонов,
-расшифрованы, все теги GCM верны).
+Measured (macOS 26.3.1): the TCP ClientHello of Safari itself (10 with SNI, 2 by
+IP); the same ClientHello from WKWebView (6) and URLSession (11); HTTP/2 of
+WKWebView (6 connections) and URLSession (11); QUIC Initial of URLSession (5
+runs, decrypted, all GCM tags valid).
 
-`not_captured` (в TOML и в `fixtures/safari-26.3.1-observation.json`):
-UA самого Safari на macOS; все значения iOS; H2 и QUIC самого Safari
-(вместо них — WKWebView и URLSession того же стека); распределение
-ротаций transport parameters (видны сдвиги 0, 4, 5); H3; возобновление TLS.
-План кампании замеров — приватная квитанция «capture-plan-r1» от 17.11.
+`not_captured` (in the TOML and in `fixtures/safari-26.3.1-observation.json`):
+the UA of Safari itself on macOS; all iOS values; H2 and QUIC of Safari itself
+(instead, WKWebView and URLSession of the same stack); the distribution of
+transport parameter rotations (shifts 0, 4, 5 are seen); H3; TLS resumption.
+The plan of the measurement campaign is the private receipt "capture-plan-r1" of 17.11.
 
-## Правила семейства (`SafariRules::validate`, поверх общего разбора schema 2)
+## Family rules (`SafariRules::validate`, on top of the common schema 2 parsing)
 
-- Допуск по ОС (`OsAdmission`): macOS и iOS — `Pending` до квалификации,
-  Windows, Linux и Android — `Refused`; identity там — `Incoherent`, без
-  отката на другое семейство.
-- Порядок расширений — `ExtensionOrder::StackDefault` (`kExtensions`
-  AWS-LC без перестановки); `tls::stack_extension_order` выводит его из полей
-  hello; GREASE первым и последним; нет session ticket, ECH, ALPS,
-  record_size_limit, delegated_credentials; ключи X25519 раздельные.
-- 3DES (`c008`, `c012`, `000a`) — только `CipherSupport::AdvertiseOnly`,
-  после всех настоящих шифров TLS 1.2; в QUIC только шифры TLS 1.3.
-- `signature_algorithms_wire` = `signature_algorithms` плюс повторы на
-  месте; GREASE в подписях — флаг `GreasePlan.signature_algorithm`, выключен.
-- Не больше двух key_share (предел AWS-LC); сжатие сертификата — только zlib.
-- QUIC: `TpOrder::RotateAmong` из семи стандартных параметров,
+- OS admission (`OsAdmission`): macOS and iOS are `Pending` until qualification,
+  Windows, Linux and Android are `Refused`; identity there is `Incoherent`, with no
+  fallback to another family.
+- Extension order is `ExtensionOrder::StackDefault` (AWS-LC `kExtensions`
+  without permutation); `tls::stack_extension_order` derives it from the hello
+  fields; GREASE first and last; no session ticket, ECH, ALPS,
+  record_size_limit, delegated_credentials; X25519 keys are separate.
+- 3DES (`c008`, `c012`, `000a`) is only `CipherSupport::AdvertiseOnly`,
+  after all real TLS 1.2 ciphers; QUIC uses only TLS 1.3 ciphers.
+- `signature_algorithms_wire` = `signature_algorithms` plus repeats in
+  place; GREASE in signatures is the flag `GreasePlan.signature_algorithm`, off.
+- At most two key_share entries (the AWS-LC limit); certificate compression is zlib only.
+- QUIC: `TpOrder::RotateAmong` over the seven standard parameters,
   `extra_tail = [(0xff080808, 07)]`; 0x01, 0x03, 0x08, max_ack_delay,
-  0x20, version_information, GREASE — `Absent`/`None`; Initial
+  0x20, version_information, GREASE are `Absent`/`None`; Initial
   `{Fixed(8), 0, Fixed(0), 1200, PaddingFrames, InOrder}`.
-- H2: SETTINGS `2,4,3,9`, `m,s,p,a`, первый поток 1, без флага PRIORITY
-  (заголовок RFC 9218 в `extra_headers`), CONNECT не измерен.
-- Identity — только измеренные значения; неснятое —
+- H2: SETTINGS `2,4,3,9`, `m,s,p,a`, first stream 1, no PRIORITY flag
+  (the RFC 9218 header is in `extra_headers`), CONNECT not measured.
+- Identity holds only measured values; anything not captured is
   `IdentityError::NotCaptured { os, field }`.
 
-Планы называют нужные патчи в `required_stack_patches`. Пока «Основа» не
-дала номера `AEGIS-PATCH-N`, там стоят имена с префиксом
+The plans name the required patches in `required_stack_patches`. Until
+the "Osnova" integration team has issued `AEGIS-PATCH-N` numbers, the names carry the prefix
 `AEGIS-PATCH-PENDING:` (`aws-lc/safari-wire-controls`,
 `h2/settings-wire-order`, `h2/pseudo-header-order`,
-`aegis-quic-boring/tp-rotate-tail`); ни одна библиотека их не объявляет,
-поэтому модуль применения отказывает до рукопожатия.
+`aegis-quic-boring/tp-rotate-tail`); no library declares them,
+so the application module refuses before the handshake.
 
-## Перенос на интерфейс v1.1 (исходник; не собран)
+## Port to the v1.1 interface (source; not built)
 
-Крейт больше не держит своих типов: `profile.rs`, `raw.rs`, `platform.rs`,
-`validate.rs` удалены, разбор TOML — общий `parse_profile` из
-`aegis-browser-profile` (имя — то же, что ждёт семейство Firefox), правила —
-`impl FamilyRules for SafariRules`. В ветке семейства общего крейта с
-типами v1.1 нет, поэтому крейт собирается только после интеграции
-«Основой»; вопрос о порядке подключения — в файле правил линии.
+The crate no longer holds its own types: `profile.rs`, `raw.rs`, `platform.rs`,
+`validate.rs` were removed, TOML parsing is the common `parse_profile` from
+`aegis-browser-profile` (the same name the Firefox family expects), and the rules are
+`impl FamilyRules for SafariRules`. The family branch has no common crate
+with v1.1 types, so the crate builds only after integration
+by "Osnova"; the question of the wiring order is in the line's rules file.
 
-Общий интерфейс v1.1b и значения, которые остаются в правилах:
+The common v1.1b interface and the values that stay in the rules:
 
-| Значение | Где |
+| Value | Where |
 |---|---|
-| Допустимые сдвиги цикла TP (0, 4, 5) | TOML `rotate_among = { ids, starts }`, принято с v1.1a; правило сверяет `starts` с `quic::OBSERVED_ROTATION_STARTS` |
-| Длина номера пакета Initial (1 байт) | `quic::PACKET_NUMBER_LEN`, проверка фикстурами |
-| Accept, Accept-Encoding, Accept-Language macOS; значения `priority` | константы `identity.rs`, сверяются `check.py` с HPACK фикстур |
-| supported_versions, psk_ke_modes, ec_point_formats, длина session id | поведение стека AWS-LC; сверяются `check.py` |
-| Имена шифров `ECDHE-ECDSA-AES256-SHA`, `ECDHE-ECDSA-AES128-SHA` и трёх 3DES | выражены общим `codepoints.rs`; 3DES допускаются только как `advertise_only` |
+| Allowed TP cycle shifts (0, 4, 5) | TOML `rotate_among = { ids, starts }`, accepted since v1.1a; the rule checks `starts` against `quic::OBSERVED_ROTATION_STARTS` |
+| Initial packet number length (1 byte) | `quic::PACKET_NUMBER_LEN`, checked by fixtures |
+| macOS Accept, Accept-Encoding, Accept-Language; `priority` values | constants in `identity.rs`, checked by `check.py` against the HPACK of the fixtures |
+| supported_versions, psk_ke_modes, ec_point_formats, session id length | AWS-LC stack behavior; checked by `check.py` |
+| Cipher names `ECDHE-ECDSA-AES256-SHA`, `ECDHE-ECDSA-AES128-SHA` and the three 3DES | expressed by the common `codepoints.rs`; 3DES are allowed only as `advertise_only` |
 
-## Что добавляет интеграция («Основа»)
+## What the integration ("Osnova") adds
 
-Семейство корневых файлов не трогает. Нужно:
+The family does not touch the root files. Needed:
 
-1. `Cargo.toml` рабочего пространства: член `aegis-family-safari`.
-2. `Cargo.lock`: пакет `aegis-family-safari` 0.3.50 с зависимостями
-   `aegis-browser-profile`, `flate2`; для тестов `sha2 0.10.9`.
-3. `scripts/security/public-export-rules.json`: класс `a` для
-   `aegis-family-safari/**` (иначе путь «unclassified»).
-4. `THIRD-PARTY-NOTICES` и аудит лицензий: `flate2`, `miniz_oxide`,
-   `adler2`, `crc32fast`, `simd-adler32` впервые в поставке; проверить, не
-   затягивает ли объединение фич бэкенд `zlib-rs`.
-5. Перенос диффов в `third_party/` по `docs/browsers/safari-fork-patches.md`;
-   для h2 — пересчёт закреплений R10.
-6. Сборка и тесты: `cargo test -p aegis-family-safari`, clippy всего
-   рабочего пространства с флагами CI, `rustfmt --check`.
+1. `Cargo.toml` of the workspace: member `aegis-family-safari`.
+2. `Cargo.lock`: package `aegis-family-safari` 0.3.50 with dependencies
+   `aegis-browser-profile`, `flate2`; for tests `sha2 0.10.9`.
+3. `scripts/security/public-export-rules.json`: class `a` for
+   `aegis-family-safari/**` (otherwise the path is "unclassified").
+4. `THIRD-PARTY-NOTICES` and the license audit: `flate2`, `miniz_oxide`,
+   `adler2`, `crc32fast`, `simd-adler32` ship for the first time; check whether
+   feature unification pulls in the `zlib-rs` backend.
+5. Port the diffs into `third_party/` following `docs/browsers/safari-fork-patches.md`;
+   for h2, recompute the R10 pins.
+6. Build and tests: `cargo test -p aegis-family-safari`, clippy of the whole
+   workspace with the CI flags, `rustfmt --check`.
 
-## Как проверить без сборки
+## How to check without a build
 
 ```sh
 python3 -I -B scripts/qa/safari-fixtures/check.py
 ```
 
-Сверяет `PROVENANCE.json`, каждую запись каждой фикстуры с TOML schema 2 и
-константами крейта (порядок
-расширений, шифры, группы, key_share, подписи с повтором, сжатие,
-версии, H2 с декодированием HPACK, QUIC с расшифровкой Initial и
-ротацией TP), порядок `AWS_LC_EXTENSION_ORDER` крейта с вендорным
-`kExtensions` и записи симулятора с TCP-планом macOS. Затем применяет 25
-мутаций TOML (перестановка, билет, ECH, GREASE в подписях, 3DES, повтор
-`0805`, key_share, сжатие, SETTINGS, псевдозаголовки, первый поток, порядок
-заголовков и TP, хвост, параметры, Initial, общий ключ X25519, ALPN, UA,
-схема) и требует, чтобы каждая была поймана.
+It checks `PROVENANCE.json`, each entry of each fixture against the schema 2 TOML and
+the crate constants (extension
+order, ciphers, groups, key_share, signatures with the repeat, compression,
+versions, H2 with HPACK decoding, QUIC with Initial decryption and
+TP rotation), the crate's `AWS_LC_EXTENSION_ORDER` order against the vendored
+`kExtensions`, and the simulator entries against the macOS TCP plan. It then applies 25
+TOML mutations (permutation, ticket, ECH, GREASE in signatures, 3DES, repeat of
+`0805`, key_share, compression, SETTINGS, pseudo-headers, first stream, header
+and TP order, tail, parameters, Initial, shared X25519 key, ALPN, UA,
+schema) and requires that each one is caught.
