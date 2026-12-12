@@ -109,10 +109,10 @@ def package_files(package, arch=None):
 
 def make_rpm(base, package, arch, **kwargs):
     directories = list(rpm.REQUIRED_DIRS[package]) + ['usr', 'usr/local', 'usr/local/bin']
-    raw = rpm.fixture_rpm(package, '0.3.51', '1.el9', arch, package_files(package, arch),
+    raw = rpm.fixture_rpm(package, '0.3.52', '1.el9', arch, package_files(package, arch),
                           directories, scripts=(('pre', rpm.PREIN, 'echo pre\n'), ('post', POSTIN, 'echo fixture\n')),
                           requires=('/usr/bin/python3',), **kwargs)
-    name = f'{package}-0.3.51-1.el9.{arch}.rpm'
+    name = f'{package}-0.3.52-1.el9.{arch}.rpm'
     path = base / name
     path.write_bytes(raw)
     return path
@@ -182,7 +182,7 @@ def test_build_script_and_counts():
 
 def scriptlet_rpm(package, arch, body):
     return rpm.fixture_rpm(
-        package, '0.3.51', '1.el9', arch, package_files(package, arch),
+        package, '0.3.52', '1.el9', arch, package_files(package, arch),
         list(rpm.REQUIRED_DIRS[package]) + ['usr', 'usr/local', 'usr/local/bin'],
         scripts=(('post', POSTIN, body),), requires=('/usr/bin/python3',))
 
@@ -191,7 +191,7 @@ def scriptlet_size_probes(base, root, head, env):
     """A client scriptlet is longer than any other header string and still bounded."""
     directory = base / 'rpm-long-scriptlet'
     directory.mkdir()
-    path = directory / 'aegis-client-0.3.51-1.el9.aarch64.rpm'
+    path = directory / 'aegis-client-0.3.52-1.el9.aarch64.rpm'
     # 8063 bytes: the installed %post of the aarch64 client package that was refused.
     body = 'echo fixture #' + 'x' * (8062 - len('echo fixture #')) + '\n'
     path.write_bytes(scriptlet_rpm('aegis-client', 'aarch64', body))
@@ -212,7 +212,7 @@ def scriptlet_size_probes(base, root, head, env):
 
 def rpm_bytes(package, arch, files):
     return rpm.fixture_rpm(
-        package, '0.3.51', '1.el9', arch, files,
+        package, '0.3.52', '1.el9', arch, files,
         list(rpm.REQUIRED_DIRS[package]) + ['usr', 'usr/local', 'usr/local/bin'],
         scripts=(('post', POSTIN, 'echo fixture\n'),), requires=('/usr/bin/python3',))
 
@@ -220,7 +220,7 @@ def rpm_bytes(package, arch, files):
 def refuse_rpm(base, root, head, env, name, package, arch, raw, text):
     directory = base / name
     directory.mkdir()
-    path = directory / f'{package}-0.3.51-1.el9.{arch}.rpm'
+    path = directory / f'{package}-0.3.52-1.el9.{arch}.rpm'
     path.write_bytes(raw)
     assert_refused(run(python('generate-rpm-artifact-sbom.py', '--rpm', str(path),
                               '--source-root', str(root), '--source-commit', head,
@@ -384,7 +384,7 @@ def test_rpm(base):
     # Rebuild with one unexpected member by extending the fixture inputs.
     files = package_files('aegis-client', 'x86_64') + [('usr/local/bin/extra', b'extra', 0o644)]
     extra.write_bytes(rpm.fixture_rpm(
-        'aegis-client', '0.3.51', '1.el9', 'x86_64', files,
+        'aegis-client', '0.3.52', '1.el9', 'x86_64', files,
         list(rpm.REQUIRED_DIRS['aegis-client']), scripts=(('post', POSTIN, 'echo fixture\n'),)))
     assert_refused(run(python('generate-rpm-artifact-sbom.py', '--rpm', str(extra),
                               '--source-root', str(root), '--source-commit', head,
@@ -430,7 +430,7 @@ def test_desktop_rpm(base):
              for path, relative in assets.items()]
     files += [(path, elf(), 0o755) for path in
               ('usr/bin/aegis-desktop', 'usr/libexec/aegis-desktop-helper')]
-    files += [('usr/share/aegis-desktop/packages/aegis-client-0.3.51-16411.el9.ARCH.rpm',
+    files += [('usr/share/aegis-desktop/packages/aegis-client-0.3.52-16411.el9.ARCH.rpm',
                b'published-client', 0o644)]
     files += [('usr/lib/.build-id/ab/' + 'cd' * 19,
                b'../../../../usr/bin/aegis-desktop', 0o120777)]
@@ -438,11 +438,11 @@ def test_desktop_rpm(base):
     head = commit(root)
     env = os.environ.copy()
     for arch in ('x86_64', 'aarch64'):
-        package = base / ('aegis-desktop-0.3.51-16411.el9.' + arch + '.rpm')
+        package = base / ('aegis-desktop-0.3.52-16411.el9.' + arch + '.rpm')
 
         def invoke(label, members=files, scripts=()):
             package.write_bytes(rpm.fixture_rpm(
-                'aegis-desktop', '0.3.51', '16411.el9', arch,
+                'aegis-desktop', '0.3.52', '16411.el9', arch,
                 [(path.replace('ARCH', arch), data, mode) for path, data, mode in members],
                 ['usr/share/doc/aegis-desktop', 'usr/share/aegis-desktop',
                  'usr/share/aegis-desktop/packages', 'usr/lib/.build-id',
@@ -538,7 +538,7 @@ def test_binary(base, script, binary_name, body, target, locks, manifest_rel, pa
 def test_wrong_bytes(base):
     root = base / 'wrong'
     write(root / 'Cargo.lock', b'version = 4\n')
-    write(root / 'aegis-provision/Cargo.toml', '[package]\nname = "aegis-provision"\nversion = "0.3.51"\n')
+    write(root / 'aegis-provision/Cargo.toml', '[package]\nname = "aegis-provision"\nversion = "0.3.52"\n')
     write(root / 'tools/macos/aegis-network-extension/Cargo.toml',
           '[package]\nname = "aegis-network-extension"\nversion = "0.1.0"\n')
     write(root / 'tools/macos/aegis-network-extension/Cargo.lock', b'version = 4\nne\n')
@@ -571,7 +571,7 @@ def main():
         test_desktop_rpm(base)
         test_binary(base, 'generate-provision-cli-sbom.py', 'aegis-provision', elf(),
                     'x86_64-unknown-linux-gnu', ('Cargo.lock',),
-                    'aegis-provision/Cargo.toml', 'aegis-provision', '0.3.51')
+                    'aegis-provision/Cargo.toml', 'aegis-provision', '0.3.52')
         test_binary(base, 'generate-macos-gui-host-sbom.py', 'aegis-ne-host', macho(),
                     'aarch64-apple-darwin',
                     ('Cargo.lock', 'tools/macos/aegis-network-extension/Cargo.lock'),

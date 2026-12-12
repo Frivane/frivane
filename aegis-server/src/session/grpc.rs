@@ -428,7 +428,12 @@ async fn handle_single_grpc_request(
             if own_enrollment.admits(&request) {
                 return own_enrollment
                     .forward
-                    .forward(request, respond, &send_queue, rate_limit_identity)
+                    .forward(
+                        request,
+                        respond,
+                        &send_queue,
+                        rate_limiter.source_of(rate_limit_identity),
+                    )
                     .await;
             }
             send_decoy(respond, peer, &send_queue).await;
@@ -463,7 +468,12 @@ async fn handle_single_grpc_request(
             Some(aegis_core::fronted_origin::Route::Enrollment) => match &fronted.forward {
                 Some(forward) => {
                     forward
-                        .forward(request, respond, &send_queue, rate_limit_identity)
+                        .forward(
+                            request,
+                            respond,
+                            &send_queue,
+                            rate_limiter.source_of(rate_limit_identity),
+                        )
                         .await
                 }
                 None => {

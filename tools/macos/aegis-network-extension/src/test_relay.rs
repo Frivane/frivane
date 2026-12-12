@@ -489,6 +489,11 @@ pub(crate) type RelayEvents = mpsc::Sender<(RelayStep, Instant)>;
 #[path = "test_relay_pool.rs"]
 pub(crate) mod pool;
 
+// An enrolled QUIC relay behind a UDP latency link.
+#[cfg(feature = "udp-quic-datagram")]
+#[path = "test_relay_quic.rs"]
+pub(crate) mod quic;
+
 // Dropping the task drops the connection: h2 sends nothing on drop, and the
 // outer TLS stream closes its TCP socket without close_notify.
 pub(crate) async fn drive_connection(

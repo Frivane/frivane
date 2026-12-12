@@ -804,6 +804,40 @@ async fn stranded_handshakes_narrow_the_epochs_permits_until_the_relay_deadline(
 }
 
 /// `n` ACK-path permits of `limiter`.
+/// Every own server keeps aegis-core's 16 handshakes per address, and a
+/// standalone session has no pool that waits after a refusal: whatever it
+/// opens at once, stranded handshakes included, stays within them.
+#[tokio::test]
+async fn a_standalone_session_stays_within_a_default_relay() {
+    assert_eq!(
+        DEFAULT_RELAY_HANDSHAKES_PER_IP,
+        aegis_core::secure_channel::AdmissionLimits::default().max_handshakes_per_peer
+    );
+    let epoch = AuthBackoff::default();
+    let limiter = EstablishLimiter::new(epoch.clone());
+    limiter.bind_standalone();
+    let mut held = ack_permits(&limiter, ACK_RESERVE).await;
+    for _ in 0..10 {
+        held.push(limiter.acquire(Purpose::Flow, SHORT).await.unwrap());
+    }
+    assert!(limiter.acquire(Purpose::Flow, SHORT).await.is_err());
+    assert!(limiter.acquire(Purpose::Ack, SHORT).await.is_err());
+    assert_eq!(held.len() + HANDSHAKE_SKEW, DEFAULT_RELAY_HANDSHAKES_PER_IP);
+    let now = Instant::now();
+    epoch.strand_current(now);
+    let rebuilt = EstablishLimiter::new(epoch);
+    rebuilt.bind_standalone();
+    // All 14 are stranded for longer than a lease lasts: its renewals still
+    // go out, and flows wait.
+    let acks = crate::provider_session_body::ACK_IN_FLIGHT;
+    assert_eq!(rebuilt.effective_permits(now), acks);
+    let renewals = ack_permits(&rebuilt, acks).await;
+    assert!(rebuilt.acquire(Purpose::Ack, SHORT).await.is_err());
+    drop(renewals);
+    assert!(rebuilt.acquire(Purpose::Flow, SHORT).await.is_err());
+    assert_eq!(rebuilt.effective_permits(now + STRANDED_HS_HOLD), 14);
+}
+
 async fn ack_permits(limiter: &Arc<EstablishLimiter>, n: usize) -> Vec<EstablishPermit> {
     let mut acks = Vec::new();
     for _ in 0..n {

@@ -45,7 +45,7 @@ CLIENT_PRIVATE_KEY_PATH=""
 SERVER_NAME=""
 RELAY_ADDRESS=""
 MANIFEST_URL=""
-BOOTSTRAP_URL="${AEGIS_REDEPLOY_BOOTSTRAP_URL:-https://github.com/example-org/aegis-release/releases/latest/download/bootstrap-install.sh}"
+BOOTSTRAP_URL="${AEGIS_REDEPLOY_BOOTSTRAP_URL:-https://github.com/Frivane/frivane/releases/latest/download/bootstrap-install.sh}"
 DRY_RUN=0
 
 while [[ $# -gt 0 ]]; do

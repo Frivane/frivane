@@ -157,6 +157,29 @@ fn faults_of_an_open_session_record_once_and_lose_the_pin_at_the_second() {
     );
 }
 
+/// On QUIC every flow dials: two failures with a good dial between them are
+/// no loss, and the good one closes the breaker the first had opened.
+#[cfg(feature = "enrolled-quic")]
+#[test]
+fn a_dial_that_answered_between_two_faults_keeps_the_pin() {
+    let id = identity("answered");
+    let net = network(9);
+    let carriers = SessionCarriers::plan(id, Some(&policy()), 3, net).unwrap();
+    let ticket = carriers.ticket(0).unwrap();
+    ticket.answered();
+    ticket.opened();
+    ticket.fault(CarrierSignal::DialTimeout);
+    assert!(matches!(state(id, net, 0), CarrierState::Cooling { .. }));
+    ticket.answered();
+    assert_eq!(state(id, net, 0), CarrierState::Closed);
+    ticket.fault(CarrierSignal::DialTimeout);
+    assert!(!ticket.lost());
+    ticket.fault(CarrierSignal::DialTimeout);
+    assert!(ticket.lost(), "two in a row still end it");
+    ticket.answered();
+    assert!(ticket.lost(), "a loss is never taken back");
+}
+
 #[test]
 fn an_unattempted_trial_and_an_unsettled_ticket_release_as_neutral() {
     let id = identity("trial");

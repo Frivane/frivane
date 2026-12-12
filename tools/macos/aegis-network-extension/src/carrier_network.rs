@@ -109,6 +109,12 @@ fn publish(key: NetworkKey) {
     }
 }
 
+/// Test-only: the key a path monitor would have reported.
+#[cfg(all(test, feature = "udp-quic-datagram"))]
+pub(crate) fn publish_for_test(key: NetworkKey) {
+    publish(key);
+}
+
 mod nw {
     use block2::DynBlock;
     use std::ffi::{c_int, c_void};

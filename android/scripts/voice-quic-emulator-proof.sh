@@ -92,10 +92,38 @@ cat "${proof}/network-ready.log"
 adb -s "${serial}" install -r -t "${apk}" > "${proof}/install.log"
 adb -s "${serial}" shell appops set org.aegis.android ACTIVATE_VPN allow
 adb -s "${serial}" shell pm grant org.aegis.android android.permission.POST_NOTIFICATIONS
-adb -s "${serial}" shell run-as org.aegis.android mkdir -p files
-adb -s "${serial}" shell "run-as org.aegis.android sh -c 'cat > files/proof.aegis-invite'" < "${AEGIS_ANDROID_FIXTURE_ROOT}/device.aegis-invite"
-adb -s "${serial}" shell am start -n org.aegis.android/.MainActivity \
-  -a android.intent.action.VIEW -d file:///data/user/0/org.aegis.android/files/proof.aegis-invite > "${proof}/activity.log"
+# The app takes an invitation from outside only as a link and enrolls only after
+# the user's answer, so the proof answers on the screen. The link goes through
+# stdin: its one-use token must not be in a process list.
+tap() { # <text or content description of a button>
+  local label="$1" point
+  for _ in $(seq 1 30); do
+    point="$(adb -s "${serial}" exec-out uiautomator dump /dev/tty 2>/dev/null | python3 -I -c '
+import re, sys
+wanted, page = sys.argv[1], sys.stdin.read()
+for node in re.findall(r"<node [^>]*>", page):
+    if f"text=\"{wanted}\"" in node or f"content-desc=\"{wanted}\"" in node:
+        x1, y1, x2, y2 = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node).groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+' "${label}")"
+    if [[ -n "${point}" ]]; then
+      # shellcheck disable=SC2086
+      adb -s "${serial}" shell input tap ${point}
+      return 0
+    fi
+    sleep 2
+  done
+  echo "No button on the screen: ${label}" >&2
+  return 1
+}
+python3 -I -c '
+import sys, urllib.parse
+package = open(sys.argv[1], "rb").read()
+link = "aegis-invite:" + urllib.parse.quote_from_bytes(package, safe="")
+print("am start -n org.aegis.android/.MainActivity -a android.intent.action.VIEW -d " + link)
+' "${AEGIS_ANDROID_FIXTURE_ROOT}/device.aegis-invite" | adb -s "${serial}" shell sh > /dev/null
+tap "Accept the invitation"
 ready=0
 for _ in $(seq 1 60); do
   if adb -s "${serial}" shell run-as org.aegis.android test -f files/identity/device.pem; then
@@ -105,7 +133,7 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 test "${ready}" == 1
-adb -s "${serial}" shell am start -n org.aegis.android/.MainActivity --ez start_tunnel true >> "${proof}/activity.log"
+tap "Connect"
 sleep 5
 adb -s "${serial}" logcat -d -s aegis-android:I > "${proof}/android.log"
 grep -q 'tun_attached' "${proof}/android.log"

@@ -186,12 +186,7 @@ pub async fn run(args: &Args) -> anyhow::Result<()> {
     let mut tasks = JoinSet::new();
     let mut active_devices = 0usize;
     let cfg = Arc::new(cfg);
-    let limiter = RateLimiter::new(
-        relay.rate_limit.max_auth_failures_per_ip,
-        relay.rate_limit.ban_duration_secs,
-        relay.rate_limit.enabled,
-    )
-    .with_operational_log(relay.logging.policy());
+    let limiter = RateLimiter::for_direct_listener(&relay)?;
     let mut maintenance = tokio::time::interval(Duration::from_secs(30));
     maintenance.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     tokio::pin!(interrupt);
@@ -274,7 +269,7 @@ pub async fn run(args: &Args) -> anyhow::Result<()> {
         }
         tokio::select! {
             result=&mut interrupt=>break result.map_err(Into::into),
-            _=maintenance.tick()=>limiter.cleanup().await,
+            _=maintenance.tick()=>limiter.maintain().await,
             result=tasks.join_next(),if !tasks.is_empty()=>match result {
                 Some(Ok((device,_)))=>{if device {active_devices-=1;}},
                 Some(Err(error)) if error.is_panic()=>break Err(anyhow::anyhow!("WebRTC worker panicked")),

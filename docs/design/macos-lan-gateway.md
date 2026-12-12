@@ -339,7 +339,8 @@ LAN client ──► bridge100 (Internet Sharing / vmnet) ── pf input on bri
 
 **Peers**
 - The host app connects to the helper's Mach service. The helper connects to
-  the provider's existing `NEMachServiceName` listener (`src/provider_xpc.rs`)
+  the provider's existing `NEMachServiceName` listener (`src/provider_xpc.rs`;
+  the name carries the build, `src/provider_service_name.rs` finds it)
   with a new `gateway-*` verb.
 - The provider is sandboxed and must not look up arbitrary global Mach names.
   It therefore never dials the helper.

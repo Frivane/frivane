@@ -78,7 +78,8 @@ impl OuterConnector {
     }
 
     /// The outer handshake. Transport errors keep their `io::ErrorKind`; a
-    /// TLS refusal is `InvalidData` on both stacks.
+    /// TLS refusal is `InvalidData` on both stacks. A peer alert is an
+    /// `UnprovenAlert`: nobody verified who wrote it.
     pub async fn connect<IO>(
         &self,
         name: ServerName<'static>,
@@ -91,12 +92,14 @@ impl OuterConnector {
             Self::Rustls(connector) => connector
                 .connect(name, io)
                 .await
-                .map(|tls| OuterTlsStream::Rustls(Box::new(tls))),
+                .map(|tls| OuterTlsStream::Rustls(Box::new(tls)))
+                .map_err(aegis_core::unproven_alert::handshake_failed),
             #[cfg(all(feature = "chrome-like-tls", any(unix, windows)))]
             Self::Chrome(connector) => connector
                 .connect(name, io)
                 .await
-                .map(|tls| OuterTlsStream::Chrome(Box::new(tls))),
+                .map(|tls| OuterTlsStream::Chrome(Box::new(tls)))
+                .map_err(aegis_core::unproven_alert::handshake_failed),
         }
     }
 }

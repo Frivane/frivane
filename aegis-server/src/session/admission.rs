@@ -1,4 +1,10 @@
-//! TCP pre-authentication fairness keyed only by the kernel's socket peer IP.
+//! TCP and QUIC pre-authentication fairness keyed only by the kernel's socket
+//! peer: an IPv4 address or an IPv6 /64. A first hop of the operator stands
+//! for many clients, so it has a share of the whole pool instead of one
+//! client's quota.
+use crate::first_hop_peers::FirstHopPeers;
+use crate::source_prefix::Source;
+use aegis_core::secure_channel::group_share;
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
@@ -7,13 +13,15 @@ const MAX_TRACKED_PEERS: usize = 4096;
 
 #[derive(Clone)]
 pub(crate) struct SocketAdmissionLimiter {
-    peers: Arc<Mutex<HashMap<IpAddr, usize>>>,
+    peers: Arc<Mutex<HashMap<Source, usize>>>,
     maximum: usize,
+    first_hops: FirstHopPeers,
+    first_hop_maximum: usize,
 }
 
 pub(crate) struct SocketAdmissionPermit {
-    peers: Arc<Mutex<HashMap<IpAddr, usize>>>,
-    peer: IpAddr,
+    peers: Arc<Mutex<HashMap<Source, usize>>>,
+    peer: Source,
 }
 
 impl SocketAdmissionLimiter {
@@ -21,16 +29,30 @@ impl SocketAdmissionLimiter {
         Self {
             peers: Arc::new(Mutex::new(HashMap::new())),
             maximum,
+            first_hops: FirstHopPeers::default(),
+            first_hop_maximum: maximum,
         }
     }
 
+    /// `total` is the size of the pool that the quota divides.
+    pub(crate) fn with_first_hops(mut self, first_hops: FirstHopPeers, total: usize) -> Self {
+        self.first_hops = first_hops;
+        self.first_hop_maximum = group_share(total, self.maximum);
+        self
+    }
+
     pub(crate) fn try_acquire(&self, peer: IpAddr) -> Option<SocketAdmissionPermit> {
+        let peer = self.first_hops.source_of(peer);
+        let maximum = match peer {
+            Source::FirstHop(_) => self.first_hop_maximum,
+            _ => self.maximum,
+        };
         let mut peers = self.peers.lock().unwrap_or_else(|e| e.into_inner());
         if !peers.contains_key(&peer) && peers.len() >= MAX_TRACKED_PEERS {
             return None;
         }
         let count = peers.entry(peer).or_default();
-        if *count >= self.maximum {
+        if *count >= maximum {
             return None;
         }
         *count += 1;
@@ -71,6 +93,29 @@ mod tests {
         drop(two);
         drop(other);
         assert!(limiter.peers.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_first_hop_holds_a_group_share_and_leaves_room_for_direct_peers() {
+        let hop = "198.51.100.7".parse().unwrap();
+        let limiter = SocketAdmissionLimiter::new(2)
+            .with_first_hops(FirstHopPeers::load(&[hop], None).unwrap(), 16);
+        let held: Vec<_> = std::iter::from_fn(|| limiter.try_acquire(hop)).collect();
+        assert_eq!(held.len(), 12, "three quarters of the pool");
+        let direct = "198.51.100.8".parse().unwrap();
+        let direct: Vec<_> = std::iter::from_fn(|| limiter.try_acquire(direct)).collect();
+        assert_eq!(direct.len(), 2, "an ordinary peer keeps its own quota");
+    }
+
+    #[test]
+    fn addresses_of_one_ipv6_prefix_share_one_quota() {
+        let limiter = SocketAdmissionLimiter::new(2);
+        let at = |prefix, host| IpAddr::from([0x2001, 0xdb8, 0, prefix, 0, 0, 0, host]);
+        let held: Vec<_> = (1..=64)
+            .filter_map(|host| limiter.try_acquire(at(1, host)))
+            .collect();
+        assert_eq!(held.len(), 2);
+        assert!(limiter.try_acquire(at(2, 1)).is_some());
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Explicit authority-only listener. It does not construct relay auth, target
 //! policies or traffic handlers. The issuer key belongs to this separate role.
 use crate::enrollment_store::{CancellationOutcome, CancellationSelection, Issuer, IssuerConfig};
+use crate::first_hop_peers::{self, FirstHopPeers};
+use crate::source_prefix::Source;
 use aegis_core::h2_stream::H2Stream;
 use aegis_core::secure_channel::{
     enrollment::protocol::ConnectionChallenge, enrollment_tls, enrollment_wire as wire,
@@ -82,6 +84,11 @@ pub struct AuthorityConfig {
     #[serde(default)]
     pub https_bridge: Option<aegis_core::https_bridge::ServerSettings>,
     pub listen: SocketAddr,
+    /// Addresses this authority sees for the operator's own first hops. One
+    /// is many clients, not one source. First hops in the fleet list that is
+    /// published next to `issuer.ca_cert` need no entry here.
+    #[serde(default)]
+    pub first_hop_peers: Vec<std::net::IpAddr>,
     pub outer_cert: PathBuf,
     pub outer_key: PathBuf,
     pub inner_tls: enrollment_tls::AuthoritySettings,
@@ -242,6 +249,7 @@ impl Prepared {
             config.listen.port() != 0,
             "authority requires an explicit nonzero port"
         );
+        first_hop_peers::validate(&config.first_hop_peers)?;
         for path in [
             &config.outer_cert,
             &config.outer_key,
@@ -430,8 +438,10 @@ pub async fn run_with_shutdown(
     ready: Option<oneshot::Sender<SocketAddr>>,
     shutdown: impl std::future::Future<Output = ()>,
 ) -> anyhow::Result<()> {
-    serve_sources(config, ready, shutdown, |peer| {
-        admission::Source::of(peer.ip())
+    let first_hops = FirstHopPeers::load(&config.first_hop_peers, Some(&config.issuer.ca_cert))?;
+    let _watch = first_hops.watch();
+    serve_sources(config, ready, shutdown, move |peer| {
+        first_hops.source_of(peer.ip())
     })
     .await
 }
@@ -442,7 +452,7 @@ async fn serve_sources(
     config: AuthorityConfig,
     ready: Option<oneshot::Sender<SocketAddr>>,
     shutdown: impl std::future::Future<Output = ()>,
-    source_of: impl Fn(SocketAddr) -> admission::Source,
+    source_of: impl Fn(SocketAddr) -> Source,
 ) -> anyhow::Result<()> {
     // Credential validation and the bounded registry publication wait precede
     // bind/notify/READY, without blocking the async authority executor.

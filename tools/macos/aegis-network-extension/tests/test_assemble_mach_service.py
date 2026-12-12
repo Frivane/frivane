@@ -53,10 +53,12 @@ class MachServiceAssembly(unittest.TestCase):
                 ext = out / "Frivane.app/Contents/Library/SystemExtensions/dev.aegis.macos.PacketTunnel.systemextension"
                 info = plistlib.loads((ext / "Contents/Info.plist").read_bytes())
                 service = info["NetworkExtension"]["NEMachServiceName"]
-                self.assertEqual(service, self.group + ".packet-tunnel")
+                build = info["CFBundleVersion"]
+                self.assertEqual(build, "55")
+                self.assertEqual(service, self.group + ".packet-tunnel." + build)
                 self.assertNotIn("NEMachServiceName", info)
-                rust = (Path(__file__).resolve().parents[1] / "src/provider_xpc.rs").read_text()
-                self.assertIn('c"' + service + '"', rust)
+                rust = (Path(__file__).resolve().parents[1] / "src/provider_service_name.rs").read_text()
+                self.assertIn('"' + self.group + '.packet-tunnel"', rust)
                 for role in ("host", "provider"):
                     path = (self.script.parent / "packaging/entitlements" if product else out) / (role + ".entitlements")
                     ent = plistlib.loads(path.read_bytes())
@@ -70,10 +72,11 @@ class MachServiceAssembly(unittest.TestCase):
         original = self.script.read_text()
         for index, replacement in enumerate(("", "'NEMachServiceName':42,",
                 "'NEMachServiceName':'dev.aegis.macos.packet-tunnel',",
-                "'NEMachServiceName':a.app_group+'..packet-tunnel',")):
+                "'NEMachServiceName':a.app_group+'..packet-tunnel',",
+                "'NEMachServiceName':a.app_group+'.packet-tunnel',")):
             with self.subTest(replacement=replacement):
                 self.script.write_text(original.replace(
-                    "'NEMachServiceName':a.app_group+'.packet-tunnel',", replacement))
+                    "'NEMachServiceName':mach_service,", replacement))
                 result, out = self.assemble()
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("NEMachServiceName", result.stderr)
@@ -100,10 +103,10 @@ class MachServiceAssembly(unittest.TestCase):
 
     def test_top_level_key_does_not_substitute_for_networkextension_key(self):
         text = self.script.read_text().replace(
-            "'NEMachServiceName':a.app_group+'.packet-tunnel',", "")
+            "'NEMachServiceName':mach_service,", "")
         text = text.replace(
             "(bundle/'Contents/Info.plist').write_bytes(plistlib.dumps(info,sort_keys=True))",
-            "if kind=='SYSX':info['NEMachServiceName']=a.app_group+'.packet-tunnel'\n"
+            "if kind=='SYSX':info['NEMachServiceName']=mach_service\n"
             "    (bundle/'Contents/Info.plist').write_bytes(plistlib.dumps(info,sort_keys=True))",
             1)
         self.script.write_text(text)

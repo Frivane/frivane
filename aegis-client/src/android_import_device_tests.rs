@@ -183,7 +183,7 @@ fn an_import_waits_for_a_running_removal_and_then_enrolls() {
         Some(b"B".as_slice())
     );
     assert_eq!(*stage.order.lock().unwrap(), ["need_invite", "enrolled"]);
-    assert_eq!(final_screen(&stage.order, root), ("enrolled", "enrolling"));
+    assert_eq!(final_screen(&stage.order, root), ("disconnected", "home"));
     // Only the removal deletes the key.
     assert_eq!(stage.deletes(), 1);
 }

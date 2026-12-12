@@ -466,7 +466,7 @@ el_log_count() {
             e = $(i + 1); v = (i + 2 <= NF) ? $(i + 2) : "-"
             if (e == "session_lost") { lost++; p = 1; if (!(v in c)) k[++n] = v; c[v]++ }
             else if (e == "session_rebuilt") { rebuilt++; p = 0 }
-            else if (e == "session_failed") failed++
+            else if (e == "session_failed" || (e == "session_held" && v != "released")) failed++
             else if (e == "identity_renewal" && v ~ /^state:/) { s = substr(v, 7); if (!(s in t)) q[++m] = s; t[s]++ }
             break
         } }

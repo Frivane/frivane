@@ -23,7 +23,41 @@ MANIFESTS = ("release.manifest.json", "release.manifest-aarch64.json",
              "client-release.manifest.json", "client-release.manifest-aarch64.json")
 SIGNATURES = frozenset(f"{name}.sig" for name in MANIFESTS)
 INDEX_NAME = "operator-files.manifest.json"
+LOADER_NAME = "get-frivane.sh"
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,180}")
+
+
+def loader_assets(text):
+    """List every release file the public loader can fetch, from its own text."""
+    manifests = re.findall(r"^manifest=(\S+)$", text, re.M)
+    systems = re.findall(r"\bdistro=(\w+); kind=(deb|rpm)\b", text)
+    arches = re.findall(r"\barch=(\w+); deb_arch=(\w+)\b", text)
+    patterns = re.findall(r"\b(deb|rpm):[01]:([^\s|)]+)", text)
+    if len(manifests) != 1 or not arches or {kind for _, kind in systems} != {kind for kind, _ in patterns}:
+        raise Refused(f"{LOADER_NAME} does not state its downloads in the known form")
+    required = {manifests[0], f"{manifests[0]}.sig"}
+    for distro, kind in systems:
+        for arch, deb_arch in arches:
+            values = {'"$distro"': distro, '"$arch"': arch, '"$deb_arch"': deb_arch}
+            for name in (pattern for wanted, pattern in patterns if wanted == kind):
+                for variable, value in values.items():
+                    name = name.replace(variable, value)
+                required.add(name)
+    if any(SAFE_NAME.fullmatch(name) is None for name in required):
+        raise Refused(f"{LOADER_NAME} does not state its downloads in the known form")
+    return required
+
+
+def verify_loader_assets(names, loader):
+    """Refuse a release that offers the loader without every file it fetches."""
+    names = set(names)
+    if any(SAFE_NAME.fullmatch(name) is None for name in names):
+        raise Refused("asset list requires plain release filenames")
+    if LOADER_NAME in names:
+        regular(loader, 64 * 1024)
+        missing = loader_assets(loader.read_text(encoding="utf-8")) - names
+        if missing:
+            raise Refused(f"{LOADER_NAME} requires release assets: {', '.join(sorted(missing))}")
 
 
 def expired(_signal, _frame):
@@ -165,6 +199,7 @@ def verify(directory, source_sha, split_checker, owner_checker, deadline,
         if SAFE_NAME.fullmatch(path.name) is None:
             raise Refused(f"unsafe upload filename: {path.name!r}")
 
+    verify_loader_assets((path.name for path in flat), directory / LOADER_NAME)
     manifest_names = ("release.manifest.json", "release.manifest-aarch64.json")
     manifests = {name: read_manifest(directory / name) for name in manifest_names}
     expected = set()
@@ -309,8 +344,10 @@ def emit_exact_upload_paths(directory, names, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path)
-    parser.add_argument("--source-sha", required=True)
+    parser.add_argument("directory", type=Path, nargs="?")
+    parser.add_argument("--source-sha")
+    parser.add_argument("--asset-list", type=Path,
+                        help="check loader prerequisites in a UTF-8 list of release filenames, one per line")
     parser.add_argument("--split-checker", type=Path, default=Path("scripts/verify-split-deb-package-set"))
     parser.add_argument("--owner-checker", type=Path, default=Path("scripts/verify-deb-archive-ownership"))
     parser.add_argument("--seal-markers", action="store_true",
@@ -321,9 +358,21 @@ def main():
     parser.add_argument("--public-key", type=Path,
                         help="pinned Ed25519 release public key; required for signed mode")
     args = parser.parse_args()
+    if args.asset_list is not None:
+        if (args.directory is not None or args.source_sha or args.seal_markers or
+                args.github_output or args.public_key or args.signature_mode != "unsigned"):
+            parser.error("--asset-list is a separate name-only check")
+    elif args.directory is None or args.source_sha is None:
+        parser.error("directory and --source-sha are required for full inventory verification")
     signal.signal(signal.SIGALRM, expired)
     signal.alarm(360)
     try:
+        if args.asset_list is not None:
+            regular(args.asset_list, 64 * 1024)
+            verify_loader_assets(args.asset_list.read_text(encoding="utf-8").splitlines(),
+                                 Path(__file__).resolve().parents[1] / LOADER_NAME)
+            print("PASS: loader release asset names are complete; bytes and signatures were not checked")
+            return 0
         if args.seal_markers:
             seal_markers(args.directory, args.source_sha, time.monotonic() + 360)
             seal_delivery_index(args.directory, args.source_sha, time.monotonic() + 360)

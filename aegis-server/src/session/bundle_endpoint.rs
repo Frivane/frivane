@@ -28,7 +28,6 @@ use crate::config::BundleEndpointConfig;
 use anyhow::Context;
 use bytes::Bytes;
 use http::{Method, Response};
-use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
@@ -56,14 +55,13 @@ const STORE_MUTEX_WAIT: Duration = Duration::from_secs(2);
 /// Finite wait for one blocking OS-lock/reload/commit transaction. Its own
 /// OS-lock budget is shorter; this also bounds slow store I/O.
 const STORE_TRANSACTION_WAIT: Duration = Duration::from_secs(5);
-/// Canonical attempts charged to one admitted peer identity per window
-/// before any mutex wait or store I/O. Only a found, redeemable token is
-/// refunded; authorization itself is never cached.
-const MAX_CANONICAL_MISSES_PER_PEER: u32 = 8;
-const CANONICAL_MISS_WINDOW: Duration = Duration::from_secs(60);
-/// Bounded identity history. When it is full of live windows, an unknown
-/// identity is refused until a window expires.
-const MAX_TRACKED_BUNDLE_PEERS: usize = 1024;
+
+#[path = "bundle_endpoint_misses.rs"]
+mod misses;
+use misses::{
+    MissCharge, MissLedger, CANONICAL_MISS_WINDOW, MAX_CANONICAL_MISSES_PER_PEER,
+    MAX_TRACKED_BUNDLE_PEERS,
+};
 
 #[derive(Clone, Copy, Debug)]
 struct BundleAdmissionLimits {
@@ -84,62 +82,6 @@ impl Default for BundleAdmissionLimits {
             misses_per_peer: MAX_CANONICAL_MISSES_PER_PEER,
             miss_window: CANONICAL_MISS_WINDOW,
             tracked_peers: MAX_TRACKED_BUNDLE_PEERS,
-        }
-    }
-}
-
-struct MissLedger {
-    limits: BundleAdmissionLimits,
-    // identity -> (charged attempts, window start)
-    peers: HashMap<IpAddr, (u32, Instant)>,
-}
-
-impl MissLedger {
-    fn charge(&mut self, identity: IpAddr, now: Instant) -> bool {
-        let window = self.limits.miss_window;
-        if let Some((count, started)) = self.peers.get_mut(&identity) {
-            if now.saturating_duration_since(*started) >= window {
-                *count = 0;
-                *started = now;
-            }
-            if *count >= self.limits.misses_per_peer {
-                return false;
-            }
-            *count += 1;
-            return true;
-        }
-        if self.peers.len() >= self.limits.tracked_peers {
-            self.peers
-                .retain(|_, (_, started)| now.saturating_duration_since(*started) < window);
-            if self.peers.len() >= self.limits.tracked_peers {
-                return false;
-            }
-        }
-        if self.limits.misses_per_peer == 0 {
-            return false;
-        }
-        self.peers.insert(identity, (1, now));
-        true
-    }
-
-    fn refund(&mut self, identity: IpAddr) {
-        if let Some((count, _)) = self.peers.get_mut(&identity) {
-            *count = count.saturating_sub(1);
-        }
-    }
-}
-
-// Kept by default, including on cancellation. Refunded only for a refusal
-// before any store work or for a token found redeemable.
-struct MissCharge {
-    ledger: Arc<std::sync::Mutex<MissLedger>>,
-    identity: IpAddr,
-}
-
-impl MissCharge {
-    fn refund(self) {
-        if let Ok(mut ledger) = self.ledger.lock() {
-            ledger.refund(self.identity);
         }
     }
 }
@@ -205,6 +147,7 @@ pub struct BundleEndpointContext {
     limits: BundleAdmissionLimits,
     transactions: Arc<Semaphore>,
     misses: Arc<std::sync::Mutex<MissLedger>>,
+    first_hops: crate::first_hop_peers::FirstHopPeers,
 }
 
 impl BundleEndpointContext {
@@ -233,11 +176,17 @@ impl BundleEndpointContext {
             operational_log,
             limits,
             transactions: Arc::new(Semaphore::new(limits.transactions)),
-            misses: Arc::new(std::sync::Mutex::new(MissLedger {
-                limits,
-                peers: HashMap::new(),
-            })),
+            misses: Arc::new(std::sync::Mutex::new(MissLedger::new(limits))),
+            first_hops: Default::default(),
         }
+    }
+
+    pub(crate) fn with_first_hops(
+        mut self,
+        first_hops: crate::first_hop_peers::FirstHopPeers,
+    ) -> Self {
+        self.first_hops = first_hops;
+        self
     }
 
     // Charged before any mutex wait or store I/O. A missing identity (a
@@ -246,18 +195,20 @@ impl BundleEndpointContext {
         &self,
         identity: Option<IpAddr>,
     ) -> Result<MissCharge, BundleHandlerError> {
-        let identity = identity.ok_or(BundleHandlerError::RateLimited)?;
+        let source = self
+            .first_hops
+            .source_of(identity.ok_or(BundleHandlerError::RateLimited)?);
         let charged = self
             .misses
             .lock()
             .map_err(|_| BundleHandlerError::RateLimited)?
-            .charge(identity, Instant::now());
+            .charge(source, Instant::now());
         if !charged {
             return Err(BundleHandlerError::RateLimited);
         }
         Ok(MissCharge {
             ledger: self.misses.clone(),
-            identity,
+            source,
         })
     }
 

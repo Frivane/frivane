@@ -234,7 +234,11 @@ where
             return Ok(());
         }
     }
-    let handshake_permit = server.try_acquire_handshake(rate_limit_identity)?;
+    let first_hop = rate_limit_identity.filter(|ip| rate_limiter.first_hops().contains(*ip));
+    let handshake_permit = match first_hop {
+        Some(group) => server.try_acquire_group_handshake(group)?,
+        None => server.try_acquire_handshake(rate_limit_identity)?,
+    };
     let route_lease = admission
         .as_ref()
         .and_then(|budget| budget.route_lease.clone());
@@ -292,7 +296,10 @@ where
     // Charged to the authenticated device as well as the peer identity. A
     // refusal releases the handshake permit on return and is not an
     // authentication failure.
-    let _session_permit = server.try_acquire_session(rate_limit_identity, &authorization)?;
+    let _session_permit = match first_hop {
+        Some(group) => server.try_acquire_group_session(group, &authorization)?,
+        None => server.try_acquire_session(rate_limit_identity, &authorization)?,
+    };
     authentication_deadline()?;
     if let Some(admission) = &admission {
         admission.authenticated()?;

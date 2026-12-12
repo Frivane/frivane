@@ -96,6 +96,9 @@ installed acceptance remain separate; these checks do not prove all cleanup.
 - [grpc.rs](grpc.rs)
 - [websocket.rs](websocket.rs)
 - [masque.rs](masque.rs) and [association ownership tests](masque_association_tests.rs)
+- [remote_close_tests.rs](remote_close_tests.rs) and its
+  [scenarios](remote_close_tests/scenario_tests.rs) — close, half-close and reset from
+  either side through every TCP carrier; two known gaps are ignored tests.
 - [tls_backend.rs](tls_backend.rs)
 - [tls_read_fairness.rs](tls_read_fairness.rs) — Windows Rustls socket-read fairness;
   [controls and owned TLS/H2 fixture](tls_read_fairness_tests.rs).

@@ -6,6 +6,12 @@ use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::Path};
 
+/// Version 1 was written by clients that took a forged alert, a ban or a relay
+/// restart for a refusal, so such a record proves nothing. It is left unread
+/// and the server is asked again; a refusal it names replaces the record.
+const UNPROVEN_VERSION: u8 = 1;
+const VERSION: u8 = 2;
+
 fn record_path(root: &Path, fingerprint: &str) -> Result<std::path::PathBuf> {
     aegis_core::secure_channel::enrollment::protocol::digest(fingerprint)?;
     // Separate issuances cannot overwrite each other's refusal if a late
@@ -30,7 +36,10 @@ pub fn load(root: &Path, certificate_sha256: &str) -> Result<Option<DeviceRefusa
         }
     }
     let record: Record = serde_json::from_slice(&read_private(&path)?)?;
-    ensure!(record.version == 1, "unsupported saved refusal");
+    ensure!(
+        matches!(record.version, UNPROVEN_VERSION | VERSION),
+        "unsupported saved refusal"
+    );
     aegis_core::secure_channel::enrollment::protocol::digest(&record.certificate_sha256)?;
     let reason = DeviceRefusal::from_code(&record.code)
         .ok_or_else(|| anyhow::anyhow!("invalid saved refusal"))?;
@@ -38,14 +47,14 @@ pub fn load(root: &Path, certificate_sha256: &str) -> Result<Option<DeviceRefusa
         record.certificate_sha256 == certificate_sha256,
         "saved refusal certificate mismatch"
     );
-    Ok(Some(reason))
+    Ok((record.version == VERSION).then_some(reason))
 }
 
 pub fn save(root: &Path, certificate_sha256: &str, reason: DeviceRefusal) -> Result<()> {
     let path = record_path(root, certificate_sha256)?;
     let parent = secret_file::trusted_parent(&path)?;
     let bytes = serde_json::to_vec(&Record {
-        version: 1,
+        version: VERSION,
         certificate_sha256: certificate_sha256.to_owned(),
         code: reason.code().to_owned(),
     })?;

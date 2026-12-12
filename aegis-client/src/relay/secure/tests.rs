@@ -2641,7 +2641,15 @@ async fn pre_auth_failures_map_to_typed_carrier_signals_and_terminal_errors_do_n
                 .into(),
             Some(CarrierSignal::EdgeRefused),
         ),
-        // A certificate or alert failure is InvalidData from the TLS layer:
+        // Nobody proved who wrote an alert inside the handshake: a cut carrier.
+        (
+            outer_handshake_failure(aegis_core::unproven_alert::handshake_failed(Error::new(
+                ErrorKind::InvalidData,
+                rustls::Error::AlertReceived(rustls::AlertDescription::AccessDenied),
+            ))),
+            Some(CarrierSignal::HandshakeReset),
+        ),
+        // A certificate failure is InvalidData from the TLS layer:
         // terminal, never a carrier signal, never the next endpoint.
         (
             outer_handshake_failure(Error::new(

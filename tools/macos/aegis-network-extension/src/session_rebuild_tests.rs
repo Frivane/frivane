@@ -2,10 +2,13 @@
 //! packet disposition and real rebuilt sessions against the test relay. The
 //! `Host` below performs exactly the provider's main-runloop decisions
 //! (`session_lost`, `rebuild_finished`, `native_packets`, `Lifecycle`) and
-//! counts the native effects: settings applications and tunnel cancels.
+//! counts the native effects: settings applications and terminal holds. No
+//! decision cancels the tunnel: there is no such outcome to return.
 use super::*;
 use crate::{
     app_group::CapturedAppGroupInputs,
+    epoch_hold::EpochHold,
+    leak_guard::{Attachment, Gate, PeerSet},
     provider_session::SessionProbe,
     provider_session_body::{
         spawn_pinned,
@@ -21,7 +24,7 @@ use std::{
     sync::{atomic::AtomicBool, mpsc},
 };
 
-const FAST: Schedule = Schedule {
+pub(crate) const FAST: Schedule = Schedule {
     first: Duration::from_millis(40),
     cap: Duration::from_millis(160),
     construct: Duration::from_secs(5),
@@ -29,9 +32,9 @@ const FAST: Schedule = Schedule {
 };
 const STOP_BUDGET: Duration = Duration::from_secs(2);
 
-type Events = Arc<Mutex<Vec<(RebuildEvent, Instant)>>>;
+pub(crate) type Events = Arc<Mutex<Vec<(RebuildEvent, Instant)>>>;
 
-fn recorder() -> (RebuildTrace, Events) {
+pub(crate) fn recorder() -> (RebuildTrace, Events) {
     let events: Events = Arc::default();
     let held = events.clone();
     let trace: RebuildTrace = Arc::new(move |event| {
@@ -40,7 +43,7 @@ fn recorder() -> (RebuildTrace, Events) {
     (trace, events)
 }
 
-fn ended(events: &Events) -> Vec<&'static str> {
+pub(crate) fn ended(events: &Events) -> Vec<&'static str> {
     events
         .lock()
         .unwrap()
@@ -52,7 +55,7 @@ fn ended(events: &Events) -> Vec<&'static str> {
         .collect()
 }
 
-fn spawned_at(events: &Events) -> Vec<Instant> {
+pub(crate) fn spawned_at(events: &Events) -> Vec<Instant> {
     events
         .lock()
         .unwrap()
@@ -91,7 +94,7 @@ fn relay(
 }
 
 /// A relay that serves later connections only while `accepting` is set.
-fn gated_relay(accepting: Arc<AtomicBool>) -> (TestRelay, Arc<ReadyTree>) {
+pub(crate) fn gated_relay(accepting: Arc<AtomicBool>) -> (TestRelay, Arc<ReadyTree>) {
     relay(move |tree| accepting.load(Ordering::SeqCst).then(|| server_ack(tree)))
 }
 
@@ -108,27 +111,34 @@ fn factory(tree: Arc<ReadyTree>, pinned: EpochPins) -> RebuildFactory {
 }
 
 /// The provider's main-runloop decisions over real sessions.
-struct Host {
-    tree: Arc<ReadyTree>,
-    pinned: EpochPins,
-    lifecycle: Lifecycle,
-    g: u64,
-    session: Arc<Mutex<SessionHandle>>,
-    probe: SessionProbe,
-    rebuilds: Rebuilds,
-    trace: Option<RebuildTrace>,
-    schedule: Schedule,
-    applied: usize,
-    cancels: usize,
-    reasserting: bool,
-    reassertions: usize,
-    swaps: usize,
-    dropped: usize,
-    failed: Option<&'static str>,
+pub(crate) struct Host {
+    pub(crate) tree: Arc<ReadyTree>,
+    pub(crate) pinned: EpochPins,
+    pub(crate) lifecycle: Lifecycle,
+    pub(crate) g: u64,
+    pub(crate) session: Arc<Mutex<SessionHandle>>,
+    pub(crate) probe: SessionProbe,
+    pub(crate) rebuilds: Rebuilds,
+    pub(crate) trace: Option<RebuildTrace>,
+    pub(crate) schedule: Schedule,
+    pub(crate) applied: usize,
+    pub(crate) holds: usize,
+    pub(crate) reasserting: bool,
+    pub(crate) reassertions: usize,
+    pub(crate) swaps: usize,
+    pub(crate) dropped: usize,
+    pub(crate) filter: Attachment,
+    pub(crate) gate: Gate,
+    pub(crate) arm: Option<(u64, crate::leak_guard::ArmToken)>,
+    pub(crate) hold: EpochHold,
 }
 
 impl Host {
-    fn start(tree: Arc<ReadyTree>, trace: Option<RebuildTrace>, schedule: Schedule) -> Self {
+    pub(crate) fn start(
+        tree: Arc<ReadyTree>,
+        trace: Option<RebuildTrace>,
+        schedule: Schedule,
+    ) -> Self {
         let mut lifecycle = Lifecycle::default();
         let g = lifecycle.admit().unwrap();
         let pinned = EpochPins::default();
@@ -154,6 +164,11 @@ impl Host {
         );
         assert_eq!(pinned.get(), Some(RelayInterface::loopback_for_test()));
         let probe = session.probe();
+        // The provider's order: the stop count, then the arm, then settings.
+        let (filter, gate) = (Attachment::new(), Gate::new());
+        filter.attach(1);
+        let hold = EpochHold::armed(g, filter.stops());
+        let arm = Some((g, gate.arm_pins(&PeerSet::EMPTY, false)));
         let mut applied = 0;
         if lifecycle.session_ready(g) == Effect::ApplySettings {
             applied += 1;
@@ -170,45 +185,58 @@ impl Host {
             trace,
             schedule,
             applied,
-            cancels: 0,
+            holds: 0,
             reasserting: false,
             reassertions: 0,
             swaps: 0,
             dropped: 0,
-            failed: None,
+            filter,
+            gate,
+            arm,
+            hold,
         }
     }
 
-    // fail_epoch_on_main: only the first failure of a live generation
-    // acts, and that one cancels the tunnel.
-    fn fail(&mut self, code: &'static str) {
-        if self.lifecycle.fail(self.g).is_ok() {
-            self.cancels += 1;
-            self.failed = Some(code);
-        }
+    fn refuse(&mut self, code: &'static str) {
+        self.holds += 1;
+        self.hold.refuse(code);
+    }
+
+    pub(crate) fn start_rebuild(&mut self) {
+        let (lost, schedule) = (self.session.clone(), self.schedule);
+        let factory = factory(self.tree.clone(), self.pinned.clone());
+        let trace = self.trace.clone();
+        self.rebuilds
+            .start_with(schedule, Instant::now(), move |spent| {
+                Rebuild::spawn(lost, factory, schedule, trace, Box::new(|| {}), spent)
+            })
+            .unwrap();
     }
 
     /// One drain-timer / rebuildChanged observation.
-    fn tick(&mut self) {
+    pub(crate) fn tick(&mut self) {
+        if self.held() {
+            return;
+        }
         if self.lifecycle.phase == Phase::Running && !self.probe.ready() {
             let (_, refusal) = self.probe.phase_reader().snapshot();
             let code = refusal.unwrap_or("packet_path_not_ready");
             match session_lost(&mut self.lifecycle, self.g, code) {
                 Lost::Reassert => {
-                    let (lost, schedule) = (self.session.clone(), self.schedule);
-                    let factory = factory(self.tree.clone(), self.pinned.clone());
-                    let trace = self.trace.clone();
-                    self.rebuilds
-                        .start_with(schedule, Instant::now(), move |spent| {
-                            Rebuild::spawn(lost, factory, schedule, trace, Box::new(|| {}), spent)
-                        })
-                        .unwrap();
+                    self.start_rebuild();
                     self.reasserting = true;
                     self.reassertions += 1;
                 }
-                Lost::Fail(code) => self.fail(code),
+                Lost::Hold(code) => {
+                    self.refuse(code);
+                    self.reasserting = true;
+                    self.reassertions += 1;
+                }
                 Lost::Ignore => {}
             }
+        }
+        if self.hold.active() {
+            return;
         }
         let Some(rebuild) = self.rebuilds.current.clone() else {
             return;
@@ -222,12 +250,16 @@ impl Host {
                 self.reasserting = false;
                 self.swaps += 1;
             }
-            Finished::Fail(code) => self.fail(code),
+            Finished::Hold(code) => self.refuse(code),
             Finished::Ignore => {}
         }
     }
 
-    fn tick_until(&mut self, budget: Duration, mut done: impl FnMut(&Self) -> bool) -> bool {
+    pub(crate) fn tick_until(
+        &mut self,
+        budget: Duration,
+        mut done: impl FnMut(&Self) -> bool,
+    ) -> bool {
         let deadline = Instant::now() + budget;
         loop {
             self.tick();
@@ -242,7 +274,7 @@ impl Host {
     }
 
     /// One native read batch of `count` IPv4 packets: forwarded or dropped.
-    fn packets(&mut self, count: usize) -> usize {
+    pub(crate) fn packets(&mut self, count: usize) -> usize {
         let mut forwarded = 0;
         for _ in 0..count {
             match native_packets(self.lifecycle.phase, self.probe.ready()) {
@@ -259,7 +291,7 @@ impl Host {
 
     /// Apple's stop, then the provider's stop poll within its budget: true
     /// once the current session and any rebuild have joined.
-    fn stop(&mut self) -> Option<Duration> {
+    pub(crate) fn stop(&mut self) -> Option<Duration> {
         let started = Instant::now();
         let (g, _) = self.lifecycle.stop().unwrap();
         loop {
@@ -302,7 +334,7 @@ fn rebuild_refused_reack_reasserts_drops_packets_and_rebuilds_without_reapplying
         first.phase_reader().snapshot().1,
         Some("capture_lease_expired")
     );
-    assert_eq!((host.applied, host.cancels), (1, 0));
+    assert_eq!((host.applied, host.holds), (1, 0));
     // Packets are dropped: the provider never hands them to the sealed bridge,
     // which itself passes nothing in either direction.
     assert_eq!(host.packets(5), 0);
@@ -332,7 +364,7 @@ fn rebuild_refused_reack_reasserts_drops_packets_and_rebuilds_without_reapplying
     assert!(host.tick_until(Duration::from_secs(5), |h| h.swaps == 1));
     assert_eq!(host.lifecycle.phase, Phase::Running);
     assert!(!host.reasserting);
-    assert_eq!((host.applied, host.reassertions, host.cancels), (1, 1, 0));
+    assert_eq!((host.applied, host.reassertions, host.holds), (1, 1, 0));
     assert!(host.probe.ready());
     assert_eq!(host.packets(3), 3);
     assert!(relay.accepts() >= 2);
@@ -382,7 +414,7 @@ fn rebuild_pipelined_lease_lapse_on_a_dead_relay_reasserts_and_rebuilds() {
         first.phase_reader().snapshot().1,
         Some("capture_lease_expired")
     );
-    assert_eq!((host.applied, host.cancels), (1, 0));
+    assert_eq!((host.applied, host.holds), (1, 0));
     assert_eq!(host.packets(2), 0);
     mode.store(SERVING, Ordering::SeqCst);
     assert!(host.tick_until(Duration::from_secs(8), |h| h.swaps == 1));
@@ -390,7 +422,7 @@ fn rebuild_pipelined_lease_lapse_on_a_dead_relay_reasserts_and_rebuilds() {
     assert!(ended(&events)
         .iter()
         .all(|code| classify(code) == Recoverable));
-    assert_eq!((host.applied, host.reassertions, host.cancels), (1, 1, 0));
+    assert_eq!((host.applied, host.reassertions, host.holds), (1, 1, 0));
     assert!(host.probe.ready());
     assert_eq!(host.packets(3), 3);
     assert!(relay.accepts() >= 2);
@@ -400,7 +432,7 @@ fn rebuild_pipelined_lease_lapse_on_a_dead_relay_reasserts_and_rebuilds() {
 }
 
 #[test]
-fn rebuild_tampered_identity_during_rebuild_cancels_exactly_once() {
+fn rebuild_tampered_identity_during_rebuild_is_held_blocked_once_and_never_rebuilt() {
     let accepting = Arc::new(AtomicBool::new(true));
     let (_relay, tree) = gated_relay(accepting);
     let (trace, events) = recorder();
@@ -409,24 +441,29 @@ fn rebuild_tampered_identity_during_rebuild_cancels_exactly_once() {
     // session's revalidation misses (recoverable); the rebuild's own
     // admission of the held identity then refuses (terminal).
     tree.write_identity_file("online-completed.json", b"{}");
-    let done = host.tick_until(Duration::from_secs(5), |h| h.cancels > 0);
+    let done = host.tick_until(Duration::from_secs(5), |h| h.holds > 0);
     assert!(done, "{:?}", ended(&events));
     assert_eq!(host.reassertions, 1);
     let lost = host.probe.phase_reader().snapshot().1;
     assert_eq!(lost, Some("store_revalidation_failed"));
     // The claim capture's own custody refusal (unlisted: every capture
     // refusal is terminal) or the session admission's listed terminal code.
-    let failed = host.failed.expect("no failure code");
+    let failed = host.hold.code().expect("no hold code");
     let listed = REFUSALS.iter().any(|(code, _)| *code == failed);
     assert!(!listed || classify(failed) == Terminal, "{failed}");
     assert_eq!(ended(&events), [failed]);
-    // Exactly one cancel: later observations change nothing.
+    // Held exactly once, with the settings kept: later observations change
+    // nothing, build nothing and pass nothing.
     for _ in 0..50 {
         host.tick();
         thread::sleep(Duration::from_millis(2));
     }
-    assert_eq!((host.cancels, host.applied, host.swaps), (1, 1, 0));
-    assert_eq!(host.lifecycle.phase, Phase::Blocking);
+    assert_eq!((host.holds, host.applied, host.swaps), (1, 1, 0));
+    assert_eq!(host.lifecycle.phase, Phase::Reasserting);
+    assert!(host.reasserting);
+    assert_eq!(ended(&events), [failed]);
+    assert_eq!(host.packets(3), 0);
+    // The user's Disconnect still ends it, within the stop budget.
     assert!(host.stop().is_some());
     assert!(!store_locked(&tree.identity_dir()));
 }
@@ -440,14 +477,14 @@ fn rebuild_identity_gone_is_a_terminal_custody_refusal() {
     assert!(host.tick_until(Duration::from_secs(8), |h| h.reasserting));
     // The held identity is forgotten while the tunnel reasserts.
     std::fs::remove_dir_all(tree.identity_dir()).unwrap();
-    assert!(host.tick_until(Duration::from_secs(5), |h| h.cancels > 0));
-    let failed = host.failed.unwrap();
+    assert!(host.tick_until(Duration::from_secs(5), |h| h.holds > 0));
+    let failed = host.hold.code().unwrap();
     assert_eq!(ended(&events).last(), Some(&failed));
     for _ in 0..50 {
         host.tick();
         thread::sleep(Duration::from_millis(2));
     }
-    assert_eq!((host.cancels, host.applied, host.swaps), (1, 1, 0));
+    assert_eq!((host.holds, host.applied, host.swaps), (1, 1, 0));
     assert!(host.stop().is_some());
 }
 
@@ -471,7 +508,7 @@ fn rebuild_stop_while_reasserting_joins_both_sessions_within_budget() {
     assert!(stopped <= STOP_BUDGET, "{stopped:?}");
     assert_eq!(first.phase(), SessionPhase::Joined);
     assert!(!store_locked(&tree.identity_dir()));
-    assert_eq!((host.applied, host.cancels, host.swaps), (1, 0, 0));
+    assert_eq!((host.applied, host.holds, host.swaps), (1, 0, 0));
 }
 
 #[test]
@@ -536,7 +573,7 @@ fn rebuild_backoff_never_hot_loops_against_a_refusing_relay() {
     assert!(ended(&events)
         .iter()
         .all(|code| classify(code) == Recoverable));
-    assert_eq!((host.cancels, host.applied), (0, 1));
+    assert_eq!((host.holds, host.applied), (0, 1));
     assert!(relay.accepts() >= 6);
     assert!(host.stop().is_some());
     assert!(!store_locked(&tree.identity_dir()));
@@ -825,12 +862,17 @@ fn rebuild_lifecycle_session_lost_reasserts_only_a_running_recoverable_epoch() {
         Lost::Ignore
     );
     assert_eq!(l.phase, Phase::Running);
-    // Terminal custody: fail (one cancel), the phase is left to `fail`.
+    // Terminal custody: held, never failed. Held once.
     assert_eq!(
         session_lost(&mut l, g, "session_identity_refused"),
-        Lost::Fail("session_identity_refused")
+        Lost::Hold("session_identity_refused")
     );
-    assert_eq!(l.phase, Phase::Running);
+    assert_eq!(l.phase, Phase::Reasserting);
+    assert_eq!(
+        session_lost(&mut l, g, "session_identity_refused"),
+        Lost::Ignore
+    );
+    assert_eq!(l.rebuilt(g), Ok(Effect::Reasserted));
     // Recoverable: reassert exactly once.
     assert_eq!(
         session_lost(&mut l, g, "session_ack_refused"),
@@ -932,8 +974,8 @@ fn rebuild_lifecycle_outcome_after_stop_is_left_to_the_stop_path() {
     )
     .unwrap();
     assert!(wait_until(Duration::from_secs(3), || rebuild.finished()).is_some());
-    // Apple's stop arrived first: a terminal rebuild no longer fails (and so
-    // never cancels) the stopping generation, and nothing is taken.
+    // Apple's stop arrived first: a terminal rebuild no longer holds the
+    // stopping generation, and nothing is taken.
     assert_eq!(l.stop(), Some((g, Effect::None)));
     assert!(matches!(
         rebuild_finished(&mut l, g, &mut rebuild),
@@ -972,7 +1014,7 @@ fn rebuild_constructing_past_its_budget_is_sealed_and_retried() {
         .iter()
         .all(|code| *code == "session_rebuild_timeout"));
     assert_eq!(classify("session_rebuild_timeout"), Recoverable);
-    assert_eq!((host.cancels, host.applied, host.swaps), (0, 1, 0));
+    assert_eq!((host.holds, host.applied, host.swaps), (0, 1, 0));
     assert!(host.stop().is_some());
     assert!(!store_locked(&tree.identity_dir()));
 }
@@ -1088,7 +1130,7 @@ fn rebuild_outcome_is_taken_on_its_one_notification_before_the_thread_exits() {
     posted_rx.recv_timeout(Duration::from_secs(3)).unwrap();
     assert!(matches!(
         rebuild_finished(&mut l, g, &mut rebuild),
-        Finished::Fail("fixture_custody_refused")
+        Finished::Hold("fixture_custody_refused")
     ));
     assert!(rebuild.seal_and_try_join(Duration::from_secs(2)));
 }
@@ -1152,7 +1194,7 @@ fn flapping_epoch(lifetime: Duration, schedule: Schedule, rebuilds: usize) -> Ve
                     let old = std::mem::replace(&mut session, Arc::new(Mutex::new(rebuilt)));
                     assert!(old.lock().unwrap().try_join(Duration::from_secs(2)));
                 }
-                Finished::Fail(code) => panic!("cancelled with {code}"),
+                Finished::Hold(code) => panic!("held with {code}"),
                 Finished::Ignore => {}
             }
         }
@@ -1278,8 +1320,10 @@ fn rebuild_panicked_rebuilt_session_is_terminal_once_and_retained_for_the_stop_p
     assert!(outcome.is_some(), "{:?}", ended(&events));
     assert_eq!(ended(&events), ["session_panicked"]);
     assert_eq!(classify("session_panicked"), Terminal);
-    // Exactly one failure: the lifecycle `fail` then refuses any second one.
-    assert_eq!(l.fail(g), Ok(Effect::None));
+    // Held, not failed: the epoch still reasserts until the user's stop, and
+    // the outcome is then left to the stop path.
+    assert_eq!(l.phase, Phase::Reasserting);
+    assert_eq!(l.stop(), Some((g, Effect::None)));
     assert!(matches!(
         rebuild_finished(&mut l, g, &mut rebuild),
         Finished::Ignore
@@ -1321,7 +1365,7 @@ fn rebuild_lost_session_that_unwinds_is_terminal_without_any_rebuild() {
     assert!(wait_until(Duration::from_secs(3), || rebuild.finished()).is_some());
     assert!(matches!(
         rebuild_finished(&mut l, g, &mut rebuild),
-        Finished::Fail("session_panicked")
+        Finished::Hold("session_panicked")
     ));
     assert!(!built.load(Ordering::SeqCst));
     assert!(events.lock().unwrap().is_empty());
@@ -1392,13 +1436,13 @@ fn rebuild_certificate_expiry_mid_session_never_cancels() {
     assert!(host.tick_until(Duration::from_secs(5), |h| h.reasserting));
     let enough = host.tick_until(Duration::from_secs(5), |_| ended(&events).len() >= 3);
     let codes = ended(&events);
-    assert!(enough, "{codes:?} {:?}", host.failed);
+    assert!(enough, "{codes:?} {:?}", host.hold);
     assert!(
         codes.iter().all(|code| *code == "session_identity_expired"),
         "{codes:?}"
     );
     // Blocked, never cancelled: settings stay applied and packets drop.
-    assert_eq!((host.cancels, host.applied, host.swaps), (0, 1, 0));
+    assert_eq!((host.holds, host.applied, host.swaps), (0, 1, 0));
     assert_eq!(host.lifecycle.phase, Phase::Reasserting);
     assert_eq!(host.packets(3), 0);
     assert!(host.stop().is_some());
@@ -1406,7 +1450,7 @@ fn rebuild_certificate_expiry_mid_session_never_cancels() {
 }
 
 #[test]
-fn rebuild_store_refusal_inside_the_admitted_window_still_cancels_once() {
+fn rebuild_store_refusal_inside_the_admitted_window_is_held_blocked_once() {
     let accepting = Arc::new(AtomicBool::new(true));
     let (_relay, tree) = gated_relay(accepting);
     let (trace, events) = recorder();
@@ -1414,14 +1458,14 @@ fn rebuild_store_refusal_inside_the_admitted_window_still_cancels_once() {
     // The same Store refusal while the certificate is still valid: the held
     // identity itself is refused, a terminal custody failure.
     tree.write_identity_file("bundle-profile.sha256", "0".repeat(64).as_bytes());
-    assert!(host.tick_until(Duration::from_secs(5), |h| h.cancels > 0));
-    assert_eq!(host.failed, Some("session_identity_refused"));
+    assert!(host.tick_until(Duration::from_secs(5), |h| h.holds > 0));
+    assert_eq!(host.hold.code(), Some("session_identity_refused"));
     assert_eq!(ended(&events), ["session_identity_refused"]);
     for _ in 0..50 {
         host.tick();
         thread::sleep(Duration::from_millis(2));
     }
-    assert_eq!((host.cancels, host.applied, host.swaps), (1, 1, 0));
+    assert_eq!((host.holds, host.applied, host.swaps), (1, 1, 0));
     assert!(host.stop().is_some());
     assert!(!store_locked(&tree.identity_dir()));
 }

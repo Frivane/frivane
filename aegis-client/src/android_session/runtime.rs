@@ -1,31 +1,26 @@
 use super::*;
+use crate::android_connection_guard::{drive, Attempt, End};
+use crate::online_expectation::OnlineExpectation;
 
-/// How one engine attempt ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Attempt {
-    /// The user stopped the session.
-    Stopped,
-    /// A device refusal ends the session and releases the interface.
-    Refused(&'static str),
-    /// No authenticated startup ACK. This says nothing about device policy.
-    Unconfirmed,
-    /// Renewal, a network change or a settings change asked for a new
-    /// engine. Reconnect at once.
-    Bounced,
-    /// The relay side ended or failed after `ran`. Reconnect with backoff.
-    Failed { ran: Duration },
-    /// The interface itself is gone. Only the shell can build a new one.
-    Lost,
-    /// The identity or the transport choice cannot be used right now. The
-    /// interface stays up and passes nothing (fail closed) while the
-    /// session retries; the screen shows `code`.
-    Held(&'static str),
-}
-
-/// Stops and joins the RTT probe on every exit, including an unwinding one.
+/// A helper thread of one attempt, stopped and joined on every exit,
+/// including an unwinding one.
 struct Probe {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+}
+
+impl Probe {
+    fn spawn(name: &str, run: impl FnOnce(Arc<AtomicBool>) + Send + 'static) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        Self {
+            stop,
+            thread: thread::Builder::new()
+                .name(name.into())
+                .spawn(move || run(flag))
+                .ok(),
+        }
+    }
 }
 
 impl Drop for Probe {
@@ -37,22 +32,9 @@ impl Drop for Probe {
     }
 }
 
-/// Backoff after a relay failure: 1 s, doubling to 30 s. An attempt that
-/// stayed up longer than a minute starts again from 1 s.
-fn next_failure_delay(delay: Duration, ran: Duration) -> (Duration, Duration) {
-    let wait = if ran > Duration::from_secs(60) {
-        Duration::from_secs(1)
-    } else {
-        delay
-    };
-    (wait, (wait * 2).min(Duration::from_secs(30)))
-}
-
-/// Backoff while held: 5 s, doubling to 60 s.
-fn next_hold_delay(delay: Duration) -> Duration {
-    (delay * 2).min(Duration::from_secs(60))
-}
-
+/// Owns the interface until the user, the server's refusal or the interface
+/// itself ends the session. `android_connection_guard::drive` decides that;
+/// every other outcome waits behind the closed-to-traffic interface.
 pub(super) fn run_session(
     mut tun: Tun,
     root: PathBuf,
@@ -60,90 +42,55 @@ pub(super) fn run_session(
     generation: u64,
 ) {
     diagnostic("tun_attached");
-    let mut delay = Duration::from_secs(1);
-    let mut hold = Duration::from_secs(5);
-    let mut guard = crate::android_connection_guard::ConnectionGuard::default();
-    while !user_stop.load(Ordering::Acquire) {
-        // A panic is retried within the same confirmation budget. Never
-        // leave the screen claiming protection after an endless restart.
-        let attempt = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            run_attempt(&mut tun, &root, &user_stop, generation, &mut guard)
-        }))
-        .unwrap_or_else(|_panic| {
-            diagnostic("engine_panic");
-            Attempt::Unconfirmed
-        });
-        let current = GENERATION.load(Ordering::Acquire) == generation;
-        RTT_MS.store(RTT_ABSENT, Ordering::Relaxed);
-        match attempt {
-            Attempt::Stopped => break,
-            Attempt::Refused(code) => {
-                if current {
-                    set_code(code);
-                }
-                user_stop.store(true, Ordering::Release);
-                break;
+    let current = || GENERATION.load(Ordering::Acquire) == generation;
+    let mut unanswered = false;
+    let end = drive(
+        || user_stop.load(Ordering::Acquire),
+        || {
+            RETRY_NOW.store(false, Ordering::Release);
+            let _note = PanicNote;
+            let ended = run_attempt(&mut tun, &root, &user_stop, generation, unanswered);
+            RTT_MS.store(RTT_ABSENT, Ordering::Relaxed);
+            unanswered = match ended {
+                Attempt::Unconfirmed => true,
+                // A network change during an unanswered attempt.
+                Attempt::Bounced => unanswered,
+                _ => false,
+            };
+            ended
+        },
+        |code| {
+            if current() {
+                diagnostic(code);
+                set_code(code);
             }
-            Attempt::Unconfirmed => {
-                if guard.unconfirmed() {
-                    if current {
-                        set_code("connection_unconfirmed");
-                    }
-                    user_stop.store(true, Ordering::Release);
-                    break;
-                }
-                if current {
-                    set_code("reconnecting");
-                }
-                let (wait, next) = next_failure_delay(delay, Duration::ZERO);
-                wait_stop(&user_stop, wait);
-                delay = next;
-            }
-            Attempt::Bounced => {
-                if current {
-                    set_code("connecting");
-                }
-                delay = Duration::from_secs(1);
-                hold = Duration::from_secs(5);
-            }
-            Attempt::Failed { ran } => {
-                if current {
-                    set_code("reconnecting");
-                }
-                hold = Duration::from_secs(5);
-                let (wait, next) = next_failure_delay(delay, ran);
-                wait_stop(&user_stop, wait);
-                delay = next;
-            }
-            Attempt::Lost => {
-                diagnostic("tun_lost");
-                user_stop.store(true, Ordering::Release);
-                break;
-            }
-            Attempt::Held(code) => {
-                if current {
-                    diagnostic(code);
-                    set_code(code);
-                }
-                wait_stop(&user_stop, hold);
-                hold = next_hold_delay(hold);
-            }
+        },
+        |pause| wait_retry(&user_stop, pause),
+    );
+    user_stop.store(true, Ordering::Release);
+    if end == End::Lost {
+        diagnostic("tun_lost");
+    }
+    if current() {
+        match end {
+            End::Refused(code) => set_refused(code),
+            End::Stopped | End::Lost if identity_present(&root) => set_code("disconnected"),
+            End::Stopped | End::Lost => set_code("need_invite"),
         }
     }
     drop(tun);
-    if GENERATION.load(Ordering::Acquire) == generation {
+    if current() {
         set_running(false);
-        let code = lock(&STATUS).code;
-        if matches!(
-            code,
-            "connecting" | "reconnecting" | "connected" | "identity_unreadable" | "tunnel_failed"
-        ) {
-            let enrolled = identity_present(&root);
-            set_code(if enrolled {
-                "disconnected"
-            } else {
-                "need_invite"
-            });
+    }
+}
+
+/// The log keeps a trace of an engine that panicked; `drive` catches it.
+struct PanicNote;
+
+impl Drop for PanicNote {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            diagnostic("engine_panic");
         }
     }
 }
@@ -160,30 +107,35 @@ fn run_attempt(
     root: &Path,
     user_stop: &AtomicBool,
     generation: u64,
-    guard: &mut crate::android_connection_guard::ConnectionGuard,
+    unanswered: bool,
 ) -> Attempt {
     let engine_stop = Arc::new(AtomicBool::new(false));
     *lock(&ENGINE_STOP) = Some(engine_stop.clone());
     if user_stop.load(Ordering::Acquire) {
         return Attempt::Stopped;
     }
-    let (settings, authorization) = match prepare_attempt(root, user_stop, generation, &engine_stop)
-    {
+    let prepared = match prepare_attempt(root, user_stop, &engine_stop, unanswered) {
         Ok(prepared) => prepared,
         Err(attempt) => return attempt,
     };
-    guard.confirmed();
+    if GENERATION.load(Ordering::Acquire) == generation {
+        confirm_connected();
+    }
+    let Prepared {
+        settings,
+        expected,
+        authorization,
+    } = prepared;
     tun.authorization = Some(authorization.clone());
-    let probe_stop = Arc::new(AtomicBool::new(false));
     let probe_settings = settings.clone();
-    let probe_flag = probe_stop.clone();
-    let _probe = Probe {
-        stop: probe_stop,
-        thread: thread::Builder::new()
-            .name("aegis-android-rtt".into())
-            .spawn(move || probe_loop(probe_settings, probe_flag, generation))
-            .ok(),
-    };
+    let _probe = Probe::spawn("aegis-android-rtt", move |stop| {
+        probe_loop(probe_settings, stop, generation)
+    });
+    let watch = (settings.clone(), authorization.clone(), engine_stop.clone());
+    let _watch = Probe::spawn("aegis-android-ack", move |stop| {
+        let (settings, authorization, engine) = watch;
+        reconfirm_loop(&settings, &expected, &authorization, &engine, &stop)
+    });
     let started = Instant::now();
     let outcome = run_ready_with_services(
         tun,
@@ -199,11 +151,16 @@ fn run_attempt(
     if user_stop.load(Ordering::Acquire) {
         return Attempt::Stopped;
     }
-    if let Some(reason) = authorization.reason() {
+    if let Some(reason) = authorization.server_refusal() {
         return Attempt::Refused(reason.code());
     }
     if tun.lost {
         return Attempt::Lost;
+    }
+    if let Some(reason) = authorization.reason() {
+        // The certificate ended by this phone's clock. Nothing passes until
+        // it is valid again, and the interface stays.
+        return Attempt::Held(reason.code());
     }
     if engine_stop.load(Ordering::Acquire) {
         return Attempt::Bounced;
@@ -219,22 +176,38 @@ fn run_attempt(
     }
 }
 
+struct Prepared {
+    settings: RelaySettings,
+    expected: OnlineExpectation,
+    authorization: Arc<authorization::Authorization>,
+}
+
+impl From<certificate::Denied> for Attempt {
+    fn from(denied: certificate::Denied) -> Self {
+        match denied {
+            certificate::Denied::Server(reason) => Attempt::Refused(reason.code()),
+            certificate::Denied::Local(reason) => Attempt::Held(reason.code()),
+        }
+    }
+}
+
+/// Everything up to the relay's authenticated ACK. `unanswered` is whether
+/// the previous attempt got none: a renewal then waits for a relay that
+/// answers (the idle renewal runs within 30 s of it), because its three
+/// exchanges would otherwise hold back every retry.
 fn prepare_attempt(
     root: &Path,
     user_stop: &AtomicBool,
-    generation: u64,
     engine_stop: &Arc<AtomicBool>,
-) -> Result<(RelaySettings, Arc<authorization::Authorization>), Attempt> {
-    if let Err(reason) = certificate::check(root) {
-        return Err(Attempt::Refused(reason.code()));
-    }
+    unanswered: bool,
+) -> Result<Prepared, Attempt> {
+    certificate::check(root)?;
     let Ok(before) = load_settings_gated(root) else {
         return Err(Attempt::Held("identity_unreadable"));
     };
-    let renew = renew_if_due(root);
-    set_renew(renew);
-    if let Err(reason) = certificate::check(root) {
-        return Err(Attempt::Refused(reason.code()));
+    if !unanswered {
+        set_renew(renew_if_due(root));
+        certificate::check(root)?;
     }
     let settings = load_settings_gated(root).unwrap_or(before);
     let actual = match apply_transport(&settings, read_transport(root)) {
@@ -246,43 +219,102 @@ fn prepare_attempt(
     };
     lock(&STATUS).actual = actual;
     *lock(&RELAY) = relay_label(root);
-    if user_stop.load(Ordering::Acquire) {
-        return Err(Attempt::Stopped);
-    }
-    if engine_stop.load(Ordering::Acquire) {
-        return Err(Attempt::Bounced);
-    }
-    if GENERATION.load(Ordering::Acquire) == generation {
-        set_code("connecting");
-    }
-    let expected = match certificate::expectation(root) {
-        Ok(expected) => expected,
-        Err(_) => return Err(Attempt::Refused("certificate_invalid")),
+    let Ok(expected) = certificate::expectation(root) else {
+        return Err(Attempt::Held("certificate_invalid"));
     };
     let authorization = Arc::new(
         authorization::Authorization::new(engine_stop.clone(), expected.not_after_unix_secs)
             .with_persistence(root, &expected.certificate_sha256),
     );
-    let confirmed = block_on(async {
-        tokio::time::timeout(
-            crate::android_connection_guard::ACK_TIMEOUT,
-            crate::relay::policy_ack(&settings, &expected),
-        )
-        .await
-        .map_err(anyhow::Error::from)?
-    });
+    let confirmed = relay_ack(&settings, &expected, engine_stop);
+    if user_stop.load(Ordering::Acquire) {
+        return Err(Attempt::Stopped);
+    }
+    let Some(confirmed) = confirmed else {
+        return Err(Attempt::Bounced);
+    };
     authorization.observe(&confirmed);
-    if let Some(reason) = authorization.reason() {
+    if let Some(reason) = authorization.server_refusal() {
         return Err(Attempt::Refused(reason.code()));
     }
     if confirmed.is_err() {
         return Err(Attempt::Unconfirmed);
     }
-    if user_stop.load(Ordering::Acquire) {
-        return Err(Attempt::Stopped);
+    Ok(Prepared {
+        settings,
+        expected,
+        authorization,
+    })
+}
+
+/// One bounded request for the relay's authenticated ACK. `None` when `stop`
+/// was set first: a Disconnect or a network change does not wait for the
+/// timeout of a relay that no longer answers.
+fn relay_ack(
+    settings: &RelaySettings,
+    expected: &OnlineExpectation,
+    stop: &AtomicBool,
+) -> Option<Result<()>> {
+    block_on(async {
+        let ack = tokio::time::timeout(
+            crate::android_connection_guard::ACK_TIMEOUT,
+            crate::relay::policy_ack(settings, expected),
+        );
+        let stopped = async {
+            while !stop.load(Ordering::Acquire) {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        tokio::select! {
+            biased;
+            () = stopped => None,
+            answer = ack => Some(match answer {
+                Ok(answer) => answer.map(|_deadline| ()),
+                Err(elapsed) => Err(elapsed.into()),
+            }),
+        }
+    })
+}
+
+/// The engine does not end when the relay is gone: its flows fail one by one
+/// and the screen would go on saying "protected". After three failures in a
+/// row this asks the relay for a new ACK beside the running engine. Only a
+/// missing ACK ends the attempt, so one broken site costs one small request.
+fn reconfirm_loop(
+    settings: &RelaySettings,
+    expected: &OnlineExpectation,
+    authorization: &authorization::Authorization,
+    engine: &AtomicBool,
+    stop: &AtomicBool,
+) {
+    while !stop.load(Ordering::Acquire) {
+        if !authorization.doubt().needs_confirmation() {
+            wait_stop(stop, Duration::from_millis(500));
+            continue;
+        }
+        let Some(answer) = relay_ack(settings, expected, stop) else {
+            return;
+        };
+        authorization.observe(&answer);
+        if answer.is_err() {
+            diagnostic("relay_unconfirmed");
+            engine.store(true, Ordering::Release);
+            return;
+        }
+        wait_stop(stop, Duration::from_secs(30));
     }
-    promote_connected();
-    Ok((settings, authorization))
+}
+
+/// Waits for the next attempt. True when a network change ended the wait.
+fn wait_retry(user_stop: &AtomicBool, total: Duration) -> bool {
+    let until = Instant::now() + total;
+    while !user_stop.load(Ordering::Acquire) && Instant::now() < until {
+        if RETRY_NOW.swap(false, Ordering::AcqRel) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    false
 }
 
 fn wait_stop(stop: &AtomicBool, total: Duration) {

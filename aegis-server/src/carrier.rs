@@ -409,12 +409,7 @@ pub async fn run(args: &CarrierArgs) -> anyhow::Result<()> {
     let cancellation = Cancellation::default();
     let (accepted_tx, mut accepted_rx) = mpsc::channel(cfg.max_sessions);
     let slots = Arc::new(Semaphore::new(cfg.max_sessions));
-    let rate_limiter = RateLimiter::new(
-        relay.rate_limit.max_auth_failures_per_ip,
-        relay.rate_limit.ban_duration_secs,
-        relay.rate_limit.enabled,
-    )
-    .with_operational_log(relay.logging.policy());
+    let rate_limiter = RateLimiter::for_direct_listener(&relay)?;
     let serve_server = server.clone();
     let stop = cancellation.clone();
     let mut ingress = OwnedServer(tokio::spawn(async move {
@@ -432,7 +427,7 @@ pub async fn run(args: &CarrierArgs) -> anyhow::Result<()> {
             result=&mut interrupt => break result.map_err(Into::into),
             result=&mut ingress.0 => break match result {Ok(result)=>result.map_err(Into::into),Err(_)=>Err(anyhow::anyhow!("carrier ingress failed"))},
             _=rotation.tick() => {
-                rate_limiter.cleanup().await;
+                rate_limiter.maintain().await;
                 if let Err(error)=server.rotate_ingress(address) {break Err(error.into());}
             },
             result=sessions.join_next(),if !sessions.is_empty() => {

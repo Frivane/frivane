@@ -42,6 +42,8 @@ impl PreparedCryptoInputs {
             bridge: self.bridge.clone(),
             web_credential: self.web_credential.clone(),
             quic: self.quic.clone(),
+            #[cfg(feature = "enrolled-quic")]
+            refreshes: Default::default(),
             #[cfg(feature = "sfu-media-vp8")]
             sfu_media: self.sfu_media.clone(),
         }))

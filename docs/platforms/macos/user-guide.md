@@ -122,6 +122,8 @@ the leak guard and the certificate (your access).
 | Disconnecting… | The tunnel is stopping. | Wait. If it lasts, **Force Stop Tunnel…** appears. |
 | Blocked by leak guard (reconnecting) | The app reports relay loss/recovery with its guard intended to retain the deny; this is not a packet-capture proof (B-06). | Follow the approved build's recovery procedure; do not infer a bounded recovery time from the label. |
 | Blocked by leak guard (still connecting) | The tunnel has been starting for more than 45 seconds; your traffic is held. | **Disconnect** or **Force Stop Tunnel…**, check your internet connection, then **Connect** again. If it keeps happening, send the diagnostics. |
+| Protection was switched off: traffic is blocked (0.3.52) | The leak guard was turned off while you were connected, for example in System Settings. The internet stays blocked so that nothing leaves unprotected. | **Turn On Leak Guard…** to reconnect, or **Disconnect** to use the internet without the tunnel. |
+| Connection refused: traffic is blocked (0.3.52) | The app stopped reconnecting (your identity or the server could not be verified, or an internal failure). The internet stays blocked. | **Disconnect**, then **Connect** again. If it keeps happening, send the diagnostics. |
 | Certificate expired: traffic blocked | Expiry is reported with an intended guard block, not a universal no-leak verdict (B-06, B-14). | **Disconnect** (or **Force Stop Tunnel…**), then ask for a new invitation and import it. |
 | Certificate expired | Your access has expired, or the relay no longer accepts it. | Ask for a new invitation, then **Import Invitation…**. |
 | Certificate renewing | AEGIS is renewing your access; it finishes when you connect. | **Connect**. |

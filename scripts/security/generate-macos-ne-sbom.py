@@ -21,7 +21,7 @@ import uuid
 
 NE = Path('tools/macos/aegis-network-extension')
 TARGET = 'aarch64-apple-darwin'
-FEATURES = ('apple', 'apple,sfu-media-vp8', 'apple,sfu-media-vp8,enrolled-quic')
+FEATURES = ('apple', 'apple,udp-quic-datagram', 'apple,sfu-media-vp8', 'apple,sfu-media-vp8,enrolled-quic')
 VERSION = '0.5.9'
 MAX_BOM = 16 << 20
 MAX_LOG = 1 << 20

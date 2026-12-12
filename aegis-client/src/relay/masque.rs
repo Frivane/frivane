@@ -805,6 +805,8 @@ pub async fn run_masque_tunnel(
                 return Err(err.into());
             }
         }
+        // As over gRPC: without this the program never sees the target close.
+        local_write.shutdown().await?;
         anyhow::Ok(())
     };
     tokio::try_join!(uplink, downlink)?;

@@ -22,3 +22,6 @@ pub(crate) mod provider;
 
 #[cfg(all(test, target_os = "macos", feature = "apple"))]
 mod provider_tests;
+
+#[cfg(all(test, target_os = "macos", feature = "apple"))]
+mod identity_switch_tests;

@@ -76,8 +76,9 @@ impl CarrierUnavailable {
     }
 }
 
-/// Outer TLS was cut at the transport layer. Certificate, alert and ECH
-/// refusals are not this error and stay a stop.
+/// Outer TLS was cut at the transport layer, or by an alert nobody proved to
+/// be the server's. Certificate and ECH refusals are not this error and stay
+/// a stop.
 #[derive(Debug, thiserror::Error)]
 #[error("secure carrier outer TLS handshake interrupted before device authentication: {0}")]
 pub struct OuterHandshakeInterrupted(#[source] std::io::Error);

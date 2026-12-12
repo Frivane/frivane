@@ -87,7 +87,8 @@ impl Client {
                 .connect(self.server_name.clone(), carrier),
         )
         .await
-        .map_err(|_| timed_out())??;
+        .map_err(|_| timed_out())?
+        .map_err(crate::unproven_alert::handshake_failed)?;
         if stream.get_ref().1.alpn_protocol() != Some(ALPN) {
             return Err(invalid("enrollment TLS protocol was not negotiated"));
         }

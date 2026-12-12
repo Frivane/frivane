@@ -22,7 +22,9 @@ through forwarding and response drain; authenticated sessions can outlive the
 admission deadline. A refused target is response data too: the enrolled pump
 moves the refusal byte and close_notify out, then the same bounded drain runs.
 A failed authentication, a revoked device and any other error still end the
-carrier at once. Timer checks are cooperative, without per-IP fairness or
+carrier at once. A device whose certificate and key the handshake proved is not
+counted as a failed login when the registry refuses it: good devices may share
+its address. Timer checks are cooperative, without per-IP fairness or
 hard CPU preemption guarantees.
 
 ## Key files

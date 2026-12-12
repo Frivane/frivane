@@ -218,7 +218,12 @@ pub fn refresh(
             }
         };
     }
-    if full || matches!(obs.filter, Probe::Unknown) {
+    // While a tunnel is up, a filter last read as not running is read every
+    // time, and so is one the provider says has stopped: Turn On Leak Guard
+    // must be offered, and withdrawn, as soon as it changes.
+    let guard_changing =
+        up && (obs.guard_stopped() || !matches!(obs.guard(), GuardState::On { .. }));
+    if full || guard_changing || matches!(obs.filter, Probe::Unknown) {
         let run = runner.host(&HostVerb::FilterStatus, &mut |_| {});
         obs.filter = match parse_filter_status(&run.stdout) {
             Some(view) => Probe::Ok(view),
@@ -348,7 +353,11 @@ fn owned_generation(
 
 /// A connect that failed because the saved profile no longer matches the
 /// held terms: the profile is rewritten once and the connect retried.
-const STALE_PROFILE: [&str; 4] = [
+/// `--list` names no relay, so a profile saved for the server of an earlier
+/// invitation is found here (`exact_owned_profile_required`). The host's
+/// `save_target` still refuses a busy profile and more than one.
+const STALE_PROFILE: [&str; 5] = [
+    "exact_owned_profile_required",
     "saved_profile_typed_intent_mismatch",
     "saved_profile_generation_mismatch",
     "profile_generation_changed",
@@ -648,7 +657,8 @@ pub fn add_vpn_configuration(runner: &mut dyn Runner) -> Outcome {
 /// does not connect.
 ///
 /// The path is [`owned_generation`]: `--list` (this provider only), create
-/// the first profile with Allow, keep one valid idle profile, and rewrite
+/// the first profile with Allow, keep one valid idle profile (Connect
+/// rewrites it when it names another server), and rewrite
 /// one idle profile whose intent does not parse with `--replace-existing`
 /// and that profile's saved LAN. A busy profile or more than one is the
 /// same typed refusal Connect uses, before any save. The host still admits

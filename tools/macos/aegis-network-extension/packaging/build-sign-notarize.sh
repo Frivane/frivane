@@ -60,7 +60,7 @@ usage: build-sign-notarize.sh --stages LIST [options]
   --version N              CFBundleVersion (assemble); must exceed every receipt,
                            every version-ledger entry and the installed app
   --short-version S        CFBundleShortVersionString (default 0.1.0)
-  --features NAME          build only: apple (default), apple,sfu-media-vp8,
+  --features NAME          build only: apple,udp-quic-datagram (default), apple, apple,sfu-media-vp8,
                            or apple,sfu-media-vp8,enrolled-quic; append ,udp-flow-isolation or ,udp-quic-datagram to opt in
   --native-vp8-receipt P   required with optional VP8: reviewed Darwin recipe receipt
   --native-vp8-prefix P    required with optional VP8: exact verified native prefix
@@ -132,7 +132,9 @@ bounded() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec:
 in_bundle_umask() { ( umask 022; "$@" ); }
 
 STAGES='' VERSION='' SHORT_VERSION=0.1.0 RUN_DIR='' DRY_RUN=0 APPROVED_ZIP_SHA='' OWN_SERVER_BUILD_NUMBER=''
-BUILD_FEATURES=apple FEATURES_GIVEN=0 NATIVE_VP8_RECEIPT='' NATIVE_VP8_PREFIX=''
+# The published Mac app carries enrolled QUIC and voice datagrams: an invitation
+# whose profile has a QUIC route is refused by a build without them.
+BUILD_FEATURES=apple,udp-quic-datagram FEATURES_GIVEN=0 NATIVE_VP8_RECEIPT='' NATIVE_VP8_PREFIX=''
 NATIVE_VP8_PROOF=null
 native_vp8_enabled() {
     case "$BUILD_FEATURES" in

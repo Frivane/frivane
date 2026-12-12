@@ -163,7 +163,7 @@ fun EnrollScreen(
         names.forEachIndexed { index, name ->
             val n = index + 1
             val failed = model.phase == "error" && n == model.step
-            val passed = n < model.step || (model.phase == "protected" && n <= model.step)
+            val passed = n < model.step || (model.code == "enrolled" && n <= model.step)
             val active = !failed && !passed && n == model.step
             val label = when {
                 failed -> palette.errorText

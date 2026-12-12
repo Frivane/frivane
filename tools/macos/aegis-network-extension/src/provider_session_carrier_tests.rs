@@ -188,6 +188,38 @@ fn a_pin_that_drops_its_syns_times_out_and_the_build_moves_on() {
     stop(session);
 }
 
+/// The first session of an epoch dials before the leak guard is armed, so an
+/// Open gate must let its enrolled QUIC out. A silent UDP pin then costs one
+/// budget and the build moves on to H2, as with any other dead carrier.
+#[cfg(feature = "enrolled-quic")]
+#[test]
+fn the_first_session_dials_quic_before_the_arm_and_a_silent_pin_falls_back_to_h2() {
+    let quic = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    quic.set_nonblocking(true).unwrap();
+    let next = TestRelay::bind();
+    let tree = ReadyTree::pooled_amended(
+        next.local_addr().unwrap(),
+        &[quic.local_addr().unwrap()],
+        |profile| {
+            profile["carrier_program"] = serde_json::json!({"routes":[
+                {"channel":"masque_quic","endpoint_index":1},
+                {"channel":"direct_h2","endpoint_index":0}
+            ]});
+        },
+    );
+    let relay = live(next, &tree, |_| {});
+    let (session, phase) = start(&tree, &EpochPins::default(), Duration::from_secs(15));
+    let mut datagram = [0; 2048];
+    let (length, _) = quic
+        .recv_from(&mut datagram)
+        .expect("no QUIC packet ever left for the signed pin");
+    // A QUIC Initial: long header, fixed bit, padded to the minimum size.
+    assert!(length >= 1200 && datagram[0] & 0xc0 == 0xc0);
+    assert_eq!(phase, SessionPhase::Ready, "{:?}", session.refusal());
+    assert!(relay.acks() >= 1);
+    stop(session);
+}
+
 #[test]
 fn a_build_whose_every_pin_fails_is_refused_and_dials_nothing_else() {
     let first = refused_pin();

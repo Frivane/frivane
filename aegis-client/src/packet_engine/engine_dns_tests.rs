@@ -389,6 +389,42 @@ mod egress_tests {
         );
     }
 
+    /// All the questions one pass brings to one port, each from an
+    /// application port of its own, reach the engine.
+    #[test]
+    fn one_pass_keeps_every_datagram_of_a_port() {
+        let address = IpAddress::Ipv4(Ipv4Address::new(198, 19, 255, 1));
+        let mut phy = Phy {
+            input: VecDeque::new(),
+            output: VecDeque::new(),
+            mtu: 1280,
+        };
+        let mut config = Config::new(HardwareAddress::Ip);
+        config.random_seed = 11;
+        let mut iface = Interface::new(config, &mut phy, SmolInstant::from_millis(0));
+        iface.update_ip_addrs(|addresses| {
+            addresses.push(IpCidr::new(address, 32)).unwrap();
+        });
+        let mut sockets = SocketSet::new(vec![]);
+        let mut ports = HashMap::new();
+        ensure_udp_socket(&mut sockets, &mut ports, 53);
+        let app: std::net::IpAddr = "198.19.255.10".parse().unwrap();
+        for n in 0..PASS_PACKETS as u16 {
+            let question = [n.to_be_bytes().as_slice(), &[0x5a; 48]].concat();
+            phy.input.extend(
+                fragments::udp_packets(app, 41_000 + n, address.into(), 53, &question, 1280)
+                    .unwrap(),
+            );
+        }
+        iface.poll(SmolInstant::now(), &mut phy, &mut sockets);
+        let socket = sockets.get_mut::<udp::Socket>(ports[&53]);
+        for n in 0..PASS_PACKETS as u16 {
+            let (question, from) = socket.recv().expect("a question was lost");
+            assert_eq!(question[..2], n.to_be_bytes());
+            assert_eq!(from.endpoint.port, 41_000 + n);
+        }
+    }
+
     #[test]
     fn android_app_flow_idle_matches_a_browser_keep_alive() {
         assert_eq!(ANDROID_FLOW_IDLE, std::time::Duration::from_secs(300));

@@ -58,3 +58,29 @@ fn unsafe_or_corrupt_saved_refusal_never_admits_a_tunnel() {
     std::os::unix::fs::symlink(&other, &path).unwrap();
     assert!(load(root.path(), &fingerprint).is_err());
 }
+
+#[test]
+fn a_refusal_saved_by_an_older_client_is_asked_again() {
+    let root = tempfile::tempdir().unwrap();
+    let fingerprint = "78".repeat(32);
+    save(root.path(), &fingerprint, DeviceRefusal::Revoked).unwrap();
+    let path = root
+        .path()
+        .join(format!("device-refusal-{fingerprint}.json"));
+    let older = |code: &str| {
+        format!(r#"{{"version":1,"certificate_sha256":"{fingerprint}","code":"{code}"}}"#)
+    };
+    for code in ["certificate_revoked", "device_authorization_rejected"] {
+        fs::write(&path, older(code)).unwrap();
+        assert_eq!(load(root.path(), &fingerprint).unwrap(), None, "{code}");
+    }
+    // A damaged old record still admits nothing.
+    fs::write(&path, older("unknown")).unwrap();
+    assert!(load(root.path(), &fingerprint).is_err());
+    // What the verified server names now is kept.
+    save(root.path(), &fingerprint, DeviceRefusal::Revoked).unwrap();
+    assert_eq!(
+        load(root.path(), &fingerprint).unwrap(),
+        Some(DeviceRefusal::Revoked)
+    );
+}

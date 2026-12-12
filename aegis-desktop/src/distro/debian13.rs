@@ -37,9 +37,9 @@ impl Distro for Debian13 {
 
     fn client_package_file(&self, arch: &str) -> String {
         match arch {
-            "x86_64" | "amd64" => "aegis-client_0.3.51-16411_amd64.deb".into(),
+            "x86_64" | "amd64" => "aegis-client_0.3.52-16411_amd64.deb".into(),
             // Package availability does not bypass the installer boot-profile gate.
-            "aarch64" | "arm64" => "aegis-client_0.3.51-16411_arm64.deb".into(),
+            "aarch64" | "arm64" => "aegis-client_0.3.52-16411_arm64.deb".into(),
             _ => String::new(),
         }
     }

@@ -144,9 +144,10 @@ fn a_live_capture_observes_the_clock_floor_of_a_later_authentication() {
     let (binding, manifest) = fixture();
     store(&root, true).install(binding, &manifest, 100).unwrap();
     // SAFETY: geteuid has no preconditions.
-    let capture = super::capture::Capture::open(&root, unsafe { libc::geteuid() })
-        .unwrap()
-        .unwrap();
+    let capture =
+        super::capture::Capture::open(&root, unsafe { libc::geteuid() }, &"ab".repeat(32))
+            .unwrap()
+            .unwrap();
     capture.remember("one", 102).unwrap();
     assert!(capture.check_time(101).is_err());
     assert!(capture.check_time(102).is_ok());

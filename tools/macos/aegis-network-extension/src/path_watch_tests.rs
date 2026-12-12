@@ -934,7 +934,7 @@ struct Epoch {
     rebuilds: Rebuilds,
     watch: Watch,
     applied: usize,
-    cancels: usize,
+    holds: usize,
     reassertions: usize,
     swaps: usize,
     reacks: usize,
@@ -983,7 +983,7 @@ impl Epoch {
             rebuilds: Rebuilds::default(),
             watch: Watch::default(),
             applied,
-            cancels: 0,
+            holds: 0,
             reassertions: 0,
             swaps: 0,
             reacks: 0,
@@ -1017,11 +1017,7 @@ impl Epoch {
                     .unwrap();
                 self.reassertions += 1;
             }
-            Lost::Fail(_) => {
-                if self.lifecycle.fail(self.g).is_ok() {
-                    self.cancels += 1;
-                }
-            }
+            Lost::Hold(_) => self.holds += 1,
             Lost::Ignore => {}
         }
     }
@@ -1072,11 +1068,7 @@ impl Epoch {
                 self.session = Arc::new(Mutex::new(session));
                 self.swaps += 1;
             }
-            Finished::Fail(_) => {
-                if self.lifecycle.fail(self.g).is_ok() {
-                    self.cancels += 1;
-                }
-            }
+            Finished::Hold(_) => self.holds += 1,
             Finished::Ignore => {}
         }
     }
@@ -1209,12 +1201,7 @@ fn wake_after_the_lease_lapsed_enters_exactly_one_rebuild() {
     assert!(epoch.probe.ready());
     epoch.probe.bridge().from_os(&frame()).unwrap();
     assert_eq!(
-        (
-            epoch.applied,
-            epoch.reassertions,
-            epoch.cancels,
-            epoch.swaps
-        ),
+        (epoch.applied, epoch.reassertions, epoch.holds, epoch.swaps),
         (1, 1, 0, 1)
     );
     assert!(epoch.stop());
@@ -1315,12 +1302,7 @@ fn path_change_to_another_physical_interface_repins_and_rebuilds_exactly_once() 
     assert_eq!(first.phase(), SessionPhase::Joined);
     assert!(relay.accepts() >= 2);
     assert_eq!(
-        (
-            epoch.applied,
-            epoch.reassertions,
-            epoch.cancels,
-            epoch.swaps
-        ),
+        (epoch.applied, epoch.reassertions, epoch.holds, epoch.swaps),
         (1, 1, 0, 1)
     );
     assert!(epoch.stop());
@@ -1397,12 +1379,7 @@ fn a_new_primary_moves_a_pin_taken_on_the_primary_and_rebuilds_exactly_once() {
     assert!(epoch.probe.ready());
     assert!(relay.accepts() >= 3);
     assert_eq!(
-        (
-            epoch.applied,
-            epoch.reassertions,
-            epoch.cancels,
-            epoch.swaps
-        ),
+        (epoch.applied, epoch.reassertions, epoch.holds, epoch.swaps),
         (1, 2, 0, 2)
     );
     assert!(epoch.stop());
@@ -1451,7 +1428,7 @@ fn a_rebuild_attempt_bound_before_a_reasserting_repin_is_never_swapped_in() {
         "{:?}",
         epoch.probe.phase_reader().snapshot()
     );
-    assert_eq!((epoch.swaps, epoch.cancels), (1, 0));
+    assert_eq!((epoch.swaps, epoch.holds), (1, 0));
     assert!(epoch.stop());
     assert!(!store_locked(&tree.identity_dir()));
 }
@@ -1472,7 +1449,7 @@ fn a_ready_session_bound_before_a_repin_seals_itself_and_is_rebuilt() {
     );
     // Recoverable: the drain observation rebuilds it on the new pin.
     assert!(epoch.tick_until(Duration::from_secs(5), |e| e.swaps == 1));
-    assert_eq!((epoch.reassertions, epoch.cancels), (1, 0));
+    assert_eq!((epoch.reassertions, epoch.holds), (1, 0));
     assert!(epoch.probe.ready());
     assert!(epoch.stop());
     assert!(!store_locked(&tree.identity_dir()));

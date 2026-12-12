@@ -92,6 +92,7 @@ pub mod quic_v2_admission;
 
 pub mod android_connection_guard;
 pub mod android_import;
+pub mod android_invite_preview;
 #[cfg(target_os = "android")]
 pub mod android_keystore;
 pub mod android_qr;

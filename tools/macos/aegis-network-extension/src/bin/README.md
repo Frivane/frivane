@@ -79,7 +79,8 @@ profile is invalid). The menu can also read older list lines as block.
 
 After a committed `--enroll`, a separate bounded child leaves the one profile
 where Connect would, without connecting. It lists this provider's profiles,
-creates the first with `--lan allow`, keeps one valid idle profile, and
+creates the first with `--lan allow`, keeps one valid idle profile (Connect
+rewrites it once when it names another server), and
 rewrites one idle profile whose saved intent does not parse with
 `--replace-existing` and that profile's saved LAN. The host still admits the
 write only through `save_target` (this provider, exactly one, idle) and

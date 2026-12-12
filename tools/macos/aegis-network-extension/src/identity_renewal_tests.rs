@@ -1332,6 +1332,49 @@ fn renewal_stalled_attempt_leaves_receipt_recovery_its_time() {
     admits_successor(&tree, &successor);
 }
 
+/// A profile with a signed route program (an own server with enrolled QUIC
+/// carries one) enrolls and renews over the authority's single H2 carrier.
+#[test]
+fn authority_carrier_drops_the_relay_route_program_with_its_pool() {
+    let tree = aged("127.0.0.1:9".parse().unwrap(), 60, DAY);
+    let mut inputs = CapturedRenewalInputs::capture_test_root(tree.root()).unwrap();
+    for second in ["https_ws", "masque_quic"] {
+        if second == "masque_quic" && !cfg!(feature = "enrolled-quic") {
+            continue;
+        }
+        let mut public = inputs.public_payload().unwrap();
+        let mut profile: serde_json::Value = serde_json::from_slice(&public[0]).unwrap();
+        let primary = serde_json::json!({
+            "server": profile["relay_server"], "server_name": profile["outer_server_name"]
+        });
+        let mut twin = primary.clone();
+        if second == "https_ws" {
+            twin["server"] = serde_json::json!("127.0.0.2:443");
+        }
+        profile["schema"] = serde_json::json!("aegis_device_bundle_v4");
+        profile["relay_endpoints"] = serde_json::json!([primary, twin]);
+        profile["carrier_program"] = serde_json::json!({"routes": [
+            {"channel": "direct_h2", "endpoint_index": 0},
+            {"channel": second, "endpoint_index": 1}
+        ]});
+        public[0] = serde_json::to_vec(&profile).unwrap();
+        crate::bound_relay_policy::BoundRelayPolicy::from_snapshot(
+            public.clone(),
+            None,
+            inputs.bundle_path(),
+            inputs.identity_path(),
+        )
+        .unwrap_or_else(|_| panic!("{second}: the profile itself is admitted"));
+        let authority = crate::renewal_exchange::EnrollmentAuthority::from_held(
+            public,
+            None,
+            inputs.bundle_path(),
+            inputs.identity_path(),
+        );
+        assert!(authority.is_ok(), "{second}: the authority stays reachable");
+    }
+}
+
 #[test]
 fn renewal_inner_tls_keeps_the_product_crypto_policy() {
     use tokio_rustls::rustls::{CipherSuite, NamedGroup};

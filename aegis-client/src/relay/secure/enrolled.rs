@@ -145,9 +145,14 @@ pub(super) async fn dial_enrolled_quic(
         .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
     if response.status() != http::StatusCode::OK {
         // Unlike a fronted carrier's HTTP error, this response is from the
-        // authenticated enrolled server after outer device mTLS. Its refusal
-        // is terminal even when the response beats CONNECTION_CLOSE to us.
-        return Err(aegis_client::device_certificate_status::DeviceRefusal::Rejected.into());
+        // authenticated enrolled server after outer device mTLS, so no other
+        // carrier is tried. It is the page every prober gets and names no
+        // reason: a relay without this route or with a stale device list
+        // sends it as well, so it is not recorded against the device.
+        anyhow::bail!(
+            "the relay answered enrolled QUIC with HTTP {}",
+            response.status()
+        );
     }
     let datagrams = aegis_client::enrolled_udp_datagram::response(
         response.headers(),

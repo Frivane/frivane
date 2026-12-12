@@ -91,6 +91,7 @@ fn fixture() -> Fixture {
             kx_floor: None,
             https_bridge: None,
             listen: "127.0.0.1:19000".parse().unwrap(),
+            first_hop_peers: Vec::new(),
             outer_cert: cert_path.clone(),
             outer_key: key_path.clone(),
             inner_tls: enrollment_tls::AuthoritySettings {
@@ -393,7 +394,7 @@ async fn https_bridge_authority_hides_old_route_wrong_role_and_wrong_key_without
     }
 }
 
-type Sources = Arc<Mutex<std::collections::HashMap<u16, admission::Source>>>;
+type Sources = Arc<Mutex<std::collections::HashMap<u16, crate::source_prefix::Source>>>;
 type Held = (
     enrollment_tls::Session<tokio_rustls::client::TlsStream<GrpcIo<H2Stream>>>,
     h2::client::SendRequest<bytes::Bytes>,
@@ -427,7 +428,7 @@ async fn listening(
                 .unwrap()
                 .get(&peer.port())
                 .copied()
-                .unwrap_or(admission::Source::Unknown)
+                .unwrap_or(crate::source_prefix::Source::Unknown)
         },
     )));
     let address = tokio::time::timeout(Duration::from_secs(5), address)
@@ -446,7 +447,7 @@ async fn tcp_from(
     socket.bind("127.0.0.1:0".parse().unwrap())?;
     sources.lock().unwrap().insert(
         socket.local_addr()?.port(),
-        admission::Source::of(source.into()),
+        crate::source_prefix::Source::of(source.into()),
     );
     socket.connect(address).await
 }
@@ -624,7 +625,7 @@ async fn a_holder_displaced_before_signing_never_reaches_the_issuer() {
     *signing.pause.lock().unwrap() = Some((reached.clone(), resume.clone()));
     let admission = admission::FairAdmission::new(1, 1, Duration::ZERO, "test");
     let holder = admission
-        .admit(admission::Source::of([198, 51, 100, 1].into()))
+        .admit(crate::source_prefix::Source::of([198, 51, 100, 1].into()))
         .unwrap();
     let (client, server) = tokio::io::duplex(8192);
     let served = serve_h2(
@@ -684,7 +685,7 @@ async fn a_holder_displaced_before_signing_never_reaches_the_issuer() {
     let displace = async {
         // The holder's request has been read; it has not asked to sign.
         reached.wait().await;
-        let newcomer = admission.admit(admission::Source::of([203, 0, 113, 7].into()));
+        let newcomer = admission.admit(crate::source_prefix::Source::of([203, 0, 113, 7].into()));
         // Only after the displacement may the holder continue.
         resume.wait().await;
         newcomer

@@ -7,12 +7,13 @@
 //! gRPC message bytes to that listener over a fresh, verified TLS/HTTP2
 //! connection. The authority keeps its own issuer, challenges, proof checks,
 //! one-request-per-connection model and idempotent receipt recovery.
-use crate::enrollment_service::admission::{FairAdmission, Source};
+use crate::enrollment_service::admission::FairAdmission;
+use crate::source_prefix::Source;
 use aegis_core::fronted_origin::EnrollmentForwardSettings;
 use aegis_core::secure_channel::{self, enrollment_tls};
 use anyhow::Context;
 use bytes::Bytes;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -75,15 +76,15 @@ impl Forwarder {
     /// byte is accepted; the device retains its request and retries later.
     /// `client` is the end-client address the relay trusts (the peer, or the
     /// CDN-supplied address from a trusted proxy); one client holds at most
-    /// its share, and a stream older than the grace yields under contention.
+    /// its share, a first hop the share of a group, and a stream older than the grace yields under contention.
     pub(crate) async fn forward(
         &self,
         request: http::Request<h2::RecvStream>,
         mut respond: h2::server::SendResponse<Bytes>,
         budget: &crate::send_queue::SendQueueBudget,
-        client: Option<IpAddr>,
+        client: Source,
     ) -> anyhow::Result<()> {
-        let Some(lease) = self.admission.admit(Source::of_client(client)) else {
+        let Some(lease) = self.admission.admit(client) else {
             unavailable(&mut respond);
             return Ok(());
         };

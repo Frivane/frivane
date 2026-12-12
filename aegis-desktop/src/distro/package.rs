@@ -8,7 +8,7 @@ pub fn deb_control(distro: &str, arch: &str, version: &str) -> Result<String> {
         "debian13" => "Debian 13 GNOME",
         _ => return Err("unsupported DEB distribution".into()),
     };
-    if !matches!(arch, "amd64" | "arm64") || version != "0.3.51-16411" {
+    if !matches!(arch, "amd64" | "arm64") || version != "0.3.52-16411" {
         return Err("unsupported DEB architecture/version".into());
     }
     let extra = if distro == "debian13" {

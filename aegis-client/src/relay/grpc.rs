@@ -354,6 +354,10 @@ pub async fn run_grpc_tunnel(
                 return Err(err.into());
             }
         }
+        // The target finished sending. The program learns it only from this
+        // end of its socket: the uplink above waits for the program to close,
+        // and the program may be waiting for this close first.
+        local_write.shutdown().await?;
         anyhow::Ok(())
     };
     tokio::try_join!(client_to_grpc, grpc_to_client)?;

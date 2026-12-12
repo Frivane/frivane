@@ -18,6 +18,17 @@ mkdir -p target
 bash scripts/security/generate-sbom.sh target/sbom-new-attempt x86_64-unknown-linux-gnu
 ```
 
+`THIRD-PARTY-NOTICES` is checked against a private crate cache. The pinned
+inventory keeps the separately audited Android graph, so `cargo fetch` alone never
+brings every package, and a Cargo home filled under umask 0002 holds
+group-writable packages, which the generator refuses. The same two steps work on
+any Linux build host; every archive must match the SHA-256 pinned in the inventory:
+
+```sh
+python3 -I -B scripts/prepare-notice-crate-cache.py --fetch --output /new/notice-crates
+CARGO_HOME=/new/notice-crates python3 -I -B scripts/generate-third-party-notices.py --check
+```
+
 The output directory must be new, its parent must exist, and symlink ancestry is
 rejected. Offline generation requires the dependencies already cached. Each run
 uses a unique temporary filename next to the workspace manifests and preserves

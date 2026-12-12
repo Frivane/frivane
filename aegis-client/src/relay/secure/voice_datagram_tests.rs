@@ -376,6 +376,8 @@ async fn blocked_udp_443_falls_back_to_h2_without_losing_open_tcp() {
     lab.finish().await;
 }
 
+#[path = "abandoned_dial_tests.rs"]
+mod abandoned;
 #[path = "voice_datagram_android_tests.rs"]
 mod android;
 #[path = "voice_datagram_lifecycle_tests.rs"]

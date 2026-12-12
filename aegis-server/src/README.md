@@ -45,7 +45,16 @@ For dependency features and launch procedures, see [aegis-server](../README.md).
 
 ## Authentication failure history
 
-Failure history and its ordered expiry index retain at most 4,096 full IP identities. Ban checks, insertion and cleanup reclaim expired windows. Saturation denies unknown identities until a window expires while preserving retained windows and bans; this trades new-client availability for a bounded memory contract and is not proof of bad authentication. Failure counts saturate rather than wrap. Full-IP and trusted-proxy identity policies are unchanged; shared-IP fairness and setup-timeout classification require separate acceptance.
+Failure history retains at most 4,096 network sources: an IPv4 address or an
+IPv6 /64. Ban checks, insertion and cleanup reclaim expired windows. When the
+history is full, a new failure replaces the oldest source below the ban
+threshold, and only then the oldest ban. A source that is not tracked is never
+refused. Until 0.3.52 saturation denied unknown identities instead, so one
+attacker could lock every new client out. Failure counts saturate rather than
+wrap, and trusted-proxy ranges still match full addresses. The operator's own
+first hops are never banned or counted (see
+[the session guide](session/README.md#the-operators-first-hop)). Setup-timeout
+classification requires separate acceptance.
 
 ## Operational log privacy
 

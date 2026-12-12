@@ -1103,6 +1103,29 @@ fn remove_tree(container: &HeldContainer, name: &CStr, expected: Option<Id>) -> 
     removed && matches!(stat_at(container.file(), name), Err(libc::ENOENT))
 }
 
+/// Take the private directory `name` out of its live place in one rename,
+/// then remove it. A leftover keeps the retired name for the next `sweep`.
+pub(crate) fn retire_directory(
+    container: &HeldContainer,
+    name: &CStr,
+    held: &File,
+) -> Result<(), &'static str> {
+    let refused = "retire_failed";
+    let expected = fstat(held).map(|stat| id(&stat)).map_err(|_| refused)?;
+    if stat_at(container.file(), name).map(|stat| id(&stat)) != Ok(expected) {
+        return Err(refused);
+    }
+    let retired = unique_name(RETIRED_PREFIX)?;
+    let parent = container.file().as_raw_fd();
+    // SAFETY: two NUL-terminated leaves of the one held directory.
+    if unsafe { libc::renameat(parent, name.as_ptr(), parent, retired.as_ptr()) } != 0 {
+        return Err(refused);
+    }
+    container.file().sync_all().map_err(|_| refused)?;
+    remove_tree(container, &retired, Some(expected));
+    Ok(())
+}
+
 /// Remove every staging or retired entry a failed or interrupted
 /// import/forget left in the container. True once none remains; false when
 /// one could not be removed (it may hold old key material).
@@ -1563,6 +1586,11 @@ pub(crate) fn import_tree(
         None => true,
         Some(old) => remove_tree(&container, &staging.name, Some(old)),
     };
+    // The new identity is committed and read back, so the previous one's
+    // server list goes. One that stays names another identity and is not used.
+    if crate::own_fleet::store::drop_other_identity(container.path(), uid, &digest).is_err() {
+        crate::apple::log_code("own_fleet", "previous_list_not_removed");
+    }
     Ok(ImportReport {
         files: files.into_iter().map(|(_, file)| file).collect(),
         retired_removed,

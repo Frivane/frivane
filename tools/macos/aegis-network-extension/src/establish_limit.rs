@@ -126,6 +126,8 @@
 //! one pooled connection ([`EstablishLimiter::try_prewarm`]): only while no
 //! backoff, probing or pause before sleep is in force and no flow waits for
 //! a permit, never by waiting for one.
+#[path = "establish_outer.rs"]
+mod outer;
 use crate::flow_log::{FlowLog, Outcome, PoolSnapshot};
 use std::{
     collections::VecDeque,
@@ -253,6 +255,14 @@ const _: () = assert!(relay_live_room(128, 252) == 0);
 /// still narrow the pool after such a loss, as they did at `H_CONN` 2,
 /// until a signed per-relay value exists.
 const RELAY_HANDSHAKES_PER_IP: usize = 32;
+/// The same bound of a relay that keeps aegis-core's default, as every own
+/// server installed so far does. A standalone session (QUIC, web response)
+/// opens each channel on its own carrier and has no pool to narrow after a
+/// refusal, so the relay ends the channel beyond its bound as a lost flow:
+/// such a session stays under this one ([`EstablishLimiter::bind_standalone`]).
+const DEFAULT_RELAY_HANDSHAKES_PER_IP: usize = 16;
+// Ten flows beside the ACK reserve, and the skew, under the default 16.
+const _: () = assert!(DEFAULT_RELAY_HANDSHAKES_PER_IP - HANDSHAKE_SKEW - ACK_RESERVE == 10);
 /// Relay handshakes beyond this session's permits it may still count: a
 /// flow's permit returns when its Open is written, and the relay's
 /// handshake permit only once it read the client's Finished written just
@@ -557,8 +567,12 @@ pub(crate) fn any_in_chain(
 }
 
 /// A TLS error anywhere in the chain: a peer alert, a refused certificate.
+/// It paces dials only and says nothing about the device, so an alert from a
+/// peer not verified yet counts too.
 pub(crate) fn tls_failure(error: &(dyn StdError + 'static)) -> bool {
-    any_in_chain(error, &mut |current| current.is::<rustls::Error>())
+    any_in_chain(error, &mut |current| {
+        current.is::<rustls::Error>() || current.is::<aegis_core::unproven_alert::UnprovenAlert>()
+    })
 }
 
 /// The explicit carrier refusals aegis-client's `connect_h2_from_held` and
@@ -694,6 +708,7 @@ struct EpochSlots {
     stranded: Vec<(usize, Instant)>,
     // Relay handshakes a re-pin stranded, each counted until its instant.
     stranded_hs: Vec<(usize, Instant)>,
+    outer: outer::OuterBook,
 }
 
 impl AuthBackoff {
@@ -729,7 +744,7 @@ impl AuthBackoff {
         let Some(limiter) = self.current() else {
             return 0;
         };
-        let (held, establishing, written) = {
+        let (held, establishing, unasked, written) = {
             let mut state = limiter.state();
             if state.stranded {
                 return 0;
@@ -745,7 +760,9 @@ impl AuthBackoff {
                 .filter(|until| *until > now)
                 .take(state.unverified)
                 .collect();
-            (state.live + state.ack, state.active(), written)
+            let establishing = state.active();
+            let unasked = state.outer.min(establishing);
+            (state.live + state.ack, establishing, unasked, written)
         };
         if held > 0 {
             self.slots().stranded.push((held, now + STRANDED_HOLD));
@@ -754,6 +771,7 @@ impl AuthBackoff {
         let handshakes = establishing + written.len();
         if handshakes > 0 {
             let mut slots = self.slots();
+            slots.outer.strand(unasked, handshakes, now);
             if establishing > 0 {
                 slots
                     .stranded_hs
@@ -923,6 +941,8 @@ impl AuthBackoff {
 struct State {
     ack: usize,
     flow: usize,
+    // Of both, those in their outer QUIC handshake (`OuterDial`).
+    outer: usize,
     // Flows past their Open request, before its status: no permit.
     unverified: usize,
     // When the latest Open requests were written, oldest first: at most
@@ -1001,6 +1021,9 @@ pub(crate) struct EstablishLimiter {
     // The relay's inner sessions per peer IP (`RELAY_SESSIONS_PER_IP`):
     // the room a re-pin's stranded sessions narrow (`relay_live_room`).
     relay_sessions: usize,
+    // The relay's concurrent inner handshakes per peer IP this session
+    // counts on (`RELAY_HANDSHAKES_PER_IP`, less for a standalone session).
+    relay_handshakes: AtomicUsize,
     // Test-only: a flow keeps its permit after the inner handshake until
     // this many have been held at once (`EstablishPermit::hold_until_saturated`).
     // Zero everywhere except the 24-flow burst. The latency link's delay is
@@ -1039,6 +1062,7 @@ impl EstablishLimiter {
             flow_opens: FLOW_OPENS,
             live_flows: AtomicUsize::new(LIVE_FLOWS),
             relay_sessions: RELAY_SESSIONS_PER_IP,
+            relay_handshakes: AtomicUsize::new(RELAY_HANDSHAKES_PER_IP),
             #[cfg(test)]
             saturate_at: AtomicUsize::new(0),
         })
@@ -1053,6 +1077,13 @@ impl EstablishLimiter {
         self.live_flows.store(cap, Ordering::SeqCst);
         crate::apple::log_code("flow_live_bound", &format!("cap:{cap}"));
         self.live_changed.notify_waiters();
+    }
+
+    /// Keep a session without pooled connections under a default relay's
+    /// handshakes per peer IP, before its engine starts.
+    pub(crate) fn bind_standalone(&self) {
+        self.relay_handshakes
+            .store(DEFAULT_RELAY_HANDSHAKES_PER_IP, Ordering::SeqCst);
     }
 
     /// The live cap in force before stranded sessions (`live_cap`).
@@ -1239,15 +1270,26 @@ impl EstablishLimiter {
 
     /// The permits in force at `now`, and the first instant they may grow:
     /// all of them, unless re-pins stranded relay handshakes of the epoch
-    /// (`STRANDED_HS_HOLD`); then the relay's 32 less the skew and every
+    /// (`STRANDED_HS_HOLD`) or the session is standalone; then the relay's
+    /// handshakes (`relay_handshakes`) less the skew and every
     /// stranded one, never more than all, and as few as none: flows take
     /// only those beyond the ACK reserve, and the ACK path waits for one.
     fn permits_at(&self, now: Instant) -> (usize, Option<Instant>) {
         let (stranded, until) = self.epoch.stranded_hs_at(now);
-        if stranded == 0 {
+        let relay = self.relay_handshakes.load(Ordering::SeqCst);
+        if stranded == 0 && relay == RELAY_HANDSHAKES_PER_IP {
             return (self.permits, None);
         }
-        let room = (RELAY_HANDSHAKES_PER_IP - HANDSHAKE_SKEW).saturating_sub(stranded);
+        let mut room = (relay - HANDSHAKE_SKEW).saturating_sub(stranded);
+        let mut until = until;
+        if relay == DEFAULT_RELAY_HANDSHAKES_PER_IP {
+            let (spared, next) = self.epoch.slots().outer.room(stranded, now);
+            room = spared;
+            until = until.into_iter().chain(next).min();
+            // The stranded hold outlasts a lease, and a standalone session has
+            // no open ACK connection to renew it on: its re-ACKs always try.
+            room = room.max(crate::provider_session_body::ACK_IN_FLIGHT);
+        }
         (room.min(self.permits), until)
     }
 

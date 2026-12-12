@@ -24,6 +24,11 @@ class UdpIsolationBuildTests(unittest.TestCase):
         default = self.run_build()
         self.assertEqual(default.returncode, 0, default.stderr)
         self.assertNotIn("udp-flow-isolation", default.stdout)
+        commands = [shlex.split(line[2:]) for line in default.stdout.splitlines()
+                    if line.startswith("+ ") and "--bin aegis-ne-provider" in line]
+        self.assertEqual([c[c.index("--features") + 1] for c in commands],
+                         ["apple,udp-quic-datagram"],
+                         "the default build is the published one and carries QUIC")
         enabled = self.run_build("apple,udp-flow-isolation")
         self.assertEqual(enabled.returncode, 0, enabled.stderr)
         commands = [shlex.split(line[2:]) for line in enabled.stdout.splitlines()

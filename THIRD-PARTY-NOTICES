@@ -1,6 +1,6 @@
 AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory
-Cargo.lock SHA-256: d59191cddb62ba11a9f5df6a2732769de3fbc1135b29831aa45e4bfcbfa584fc
-macOS extension Cargo.lock SHA-256: 493dfb0ca7d3d048e7cd90508caaa7f8a0d09d0be9fe008f379017857cd903f5
+Cargo.lock SHA-256: 63c20fbd513aeba7269c39e5b731d5c6a2a268bfe23d53fe80b5dadda818631e
+macOS extension Cargo.lock SHA-256: d1e680549e331f6cf6a674361f801570fd845a7da36ee31f2f6762e7c152a95d
 Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;
 macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl; Android arm64 JNI chrome.
 Android chrome scope is the current mobile JNI normal/build graph; identities are pinned in packaging/notices/scope-inventory.json.
@@ -10,7 +10,7 @@ this is an intentional superset of code linked into each binary.
 Optional VP8 scopes retain resolved metadata feature-unification edges too.
 The Aegis project MIT/Apache license texts ship separately beside this file.
 Vendor paths are listed below. Native/system binaries require separate review.
-Third-party crates: 490. Distinct upstream license, notice and attribution texts: 281.
+Third-party crates: 491. Distinct upstream license, notice and attribution texts: 281.
 Packages without an in-package license file: 35 (workspace-root crate texts: 14; attribution excerpts only: 0; no license or attribution text: 0; standard license text: 2; reviewed upstream VCS texts: 19).
 
 name | version | source | SPDX license expression | scopes | upstream license files
@@ -259,6 +259,7 @@ option-ext | 0.2.0 | registry+https://github.com/rust-lang/crates.io-index | MPL
 p256 | 0.14.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@d8c4ab431f20da84
 p384 | 0.14.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@02168781a5b59970
 p521 | 0.14.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@d8c4ab431f20da84
+p521 | 0.14.1 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | android-arm64-jni-chrome,linux-arm64-provision,linux-x64-provision,macos-arm64-provision,macos-x64-provision,windows-arm64-winctl,windows-x64-winctl | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@d8c4ab431f20da84
 pageant | 0.2.5 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 | windows-arm64-winctl,windows-x64-winctl | no license file in package; reviewed upstream VCS 183a22e8f8f490fa09b6eb7bd044ef99d8c4414f license at https://raw.githubusercontent.com/warp-tech/russh/183a22e8f8f490fa09b6eb7bd044ef99d8c4414f/LICENSE.txt
 parking | 2.2.1 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-x64-extension-vp8,macos-x64-extension-vp8-quic | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@23f18e03dc49df91,LICENSE-THIRD-PARTY@9a6d7a3c1b8edcc7
 parking_lot | 0.12.5 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | android-arm64-jni-chrome,linux-arm64-client,linux-arm64-server,linux-x64-client,linux-x64-server,macos-arm64-client,macos-arm64-extension,macos-arm64-extension-vp8,macos-arm64-extension-vp8-quic,macos-x64-client,macos-x64-extension,macos-x64-extension-vp8,macos-x64-extension-vp8-quic,windows-arm64-client,windows-x64-client | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@c9a75f18b9ab2927

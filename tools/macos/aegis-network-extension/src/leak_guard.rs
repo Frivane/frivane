@@ -931,6 +931,17 @@ impl Gate {
         self.snapshot().0.dial_refused(target)
     }
 
+    /// Whether the provider must not send enrolled QUIC to `target` now: the
+    /// gate guards (any arm) and `target` is not an exact UDP tuple of that
+    /// arm. A torn read refuses. An Open gate refuses nothing: no settings
+    /// are applied, and the first session has to reach its relay before the
+    /// epoch can arm.
+    #[cfg(any(test, feature = "enrolled-quic"))]
+    pub(crate) fn udp_refused(&self, target: SocketAddr) -> bool {
+        let snapshot = self.snapshot().0;
+        snapshot.mode == Mode::Guarding && !snapshot.udp_media.contains(Peer::from(target))
+    }
+
     /// One consistent snapshot, and whether it was torn (then
     /// `Snapshot::FAIL_CLOSED`). An Open gate is read with two loads and a
     /// re-check of the sequence.
@@ -1233,8 +1244,8 @@ pub static COUNTERS: Counters = Counters::new();
 /// leak guard's administrator gate. The gate on `--disable-filter` and
 /// `--remove-filter` lives only in the host, and any signed host (an older
 /// build without the prompt, too) can change the filter configuration, so
-/// a tunnel epoch records the count when it arms the guard and fails closed
-/// when the filter stopped since (`apple::filter_stopped_since_arm`).
+/// a tunnel epoch records the count when it arms the guard and blocks when
+/// the filter stopped since (`epoch_hold::EpochHold::observe_filter`).
 pub struct Attachment {
     attached: AtomicBool,
     pid: AtomicI32,

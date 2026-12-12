@@ -53,6 +53,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Only the app's own tile opens this one: it asks to connect. -->
+        <activity-alias
+            android:name=".TileConnectActivity"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
         <service
             android:name=".AegisVpnService"
             android:exported="false"

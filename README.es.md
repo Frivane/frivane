@@ -16,7 +16,7 @@ Frivane es un túnel alojado en tu propio servidor para redes que usan inspecci�
 
 Está pensado para personas que puedan administrar un servidor pequeño para sí mismas, su familia o su equipo, y para quienes desarrollan o investigan transportes resistentes a la censura. El cliente, el nodo de retransmisión y el instalador están escritos en Rust.
 
-**Versión 0.3.51.** La primera versión pública fue la 0.3.50. Linux, macOS y Android. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
+**Versión 0.3.52.** La primera versión pública fue la 0.3.50. Linux, macOS y Android. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
 
 [Inicio rápido](#inicio-rápido) · [Descargas](#descargas) · [Cómo funciona](#cómo-funciona) · [Tecnología](#tecnología) · [Modelo de amenazas](#modelo-de-amenazas) · [Tu propio servidor](#tu-propio-servidor) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 
@@ -46,8 +46,8 @@ Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) ·
 | Plataforma | Archivo en [Releases](https://github.com/Frivane/frivane/releases/latest) | Notas |
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor y los paquetes Desktop para Linux (`aegis-desktop`) están en la misma versión. [Guía de instalación](docs/users/linux/install.md) |
-| macOS | `AEGIS-macOS-68.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
-| Android 10+ (arm64) | `AEGIS-Android-0.3.51-r7.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
+| macOS | `Frivane-macOS-72.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
+| Android 10+ (arm64) | `Frivane-Android-0.3.52-r8.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Esta versión no incluye Windows.
 
@@ -191,7 +191,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_key.pub` o `ssh_host_rsa_key.pub` en el mismo directorio. Compara el valor con el instalador, carácter por carácter: identifica tu servidor. [Guía de la huella](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
 
-**2. Obtén el paquete firmado de Own Server.** Descarga `AEGIS-macOS-68.zip` de la [versión v0.3.51](https://github.com/Frivane/frivane/releases/tag/v0.3.51). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
+**2. Obtén el paquete firmado de Own Server.** Descarga `Frivane-macOS-72.zip` de la [versión v0.3.52](https://github.com/Frivane/frivane/releases/tag/v0.3.52). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
 
 Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#compilar-desde-el-código-fuente) y añade su directorio al `PATH`. Crea un directorio privado nuevo en tu ordenador y extrae solo los paquetes y la clave pública del archivo descargado:
 
@@ -199,7 +199,7 @@ Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#c
 umask 077
 PRIVATE="$HOME/frivane-server"
 mkdir "$PRIVATE"
-unzip -j AEGIS-macOS-68.zip \
+unzip -j Frivane-macOS-72.zip \
   'Frivane.app/Contents/Resources/own-server-*.aegis' \
   'Frivane.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
 ```
@@ -230,14 +230,14 @@ aegis-provision install --host vps.example.org --user owner \
 | `--pubkey` | Clave pública de firma del paquete, `own-server.pub`. |
 | `--device-id` | Identificador único de este dispositivo; guárdalo para el registro y la revocación. |
 | `--product-mode` | `socks-only` para aplicaciones concretas; `full-wide-tun` para un túnel del sistema con un cliente compatible. Las aplicaciones para Mac y Android necesitan `full-wide-tun`. |
-| `--carriers` | `tcp-only` para HTTP/2 sobre TCP; `quic` ofrece primero QUIC y HTTP/2 como alternativa, y necesita UDP 443. Omítelo en un servidor nuevo para ofrecer QUIC por defecto. La aplicación para Mac 0.3.51 necesita `tcp-only`. |
+| `--carriers` | `tcp-only` para HTTP/2 sobre TCP; `quic` ofrece primero QUIC y HTTP/2 como alternativa, y necesita UDP 443. Omítelo en un servidor nuevo para ofrecer QUIC por defecto. La aplicación para Mac 0.3.52 se une a un servidor que ofrece QUIC. |
 | `--out-dir` | Directorio local nuevo para `bundle/`, el archivo privado `invitation` y `result.json` de este dispositivo. |
 
 SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si un comando devuelve un error. Al terminar, el servidor tendrá su propia autoridad de certificación y registro de dispositivos. Acepta la primera invitación con los pasos de Linux de abajo. Para configurar un túnel de todo el sistema en Linux, consulta la [guía de instalación de Linux](docs/users/linux/install.md).
 
-> **La aplicación para Mac 0.3.51 no admite QUIC.** Se niega a unirse a un servidor que lo ofrezca, con el código `enroll_profile_refused`. Hasta la próxima versión, instala el servidor para un Mac con la opción **TCP only (no QUIC)** («Solo TCP (sin QUIC)») marcada en la aplicación, o con `--carriers tcp-only` en la línea de comandos. Actualizar un servidor ya instalado no cambia este ajuste. Si el tuyo ya ofrece QUIC, espera a la próxima versión para Mac.
+> **La aplicación para Mac 0.3.51 no admitía QUIC.** Se negaba a unirse a un servidor que lo ofreciera, con el código `enroll_profile_refused`. La aplicación para Mac 0.3.52 sí se une a ese servidor: actualiza la aplicación antes de unirte. Elige **TCP only (no QUIC)** («Solo TCP (sin QUIC)») o `--carriers tcp-only` solo si UDP 443 no llega a tu servidor. Actualizar un servidor ya instalado no cambia este ajuste.
 
-**En un Mac, puedes usar la aplicación.** Descomprime `AEGIS-macOS-68.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)»), pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
+**En un Mac, puedes usar la aplicación.** Descomprime `Frivane-macOS-72.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)») solo si UDP 443 no llega al servidor, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.en.md)
 
 ### Invita a otra persona
 
@@ -265,7 +265,7 @@ En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el ac
 | --- | --- |
 | Linux, SOCKS5 | Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
 | macOS | Instala la aplicación publicada en Aplicaciones. Para un archivo `.aegis-invite`, elige **Join with Invitation…**, selecciona el archivo, sigue la configuración y pulsa **Connect**. La clave se crea en el Mac de la persona invitada. |
-| Android 10+, arm64 | Instala `AEGIS-Android-0.3.51-r7.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
+| Android 10+, arm64 | Instala `Frivane-Android-0.3.52-r8.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Ejemplo de Linux, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
 

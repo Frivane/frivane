@@ -39,7 +39,9 @@ pub fn log_process_alias_failure(
 ) {
     operational_log::warn_process_alias_failure(logging.policy(), alias, error);
 }
+mod failure_history;
 pub mod first_hop;
+pub mod first_hop_peers;
 pub mod installer_enrollment;
 pub mod outer_tls;
 pub mod own_enrollment;
@@ -62,6 +64,7 @@ pub mod session;
 mod sfu_bootstrap;
 #[cfg(feature = "sfu-media-vp8")]
 mod sfu_device_admission;
+mod source_prefix;
 pub mod target_policy;
 mod tcp_nodelay;
 pub mod tls;
@@ -300,6 +303,7 @@ async fn run_server_with_readiness(
     let auth =
         session::TunnelAuthKeyring::from_config_for_startup_with_observer(&cfg, witness.as_ref())
             .await?;
+    let rate_limiter = RateLimiter::from_config(&cfg)?;
     let mut device_registry_watcher = auth
         .inner_tls
         .as_ref()
@@ -333,7 +337,8 @@ async fn run_server_with_readiness(
                         cfg.bundle_endpoint.clone(),
                         store,
                         cfg.logging.policy(),
-                    ),
+                    )
+                    .with_first_hops(rate_limiter.first_hops()),
                 ))
             }
             Err(err) => {
@@ -356,29 +361,10 @@ async fn run_server_with_readiness(
     let semaphore = Arc::new(Semaphore::new(max_conn));
     let socket_admission = session::admission::SocketAdmissionLimiter::new(
         cfg.limits.max_unauthenticated_connections_per_ip,
-    );
-
-    // Rate limiter
-    let rate_limiter = RateLimiter::new(
-        cfg.rate_limit.max_auth_failures_per_ip,
-        cfg.rate_limit.ban_duration_secs,
-        cfg.rate_limit.enabled,
     )
-    .with_operational_log(cfg.logging.policy())
-    .with_trusted_proxies(
-        &cfg.rate_limit.trusted_proxy_cidrs,
-        &cfg.rate_limit.forwarded_ip_header,
-    )?;
+    .with_first_hops(rate_limiter.first_hops(), max_conn);
 
-    // Background cleanup for rate limiter (every 60s)
-    let rl_cleanup = rate_limiter.clone();
-    let _cleanup_task = OwnedTask(tokio::spawn(async move {
-        let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
-        loop {
-            interval.tick().await;
-            rl_cleanup.cleanup().await;
-        }
-    }));
+    let _cleanup_task = rate_limiter.spawn_maintenance();
 
     // QUIC/H3 ingress lives on UDP and can share the same host:port.
     // Wait for QUIC bind to complete before signalling overall ready,

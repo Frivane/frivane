@@ -258,7 +258,10 @@ pub(crate) struct UdpMediaLease<'a> {
 
 // Remote trickle may repeat an authenticated tuple indefinitely. A bounded
 // reference count retains concurrent owners without unbounded lease memory.
-const MAX_UDP_MEDIA_LEASES_PER_PIN: usize = 256;
+// Over enrolled QUIC every live flow and re-ACK holds one of the same pin, and
+// a closed one keeps it for its CONNECTION_CLOSE.
+const MAX_UDP_MEDIA_LEASES_PER_PIN: usize = 512;
+const _: () = assert!(MAX_UDP_MEDIA_LEASES_PER_PIN >= 2 * crate::establish_limit::LIVE_FLOWS_MAX);
 
 impl Drop for UdpMediaLease<'_> {
     fn drop(&mut self) {
@@ -297,6 +300,25 @@ impl GuardEndpoints {
     }
 }
 impl EpochPins {
+    /// Arm `gate` through `arm` from the endpoints recorded now, and keep its
+    /// token. The UDP tuples leased before the arm (the first session's own
+    /// QUIC) move into it under the same lock, so no lease is taken between
+    /// the arm and its token. A tuple the gate cannot hold stays blocked.
+    pub(crate) fn arm_leak<T>(
+        &self,
+        gate: &crate::leak_guard::Gate,
+        arm: impl FnOnce(Option<GuardEndpoints>) -> (crate::leak_guard::ArmToken, T),
+    ) -> (crate::leak_guard::ArmToken, T) {
+        let mut pins = self.pins();
+        let (token, armed) = arm(pins.guard);
+        pins.leak_arm = Some(token);
+        for candidate in pins.udp_media.keys().copied() {
+            let _ = gate.amend_udp_media(token, candidate);
+        }
+        (token, armed)
+    }
+
+    #[cfg(test)]
     pub(crate) fn set_leak_arm(&self, token: crate::leak_guard::ArmToken) {
         self.pins().leak_arm = Some(token);
     }
@@ -422,7 +444,7 @@ impl EpochPins {
         interface: &RelayInterface,
         candidates: &[std::net::SocketAddr],
     ) -> Option<Vec<UdpMediaLease<'a>>> {
-        if candidates.len() > crate::leak_guard::MAX_RELAY_PINS || !gate.guarding_now() {
+        if candidates.len() > crate::leak_guard::MAX_RELAY_PINS {
             return None;
         }
         let mut leases = Vec::with_capacity(candidates.len());
@@ -444,9 +466,13 @@ impl EpochPins {
             {
                 return None;
             }
-            let token = pins.leak_arm?;
-            if !gate.amend_udp_media(token, candidate) {
-                return None;
+            // While the gate guards, only this epoch's own arm admits the
+            // tuple. Open, the lease is recorded for the arm to come.
+            if gate.guarding_now() {
+                let token = pins.leak_arm?;
+                if !gate.amend_udp_media(token, candidate) {
+                    return None;
+                }
             }
             *pins.udp_media.entry(candidate).or_default() += 1;
             leases.push(UdpMediaLease {
@@ -540,7 +566,8 @@ impl EpochPins {
             pins.web_ingress.clear();
             pins.udp_media.clear();
             pins.guard = None;
-            pins.leak_arm = None;
+            // The epoch's arm outlives the pin: the gate still checks the
+            // token, and the rebuilt session leases its own tuples under it.
             pins.guard_revision = pins.guard_revision.wrapping_add(1);
             pins.interface = Some(interface.clone());
             pins.generation = pins.generation.wrapping_add(1);
@@ -612,7 +639,8 @@ impl EpochPins {
         }
         pins.web_ingress.clear();
         pins.udp_media.clear();
-        pins.leak_arm = None;
+        // The epoch's arm is kept, as in `repin`: a rebuilt session is never
+        // armed again.
         pins.guard_revision = pins.guard_revision.wrapping_add(1);
         pins.guard = Some(guard);
     }
@@ -1075,6 +1103,8 @@ pub(crate) struct LinkOptions {
     pub(crate) prewarm_max_age: Option<Duration>,
     pub(crate) link_slot: Option<LinkSlot>,
     pub(crate) fresh_connect_delay: Option<Duration>,
+    /// Resolve the relay's physical egress as production does (a real relay).
+    pub(crate) physical: bool,
 }
 
 /// S16l: `spawn_armed` with the persistent ACK connection unless
@@ -1096,8 +1126,9 @@ pub(crate) fn spawn_link(
         prewarm_max_age,
         link_slot,
         fresh_connect_delay,
+        physical,
     } = options;
-    let steps = Steps {
+    let mut steps = Steps {
         armed,
         ack_link: !per_dial,
         pinned: pinned.unwrap_or_default(),
@@ -1108,6 +1139,9 @@ pub(crate) fn spawn_link(
         fresh_connect_delay,
         ..Steps::traced(trace)
     };
+    if physical {
+        steps.relay_interface = None;
+    }
     spawn_steps(saved, claim, notifier, steps, bridge)
 }
 
@@ -1314,7 +1348,7 @@ fn run_prepared(
 
 // Installed diagnosis only: the errno (or io kind) of a refused relay dial,
 // never an address or any identity material.
-fn log_dial_failure(event: &str, error: &std::io::Error) {
+pub(crate) fn log_dial_failure(event: &str, error: &std::io::Error) {
     let code = match error.raw_os_error() {
         Some(errno) => format!("errno:{errno}"),
         None => format!("kind:{:?}", error.kind()).to_ascii_lowercase(),
@@ -1721,10 +1755,12 @@ async fn first_dial(
         return match held {
             Ok(Ok(held)) => Ok((First::Quic(held, deadline), permit)),
             Ok(Err(error)) => {
+                log_dial_failure("session_connect_quic", &error);
                 limiter.judge(Purpose::Ack, &error);
                 refused("session_connect_failed")
             }
             Err(_) => {
+                crate::apple::log_code("session_connect_quic", "timeout");
                 prepared.carrier_fault(crate::carrier_failover::dial_signal(true));
                 refused("session_connect_failed")
             }
@@ -1869,6 +1905,10 @@ fn run_observed(
             return (Some(observed), refused("session_services_refused"));
         }
     };
+    pool.standalone = standalone_route;
+    if standalone_route {
+        pool.limiter.bind_standalone();
+    }
     #[cfg(feature = "sfu-media-vp8")]
     let sfu_route = observed.has_sfu_media();
     #[cfg(not(feature = "sfu-media-vp8"))]
@@ -1938,6 +1978,9 @@ fn run_observed(
         }
     };
     steps.arm(&services, &gate);
+    // The packet engine owns the services; the DNS channel goes with them.
+    #[cfg(feature = "udp-quic-datagram")]
+    let (dns_services, dns_upstream) = (Arc::downgrade(&services), config.dns_upstream);
     let ledger = steps.pinned.flow_ledger();
     let mut packet = match PacketEngineOwner::spawn_on_ledger(
         bridge.clone(),
@@ -2005,6 +2048,10 @@ fn run_observed(
             // join below aborts; and the flows' refusal counts a second held
             // back are logged meanwhile.
             let mut prewarm: Option<io::Result<AbortOnDrop>> = None;
+            // Beside it, the DNS channel of a session whose UDP goes over
+            // QUIC, opened before the first question needs it.
+            #[cfg(feature = "udp-quic-datagram")]
+            let mut dns: Option<io::Result<Option<AbortOnDrop>>> = None;
             // v40: a pin lost under the open session (repeated
             // pre-authentication failures of its later dials) ends it, so a
             // rebuild plans again; never with a single pin (no ticket).
@@ -2020,6 +2067,12 @@ fn run_observed(
                             prewarm = Some(gate.spawn(async move {
                                 flow_pool.prewarm().await;
                             }));
+                        }
+                    }
+                    #[cfg(feature = "udp-quic-datagram")]
+                    if dns.is_none() && pool.limiter.epoch_running() {
+                        if let Some(services) = dns_services.upgrade() {
+                            dns = Some(services.keep_dns(dns_upstream));
                         }
                     }
                     pool.limiter.flush_flow_log(false);
@@ -2052,6 +2105,8 @@ fn run_observed(
             steps.mark("bridge_stop");
             join_relay(runtime, &gate, steps);
             drop(prewarm);
+            #[cfg(feature = "udp-quic-datagram")]
+            drop(dns);
             pool.limiter.flush_flow_log(true);
             let _ = packet_terminal(packet);
             steps.mark("packet_join");
@@ -2357,10 +2412,13 @@ impl Prewarm {
 /// every channel never draws a dial loop. Every channel of the pool, and
 /// every re-ACK, establishes under `limiter`'s ACK permits. S16l: with the
 /// session's ACK connection `link`, its channels are streams of that
-/// connection, and per-dial only while it is down.
+/// connection, and per-dial only while it is down. A standalone route (web
+/// response, enrolled QUIC) has no pre-warmed ACK channel at all: each of its
+/// re-ACKs opens its own carrier, so `standalone` pools never dial.
 struct Pool {
     slots: [Prewarm; PREWARM_SLOTS],
     dials: usize,
+    standalone: bool,
     limiter: Arc<EstablishLimiter>,
     link: Option<Arc<AckLink>>,
 }
@@ -2370,6 +2428,7 @@ impl Pool {
         Self {
             slots: Default::default(),
             dials: 0,
+            standalone: false,
             limiter,
             link,
         }
@@ -2377,7 +2436,8 @@ impl Pool {
 
     /// Hand this pool on, leaving an empty one on the same limiter and link.
     fn take(&mut self) -> Self {
-        let empty = Self::new(self.limiter.clone(), self.link.clone());
+        let mut empty = Self::new(self.limiter.clone(), self.link.clone());
+        empty.standalone = self.standalone;
         std::mem::replace(self, empty)
     }
 
@@ -2393,7 +2453,7 @@ impl Pool {
     }
 
     fn may_dial(&self) -> bool {
-        self.busy() < PREWARM_SLOTS && self.dials < PREWARM_DIALS_PER_REACK
+        !self.standalone && self.busy() < PREWARM_SLOTS && self.dials < PREWARM_DIALS_PER_REACK
     }
 
     /// Dial `opener`'s peer into a free slot; nothing when none is free.
@@ -2974,8 +3034,8 @@ fn reack_attempt(
                         at: tokio::time::Instant::now(),
                     };
                     stage.enter(ReackStage::DialExchange);
-                    let observation = match request.observe_quic(limit).await {
-                        Ok(observation) => observation,
+                    let (observation, kept) = match request.observe_quic(limit).await {
+                        Ok(observed) => observed,
                         Err(error) => {
                             limiter.judge(Purpose::Ack, &error);
                             return Outcome::Done(None);
@@ -2985,7 +3045,7 @@ fn reack_attempt(
                     return Outcome::Done(Some(Box::new(Reacked {
                         observation,
                         requested,
-                        via: Via::Fresh,
+                        via: if kept { Via::Link } else { Via::Fresh },
                         bound,
                     })));
                 }
@@ -3295,13 +3355,13 @@ enum Renewal {
         via: Via,
         bound: tokio::time::Instant,
         exchange: Duration,
+        /// How much earlier than `reack_lead` the next one starts.
+        wait: Duration,
         span_ns: u64,
     },
     /// A verified grant ending no later than the lease already granted (an
     /// earlier request's, landing after a later one's): not installed.
-    Superseded {
-        exchange: Duration,
-    },
+    Superseded(Duration, Duration),
     Refused,
     Sealed(&'static str, Step<()>),
 }
@@ -3326,8 +3386,9 @@ fn renew(
         return Renewal::Refused;
     };
     let exchange = reacked.observation.exchange_elapsed();
+    let wait = reacked.observation.kept_wait();
     if renewed_ns <= lease.deadline_ns {
-        return Renewal::Superseded { exchange };
+        return Renewal::Superseded(exchange, wait);
     }
     if observed.install_reack(reacked.observation).is_err() {
         if observed.revalidate_bound_ack().is_err() {
@@ -3346,6 +3407,7 @@ fn renew(
         via: reacked.via,
         bound: reacked.bound,
         exchange,
+        wait,
         span_ns: renewed_ns.saturating_sub(reacked.requested.ns),
     }
 }
@@ -3592,6 +3654,7 @@ async fn monitor_loop(
                         via,
                         bound,
                         exchange: round_trip,
+                        wait,
                         span_ns: span,
                     }) => {
                         steps.renewed(via, bound.elapsed());
@@ -3600,7 +3663,7 @@ async fn monitor_loop(
                         transport_open = true;
                         reacks.lease_end.set(lease.deadline_ns);
                         reacks.span_ns = span;
-                        lease.lead = note_exchange(reacks, round_trip);
+                        lease.lead = note_exchange(reacks, round_trip) + wait;
                         steps.mark("reack_renewed");
                         reacks.renewals = reacks.renewals.saturating_add(1);
                         if reack_ok_logged(reacks.renewals) {
@@ -3608,10 +3671,8 @@ async fn monitor_loop(
                             crate::apple::log_code("reack_ok", &code);
                         }
                     }
-                    Some(Renewal::Superseded {
-                        exchange: round_trip,
-                    }) => {
-                        lease.lead = note_exchange(reacks, round_trip);
+                    Some(Renewal::Superseded(round_trip, wait)) => {
+                        lease.lead = note_exchange(reacks, round_trip) + wait;
                         steps.mark("reack_superseded");
                     }
                     Some(Renewal::Sealed(code, ended)) => {
@@ -3657,6 +3718,10 @@ fn note_exchange(reacks: &mut Reacks, round_trip: Duration) -> Duration {
     reacks.lead_log.note("reack_lead", "ms", lead.as_millis());
     lead
 }
+
+#[cfg(test)]
+#[path = "provider_session_quic_tests.rs"]
+mod quic_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {

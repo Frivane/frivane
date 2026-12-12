@@ -118,7 +118,7 @@ async fn first_hop_udp_associations_are_bounded_isolated_and_expire() {
     let exit = UdpSocket::bind("127.0.0.1:0").await.unwrap();
     let limits = Limits {
         max_udp_associations: 1,
-        idle_timeout_ms: 150,
+        idle_timeout_ms: 600,
         ..Limits::default()
     };
     let (entry, task) = forwarder(exit.local_addr().unwrap(), limits).await;
@@ -134,6 +134,11 @@ async fn first_hop_udp_associations_are_bounded_isolated_and_expire() {
     exit.send_to(b"answer", peer).await.unwrap();
     let size = first.recv(&mut buffer).await.unwrap();
     assert_eq!(&buffer[..size], b"answer");
+    // A full table replaces an association that never proved two-way traffic,
+    // so the first client has to answer the reply to keep its slot.
+    first.send_to(b"again", entry).await.unwrap();
+    let (size, again) = exit.recv_from(&mut buffer).await.unwrap();
+    assert_eq!((&buffer[..size], again), (&b"again"[..], peer));
     second.send_to(b"two", entry).await.unwrap();
     assert!(
         tokio::time::timeout(Duration::from_millis(60), exit.recv_from(&mut buffer))
@@ -145,7 +150,7 @@ async fn first_hop_udp_associations_are_bounded_isolated_and_expire() {
             .await
             .is_err()
     );
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
     second.send_to(b"two", entry).await.unwrap();
     let (size, _) = tokio::time::timeout(Duration::from_secs(2), exit.recv_from(&mut buffer))
         .await
@@ -279,6 +284,8 @@ async fn first_hop_refuses_missing_configuration_and_direct_role() {
     );
 }
 
+#[path = "first_hop/source_limits.rs"]
+mod source_limits;
 #[path = "first_hop/tls_integrity.rs"]
 mod tls_integrity;
 

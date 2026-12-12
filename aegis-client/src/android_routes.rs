@@ -1,6 +1,8 @@
 //! Routes the Android VpnService installs. Private subnets and mDNS stay off
 //! the tun when local-network access is on (the default). CGNAT, documentation
-//! ranges and the fake-IP pool stay on the tun in both modes.
+//! ranges and the fake-IP pool stay on the tun in both modes. For IPv6 only
+//! link-local, unique local and multicast addresses stay off it: NAT64 and
+//! every other range enter the tun.
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
@@ -56,6 +58,15 @@ const PRIVATE_V4: &[(Ipv4Addr, u8)] = &[
     (Ipv4Addr::new(240, 0, 0, 0), 4),
 ];
 
+/// IPv6 ranges that bypass the tun while local-network access is on. Nothing
+/// else does: `64:ff9b::/96` (NAT64) reaches the public IPv4 internet, so a
+/// list of captured ranges instead of bypassed ones would leave it outside.
+const LOCAL_V6: &[(Ipv6Addr, u8)] = &[
+    (Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 0), 7),
+    (Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 0), 10),
+    (Ipv6Addr::new(0xff00, 0, 0, 0, 0, 0, 0, 0), 8),
+];
+
 pub fn tunnel_spec(lan_access: bool) -> String {
     let mut lines = vec![
         format!("mtu {MTU}"),
@@ -67,10 +78,11 @@ pub fn tunnel_spec(lan_access: bool) -> String {
         for (addr, prefix) in ipv4_routes(true) {
             lines.push(format!("route {addr} {prefix}"));
         }
-        lines.push("route 2000:: 3".to_string());
     } else {
         lines.push("route 0.0.0.0 0".to_string());
-        lines.push("route :: 0".to_string());
+    }
+    for (addr, prefix) in ipv6_routes(lan_access) {
+        lines.push(format!("route {addr} {prefix}"));
     }
     lines.join("\n")
 }
@@ -112,11 +124,47 @@ pub fn ipv4_captured(lan_access: bool, addr: Ipv4Addr) -> bool {
     })
 }
 
+pub fn ipv6_routes(lan_access: bool) -> Vec<(Ipv6Addr, u8)> {
+    let mut routes = Vec::new();
+    let bypassed = if lan_access { LOCAL_V6 } else { &[] };
+    cover_v6(0, 0, bypassed, &mut routes);
+    routes
+}
+
 pub fn ipv6_captured(lan_access: bool, addr: Ipv6Addr) -> bool {
-    if !lan_access {
-        return true;
+    ipv6_routes(lan_access)
+        .into_iter()
+        .any(|(net, prefix)| in_v6(u128::from(addr), net, prefix))
+}
+
+/// The largest prefixes inside `net/prefix` that touch none of `bypassed`.
+fn cover_v6(net: u128, prefix: u8, bypassed: &[(Ipv6Addr, u8)], out: &mut Vec<(Ipv6Addr, u8)>) {
+    if bypassed
+        .iter()
+        .any(|(hole, len)| *len <= prefix && in_v6(net, *hole, *len))
+    {
+        return;
     }
-    (addr.segments()[0] & 0xe000) == 0x2000
+    let here = Ipv6Addr::from(net);
+    if !bypassed
+        .iter()
+        .any(|(hole, _)| in_v6(u128::from(*hole), here, prefix))
+    {
+        out.push((here, prefix));
+        return;
+    }
+    // A hole lies strictly inside, so `prefix` is shorter than its length.
+    cover_v6(net, prefix + 1, bypassed, out);
+    cover_v6(net | 1 << (127 - prefix), prefix + 1, bypassed, out);
+}
+
+fn in_v6(addr: u128, net: Ipv6Addr, prefix: u8) -> bool {
+    let mask = if prefix == 0 {
+        0
+    } else {
+        u128::MAX << (128 - prefix)
+    };
+    addr & mask == u128::from(net) & mask
 }
 
 fn prefix_mask(prefix: u8) -> u32 {
@@ -155,6 +203,10 @@ fn prefixes_covering(mut start: u64, end: u64) -> Vec<(Ipv4Addr, u8)> {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "android_routes_v6_tests.rs"]
+mod v6_tests;
 
 #[cfg(test)]
 mod tests {
@@ -208,7 +260,6 @@ mod tests {
         assert!(spec.contains("addr 198.19.255.1 32"));
         assert!(spec.contains("addr fd00:ae61::1 128"));
         assert!(spec.contains("dns 198.19.255.2"));
-        assert!(spec.contains("route 2000:: 3"));
         assert!(!spec.contains("route 0.0.0.0 0"));
         assert!(!spec.contains("route 10."));
         assert!(!spec.contains("route 100.64"));

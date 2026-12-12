@@ -134,6 +134,10 @@ pub(crate) mod provider_session_body;
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub(crate) mod session_rebuild;
 
+// S17b: what keeps a running epoch blocked without a rebuild.
+#[cfg(all(target_os = "macos", feature = "apple"))]
+pub(crate) mod epoch_hold;
+
 // B-06 S18 sleep/wake and physical path changes: re-ACK, re-pin, rebuild.
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub(crate) mod path_watch;
@@ -194,6 +198,10 @@ pub mod menu_model;
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub mod profile_terms;
 
+// The provider's Mach service name, one per build.
+#[cfg(all(target_os = "macos", feature = "apple"))]
+mod provider_service_name;
+
 // Authenticated host<->provider channel: ping/status diagnostics and the
 // S14 identity verbs.
 #[cfg(all(target_os = "macos", feature = "apple"))]
@@ -228,8 +236,16 @@ pub(crate) mod test_fleet_fixture;
 pub(crate) mod test_relay;
 
 // The own-server profile of aegis-provision in the provider (CHG-2026-11-12-09).
+#[cfg(all(test, target_os = "macos", feature = "udp-quic-datagram"))]
+mod own_server_dns_burst_tests;
 #[cfg(all(test, target_os = "macos", feature = "apple"))]
 mod own_server_session_tests;
+#[cfg(all(test, target_os = "macos", feature = "udp-quic-datagram"))]
+mod quic_fault_tests;
+#[cfg(all(test, target_os = "macos", feature = "udp-quic-datagram"))]
+mod quic_session_tests;
+#[cfg(all(test, target_os = "macos", feature = "udp-quic-datagram"))]
+mod quic_udp_stay_tests;
 
 // B-06 S16h-1 loopback latency link (RTT/2 each way) for lib tests only.
 #[cfg(all(test, target_os = "macos", feature = "apple"))]

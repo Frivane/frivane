@@ -5,7 +5,14 @@ use aegis_core::own_fleet::{Fleet, ServerRole, Trust};
 use anyhow::{ensure, Context};
 use serde::Deserialize;
 use std::{
-    collections::HashMap, future::Future, io, net::SocketAddr, path::PathBuf, sync::Arc,
+    future::Future,
+    io,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::Duration,
 };
 use tokio::{
@@ -15,6 +22,14 @@ use tokio::{
     task::JoinSet,
     time::{Instant, MissedTickBehavior},
 };
+
+mod associations;
+mod connections;
+use associations::{Associations, Bounds};
+
+/// Longest time a new UDP client may need for one round trip to the exit
+/// before it can be replaced by another client.
+const ASSOCIATION_GRACE: Duration = Duration::from_millis(500);
 
 #[derive(clap::Args, Debug)]
 pub struct Args {
@@ -30,6 +45,12 @@ pub struct Limits {
     pub max_udp_associations: usize,
     pub idle_timeout_ms: u64,
     pub connect_timeout_ms: u64,
+    /// TCP connections of one IPv4 address or IPv6 /64. Unset: a quarter of
+    /// `max_tcp_connections`.
+    pub max_tcp_connections_per_source: Option<usize>,
+    /// UDP associations of one IPv4 /24 or IPv6 /64. Unset: a quarter of
+    /// `max_udp_associations`.
+    pub max_udp_associations_per_prefix: Option<usize>,
 }
 
 impl Default for Limits {
@@ -39,6 +60,8 @@ impl Default for Limits {
             max_udp_associations: 1024,
             idle_timeout_ms: 60_000,
             connect_timeout_ms: 10_000,
+            max_tcp_connections_per_source: None,
+            max_udp_associations_per_prefix: None,
         }
     }
 }
@@ -49,6 +72,8 @@ impl Limits {
             || !(1..=16_384).contains(&self.max_udp_associations)
             || !(1..=3_600_000).contains(&self.idle_timeout_ms)
             || !(1..=60_000).contains(&self.connect_timeout_ms)
+            || !(1..=self.max_tcp_connections).contains(&self.tcp_per_source())
+            || !(1..=self.max_udp_associations).contains(&self.udp_bounds().per_prefix)
         {
             return Err(io::Error::other("first-hop limits rejected"));
         }
@@ -57,6 +82,22 @@ impl Limits {
 
     fn idle(self) -> Duration {
         Duration::from_millis(self.idle_timeout_ms)
+    }
+
+    fn tcp_per_source(self) -> usize {
+        self.max_tcp_connections_per_source
+            .unwrap_or_else(|| (self.max_tcp_connections / 4).max(1))
+    }
+
+    fn udp_bounds(self) -> Bounds {
+        Bounds {
+            capacity: self.max_udp_associations,
+            per_prefix: self
+                .max_udp_associations_per_prefix
+                .unwrap_or_else(|| (self.max_udp_associations / 4).max(1)),
+            grace: ASSOCIATION_GRACE.min(self.idle() / 2),
+            stale: self.idle() / 2,
+        }
     }
 }
 
@@ -234,8 +275,8 @@ impl Forwarder {
     pub async fn run(self, shutdown: impl Future<Output = ()>) -> io::Result<()> {
         let mut tasks: JoinSet<Option<(SocketAddr, u64)>> = JoinSet::new();
         let permits = Arc::new(Semaphore::new(self.limits.max_tcp_connections));
-        let mut associations: HashMap<SocketAddr, (u64, mpsc::Sender<Vec<u8>>)> = HashMap::new();
-        let mut generation = 0u64;
+        let sources = connections::SourceConnections::new(self.limits.tcp_per_source());
+        let mut associations: Associations<UdpClient> = Associations::new(self.limits.udp_bounds());
         let mut buffer = vec![0; 65_535];
         let mut clock = self.admitted_at;
         let mut tick = tokio::time::interval(Duration::from_secs(1));
@@ -253,14 +294,13 @@ impl Forwarder {
                     clock = next;
                 }
                 Some(done) = tasks.join_next(), if !tasks.is_empty() => {
-                    if let Ok(Some((peer, token))) = done {
-                        if associations.get(&peer).is_some_and(|(current, _)| *current == token) {
-                            associations.remove(&peer);
-                        }
+                    if let Ok(Some((peer, generation))) = done {
+                        associations.remove(peer, generation);
                     }
                 }
                 accepted = self.tcp.accept() => {
-                    let (client, _) = accepted?;
+                    let (client, peer) = accepted?;
+                    let Some(source) = sources.try_acquire(peer.ip()) else { continue; };
                     if let Ok(permit) = permits.clone().try_acquire_owned() {
                         if tcp_nodelay::prepare(&client).is_err() {
                             continue;
@@ -268,7 +308,7 @@ impl Forwarder {
                         let upstream = self.upstream;
                         let limits = self.limits;
                         tasks.spawn(async move {
-                            let _permit = permit;
+                            let _held = (permit, source);
                             let _ = tcp_session(client, upstream, limits).await;
                             None
                         });
@@ -276,25 +316,58 @@ impl Forwarder {
                 }
                 received = self.udp.recv_from(&mut buffer) => {
                     let (size, peer) = received?;
-                    if let Some((_, sender)) = associations.get(&peer) {
-                        let _ = sender.try_send(buffer[..size].to_vec());
-                    } else if associations.len() < self.limits.max_udp_associations {
-                        generation = generation.checked_add(1).ok_or_else(|| io::Error::other("first-hop generation exhausted"))?;
-                        let (sender, receiver) = mpsc::channel(8);
-                        let _ = sender.try_send(buffer[..size].to_vec());
-                        associations.insert(peer, (generation, sender));
-                        let (listener, upstream, limits, token) = (self.udp.clone(), self.upstream, self.limits, generation);
-                        tasks.spawn(async move {
-                            let _ = udp_session(listener, upstream, peer, receiver, limits).await;
-                            Some((peer, token))
-                        });
-                    }
+                    self.forward_datagram(peer, &buffer[..size], &mut associations, &mut tasks);
                 }
             }
         }
         tasks.abort_all();
         while tasks.join_next().await.is_some() {}
         Ok(())
+    }
+
+    /// Hand one client datagram to its session, starting one for a new
+    /// client that the table admits.
+    fn forward_datagram(
+        &self,
+        peer: SocketAddr,
+        datagram: &[u8],
+        associations: &mut Associations<UdpClient>,
+        tasks: &mut JoinSet<Option<(SocketAddr, u64)>>,
+    ) {
+        let now = Instant::now();
+        if let Some(client) = associations.touch(peer, now, UdpClient::answered) {
+            let _ = client.outbound.try_send(datagram.to_vec());
+            return;
+        }
+        let (outbound, receiver) = mpsc::channel(8);
+        let answered = Arc::new(AtomicBool::new(false));
+        let client = UdpClient {
+            outbound: outbound.clone(),
+            answered: answered.clone(),
+        };
+        let Some(generation) = associations.insert(peer, client, now) else {
+            return;
+        };
+        let _ = outbound.try_send(datagram.to_vec());
+        let (listener, upstream, limits) = (self.udp.clone(), self.upstream, self.limits);
+        tasks.spawn(async move {
+            let _ = udp_session(listener, upstream, peer, receiver, &answered, limits).await;
+            Some((peer, generation))
+        });
+    }
+}
+
+/// What the ingress loop keeps of one UDP client. Dropping it ends the
+/// client's session.
+struct UdpClient {
+    outbound: mpsc::Sender<Vec<u8>>,
+    /// The session has sent this client a reply.
+    answered: Arc<AtomicBool>,
+}
+
+impl UdpClient {
+    fn answered(&self) -> bool {
+        self.answered.load(Ordering::Relaxed)
     }
 }
 
@@ -348,6 +421,7 @@ async fn udp_session(
     upstream: SocketAddr,
     peer: SocketAddr,
     mut outbound: mpsc::Receiver<Vec<u8>>,
+    answered: &AtomicBool,
     limits: Limits,
 ) -> io::Result<()> {
     let bind = if upstream.is_ipv4() {
@@ -362,12 +436,15 @@ async fn udp_session(
     loop {
         tokio::select! {
             _ = tokio::time::sleep_until(deadline) => return Ok(()),
-            Some(bytes) = outbound.recv() => {
+            bytes = outbound.recv() => {
+                // The association was replaced by another client's.
+                let Some(bytes) = bytes else { return Ok(()); };
                 tokio::time::timeout_at(deadline, socket.send(&bytes)).await??;
             }
             received = socket.recv(&mut buffer) => {
                 let size = received?;
                 tokio::time::timeout_at(deadline, listener.send_to(&buffer[..size], peer)).await??;
+                answered.store(true, Ordering::Relaxed);
             }
         }
         deadline = Instant::now() + limits.idle();

@@ -11,7 +11,8 @@ data class Model(
     val enrolled: Boolean = false,
     val lan: Boolean = true,
     val running: Boolean = false,
-    val retryAllowed: Boolean = false,
+    /** False only after the server refused this device. Nothing else ends the VPN. */
+    val retryAllowed: Boolean = true,
     val renew: String = "idle",
     val relay: String = "",
     val transport: String = "auto",
@@ -84,6 +85,11 @@ fun parseOwn(json: String): OwnView {
 }
 
 fun parseModel(json: String): Model {
+    return readModel(json) ?: Model(code = "tunnel_failed", screen = "home", phase = "error")
+}
+
+/** Null when [json] is not a status: the service must not act on it. */
+internal fun readModel(json: String): Model? {
     return try {
         val parsed = JSONObject(json)
         Model(
@@ -95,7 +101,7 @@ fun parseModel(json: String): Model {
             enrolled = parsed.optBoolean("enrolled", false),
             lan = parsed.optBoolean("lan", true),
             running = parsed.optBoolean("running", false),
-            retryAllowed = parsed.optBoolean("retry_allowed", false),
+            retryAllowed = parsed.optBoolean("retry_allowed", true),
             renew = parsed.optString("renew", "idle"),
             relay = parsed.optString("relay", ""),
             transport = parsed.optString("transport", "auto"),
@@ -108,7 +114,7 @@ fun parseModel(json: String): Model {
             rttMs = if (parsed.has("rtt_ms") && !parsed.isNull("rtt_ms")) parsed.getLong("rtt_ms") else null,
         )
     } catch (_: Exception) {
-        Model(code = "tunnel_failed", screen = "home", phase = "error")
+        null
     }
 }
 

@@ -1,5 +1,5 @@
 Name: aegis-desktop
-Version: 0.3.51
+Version: 0.3.52
 Release: @RELEASE@.el9
 Summary: Frivane invitation desktop client for AlmaLinux 9.8
 License: MIT AND Apache-2.0

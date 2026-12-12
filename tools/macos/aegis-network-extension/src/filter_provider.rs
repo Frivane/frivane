@@ -116,7 +116,7 @@ define_class!(
         #[unsafe(method(stopFilterWithReason:completionHandler:))]
         fn stop_filter(&self, reason: NEProviderStopReason, completion: &DynBlock<dyn Fn()>) {
             // v26: counted, so a tunnel epoch guarded since before this
-            // stop fails closed on its next drain tick (apple.rs).
+            // stop is held blocked on its next drain tick (epoch_hold.rs).
             ATTACHMENT.detach();
             let guarding = LEAK_GUARD.snapshot().0.mode == leak_guard::Mode::Guarding;
             crate::apple::log_fields(

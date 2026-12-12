@@ -387,7 +387,7 @@ the approved tag and private URL record from the release receipt:
 
 ```sh
 sudo bash /trusted/bootstrap-install.sh client \
-  --source https://github.com/example-org/aegis-release/releases/download/EXACT_TAG/client-release.manifest.json \
+  --source https://github.com/Frivane/frivane/releases/download/EXACT_TAG/client-release.manifest.json \
   --bundle-url-file /root/aegis-access/client-access-url.txt \
   --profile auto
 ```

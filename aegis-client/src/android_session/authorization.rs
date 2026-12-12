@@ -1,4 +1,7 @@
 //! One attempt's refusal signal, shared by every flow and the tun owner.
+//! The server's refusal and the certificate's end by this phone's own clock
+//! are kept apart: both stop the flows, only the first may end the VPN.
+use aegis_client::android_connection_guard::RelayDoubt;
 use aegis_client::device_certificate_status::{DeviceRefusal, RefusalLatch};
 use aegis_client::session_expiry::SessionExpiry;
 use anyhow::Result;
@@ -9,6 +12,8 @@ use std::sync::{
 
 pub(super) struct Authorization {
     refusal: RefusalLatch,
+    server: RefusalLatch,
+    doubt: RelayDoubt,
     stop: Arc<AtomicBool>,
     expiry: SessionExpiry,
     persistence: Option<(std::path::PathBuf, String)>,
@@ -18,6 +23,8 @@ impl Authorization {
     pub(super) fn new(stop: Arc<AtomicBool>, not_after: u64) -> Self {
         Self {
             refusal: RefusalLatch::default(),
+            server: RefusalLatch::default(),
+            doubt: RelayDoubt::default(),
             stop,
             expiry: SessionExpiry::new(not_after),
             persistence: None,
@@ -31,6 +38,16 @@ impl Authorization {
 
     pub(super) fn reason(&self) -> Option<DeviceRefusal> {
         self.refusal.reason()
+    }
+
+    /// What the authenticated server said about this device, if anything.
+    pub(super) fn server_refusal(&self) -> Option<DeviceRefusal> {
+        self.server.reason()
+    }
+
+    /// Whether the relay still answers this attempt's work.
+    pub(super) fn doubt(&self) -> &RelayDoubt {
+        &self.doubt
     }
 
     pub(super) fn check(&self) -> Result<()> {
@@ -49,9 +66,14 @@ impl Authorization {
     }
 
     pub(super) fn observe<T>(&self, result: &Result<T>) {
-        if let Err(error) = result {
-            if let Some(reason) = crate::relay::device_authorization::refusal(error) {
-                let reason = self.refusal.refuse(reason);
+        let Err(error) = result else {
+            self.doubt.answered();
+            return;
+        };
+        match crate::relay::device_authorization::refusal(error) {
+            None => self.doubt.failed(),
+            Some(reason) => {
+                let reason = self.server.refuse(reason);
                 if let Some((root, fingerprint)) = &self.persistence {
                     if aegis_client::android_refusal_store::save(root, fingerprint, reason).is_err()
                     {

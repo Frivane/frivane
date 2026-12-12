@@ -56,13 +56,7 @@ async fn canonical_miss_flood_is_bounded_and_finite_while_store_mutex_is_held() 
         MAX_BUNDLE_TRANSACTIONS
     );
     // No store work happened, so no identity was charged.
-    assert!(ctx
-        .misses
-        .lock()
-        .unwrap()
-        .peers
-        .values()
-        .all(|(count, _)| *count == 0));
+    assert_eq!(ctx.misses.lock().unwrap().history.len(), 0);
     drop(held);
 }
 

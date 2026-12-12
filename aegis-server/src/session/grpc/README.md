@@ -12,6 +12,7 @@ These modules are compiled by the parent grpc.rs. They verify device trust, fini
 - [coop_io_tests.rs](coop_io_tests.rs): read/write/error/EOF and single-turn ownership controls.
 - [coop_h2_tests.rs](coop_h2_tests.rs): actual outer TLS/H2, sealed legacy OPEN and payload delivery with a controlled exhausted receive budget.
 - [secure_tests.rs](secure_tests.rs)
+- [login_failure_count_tests.rs](login_failure_count_tests.rs): a login without our certificate bans the address on the third failure.
 - [secure_cleanup_tests.rs](secure_cleanup_tests.rs): authenticated adaptive revocation and same-poll worker/permit custody.
 - [secure_liu_tests.rs](secure_liu_tests.rs)
 - [https_bridge_tests.rs](https_bridge_tests.rs)

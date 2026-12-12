@@ -419,6 +419,9 @@ pub(crate) struct HeldRelayServices {
     idle_reap: Duration,
     #[cfg(feature = "udp-quic-datagram")]
     udp_routes: Option<udp::Routes>,
+    /// The kept DNS channel of a session whose UDP goes over QUIC.
+    #[cfg(feature = "udp-quic-datagram")]
+    dns: std::sync::OnceLock<dns::DnsLane>,
 }
 
 impl HeldRelayServices {
@@ -447,6 +450,8 @@ impl HeldRelayServices {
             idle_reap: RELAY_IDLE_REAP,
             #[cfg(feature = "udp-quic-datagram")]
             udp_routes: Some(udp::Routes::default()),
+            #[cfg(feature = "udp-quic-datagram")]
+            dns: Default::default(),
         })
     }
 
@@ -491,6 +496,8 @@ impl HeldRelayServices {
             idle_reap: RELAY_IDLE_REAP,
             #[cfg(feature = "udp-quic-datagram")]
             udp_routes: Some(udp::Routes::default()),
+            #[cfg(feature = "udp-quic-datagram")]
+            dns: Default::default(),
         })
     }
 
@@ -536,6 +543,8 @@ impl HeldRelayServices {
             idle_reap: RELAY_IDLE_REAP,
             #[cfg(feature = "udp-quic-datagram")]
             udp_routes: Some(udp::Routes::default()),
+            #[cfg(feature = "udp-quic-datagram")]
+            dns: Default::default(),
         })
     }
 
@@ -1050,6 +1059,12 @@ impl RelayServices for HeldRelayServices {
         payload: &'a [u8],
     ) -> RelayWork<'a, Vec<u8>> {
         self.gated(settings, move || async move {
+            #[cfg(feature = "udp-quic-datagram")]
+            let dns = self.dns.get();
+            #[cfg(feature = "udp-quic-datagram")]
+            if let Some(dns) = dns.filter(|dns| dns.serves(&target, payload)) {
+                return dns.ask(payload).await;
+            }
             let (mut inner, mut stream, _live) =
                 self.open(Transport::Udp, target.host, target.port).await?;
             let cleanup = inner.cleanup_handle();
@@ -1155,6 +1170,10 @@ mod tests;
 #[cfg(feature = "udp-quic-datagram")]
 #[path = "held_relay_udp.rs"]
 mod udp;
+
+#[cfg(feature = "udp-quic-datagram")]
+#[path = "held_relay_dns.rs"]
+mod dns;
 
 #[path = "held_relay_web.rs"]
 mod web;

@@ -2,6 +2,7 @@
 //! The shell passes bytes and a directory; admission stays in `aegis-client`.
 
 mod fleet;
+mod invite;
 mod split_tunnel;
 
 use std::ffi::{CStr, CString};
@@ -216,6 +217,7 @@ fn refused() -> String {
         enrolled: false,
         lan: true,
         running: false,
+        refused: false,
         renew: "idle",
         relay: "",
         transport: "auto",

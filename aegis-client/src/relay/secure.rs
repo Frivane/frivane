@@ -2184,7 +2184,10 @@ async fn outer_secure_ws(
         .map_err(DialFailure::new)?;
     tcp_established.store(true, Ordering::Relaxed);
     let authority = super::relay_transport_authority(settings)?;
-    let tls = connector.connect(authority.tls_server_name, tcp).await?;
+    let tls = connector
+        .connect(authority.tls_server_name, tcp)
+        .await
+        .map_err(outer_handshake_failure)?;
     super::tls_backend::require_accepted_ech(settings, tls.ech_status())?;
     async {
         anyhow::ensure!(

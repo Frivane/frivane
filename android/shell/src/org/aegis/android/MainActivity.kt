@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var own by mutableStateOf(OwnView())
     private var importedKey by mutableStateOf("")
     private var batteryFree by mutableStateOf(true)
+    private var invite by mutableStateOf<InviteRequest?>(null)
     private var pendingLog: String? = null
     private val alive = AtomicBoolean(true)
     private val visible = AtomicBoolean(true)
@@ -134,13 +135,13 @@ class MainActivity : ComponentActivity() {
                     runCatching { AegisVpnService.restore(this) }
                 }
                 runOnUiThread {
-                    model = first
-                    if (intent?.getBooleanExtra("start_tunnel", false) == true && first.enrolled) {
+                    model = shown(first, AegisVpnService.trouble())
+                    if (takeTileRequest(intent) && first.enrolled) {
                         askVpn()
                     }
                 }
             }
-            handleInvite(intent)
+            offerInvite(intent)
             while (alive.get()) {
                 if (!visible.get()) {
                     // Nothing to draw: do not wake the main thread 2.5 times a
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     continue
                 }
                 val next = runCatching { parseModel(AegisNative.nativeStatus(filesDir.absolutePath)) }.getOrNull()
+                    ?.let { shown(it, AegisVpnService.trouble()) }
                 val ownNext = runCatching {
                     parseOwn(AegisNative.nativeOwnView(filesDir.absolutePath, language()))
                 }.getOrNull()
@@ -191,11 +193,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (invite != null && invitedLink(intent) != null) {
+            // The user is answering another invitation. It must not change
+            // under the finger.
+            return
+        }
         setIntent(intent)
-        if (intent.getBooleanExtra("start_tunnel", false) && model.enrolled) {
+        if (takeTileRequest(intent) && model.enrolled) {
             askVpn()
         }
-        handleInvite(intent)
+        thread(name = "aegis-invite") { offerInvite(intent) }
     }
 
     override fun onDestroy() {
@@ -211,8 +218,9 @@ class MainActivity : ComponentActivity() {
         }
         CompositionLocalProvider(LocalText provides text) {
         AegisTheme {
-            BackHandler(scanner || settings || ownOpen || splitTunnel || fleetEnvelope) {
+            BackHandler(invite != null || scanner || settings || ownOpen || splitTunnel || fleetEnvelope) {
                 when {
+                    invite != null -> answerInvite(false)
                     fleetEnvelope -> fleetEnvelope = false
                     scanner -> scanner = false
                     splitTunnel -> splitTunnel = false
@@ -227,7 +235,9 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
+                val asked = invite
                 when {
+                    asked != null -> InviteConfirmScreen(asked) { accept -> answerInvite(accept) }
                     scanner -> QrScanScreen(
                         onFrame = { pixels, width, height -> onQr(pixels, width, height) },
                         onClose = { scanner = false },
@@ -362,7 +372,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun import(bytes: ByteArray, link: Boolean) {
+    private fun import(bytes: ByteArray, link: Boolean, connect: Boolean = true) {
         thread(name = "aegis-import") {
             val parsed = runCatching {
                 val json = if (link) {
@@ -371,10 +381,14 @@ class MainActivity : ComponentActivity() {
                     AegisNative.nativeImportInvite(bytes, filesDir.absolutePath)
                 }
                 parseModel(json)
-            }.getOrNull() ?: return@thread
+            }.getOrNull()
+            bytes.fill(0)
+            if (parsed == null) {
+                return@thread
+            }
             runOnUiThread {
                 model = parsed
-                if (parsed.code == "enrolled") {
+                if (connect && parsed.code == "enrolled") {
                     askVpn()
                 }
             }
@@ -455,21 +469,54 @@ class MainActivity : ComponentActivity() {
         model = parsed
     }
 
-    private fun handleInvite(intent: Intent?) {
-        val data = intent?.data ?: return
-        val raw = intent.dataString
-        if (raw != null && (raw.startsWith("aegis-invite:") || raw.startsWith("aegis://"))) {
-            import(raw.encodeToByteArray(), link = true)
-            return
+    /**
+     * An invitation link that another app or a web page opened. It is shown
+     * and waits for the user; nothing is enrolled and no VPN is asked for
+     * here. Call it off the main thread.
+     */
+    private fun offerInvite(source: Intent?) {
+        val link = invitedLink(source) ?: return
+        val json = runCatching { AegisNative.nativePreviewLink(link, filesDir.absolutePath) }.getOrNull()
+        val request = json?.let { readInvite(it, link) }
+        if (request == null) {
+            link.fill(0)
         }
-        if (data.scheme == "content" || data.scheme == "file") {
-            contentResolver.openInputStream(data)?.use { stream ->
-                val bytes = readCapped(stream)
-                if (bytes.isNotEmpty()) {
-                    import(bytes, link = false)
+        runOnUiThread {
+            when {
+                request == null -> {
+                    setIntent(plainIntent())
+                    json?.let { readModel(it) }?.let { model = it }
                 }
+                // Two links at once: the first one shown stays.
+                invite == null -> invite = request
+                else -> request.link.fill(0)
             }
         }
+    }
+
+    private fun answerInvite(accept: Boolean) {
+        val request = invite ?: return
+        invite = null
+        setIntent(plainIntent())
+        if (!accept) {
+            request.link.fill(0)
+            return
+        }
+        // The user accepted the server, not the VPN: Connect is a separate tap.
+        import(request.link, link = true, connect = false)
+    }
+
+    /** Forgets the link or the tile's request: a recreated screen must not repeat it. */
+    private fun plainIntent(): Intent {
+        return Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)
+    }
+
+    private fun takeTileRequest(source: Intent?): Boolean {
+        if (!isTileRequest(source)) {
+            return false
+        }
+        setIntent(plainIntent())
+        return true
     }
 
     private fun versionName(): String {

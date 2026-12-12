@@ -4387,4 +4387,5 @@ fn preferred_address() {
     pair.connect();
 }
 
+mod forged_initial;
 mod quic_v2;

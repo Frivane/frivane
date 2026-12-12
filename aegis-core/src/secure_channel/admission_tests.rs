@@ -322,3 +322,89 @@ fn device_session_limits_resolve_defaults_and_refuse_invalid_values() {
         );
     }
 }
+
+/// One address that stands for many clients gets a group share of both
+/// pools; a direct peer keeps its own quota and always finds room.
+#[test]
+fn a_group_address_holds_three_quarters_of_each_pool() {
+    let server = server(AdmissionLimits {
+        max_handshakes: 16,
+        max_handshakes_per_peer: 2,
+        max_sessions: 32,
+        max_sessions_per_peer: 4,
+        max_sessions_per_device: Some(1),
+        reserved_sessions: Some(0),
+        reserved_sessions_per_device: Some(1),
+    });
+    let group = peer(1).unwrap();
+    let handshakes: Vec<_> =
+        std::iter::from_fn(|| server.try_acquire_group_handshake(group).ok()).collect();
+    assert_eq!(handshakes.len(), 12);
+    let direct: Vec<_> =
+        std::iter::from_fn(|| server.try_acquire_handshake(peer(2)).ok()).collect();
+    assert_eq!(direct.len(), 2);
+
+    let sessions: Vec<_> = (1..=32)
+        .map_while(|id| server.try_acquire_group_session(group, &device(id)).ok())
+        .collect();
+    assert_eq!(sessions.len(), 24);
+    // A device is still bounded on its own, whatever address it comes from.
+    assert_capacity(
+        server
+            .try_acquire_session(peer(2), &device(1))
+            .err()
+            .unwrap(),
+        true,
+    );
+    assert!(server.try_acquire_session(peer(2), &device(40)).is_ok());
+    drop((handshakes, direct, sessions));
+    assert_eq!(charged(&server).0, 0);
+}
+
+#[test]
+fn a_group_share_is_never_below_one_peer_quota() {
+    assert_eq!(group_share(128, 16), 96);
+    assert_eq!(group_share(8, 8), 8);
+    assert_eq!(group_share(1, 1), 1);
+}
+
+/// One subscriber owns a whole IPv6 /64, so its addresses share one quota.
+#[test]
+fn addresses_of_one_ipv6_prefix_share_one_quota_in_each_pool() {
+    let server = server(AdmissionLimits {
+        max_handshakes: 16,
+        max_handshakes_per_peer: 2,
+        max_sessions: 32,
+        max_sessions_per_peer: 4,
+        max_sessions_per_device: Some(1),
+        reserved_sessions: Some(0),
+        reserved_sessions_per_device: Some(1),
+    });
+    let near = |host: u16| Some(IpAddr::from([0x2001, 0xdb8, 0, 1, 0, 0, 0, host]));
+    let far = Some(IpAddr::from([0x2001, 0xdb8, 0, 2, 0, 0, 0, 1]));
+    let handshakes: Vec<_> = (1..=16)
+        .filter_map(|host| server.try_acquire_handshake(near(host)).ok())
+        .collect();
+    assert_eq!(handshakes.len(), 2);
+    assert!(server.try_acquire_handshake(far).is_ok());
+    let sessions: Vec<_> = (1..=32)
+        .filter_map(|id| {
+            server
+                .try_acquire_session(near(id.into()), &device(id))
+                .ok()
+        })
+        .collect();
+    assert_eq!(sessions.len(), 4);
+    assert!(server.try_acquire_session(far, &device(40)).is_ok());
+    // An IPv4-mapped address is that IPv4 address, not a member of one /64.
+    let mapped = |host: u8| {
+        Some(IpAddr::V6(
+            std::net::Ipv4Addr::new(192, 0, 2, host).to_ipv6_mapped(),
+        ))
+    };
+    let first = server.try_acquire_handshake(mapped(1)).unwrap();
+    let second = server.try_acquire_handshake(peer(1)).unwrap();
+    assert!(server.try_acquire_handshake(mapped(1)).is_err());
+    assert!(server.try_acquire_handshake(mapped(2)).is_ok());
+    drop((first, second, handshakes, sessions));
+}

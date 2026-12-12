@@ -24,6 +24,14 @@ include_sensitive_context = false
 # the origin so only those ranges reach TCP/443.
 trusted_proxy_cidrs = []
 forwarded_ip_header = "cf-connecting-ip"
+# Addresses from which your own first hop (`aegis-server first-hop`) connects
+# to this relay. Its clients share that address, so it is never banned and no
+# header is read from it. Never list it in trusted_proxy_cidrs instead: its
+# clients could then forge the header and have others banned. First hops in the
+# published own-fleet.json are known already; add an address here only when the
+# first hop connects from another one than it listens on. Releases before
+# 0.3.52 refuse to start with this key.
+# first_hop_peers = ["198.51.100.7"]
 
 # Default shared-relay egress blocks loopback, RFC1918/ULA, link-local,
 # metadata, benchmark/documentation, multicast and reserved addresses after

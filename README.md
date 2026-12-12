@@ -16,7 +16,7 @@ Frivane is a self-hosted tunnel for networks that use deep packet inspection (DP
 
 It is meant for people who can administer a small server for themselves, their family or their team, and for developers and researchers who work on censorship-resistant transports. The client, relay and installer are written in Rust.
 
-**Release 0.3.51.** The first public release was 0.3.50. Linux, macOS and Android. There is no central Frivane service or account: everything runs on a server you control.
+**Release 0.3.52.** The first public release was 0.3.50. Linux, macOS and Android. There is no central Frivane service or account: everything runs on a server you control.
 
 [Quick start](#quick-start) · [Download](#download) · [How it works](#how-it-works) · [Technology](#technology) · [Threat model](#threat-model) · [Run your own server](#run-your-own-server) · [Build from source](#build-from-source)
 
@@ -46,8 +46,8 @@ Problems and recovery: [Linux recovery](docs/users/linux/recovery.md) · [Linux 
 | Platform | File in [Releases](https://github.com/Frivane/frivane/releases/latest) | Notes |
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Server packages and the Linux desktop packages (`aegis-desktop`) are in the same release. [Install guide](docs/users/linux/install.md) |
-| macOS | `AEGIS-macOS-68.zip` | Signed with Developer ID and notarized by Apple. Includes the **Own Server…** window |
-| Android 10+ (arm64) | `AEGIS-Android-0.3.51-r7.apk` | [User guide](docs/platforms/android/user-guide.md) |
+| macOS | `Frivane-macOS-72.zip` | Signed with Developer ID and notarized by Apple. Includes the **Own Server…** window |
+| Android 10+ (arm64) | `Frivane-Android-0.3.52-r8.apk` | [User guide](docs/platforms/android/user-guide.md) |
 
 Windows is not part of this release.
 
@@ -191,7 +191,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 Keep the `SHA256:…` value. If that key does not exist, check `ssh_host_ecdsa_key.pub` or `ssh_host_rsa_key.pub` in the same directory. Compare this value with the installer, character for character: it identifies your server. [Fingerprint guide](docs/clients/own-server-user-guide.en.md#the-server-key-fingerprint)
 
-**2. Get the signed Own Server package.** Download `AEGIS-macOS-68.zip` from [release v0.3.51](https://github.com/Frivane/frivane/releases/tag/v0.3.51). It contains both Linux server architectures and their public signing key in `Frivane.app/Contents/Resources/`. These are also the packages used by the Mac app. The separate `.deb` and `.rpm` server packages use a different installer; they are not inputs to `aegis-provision`.
+**2. Get the signed Own Server package.** Download `Frivane-macOS-72.zip` from [release v0.3.52](https://github.com/Frivane/frivane/releases/tag/v0.3.52). It contains both Linux server architectures and their public signing key in `Frivane.app/Contents/Resources/`. These are also the packages used by the Mac app. The separate `.deb` and `.rpm` server packages use a different installer; they are not inputs to `aegis-provision`.
 
 For the command-line route on Linux or macOS, [build `aegis-provision`](#build-from-source) and put its directory on your `PATH`. Create a fresh private directory on your computer, then extract just the packages and public key from the downloaded archive:
 
@@ -199,7 +199,7 @@ For the command-line route on Linux or macOS, [build `aegis-provision`](#build-f
 umask 077
 PRIVATE="$HOME/frivane-server"
 mkdir "$PRIVATE"
-unzip -j AEGIS-macOS-68.zip \
+unzip -j Frivane-macOS-72.zip \
   'Frivane.app/Contents/Resources/own-server-*.aegis' \
   'Frivane.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
 ```
@@ -230,14 +230,14 @@ aegis-provision install --host vps.example.org --user owner \
 | `--pubkey` | The package's public signing key, `own-server.pub`. |
 | `--device-id` | A unique identifier for this device; keep it for enrollment and revocation. |
 | `--product-mode` | `socks-only` for selected applications; `full-wide-tun` for a system tunnel with a compatible client. The Mac and Android apps need `full-wide-tun`. |
-| `--carriers` | `tcp-only` for HTTP/2 over TCP; `quic` offers QUIC first with HTTP/2 fallback and needs UDP 443. Omit it on a new server to offer QUIC by default. The Mac app 0.3.51 needs `tcp-only`. |
+| `--carriers` | `tcp-only` for HTTP/2 over TCP; `quic` offers QUIC first with HTTP/2 fallback and needs UDP 443. Omit it on a new server to offer QUIC by default. The Mac app 0.3.52 joins a server that offers QUIC. |
 | `--out-dir` | Fresh local output directory for this device's `bundle/`, private `invitation` file and `result.json`. |
 
 SSH uses port 22 by default; add `--port` for a different SSH port. Stop if a command reports an error. On success, the server has its own certificate authority and device registry. Accept the first invitation using the Linux steps below. For whole-system Linux setup, follow the [Linux installation guide](docs/users/linux/install.md).
 
-> **Mac app 0.3.51 does not support QUIC.** It refuses to join a server that offers it, with the code `enroll_profile_refused`. Until the next version, install a server for a Mac with **TCP only (no QUIC)** ticked in the app, or with `--carriers tcp-only` on the command line. Updating an existing server does not change this setting. If yours already offers QUIC, wait for the next Mac version.
+> **Mac app 0.3.51 did not support QUIC.** It refused to join a server that offers it, with the code `enroll_profile_refused`. The Mac app 0.3.52 joins such a server: update the Mac app before you join. Choose **TCP only (no QUIC)** or `--carriers tcp-only` only when UDP 443 cannot reach your server. Updating an existing server does not change this setting.
 
-**On a Mac, use the app instead.** Unzip `AEGIS-macOS-68.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, tick **TCP only (no QUIC)**, press **Install server**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
+**On a Mac, use the app instead.** Unzip `Frivane-macOS-72.zip`, move the app to Applications and open **Own Server…**. Enter the server address and SSH credentials, tick **TCP only (no QUIC)** only if UDP 443 cannot reach the server, press **Install server**, compare the fingerprint with the hosting console, then confirm **This is my server**. The app carries both signed server packages, selects the right architecture and joins this Mac after installation. Complete the macOS approval prompts, then choose **Connect**. [Own Server guide](docs/clients/own-server-user-guide.en.md)
 
 ### Invite another person
 
@@ -265,7 +265,7 @@ On a Mac, open **Own Server… → Invite a device**, enter SSH again and save t
 | --- | --- |
 | Linux, SOCKS5 | Install `aegis-client` from the release and build `aegis-provision` as above. Save the received bundle and invitation under a private directory. Run the commands below with the device ID supplied by the owner. |
 | macOS | Install the release app in Applications. For a `.aegis-invite` file, choose **Join with Invitation…**, select the file and follow the setup prompts, then **Connect**. This creates the key on the recipient's Mac. |
-| Android 10+, arm64 | Install `AEGIS-Android-0.3.51-r7.apk` from the release. Accept the invitation through **Open file**, **Paste link** or **Scan QR**, as offered by the app, then connect. [User guide](docs/platforms/android/user-guide.md) |
+| Android 10+, arm64 | Install `Frivane-Android-0.3.52-r8.apk` from the release. Accept the invitation through **Open file**, **Paste link** or **Scan QR**, as offered by the app, then connect. [User guide](docs/platforms/android/user-guide.md) |
 
 Linux example, on the **recipient's computer** (`PRIVATE` is their own private directory, and `phone-b/` contains the received files):
 

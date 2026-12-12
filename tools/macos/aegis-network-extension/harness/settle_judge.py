@@ -16,7 +16,8 @@ the zone and daylight saving of this Mac.
 Over the whole read a `session_lost` or `reasserting on` line makes a loss
 pending and a `session_rebuilt` or `reasserting off` line clears it. From
 ASK_MS on it counts `path_change`, `session_lost` (with its codes),
-`session_rebuilt`, `session_rebuild_refused` and `session_failed`, and
+`session_rebuilt`, `session_rebuild_refused` and `session_failed` (from
+0.3.52 also `session_held <code>`, which replaces the cancel), and
 (v33 review) with NAME, an interface name, `relay_interface_repinned
 name:<NAME>`. The anchor is the latest of ROUTE_MS, the last path change
 and the last rebuild (or `reasserting off`); `covered` is the newest
@@ -99,7 +100,7 @@ def judge(lines, ask, route, quiet, name=None):
             rebuilt_ms = at if rebuilt_ms is None else max(rebuilt_ms, at)
         elif code == "session_rebuild_refused":
             refused += 1
-        elif code == "session_failed" and failed is None:
+        elif (code == "session_failed" or (code == "session_held" and value != "released")) and failed is None:
             failed = CODE.sub("", value)[:40] or "-"
             failed_ms = at
         elif code == "relay_interface_repinned" and name is not None and value == "name:" + name:

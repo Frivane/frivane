@@ -118,16 +118,20 @@ What the S20b filter needs and what it does not cover, once installed
   (disabled) or 30 `not_configured` (removed). Exit 33 `not_attached` and 69
   `provider_unavailable` arise only with an enabled filter. The window
   harness refuses a `LEAK_CAPTURE=1` window on every non-zero exit
-  (`FILTER_REQUIRED=1`). From v26 (source only, not yet installed) a filter
-  that stops while a session is guarded fails that session closed
-  (`session_failed leak_guard_filter_stopped`): the tunnel cancels rather
-  than run unguarded.
+  (`FILTER_REQUIRED=1`). From 0.3.52 (source and tests, not yet observed
+  installed) a filter that stops while a session is guarded blocks the
+  tunnel (`session_held leak_guard_filter_stopped`): the settings stay,
+  every packet into the tunnel is dropped, and the session is rebuilt only
+  once the filter is attached again. v26 to 0.3.51 cancelled the tunnel
+  instead, which restored the direct default route. While the filter is
+  off only the tunnel's routes and `includeAllNetworks` hold traffic: what
+  they do not cover (below), and the local network with
+  `lan_access=allow`, is not blocked by this hold.
 - **The administrator prompt is only in the host (v26).** It guards
   `--disable-filter` and `--remove-filter` of the v26 host, and nothing
   outside the host checks it. A signed older host with those verbs (v25) or
   System Settings can still disable or remove the filter with no AEGIS
-  prompt. The v26 provider fails a guarded session closed when that
-  happens, `install-app.sh` refuses to install v25, and both scripts remove
+  prompt. The provider blocks a guarded session when that happens (0.3.52), `install-app.sh` refuses to install v25, and both scripts remove
   the host executable from kept v25 copies (v30 review: from kept v26 to
   v29 copies too, whose prompt offers Touch ID; see the v30 section). A v25 stapled ZIP in an
   artifacts directory can still be unpacked and run by the console user.
@@ -1248,7 +1252,9 @@ on a Mac, so no state, prompt or dialog of it is observed yet.
   Security) are unverified on this Mac.
 - Blocked by leak guard is inferred: macOS reports Reasserting, or
   Connecting for more than 45 s. The app does not read the filter's drop
-  counters for it.
+  counters for it. "Protection was switched off" and "Connection refused"
+  (0.3.52) are not: the provider names them (`held:<code>`). If the
+  provider does not answer, the menu still says reconnecting.
 - Onboarding imports only a prepared private enrollment folder (`bundle/`
   and `identity/` with `online-completed.json`). Online enrollment from the
   four public bundle files and an invitation (`aegis-client device

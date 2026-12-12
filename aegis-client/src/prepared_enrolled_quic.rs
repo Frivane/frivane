@@ -334,6 +334,20 @@ impl PreparedQuicClient {
         timeout: Duration,
         lifetime_anchor: Arc<dyn Send + Sync>,
     ) -> anyhow::Result<HeldQuicConnection> {
+        self.connect_asking(peer, tls_name, socket, (timeout, || true), lifetime_anchor)
+            .await
+    }
+
+    /// [`Self::connect`], which sends its CONNECT only if `ask` still allows
+    /// it once the outer handshake is done.
+    pub async fn connect_asking(
+        &self,
+        peer: SocketAddr,
+        tls_name: &str,
+        socket: UdpSocket,
+        (timeout, ask): (Duration, impl FnOnce() -> bool + Send),
+        lifetime_anchor: Arc<dyn Send + Sync>,
+    ) -> anyhow::Result<HeldQuicConnection> {
         ensure!(
             peer.port() != 0
                 && !peer.ip().is_unspecified()
@@ -438,6 +452,7 @@ impl PreparedQuicClient {
                 peer_datagrams,
             )
             .body(())?;
+            ensure!(ask(), "held enrolled QUIC dial withdrawn before CONNECT");
             let mut stream = tokio::select! {
                 sent = requests.send_request(request) => sent?,
                 _ = &mut h3_driver.0 => anyhow::bail!("held H3 driver closed before CONNECT"),

@@ -15,6 +15,9 @@ pub struct Snapshot<'a> {
     pub enrolled: bool,
     pub lan: bool,
     pub running: bool,
+    /// The server refused this device. The phone's own clock can produce the
+    /// same `code`, so the shell must not decide from the code.
+    pub refused: bool,
     pub renew: &'a str,
     pub relay: &'a str,
     pub transport: &'a str,
@@ -58,11 +61,7 @@ pub fn classify(code: &str) -> Classified {
         },
         "enroll_redeem" | "enrolled" => Classified {
             screen: enrolling,
-            phase: if code == "enrolled" {
-                "protected"
-            } else {
-                "connecting"
-            },
+            phase: "connecting",
             step: 3,
             steps,
         },
@@ -125,7 +124,7 @@ pub fn render(view: &Snapshot<'_>) -> String {
         "enrolled": view.enrolled,
         "lan": view.lan,
         "running": view.running,
-        "retry_allowed": crate::android_connection_guard::retry_allowed(view.code),
+        "retry_allowed": !view.refused,
         "renew": view.renew,
         "relay": public_name(view.relay),
         "transport": transport_pref(view.transport),
@@ -563,7 +562,7 @@ mod tests {
             ("enroll_read", "enrolling", "connecting", 1),
             ("enroll_prepare", "enrolling", "connecting", 2),
             ("enroll_redeem", "enrolling", "connecting", 3),
-            ("enrolled", "enrolling", "protected", 3),
+            ("enrolled", "enrolling", "connecting", 3),
             ("connecting", "home", "connecting", 0),
             ("reconnecting", "home", "connecting", 0),
             ("connected", "home", "protected", 0),
@@ -602,6 +601,7 @@ mod tests {
             enrolled: true,
             lan: true,
             running: true,
+            refused: false,
             renew: "not_due",
             relay: "198.18.0.1",
             transport: "auto",
@@ -628,6 +628,7 @@ mod tests {
                 enrolled: true,
                 lan: true,
                 running: false,
+                refused: false,
                 renew: "idle",
                 relay: "",
                 transport: "quic",

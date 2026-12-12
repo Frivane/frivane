@@ -973,6 +973,9 @@ fn is_allowed_code(value: &str) -> bool {
     {
         return true;
     }
+    if let Some(code) = crate::epoch_hold::held_code(value) {
+        return is_allowed_code(code);
+    }
     value
         .strip_prefix("failed:")
         .is_some_and(|class| crate::provider_xpc::FAILURE_CLASSES.contains(&class))

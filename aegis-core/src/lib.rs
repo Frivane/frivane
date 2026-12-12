@@ -65,6 +65,7 @@ pub mod tcp_keepalive;
 pub mod tls_provider;
 pub mod traffic_privacy;
 pub mod tunnel;
+pub mod unproven_alert;
 pub mod wide_product;
 #[cfg(windows)]
 pub mod windows_file;

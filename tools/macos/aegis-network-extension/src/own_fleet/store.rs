@@ -25,6 +25,24 @@ pub(crate) struct Store {
     writable: bool,
 }
 
+/// After a committed identity import: remove a list bound to another identity.
+/// A list of the same identity stays, and so does a record that cannot be
+/// read, because nothing proves whose it is.
+pub(crate) fn drop_other_identity(container: &Path, uid: u32, profile: &str) -> io::Result<()> {
+    if Store::open(container, uid, false)?.is_some() {
+        Store::open(container, uid, true)?
+            .ok_or_else(refused)?
+            .without_other_identity(profile)?;
+    }
+    Ok(())
+}
+
+/// `state` was read whole (`Store::read`: both records agree and the list's
+/// signature verifies) and is bound to a bundle other than `profile`.
+pub(crate) fn other_identity(state: &State, profile: &str) -> bool {
+    state.binding.profile_sha256 != profile
+}
+
 impl Store {
     pub(crate) fn open(container: &Path, uid: u32, create: bool) -> io::Result<Option<Self>> {
         let parent = crate::app_group::HeldContainer::open(container, uid)?;
@@ -118,6 +136,28 @@ impl Store {
         };
         self.revalidate()?;
         Ok(result)
+    }
+
+    /// This store without a list of another identity: that list leaves the
+    /// container in one rename and an empty store takes its place, so a crash
+    /// in between leaves no list. Revision and trust of the same identity's
+    /// list are never reset here.
+    pub(crate) fn without_other_identity(self, profile: &str) -> io::Result<Self> {
+        if !self.writable {
+            return Err(refused());
+        }
+        if !self
+            .read()?
+            .is_some_and(|state| other_identity(&state, profile))
+        {
+            return Ok(self);
+        }
+        let name = CString::new(DIRECTORY).map_err(|_| refused())?;
+        crate::identity_import::retire_directory(&self.parent, &name, &self.directory)
+            .map_err(|_| refused())?;
+        let (container, uid) = (self.parent.path().to_owned(), self.uid);
+        drop(self);
+        Self::open(&container, uid, true)?.ok_or_else(refused)
     }
 
     fn with_success(&self, mut state: State) -> io::Result<State> {

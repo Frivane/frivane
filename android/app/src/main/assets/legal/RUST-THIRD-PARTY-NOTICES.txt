@@ -1,5 +1,5 @@
 AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory
-Cargo.lock SHA-256: 2d2d5fccd42d62aa507b3d9f051d533d22e8ddb15ed2a9bbe9753115fbe68454
+Cargo.lock SHA-256: 63c20fbd513aeba7269c39e5b731d5c6a2a268bfe23d53fe80b5dadda818631e
 Target: aarch64-linux-android, aegis-android-jni feature chrome. Pinned normal/build graph receipt.
 Graph provenance and source bindings: android/rust-notice-graph.json; no Cargo invocation during this generation.
 Includes normal and build dependencies under the release feature sets;
@@ -91,7 +91,7 @@ dirs | 5.0.1 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Ap
 dirs-sys | 0.4.1 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE-APACHE@d3174ad63e721d4c,LICENSE-MIT@6a2e0ade09a7d5f8
 displaydoc | 0.2.7 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@23f18e03dc49df91
 dunce | 1.0.5 | registry+https://github.com/rust-lang/crates.io-index | CC0-1.0 OR MIT-0 OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE@a2010f343487d3f7
-ecdsa | 0.17.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@78779d420019e6b4,LICENSE-MIT@9aa4f92bfcde293e
+ecdsa | 0.17.1 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@78779d420019e6b4,LICENSE-MIT@9aa4f92bfcde293e
 ed25519 | 3.0.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@78779d420019e6b4,LICENSE-MIT@9aa4f92bfcde293e
 ed25519-dalek | 3.0.0 | registry+https://github.com/rust-lang/crates.io-index | BSD-3-Clause | aarch64-linux-android-jni-chrome | LICENSE@7a313964a6e05079
 either | 1.15.0 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@7576269ea71f767b
@@ -181,7 +181,7 @@ openssl-probe | 0.2.1 | registry+https://github.com/rust-lang/crates.io-index | 
 option-ext | 0.2.0 | registry+https://github.com/rust-lang/crates.io-index | MPL-2.0 | aarch64-linux-android-jni-chrome | LICENSE.txt@66a3107d5ad6a058
 p256 | 0.14.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@d8c4ab431f20da84
 p384 | 0.14.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@02168781a5b59970
-p521 | 0.14.0 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@d8c4ab431f20da84
+p521 | 0.14.1 | registry+https://github.com/rust-lang/crates.io-index | Apache-2.0 OR MIT | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@d8c4ab431f20da84
 parking_lot | 0.12.5 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@c9a75f18b9ab2927
 parking_lot_core | 0.9.12 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a60eea8175145316,LICENSE-MIT@c9a75f18b9ab2927
 pbkdf2 | 0.13.0 | registry+https://github.com/rust-lang/crates.io-index | MIT OR Apache-2.0 | aarch64-linux-android-jni-chrome | LICENSE-APACHE@a9040321c3712d8f,LICENSE-MIT@8ea5cea8ddecc46a
@@ -6859,7 +6859,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
-===== 78779d420019e6b4630376af8e86b6b335ee8a2f89ede6e0411e0469a326aaa4 ecdsa 0.17.0 LICENSE-APACHE =====
+===== 78779d420019e6b4630376af8e86b6b335ee8a2f89ede6e0411e0469a326aaa4 ecdsa 0.17.1 LICENSE-APACHE =====
                               Apache License
                         Version 2.0, January 2004
                      http://www.apache.org/licenses/
@@ -8476,7 +8476,7 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-===== 9aa4f92bfcde293ebeca9e2379fa18d1d61f000977da144c7b74c2986c9b6466 ecdsa 0.17.0 LICENSE-MIT =====
+===== 9aa4f92bfcde293ebeca9e2379fa18d1d61f000977da144c7b74c2986c9b6466 ecdsa 0.17.1 LICENSE-MIT =====
 Copyright (c) 2018-2026 RustCrypto Developers
 
 Permission is hereby granted, free of charge, to any

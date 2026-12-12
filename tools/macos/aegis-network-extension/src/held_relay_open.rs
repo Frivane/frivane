@@ -1,5 +1,5 @@
 //! Establish a target on a pooled carrier under the session admission budget.
-use super::*;
+use super::{web::Lane, *};
 
 impl HeldRelayServices {
     /// `open`, with the outcome of a failure.
@@ -14,10 +14,12 @@ impl HeldRelayServices {
             && self.udp_routes.is_some()
             && self.crypto.udp_routing_enabled()
         {
-            return self.open_udp_traced(host, port).await;
+            return self.open_udp_traced(host, port, Lane::Flow).await;
         }
         if let Some(web) = &self.web {
-            return self.open_web_traced(web, transport, host, port).await;
+            return self
+                .open_web_traced(web, (transport, Lane::Flow), host, port)
+                .await;
         }
         #[cfg(feature = "sfu-media-vp8")]
         if let Some(sfu) = &self.sfu {

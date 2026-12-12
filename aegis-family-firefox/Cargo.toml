@@ -1,6 +1,6 @@
 [package]
 name = "aegis-family-firefox"
-version = "0.3.51"
+version = "0.3.52"
 edition.workspace = true
 license.workspace = true
 description = "Firefox (NSS/neqo) family rules and measured profiles for browser mimicry"
@@ -15,7 +15,7 @@ browser-family-firefox = ["dep:aws-lc-sys", "aws-lc-sys/browser-family-firefox",
 quinn-proto = { version = "0.11", default-features = false, features = ["rustls-ring"], optional = true }
 http = { workspace = true, optional = true }
 h2 = { workspace = true, optional = true }
-aegis-browser-profile = { version = "0.3.51", path = "../aegis-browser-profile" }
+aegis-browser-profile = { version = "0.3.52", path = "../aegis-browser-profile" }
 
 aws-lc-sys = { workspace = true, optional = true }
 

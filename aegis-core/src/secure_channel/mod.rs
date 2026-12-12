@@ -199,11 +199,29 @@ impl AdmissionLimits {
     }
 }
 
+/// Share of a pool of `total` for one address that stands for many clients,
+/// such as the operator's own first hop: everything but a quarter, which is
+/// left to the other peers, and never less than one peer's quota.
+pub fn group_share(total: usize, per_peer: usize) -> usize {
+    per_peer.max(total - total / 4)
+}
+
+/// The address that one client's quota is charged to: IPv4 as is, IPv6 by its
+/// /64. One subscriber owns a whole /64, so charging single IPv6 addresses
+/// would let that subscriber take every slot of the pool.
+fn peer_network(peer: IpAddr) -> IpAddr {
+    match peer.to_canonical() {
+        IpAddr::V6(ip) => IpAddr::V6((u128::from(ip) >> 64 << 64).into()),
+        ip => ip,
+    }
+}
+
 #[derive(Clone)]
 struct AdmissionPool {
     permits: Arc<tokio::sync::Semaphore>,
     peers: Arc<std::sync::Mutex<HashMap<Option<IpAddr>, usize>>>,
     per_peer: usize,
+    per_group: usize,
 }
 
 pub struct AdmissionPermit {
@@ -218,10 +236,11 @@ impl AdmissionPool {
             permits: Arc::new(tokio::sync::Semaphore::new(total)),
             peers: Arc::new(std::sync::Mutex::new(HashMap::new())),
             per_peer,
+            per_group: group_share(total, per_peer),
         }
     }
 
-    fn acquire(&self, peer: Option<IpAddr>) -> io::Result<AdmissionPermit> {
+    fn acquire(&self, peer: Option<IpAddr>, quota: usize) -> io::Result<AdmissionPermit> {
         let permit = self
             .permits
             .clone()
@@ -229,7 +248,7 @@ impl AdmissionPool {
             .map_err(|_| capacity())?;
         let mut peers = self.peers.lock().unwrap_or_else(|e| e.into_inner());
         let count = peers.entry(peer).or_default();
-        if *count >= self.per_peer {
+        if *count >= quota {
             return Err(capacity());
         }
         *count += 1;
@@ -310,14 +329,19 @@ impl SessionPool {
         }
     }
 
-    fn acquire(&self, peer: Option<IpAddr>, device: DeviceKey) -> io::Result<SessionPermit> {
+    fn acquire(
+        &self,
+        peer: Option<IpAddr>,
+        per_peer: usize,
+        device: DeviceKey,
+    ) -> io::Result<SessionPermit> {
         let quota = self.quota;
         let mut ledger = self.ledger.lock().unwrap_or_else(|e| e.into_inner());
         let device_held = ledger.devices.get(&device).copied().unwrap_or(0);
         if device_held >= quota.per_device {
             return Err(device_quota());
         }
-        if ledger.peers.get(&peer).copied().unwrap_or(0) >= quota.per_peer {
+        if ledger.peers.get(&peer).copied().unwrap_or(0) >= per_peer {
             return Err(capacity());
         }
         // A device below its floor may take any free slot. Every other

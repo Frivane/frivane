@@ -47,8 +47,8 @@
 use crate::establish_limit::{any_in_chain, carrier_refusal, peer_ended, timed_out, tls_failure};
 use aegis_client::carrier_session::{load_memory, store_memory};
 use aegis_core::brain::carrier_failover::{
-    CarrierFailover, CarrierFailoverSettings, CarrierOutcome, CarrierSignal, CarrierTransition,
-    NetworkKey,
+    CarrierFailover, CarrierFailoverSettings, CarrierOutcome, CarrierSignal, CarrierState,
+    CarrierTransition, NetworkKey,
 };
 use std::{
     error::Error as StdError,
@@ -145,6 +145,21 @@ pub(crate) fn inspect<T>(
         .map(|(_, shared, _)| shared.clone())?;
     let guard = lock(&shared);
     Some(view(&guard))
+}
+
+/// Whether `first`, the pin a plan begins with, was remembered over a
+/// preferred one against which nothing is held: a failure keeps its breaker
+/// until that pin opens again. Builds up to 71 wrote such memory after one UDP
+/// association fell back to HTTP/2, and every later start put TCP on it. The
+/// controller hands a remembered start out once, so the next plan is without.
+fn unexplained(
+    controller: &CarrierFailover,
+    network: NetworkKey,
+    first: Option<&usize>,
+    now: Instant,
+) -> bool {
+    let closed = |pin| controller.state(network, pin, now) == CarrierState::Closed;
+    (0..first.copied().unwrap_or(0)).any(closed)
 }
 
 struct SessionShared {
@@ -268,7 +283,16 @@ impl SessionCarriers {
         if lock(&controller).carriers() != carriers {
             return Err(refused());
         }
-        let plan = lock(&controller).plan(network, Instant::now());
+        let plan = {
+            let mut controller = lock(&controller);
+            let now = Instant::now();
+            let plan = controller.plan(network, now);
+            if unexplained(&controller, network, plan.order.first(), now) {
+                controller.plan(network, now)
+            } else {
+                plan
+            }
+        };
         Ok(Self {
             shared: Some(Arc::new(SessionShared {
                 controller,
@@ -408,6 +432,18 @@ impl CarrierTicket {
         }
         if faults >= LOST_AFTER_FAULTS {
             self.lost.store(true, Ordering::Release);
+        }
+    }
+
+    /// A later dial of the open session passed its outer handshake: the pin
+    /// answers, so earlier faults no longer count towards its loss and the
+    /// breaker they opened closes. Only enrolled QUIC says so: it dials for
+    /// every flow, and [`LOST_AFTER_FAULTS`] single failures hours and
+    /// thousands of good dials apart are no loss.
+    #[cfg(feature = "enrolled-quic")]
+    pub(crate) fn answered(&self) {
+        if self.is_open() && !self.lost() && self.faults.swap(0, Ordering::AcqRel) > 0 {
+            self.shared.record(self.carrier, CarrierOutcome::Opened);
         }
     }
 

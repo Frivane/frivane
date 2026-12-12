@@ -26,6 +26,12 @@ MENU_SOURCES = (
 )
 # macOS names the app does not print itself.
 SYSTEM_NAMES = {"Загрузок"}
+# Menu lines newer than the historical snapshot. The guide marks each with its
+# first version, and each must exist in the current menu sources.
+LATER_NAMES = {
+    "Защита была выключена: трафик заблокирован": "0.3.52",
+    "Подключение отклонено: трафик заблокирован": "0.3.52",
+}
 QUOTED = re.compile(r"«((?:[^«»]|«[^«»]*»)*)»")
 
 
@@ -49,8 +55,15 @@ class RussianGuide(unittest.TestCase):
         menu = "\n".join(path.read_text(encoding="utf-8") for path in MENU_SOURCES)
         names = {match.group(1) for match in QUOTED.finditer(guide_text())}
         self.assertGreater(len(names), 30)
-        missing = sorted(name for name in names - SYSTEM_NAMES if name not in menu)
+        missing = sorted(
+            name for name in names - SYSTEM_NAMES - set(LATER_NAMES) if name not in menu)
         self.assertEqual(missing, [])
+
+    def test_later_names_are_marked_and_are_in_the_current_menu(self):
+        menu = "\n".join(path.read_text(encoding="utf-8") for path in MENU_SOURCES)
+        for name, version in LATER_NAMES.items():
+            self.assertIn(f"«{name}» (с версии {version})", guide_text())
+            self.assertIn(f'"{name}"', menu)
 
     def test_status_commands_print_no_journal_lines(self):
         text = guide_text()

@@ -819,3 +819,30 @@ fn omitted_inner_idle_matches_a_browser_keep_alive() {
         toml::from_str("cert = \"c.pem\"\nkey = \"k.pem\"\nclient_ca = \"ca.pem\"\n").unwrap();
     assert_eq!(settings.idle_timeout_ms, 300_000);
 }
+
+/// The server sends its verdict on the device only after this client ended
+/// the handshake. An alert inside it comes from a peer nobody verified yet.
+#[tokio::test]
+async fn an_alert_inside_the_inner_handshake_is_not_a_peer_verdict() {
+    let fixture = fixture();
+    let client = Client::load(&fixture.client).unwrap();
+    for alert in [44, 45, 49] {
+        let (near, mut far) = tokio::io::duplex(16 * 1024);
+        let forger = async {
+            let mut hello = [0; 4096];
+            assert!(far.read(&mut hello).await.unwrap() > 0);
+            far.write_all(&[21, 3, 3, 0, 2, 2, alert]).await.unwrap();
+        };
+        let (result, ()) = tokio::join!(client.connect(near), forger);
+        let error = result.expect_err("a forged alert ends the handshake");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        let source = error.get_ref().expect("the cause is named");
+        assert!(
+            !matches!(
+                source.downcast_ref::<rustls::Error>(),
+                Some(rustls::Error::AlertReceived(_))
+            ),
+            "{error:?}"
+        );
+    }
+}

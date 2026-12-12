@@ -32,9 +32,18 @@ requests reassertion/deny while rebuilding; the state is not proof that no
 packet/DNS path escapes on an installed system
 (B-06,
 B-14). A fresh session uses
-jittered backoff from 0.5 s to 8 s. Only an explicit stop or a terminal
-custody failure (identity gone or tampered, pinned peer or binding
-mismatch) cancels the tunnel; that is logged as `session_failed <code>`.
+jittered backoff from 0.5 s to 8 s. From 0.3.52 only an explicit stop ends a
+running tunnel (source and tests; not yet observed installed). Two events
+keep it blocked without a rebuild, logged as `session_held <code>`:
+
+- the leak-guard filter stopped (`leak_guard_filter_stopped`): the rebuild
+  starts when the filter is attached and guards this epoch again;
+- a refusal no rebuild can cure (identity gone or tampered, pinned peer or
+  binding mismatch, a panicked session): blocked until **Disconnect**.
+
+`status` then reports `session_refusal` as `held:<code>`. Up to 0.3.51 both
+cancelled the tunnel, and macOS restored the direct default route.
+`session_failed <code>` now means only a start that failed.
 
 ## Reading the provider log
 
@@ -93,7 +102,8 @@ own policy refresh).
 | `establish_queue depth:N`, `flow_live_bound cap:N`, `flow_idle_reap total:N` | Load diagnostics; idle TCP flows are reaped after 62 s. | Queue depth staying above a few dozen. |
 | `session_lost <code>`, `reasserting on` | A recoverable loss (most often `capture_lease_expired`). | More than a few per minute. |
 | `session_rebuilt attempt:N`, `reasserting off` | The replacement session is Ready. | `session_rebuild_refused <code>` repeating. |
-| `session_failed <code>` | Never during normal use. | Terminal: the tunnel is cancelled. See [troubleshooting](troubleshooting.md). |
+| `session_held <code>`, `session_held released` | Never during normal use. | The tunnel is blocked until the filter returns (`leak_guard_filter_stopped`) or the user disconnects (any other code). See [troubleshooting](troubleshooting.md). |
+| `session_failed <code>` | Never during normal use. | The start failed and the tunnel did not come up. Before 0.3.52 also a running tunnel that was cancelled. See [troubleshooting](troubleshooting.md). |
 | `path_change name:<if>` / `path_change unsatisfied` | Physical network change, debounced 500 ms. | - |
 | `relay_interface_repinned name:<if>` | The relay sockets moved to a new physical interface; the session rebuilds (`session_lost relay_path_changed`). The pinned interface was lost, or (v33) another interface became the primary while the pin was the primary: plugging in a cable from Wi-Fi re-pins to it at the path change. | `relay_interface_repin_refused <code>`, `relay_interface_lost errno:N`; v32 and earlier after a plug: `session_lost capture_lease_expired` about 1.5 s after `path_change`, then a rebuild on the old interface. |
 | `sleep count:N`, `wake <reack|rebuild|reasserting|idle>` | Sleep completes at once; wake forces one re-ACK or a rebuild. | - |

@@ -155,6 +155,7 @@ async fn stack(read_timeout_ms: u64, faults: cdn::Faults, inject_key: bool) -> S
         kx_floor: None,
         https_bridge: None,
         listen: authority_listen,
+        first_hop_peers: Vec::new(),
         outer_cert: authority_cert.clone(),
         outer_key: authority_key_path.clone(),
         inner_tls: enrollment_tls::AuthoritySettings {

@@ -481,7 +481,12 @@ pub fn profile(code: Option<&str>) -> String {
             "Сначала отключитесь, затем повторите.",
         )
         .into(),
-        Some("multiple_provider_profiles_refused" | "exact_owned_profile_required") => tr(
+        Some("exact_owned_profile_required") => tr(
+            "The saved Frivane VPN configuration does not match your current server. Choose Connect again. If this message comes back, remove the Frivane VPN configuration in System Settings > VPN, then choose Connect.",
+            "Сохранённая конфигурация VPN Frivane не подходит к текущему серверу. Снова выберите «Подключить». Если сообщение повторится, удалите конфигурацию VPN Frivane в «Системные настройки» > VPN и выберите «Подключить».",
+        )
+        .into(),
+        Some("multiple_provider_profiles_refused") => tr(
             "More than one Frivane VPN configuration exists. Remove the extra ones in System Settings > VPN, then try again.",
             "Есть несколько конфигураций VPN Frivane. Удалите лишние в «Системные настройки» > VPN и повторите.",
         )

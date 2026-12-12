@@ -373,6 +373,16 @@ impl EnrollmentAuthority {
         // the held connector of every renewal dial.
         carrier.carrier_failover = None;
         carrier.endpoint_bandit = None;
+        // The signed route program indexes that pool too, so a profile with
+        // one (an enrolled QUIC route beside direct H2) was refused by every
+        // held connector. A fronted-only ECH offer never goes to this direct
+        // authority, as in `relay_settings_for_endpoint`.
+        if carrier.carrier_program.take().is_some_and(|program| {
+            program.ech_scope == Some(aegis_core::carrier_program::CarrierEchScope::FrontedOnly)
+        }) {
+            carrier.ech_config_list = None;
+            carrier.ech_config_list_base64 = None;
+        }
         carrier.connect_timeout_ms = CARRIER_TIMEOUT_MS;
         // The carrier request must build for this authority before any dial.
         aegis_client::prepared_outer_tls::h2_carrier_request_from_held(
@@ -381,6 +391,10 @@ impl EnrollmentAuthority {
             Purpose::Enrollment,
         )
         .map_err(|_| AUTHORITY_REFUSED)?;
+        // So must its connector: a refusal here is the profile's, and must
+        // not look like an authority that does not answer.
+        aegis_client::prepared_outer_tls::explicit_h2_connector_from_pem(&carrier, &outer_ca)
+            .map_err(|_| AUTHORITY_REFUSED)?;
         let inner = renewal_tls::configured(
             &inner_ca,
             &floor_ca,

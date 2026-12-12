@@ -300,11 +300,16 @@ impl ReackRequest {
         }
     }
 
-    /// A selected enrolled QUIC route opens its own scoped UDP carrier. The
-    /// original request deadline covers outer QUIC, inner device TLS and the
-    /// targetless PolicyAck; no TCP or H2 fallback is possible in this arm.
+    /// A selected enrolled QUIC route renews on a channel the relay keeps for
+    /// it, or opens its own scoped UDP carrier. The original request deadline
+    /// covers outer QUIC, inner device TLS and the targetless PolicyAck; no
+    /// TCP or H2 fallback is possible in this arm. Whether the channel was a
+    /// kept one comes back with the ACK.
     #[cfg(feature = "enrolled-quic")]
-    pub(crate) async fn observe_quic(self, limit: Duration) -> io::Result<ReackObservation> {
+    pub(crate) async fn observe_quic(
+        self,
+        limit: Duration,
+    ) -> io::Result<(ReackObservation, bool)> {
         if self.crypto.selected_channel()? != CarrierChannel::MasqueQuic {
             return Err(refused());
         }
@@ -312,21 +317,24 @@ impl ReackRequest {
         let (pins, generation) = self.web_epoch.as_ref().ok_or_else(refused)?;
         let gate = self.quic_gate.as_ref().ok_or_else(refused)?;
         let deadline = tokio::time::Instant::now() + limit.min(self.crypto.connect_timeout());
-        let channel = tokio::time::timeout_at(deadline, async {
-            let held = self
-                .crypto
-                .quic_carrier(&self.interface, pins, *generation, gate)
-                .await?;
-            self.crypto
-                .observe_ack_on_held(held, self.before.binding(), deadline)
-                .await
-        })
+        let (channel, kept) = tokio::time::timeout_at(
+            deadline,
+            self.crypto.renew_on_quic(
+                &self.interface,
+                pins,
+                *generation,
+                gate,
+                self.before.binding(),
+                deadline,
+            ),
+        )
         .await
         .map_err(|_| io::ErrorKind::TimedOut)??;
-        Ok(ReackObservation {
+        let observed = ReackObservation {
             channel,
             before: self.before,
-        })
+        };
+        Ok((observed, kept))
     }
 
     #[cfg(feature = "enrolled-quic")]
@@ -419,6 +427,14 @@ impl ReackObservation {
     /// The PolicyAck round trip alone, on its established channel.
     pub(crate) fn exchange_elapsed(&self) -> Duration {
         self.channel.exchange_elapsed()
+    }
+
+    /// How much earlier the next renewal starts than after a dialed one.
+    pub(crate) fn kept_wait(&self) -> Duration {
+        #[cfg(feature = "enrolled-quic")]
+        return self.channel.kept_wait();
+        #[cfg(not(feature = "enrolled-quic"))]
+        Duration::ZERO
     }
 }
 

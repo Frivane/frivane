@@ -11,13 +11,26 @@ def source(path):
 
 
 class AndroidAdmission(unittest.TestCase):
-    def test_unconfirmed_attempts_use_a_separate_bounded_outcome(self):
+    def test_the_session_loop_owns_the_interface_until_it_ends(self):
         runtime = source('aegis-client/src/android_session/runtime.rs')
-        self.assertIn('Attempt::Unconfirmed', runtime)
-        self.assertIn('guard.unconfirmed()', runtime)
-        self.assertIn('"connection_unconfirmed"', runtime)
+        self.assertIn('let end = drive(', runtime)
         self.assertIn('tokio::time::timeout(', runtime)
+        self.assertLess(runtime.index('let end = drive('), runtime.index('drop(tun);'))
         self.assertLess(runtime.index('drop(tun);'), runtime.index('set_running(false);'))
+        # One place drops it, and nothing inside the loop can.
+        self.assertEqual(runtime.count('drop(tun)'), 1)
+
+    def test_only_the_relay_ack_says_connected(self):
+        runtime = source('aegis-client/src/android_session/runtime.rs')
+        session = source('aegis-client/src/android_session.rs')
+        relay = source('aegis-client/src/android_session/relay.rs')
+        self.assertEqual(session.count('state.code = "connected"'), 1)
+        self.assertEqual(runtime.count('confirm_connected()'), 1)
+        self.assertLess(runtime.index('match prepare_attempt('),
+                        runtime.index('confirm_connected()'))
+        for text in (runtime, relay):
+            self.assertNotIn('"connected"', text)
+            self.assertNotIn('promote', text)
 
     def test_disk_refusal_is_checked_before_establish(self):
         certificate = source('aegis-client/src/android_session/certificate.rs')
@@ -30,14 +43,16 @@ class AndroidAdmission(unittest.TestCase):
         runtime = source('aegis-client/src/android_session/runtime.rs')
         self.assertIn('.with_persistence(root, &expected.certificate_sha256)', runtime)
 
-    def test_stopped_budget_survives_native_stop_and_has_both_translations(self):
+    def test_a_server_refusal_survives_native_stop_and_held_has_every_translation(self):
         session = source('aegis-client/src/android_session.rs')
-        self.assertIn('!crate::android_connection_guard::retry_allowed(state_code)', session)
+        self.assertIn('state.refused.then_some(state.code)', session)
         screen = source('aegis-client/src/android_screen.rs')
-        self.assertIn('crate::android_connection_guard::retry_allowed(view.code)', screen)
-        for locale in ('values', 'values-en'):
+        self.assertIn('"retry_allowed": !view.refused', screen)
+        for locale in ('values', 'values-en', 'values-es'):
             text = source(f'android/app/src/main/res/{locale}/strings.xml')
-            self.assertIn('name="status_connection_unconfirmed"', text)
+            for name in ('status_connection_unconfirmed', 'status_interface_missing',
+                         'notification_held', 'notification_open', 'phase_held', 'hint_held'):
+                self.assertIn(f'name="{name}"', text)
 
 
 if __name__ == '__main__':

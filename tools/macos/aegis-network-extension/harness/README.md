@@ -1186,7 +1186,9 @@ log, `log show --start <window start> --style compact --predicate
 `ifswitch_settle.log`, and `harness/settle_judge.py` judges the read. The
 switch has settled when:
 
-- no `session_failed` was logged;
+- no `session_failed` was logged, nor (0.3.52) a `session_held <code>`,
+  which replaces the cancel and counts as the same failure here and in the
+  endurance rows;
 - no loss is pending: every `session_lost` or `reasserting on` was
   followed by a `session_rebuilt` or `reasserting off`;
 - the provider logged a `path_change` since the owner's prompt;

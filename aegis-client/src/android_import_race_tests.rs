@@ -30,7 +30,7 @@ pub(super) enum Plan {
 }
 
 /// Every test that runs an attempt holds this: attempts share the process.
-pub(super) fn serial() -> std::sync::MutexGuard<'static, ()> {
+pub(crate) fn serial() -> std::sync::MutexGuard<'static, ()> {
     SERIAL.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
@@ -186,7 +186,7 @@ fn a_refusal_does_not_erase_an_attempt_that_started_meanwhile() {
         *order.lock().unwrap(),
         ["enroll_invitation_rejected", "enrolled"]
     );
-    assert_eq!(final_screen(&order, root), ("enrolled", "enrolling"));
+    assert_eq!(final_screen(&order, root), ("disconnected", "home"));
 }
 
 #[test]
@@ -246,5 +246,5 @@ fn a_parser_refusal_then_a_good_invitation_at_once_enrolls() {
     assert!(root.join("config/relay-ca.pem").is_file());
     assert!(identity_present(root));
     assert_eq!(*order.lock().unwrap(), ["invite_not_canonical", "enrolled"]);
-    assert_eq!(final_screen(&order, root), ("enrolled", "enrolling"));
+    assert_eq!(final_screen(&order, root), ("disconnected", "home"));
 }

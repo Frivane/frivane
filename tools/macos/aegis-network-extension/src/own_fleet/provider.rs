@@ -106,6 +106,9 @@ impl ProviderFleet {
         inputs: &mut CapturedAppGroupInputs,
     ) -> io::Result<Option<(Self, PreparedCryptoInputs)>> {
         let Some(state) = inputs.fleet_state().cloned() else {
+            if inputs.fleet_of_other_identity() {
+                crate::apple::log_code("own_fleet", "list_of_other_identity_ignored");
+            }
             return Ok(None);
         };
         let now = aegis_core::secure_channel::registry::unix_now().map_err(|_| refused())?;

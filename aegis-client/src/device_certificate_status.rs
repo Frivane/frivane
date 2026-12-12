@@ -77,6 +77,9 @@ impl CertificateStatus {
 }
 
 /// Remote TLS certificate alerts concern the certificate this client sent.
+/// They count after the handshake only: every client handshake retypes the
+/// alert that ended it (`aegis_core::unproven_alert`), since the server was
+/// not verified yet.
 /// Local InvalidCertificate errors concern the server and stay separate.
 /// QUIC closes before authentication are deliberately not interpreted here.
 pub fn device_refusal(error: &anyhow::Error) -> Option<DeviceRefusal> {
@@ -96,21 +99,27 @@ fn refusal_source(source: &(dyn std::error::Error + 'static)) -> Option<DeviceRe
             return Some(reason);
         }
     }
-    if let Some(rustls::Error::AlertReceived(alert)) = source.downcast_ref::<rustls::Error>() {
-        use rustls::AlertDescription as Alert;
-        return match alert {
-            Alert::CertificateExpired => Some(DeviceRefusal::Expired),
-            Alert::CertificateRevoked => Some(DeviceRefusal::Revoked),
-            Alert::AccessDenied
-            | Alert::BadCertificate
-            | Alert::UnsupportedCertificate
-            | Alert::CertificateUnknown
-            | Alert::UnknownCA
-            | Alert::CertificateRequired => Some(DeviceRefusal::Rejected),
-            _ => None,
-        };
+    match source.downcast_ref::<rustls::Error>() {
+        Some(rustls::Error::AlertReceived(alert)) => alert_refusal(*alert),
+        _ => None,
     }
-    None
+}
+
+/// The refusal a TLS alert names, if it is about the client certificate. The
+/// caller has established that the verified server sent it.
+pub fn alert_refusal(alert: rustls::AlertDescription) -> Option<DeviceRefusal> {
+    use rustls::AlertDescription as Alert;
+    match alert {
+        Alert::CertificateExpired => Some(DeviceRefusal::Expired),
+        Alert::CertificateRevoked => Some(DeviceRefusal::Revoked),
+        Alert::AccessDenied
+        | Alert::BadCertificate
+        | Alert::UnsupportedCertificate
+        | Alert::CertificateUnknown
+        | Alert::UnknownCA
+        | Alert::CertificateRequired => Some(DeviceRefusal::Rejected),
+        _ => None,
+    }
 }
 
 /// First refusal wins for this attempt. Concurrent flows observe it before

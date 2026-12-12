@@ -221,6 +221,12 @@ pub struct RateLimitConfig {
     /// every listener is direct and every forwarded identity is ignored.
     #[serde(default)]
     pub trusted_proxy_cidrs: Vec<String>,
+    /// Addresses this relay sees for the operator's own first hops. Their
+    /// clients share the address, so it is never banned and gets a group
+    /// share of each quota. Nothing a first hop forwards is trusted. First
+    /// hops in the published fleet list need no entry here.
+    #[serde(default)]
+    pub first_hop_peers: Vec<std::net::IpAddr>,
     /// Single-IP HTTP header accepted only from `trusted_proxy_cidrs` peers.
     #[serde(default = "default_forwarded_ip_header")]
     pub forwarded_ip_header: String,
@@ -459,6 +465,7 @@ impl Default for RateLimitConfig {
             max_auth_failures_per_ip: default_max_failures(),
             ban_duration_secs: default_ban_duration(),
             trusted_proxy_cidrs: Vec::new(),
+            first_hop_peers: Vec::new(),
             forwarded_ip_header: default_forwarded_ip_header(),
         }
     }
@@ -587,6 +594,7 @@ impl ServerConfig {
     pub fn validate_auth_tokens(&self) -> anyhow::Result<()> {
         crate::own_enrollment::validate(self)?;
         crate::target_policy::check_startup_inventory(&self.target_policy)?;
+        crate::rate_limit::validate_first_hops(&self.rate_limit)?;
         crate::own_server_routes::validate_scope(self)?;
         self.transport.validate_research_export()?;
         anyhow::ensure!(

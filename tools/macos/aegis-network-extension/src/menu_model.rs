@@ -280,6 +280,27 @@ impl Observation {
             || self.refused_expired()
     }
 
+    /// S17b: why the provider holds the tunnel blocked, while there is one
+    /// to disconnect.
+    fn held(&self) -> Option<BlockReason> {
+        if !matches!(
+            self.native_status(),
+            Some(NativeStatus::Connected | NativeStatus::Reasserting)
+        ) {
+            return None;
+        }
+        let refusal = self.provider.ok()?.session_refusal.as_deref()?;
+        Some(match crate::epoch_hold::held_code(refusal)? {
+            crate::epoch_hold::FILTER_STOPPED => BlockReason::ProtectionOff,
+            _ => BlockReason::Refused,
+        })
+    }
+
+    /// S17b: the provider blocks because the leak guard stopped.
+    pub(crate) fn guard_stopped(&self) -> bool {
+        self.held() == Some(BlockReason::ProtectionOff)
+    }
+
     /// The provider refused the last session start for an expired identity.
     fn refused_expired(&self) -> bool {
         self.provider.ok().is_some_and(|status| {
@@ -312,6 +333,14 @@ pub enum BlockReason {
     Reconnecting,
     /// Connecting for longer than `CONNECTING_GRACE_SECS`.
     StillConnecting,
+    /// S17b: the leak-guard filter was switched off under the tunnel. The
+    /// provider drops everything until it is on again or the user
+    /// disconnects.
+    ProtectionOff,
+    /// S17b: the provider will not rebuild the session (identity, server pin
+    /// or an internal failure) and drops everything until the user
+    /// disconnects.
+    Refused,
 }
 
 /// The one state the menu-bar icon and title show.
@@ -439,6 +468,14 @@ impl Primary {
                 "Blocked by leak guard (connection is taking too long)",
                 "Заблокировано защитой от утечек (подключение затянулось)",
             ),
+            Primary::Blocked(BlockReason::ProtectionOff) => tr(
+                "Protection was switched off: traffic is blocked",
+                "Защита была выключена: трафик заблокирован",
+            ),
+            Primary::Blocked(BlockReason::Refused) => tr(
+                "Connection refused: traffic is blocked",
+                "Подключение отклонено: трафик заблокирован",
+            ),
             Primary::CertificateExpired { blocked: true } => tr(
                 "Certificate expired: traffic blocked",
                 "Сертификат истёк: трафик заблокирован",
@@ -498,7 +535,10 @@ pub fn derive(obs: &Observation, now: u64) -> MenuView {
                 && obs.status_age(now) > DISCONNECTING_GRACE_SECS)),
         setup: None,
         open_settings: matches!(primary, Primary::NeedsApproval),
-        enable_guard: idle && enabled && guard == GuardState::Off,
+        enable_guard: idle
+            && enabled
+            && (guard == GuardState::Off
+                || (obs.guard_stopped() && !matches!(guard, GuardState::On { .. }))),
         import: idle && enabled && !up,
         join: idle && enabled && !up,
         join_prominent: obs.identity_present == Some(false) || dead,
@@ -516,6 +556,9 @@ pub fn derive(obs: &Observation, now: u64) -> MenuView {
         _ => None,
     };
     let mut details = Vec::new();
+    if let Primary::Blocked(reason) = primary {
+        details.extend(blocked_advice(reason));
+    }
     if obs.refreshed && enabled {
         details.push(guard_text(guard));
         if obs.identity_present != Some(false) && obs.cert.is_some() {
@@ -554,6 +597,22 @@ pub fn derive(obs: &Observation, now: u64) -> MenuView {
         details,
         actions,
     }
+}
+
+/// What ends a block that does not end by itself.
+fn blocked_advice(reason: BlockReason) -> Option<String> {
+    let text = match reason {
+        BlockReason::Reconnecting | BlockReason::StillConnecting => return None,
+        BlockReason::ProtectionOff => tr(
+            "The internet is blocked so that nothing leaves unprotected. Choose Turn On Leak Guard to reconnect, or Disconnect to use the internet without Frivane.",
+            "Интернет заблокирован, чтобы ничего не ушло без защиты. Выберите «Включить защиту от утечек…», чтобы переподключиться, или «Отключить», чтобы пользоваться интернетом без Frivane.",
+        ),
+        BlockReason::Refused => tr(
+            "Frivane stopped reconnecting, and the internet stays blocked. Choose Disconnect to use the internet without Frivane, then try Connect again.",
+            "Frivane прекратил переподключение, и интернет остаётся заблокированным. Выберите «Отключить», чтобы пользоваться интернетом без Frivane, и попробуйте подключиться снова.",
+        ),
+    };
+    Some(text.to_owned())
 }
 
 fn guard_text(guard: GuardState) -> String {
@@ -609,6 +668,10 @@ fn primary(obs: &Observation, now: u64) -> Primary {
     }
     let cert = obs.cert_facet(now);
     let dead = cert.needs_new_identity() || obs.refused_expired();
+    // A hold the provider names outranks what is inferred below it.
+    if let Some(reason) = obs.held() {
+        return Primary::Blocked(reason);
+    }
     match obs.native_status() {
         Some(status) if status.tunnel_up() && dead && status != NativeStatus::Disconnecting => {
             return Primary::CertificateExpired { blocked: true }

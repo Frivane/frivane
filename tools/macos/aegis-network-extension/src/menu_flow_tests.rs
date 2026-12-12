@@ -186,6 +186,9 @@ mod commands;
 #[path = "menu_flow/tests/connection.rs"]
 mod connection;
 
+#[path = "menu_flow/tests/server_switch.rs"]
+mod server_switch;
+
 #[path = "menu_flow/tests/setup.rs"]
 mod setup;
 
@@ -203,3 +206,6 @@ mod idle_renewal;
 
 #[path = "menu_flow/tests/profile_repair.rs"]
 mod profile_repair;
+
+#[path = "menu_flow/tests/held.rs"]
+mod held;

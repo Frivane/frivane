@@ -3,6 +3,7 @@
 //! the enrollment itself; this module runs one import at a time, decides the
 //! code and removes what a failed attempt left, so a host test can drive it.
 
+use crate::android_invite_preview::Preview;
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, TryLockError};
@@ -27,11 +28,13 @@ pub fn identity_present(root: &Path) -> bool {
 /// The code an idle status poll keeps. A phone without an identity that was
 /// disconnected goes back to the welcome code; a new process starts on the
 /// welcome code, and an identity already on disk belongs on the home screen.
+/// So does a finished enrollment: no tunnel runs yet, and the user connects
+/// from there.
 /// Any other code (an import refusal among them) stays as it is.
 pub fn idle_code(code: &'static str, enrolled: bool) -> &'static str {
     if !enrolled && matches!(code, "disconnected" | "need_invite") {
         "need_invite"
-    } else if enrolled && code == "need_invite" {
+    } else if enrolled && matches!(code, "need_invite" | "enrolled") {
         "disconnected"
     } else {
         code
@@ -52,6 +55,23 @@ pub fn run<R>(
 ) -> R {
     let _gate = enter();
     report(attempt(bytes, root, link_only, enroll))
+}
+
+/// What an invitation link from another app leads to, for the user to accept
+/// or refuse. Inside the gate, so a running import answers first. Unlike a
+/// refused import, a refused preview removes nothing: the phone did not ask
+/// for it.
+pub fn preview<R>(
+    link: &[u8],
+    root: &Path,
+    report: impl FnOnce(Result<Preview, &'static str>) -> R,
+) -> R {
+    let _gate = enter();
+    report(if identity_present(root) {
+        Err("already_enrolled")
+    } else {
+        crate::android_invite_preview::preview(link)
+    })
 }
 
 /// An import whose bytes did not arrive from the shell. Treated like a
@@ -159,7 +179,7 @@ mod tests;
 
 #[cfg(test)]
 #[path = "android_import_race_tests.rs"]
-mod race_tests;
+pub(crate) mod race_tests;
 
 #[cfg(test)]
 #[path = "android_import_device_tests.rs"]

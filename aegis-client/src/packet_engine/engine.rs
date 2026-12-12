@@ -82,6 +82,8 @@ pub(crate) fn tcp_socket_budget(max_flows: usize) -> usize {
 }
 
 const MAX_PACKET_QUEUE: usize = 512;
+/// Packets one engine pass takes from the device before it polls the stack.
+const PASS_PACKETS: usize = 256;
 /// The engine's synthetic IPv4 pool. 198.19.0.0/16 holds the tunnel's own
 /// addresses and anchors and is never given out. There is no synthetic IPv6
 /// range: AAAA queries are relayed (real answers, carried as numeric
@@ -429,7 +431,7 @@ pub(crate) fn run_ready_with_fake_ips(
     let mut seen = activity(&stats, tcp_flows.len(), udp_flows.len());
     ready();
     while !stop.load(Ordering::Acquire) {
-        for _ in 0..256 {
+        for _ in 0..PASS_PACKETS {
             let Some(packet) = device.receive()? else {
                 break;
             };
@@ -646,7 +648,12 @@ fn ensure_udp_socket(
     if udp_ports.contains_key(&port) || udp_ports.len() >= MAX_PORTS {
         return;
     }
-    let rx = udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 16], vec![0u8; 65_535]);
+    // One socket takes every flow of its port, and is emptied once a pass: a
+    // page's DNS questions arrive in one, and 16 places lost the rest.
+    let rx = udp::PacketBuffer::new(
+        vec![udp::PacketMetadata::EMPTY; PASS_PACKETS],
+        vec![0u8; 65_535],
+    );
     let tx = udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 16], vec![0u8; 65_535]);
     let mut sock = udp::Socket::new(rx, tx);
     if sock.bind(port).is_ok() {

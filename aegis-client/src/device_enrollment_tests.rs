@@ -187,6 +187,7 @@ impl Fixture {
                 kx_floor: None,
                 https_bridge,
                 listen,
+                first_hop_peers: Vec::new(),
                 outer_cert: cert.clone(),
                 outer_key: key.clone(),
                 inner_tls: enrollment_tls::AuthoritySettings { cert, key },

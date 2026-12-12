@@ -359,3 +359,13 @@ fn explicit_server_research_requires_nondefault_feature() {
         }
     }
 }
+
+#[test]
+fn first_hop_peers_are_optional_validated_and_distinct_from_trusted_proxies() {
+    let parse = |text: &str| toml::from_str::<RateLimitConfig>(text);
+    assert!(parse("").unwrap().first_hop_peers.is_empty());
+    let config = parse("first_hop_peers = [\"198.51.100.7\", \"2001:db8::7\"]").unwrap();
+    assert_eq!(config.first_hop_peers.len(), 2);
+    // A range is not one first hop.
+    assert!(parse("first_hop_peers = [\"198.51.100.0/24\"]").is_err());
+}

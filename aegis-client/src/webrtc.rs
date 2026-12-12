@@ -392,7 +392,10 @@ async fn session(
             // Trust verification completes before transmitting broker admission.
             let tcp = crate::relay::connect_carrier_tcp(cfg.signaling_addr).await?;
             let name = rustls::pki_types::ServerName::try_from(cfg.signaling_name.clone())?;
-            let tls = connector.connect(name, tcp).await?;
+            let tls = connector
+                .connect(name, tcp)
+                .await
+                .map_err(aegis_core::unproven_alert::handshake_failed)?;
             let signaling = Arc::new(TlsSignalingClient::new(tls));
             let stream =
                 aegis_webrtc::connect(cfg.runtime.load_with(private_read)?, signaling, key, cancel)
@@ -483,7 +486,10 @@ async fn session_sfu(
                 })?
                 .await?;
             let name = rustls::pki_types::ServerName::try_from(cfg.signaling_name.clone())?;
-            let mut tls = connector.connect(name, tcp).await?;
+            let mut tls = connector
+                .connect(name, tcp)
+                .await
+                .map_err(aegis_core::unproven_alert::handshake_failed)?;
             let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
             phase = "broker_device_auth_v2";
             aegis_webrtc::begin_media_device_v2(&mut tls, key.clone(), deadline).await?;
@@ -560,7 +566,10 @@ async fn session_sfu(
                     crate::relay::connect_carrier_tcp(sfu.addr)
                 })?
                 .await?;
-            let verified = media_connector.connect(name, tcp).await?;
+            let verified = media_connector
+                .connect(name, tcp)
+                .await
+                .map_err(aegis_core::unproven_alert::handshake_failed)?;
             let host = if sfu.addr.port() == 443 {
                 sfu.tls_name.clone()
             } else {

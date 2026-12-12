@@ -273,3 +273,158 @@ fn a_real_own_server_bundle_starts_a_mac_tunnel() {
     let relay: SocketAddr = profile["relay_server"].as_str().unwrap().parse().unwrap();
     assert_starts_a_mac_tunnel(public, relay);
 }
+
+/// An enrolled device of a real own server, as the installed provider runs
+/// it: the first session dials QUIC while the leak guard is Open, the arm
+/// takes its UDP tuple over, TCP and DNS pass under that arm, and a second
+/// session of the same epoch connects over QUIC while the gate guards. The
+/// third follows a path change that cut a burst of flows mid-handshake.
+#[cfg(feature = "enrolled-quic")]
+#[test]
+#[ignore = "needs a real enrolled device; set AEGIS_ENROLLED_ROOT to the directory holding Aegis/"]
+fn a_real_enrolled_device_runs_its_tunnel_over_quic_before_and_under_the_arm() {
+    use crate::{
+        carrier_failover::{inspect, profile_identity},
+        carrier_network,
+        leak_guard::{Mode, LEAK_GUARD},
+        provider_session::relay::{loopback, udp_packet},
+        provider_session_body::{spawn_link, EpochPins, LinkOptions},
+    };
+    use aegis_client::packet_engine::services::RelayServices;
+    use std::sync::{mpsc, Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let root = std::path::PathBuf::from(
+        std::env::var("AEGIS_ENROLLED_ROOT").expect("AEGIS_ENROLLED_ROOT"),
+    );
+    let capture = || CapturedAppGroupInputs::capture_test_root(&root);
+    let terms = provider_terms(capture).unwrap();
+    let profile = profile_identity(&terms.profile_sha256);
+    let pins = EpochPins::default();
+    let mut arm = None;
+    for round in 0..3 {
+        let (phase_tx, phases) = mpsc::channel();
+        let (armed_tx, armed) = mpsc::channel();
+        let armed_tx = Mutex::new(armed_tx);
+        let mut session = spawn_link(
+            crate::configuration::SavedProviderIntent {
+                lan_access: crate::configuration::LanAccess::Block,
+                generation: "live-generation-1".into(),
+                policy: terms.policy().unwrap(),
+            },
+            capture().unwrap(),
+            move |phase| {
+                let _ = phase_tx.send(phase);
+            },
+            (None, production_bridge()),
+            LinkOptions {
+                pinned: Some(pins.clone()),
+                physical: true,
+                armed: Some(Arc::new(move |services, gate| {
+                    let _ = armed_tx.lock().unwrap().send((services, gate));
+                })),
+                ..LinkOptions::default()
+            },
+        )
+        .unwrap();
+        let phase = phases.recv_timeout(Duration::from_secs(25)).ok();
+        assert_eq!(phase, Some(SessionPhase::Ready), "{:?}", session.refusal());
+        // Route 0 of the signed program is QUIC: no failover happened.
+        let active = inspect(profile, |held| held.active(carrier_network::current()));
+        assert_eq!(active.flatten(), Some(0), "round {round} left QUIC");
+        // What the provider does on Ready, once for the whole epoch.
+        arm.get_or_insert_with(|| {
+            pins.arm_leak(&LEAK_GUARD, |guard| {
+                (LEAK_GUARD.arm_pins(&guard.unwrap().relays, false), ())
+            })
+            .0
+        });
+        let (services, _gate) = armed.recv_timeout(Duration::from_secs(1)).unwrap();
+        // One page at once and one after several lease renewals, then many
+        // connections together, then a body far larger than any buffer.
+        let fetch = |host: &'static str, path: &'static str| {
+            let (services, settings) = (services.clone(), services.signed_relay());
+            async move {
+                let (mut app, local) = loopback().await;
+                let flow =
+                    tokio::spawn(
+                        async move { services.tcp(local, &settings, host.into(), 80).await },
+                    );
+                let request =
+                    format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+                app.write_all(request.as_bytes()).await.unwrap();
+                let mut page = Vec::new();
+                let read = tokio::time::timeout(
+                    Duration::from_secs(120),
+                    app.take(64 << 20).read_to_end(&mut page),
+                )
+                .await;
+                assert!(matches!(read, Ok(Ok(_))), "{path}: {read:?}");
+                flow.abort();
+                assert!(page.starts_with(b"HTTP/1.1 200"), "{path}");
+                page.len()
+            }
+        };
+        for (wait, count, host, path, least) in [
+            (0, 1, "example.com", "/", 500),
+            (12, 1, "example.com", "/", 500),
+            (0, 24, "example.com", "/", 500),
+            (
+                0,
+                1,
+                "speed.cloudflare.com",
+                "/__down?bytes=10485760",
+                10 << 20,
+            ),
+        ] {
+            std::thread::sleep(Duration::from_secs(wait));
+            let gate = LEAK_GUARD.snapshot().0;
+            assert_eq!(gate.mode, Mode::Guarding);
+            assert!(!gate.udp_media.is_empty(), "round {round}: no QUIC is held");
+            let began = std::time::Instant::now();
+            let sizes = runtime().block_on(async {
+                let pages: Vec<_> = (0..count)
+                    .map(|_| tokio::spawn(fetch(host, path)))
+                    .collect();
+                let mut sizes = Vec::new();
+                for page in pages {
+                    sizes.push(page.await.unwrap());
+                }
+                sizes
+            });
+            println!(
+                "LIVE round {round}: {count} x {path} in {:?}, session {:?}",
+                began.elapsed(),
+                session.refusal()
+            );
+            assert!(sizes.iter().all(|size| *size >= least), "{path}: {sizes:?}");
+            assert_eq!(session.refusal(), None);
+        }
+        // A relay that offers no datagrams of this version gets UDP over
+        // another carrier, and the next session still starts on QUIC.
+        let query = aaaa_query(0x0b02, "example.com");
+        let (app, anchor) = (
+            "198.19.255.10:40001".parse().unwrap(),
+            "198.19.255.2:53".parse().unwrap(),
+        );
+        let probe = session.probe();
+        let packet = udp_packet(app, anchor, &query);
+        let answer = round_trip(probe.bridge(), &packet, anchor, app);
+        assert!(aegis_core::dns_response::is_valid_relay_response(
+            &query, &answer
+        ));
+        if round == 1 {
+            runtime().block_on(async {
+                let burst: Vec<_> = (0..24)
+                    .map(|_| tokio::spawn(fetch("example.com", "/")))
+                    .collect();
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                pins.repin(&pins.get().unwrap());
+                burst.iter().for_each(|page| page.abort());
+            });
+        }
+        drop(services);
+        assert!(session.try_join(Duration::from_secs(10)));
+    }
+    assert!(LEAK_GUARD.snapshot().0.udp_media.is_empty());
+    assert!(LEAK_GUARD.disarm(arm.unwrap()));
+}

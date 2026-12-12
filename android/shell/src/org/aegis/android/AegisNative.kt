@@ -19,6 +19,8 @@ object AegisNative {
 
     external fun nativeImportLink(bytes: ByteArray, root: String): String
 
+    external fun nativePreviewLink(bytes: ByteArray, root: String): String
+
     external fun nativeImportQr(pixels: ByteArray, width: Int, height: Int, root: String): String
 
     external fun nativePrepare(root: String): Boolean

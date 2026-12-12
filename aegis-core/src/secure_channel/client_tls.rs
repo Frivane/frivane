@@ -139,7 +139,8 @@ impl Client {
     {
         let stream = TlsConnector::from(self.config.clone())
             .connect(self.server_name.clone(), carrier)
-            .await?;
+            .await
+            .map_err(crate::unproven_alert::handshake_failed)?;
         self.kx_floor.check(stream.get_ref().1)?;
         Ok(stream)
     }

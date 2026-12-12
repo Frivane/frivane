@@ -28,6 +28,10 @@ class UnsignedReleaseGuard(unittest.TestCase):
         found = re.findall(r'val unsignedRelease = (.+)', self.text)
         self.assertEqual(found, ['providers.gradleProperty("aegis.unsignedRelease").orNull == "true"'])
 
+    def test_release_revision_accepts_an_update_from_0351(self):
+        self.assertEqual(re.findall(r'^\s*versionCode = (\d+)$', self.text, re.M), ['8'])
+        self.assertEqual(re.findall(r'^\s*versionName = "([^"]+)"$', self.text, re.M), ['0.1.0-r8'])
+
     def test_both_branches_refuse(self):
         self.assertIn('if (unsignedRelease) {\n            if (releaseSigningFile.isFile) {\n'
                       '                throw GradleException("An unsigned release refuses while release signing properties exist.")',

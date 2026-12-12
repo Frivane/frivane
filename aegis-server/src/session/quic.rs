@@ -334,24 +334,8 @@ pub async fn run_quic_server_with_ready(
 ) -> anyhow::Result<()> {
     // Standalone QUIC owns one startup read before opening its endpoint.
     let auth = TunnelAuthKeyring::from_config_for_startup(&cfg).await?;
-    let rate_limiter = RateLimiter::new(
-        cfg.rate_limit.max_auth_failures_per_ip,
-        cfg.rate_limit.ban_duration_secs,
-        cfg.rate_limit.enabled,
-    )
-    .with_operational_log(cfg.logging.policy())
-    .with_trusted_proxies(
-        &cfg.rate_limit.trusted_proxy_cidrs,
-        &cfg.rate_limit.forwarded_ip_header,
-    )?;
-    let rl_cleanup = rate_limiter.clone();
-    let _cleanup_task = crate::lifecycle::OwnedTask(tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(60));
-        loop {
-            interval.tick().await;
-            rl_cleanup.cleanup().await;
-        }
-    }));
+    let rate_limiter = RateLimiter::from_config(&cfg)?;
+    let _cleanup_task = rate_limiter.spawn_maintenance();
     let permits = crate::connection_permit_limit(cfg.limits.max_connections);
     let mut runtime_tasks = QuicRuntimeTasks::new(cfg.logging.policy());
     let result = run_quic_server_with_ready_and_controls(
@@ -448,7 +432,8 @@ pub(crate) async fn run_quic_server_with_ready_and_controls(
         cfg.limits
             .max_unauthenticated_connections_per_ip
             .min((unauthenticated_limit / 2).max(1)),
-    );
+    )
+    .with_first_hops(rate_limiter.first_hops(), unauthenticated_limit);
     // Same standard UDP socket and Tokio timer/I/O implementation as
     // Endpoint::server, with endpoint-local task ownership added to spawn.
     let socket = ready.check(
@@ -639,7 +624,8 @@ async fn handle_h3_connection(
     let decoy_seed = peer.port();
     // HTTP/3/MASQUE is exposed directly on UDP:443; there is no trusted HTTP
     // reverse proxy on this path. Use the QUIC peer IP and the same limiter as
-    // TCP so protocol hopping cannot multiply the allowed auth failures.
+    // TCP so protocol hopping cannot multiply the allowed auth failures. The
+    // limiter itself never bans the operator's own first hop.
     if rate_limiter.is_banned(peer.ip()).await {
         if auth_keyring.operational_log().includes_sensitive_context() {
             tracing::debug!(%peer, "banned direct QUIC client, dropping connection");

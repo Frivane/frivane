@@ -3174,6 +3174,12 @@ mod privacy_stand;
 #[path = "quic_handshake_trust_tests.rs"]
 mod quic_handshake_trust;
 
+#[path = "device_refusal_trust_tests.rs"]
+mod device_refusal_trust;
+
+#[path = "quic_unnamed_close_tests.rs"]
+mod quic_unnamed_close;
+
 #[path = "carrier_batch_tests.rs"]
 mod carrier_batch;
 

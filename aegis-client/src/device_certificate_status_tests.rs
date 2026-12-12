@@ -153,7 +153,7 @@ fn only_explicit_revocation_is_named_revoked() {
 fn shell_checks_rust_admission_before_establish_and_obeys_terminal_status() {
     let service = include_str!("../../android/shell/src/org/aegis/android/AegisVpnService.kt");
     let rebuild = service
-        .split("private fun rebuild(): Boolean")
+        .split("private fun rebuild(): Rebuild")
         .nth(1)
         .unwrap();
     assert!(rebuild.find("nativePrepare").unwrap() < rebuild.find("establish(spec)").unwrap());
@@ -173,6 +173,7 @@ fn terminal_status_json_is_an_error_and_disables_automatic_rebuilds() {
             enrolled: true,
             lan: true,
             running: false,
+            refused: true,
             renew: "idle",
             relay: "",
             transport: "auto",

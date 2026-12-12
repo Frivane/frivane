@@ -1492,6 +1492,12 @@ impl CapturedAppGroupInputs {
         self.fleet.as_ref().and_then(|fleet| fleet.state())
     }
 
+    pub(crate) fn fleet_of_other_identity(&self) -> bool {
+        self.fleet
+            .as_ref()
+            .is_some_and(|fleet| fleet.other_identity())
+    }
+
     pub(crate) fn capture_fleet_update(
         _exclusive: &crate::identity_import::ExclusiveTree<'_>,
     ) -> io::Result<Self> {
@@ -1602,8 +1608,9 @@ impl CapturedAppGroupInputs {
         let bridge = CapturedBridgeState::capture(&identity, &identity_path, uid)?;
         let web_response = CapturedWebResponseState::capture(&identity, &identity_path, uid)?;
         let sfu_media = CapturedSfuState::capture(&identity, &identity_path, uid)?;
-        let issuance = identity_files.issuance(&public.digest()?)?;
-        let fleet = crate::own_fleet::capture::Capture::open(container.path(), uid)?;
+        let profile = public.digest()?;
+        let issuance = identity_files.issuance(&profile)?;
+        let fleet = crate::own_fleet::capture::Capture::open(container.path(), uid, &profile)?;
         let owner = Self {
             authority,
             container,

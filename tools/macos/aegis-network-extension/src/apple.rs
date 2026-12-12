@@ -4,10 +4,12 @@
 //! the tunnel settings are applied; stop completes only once it has joined.
 //! A running session that is lost recoverably (S17) never cancels the
 //! tunnel: the settings stay, `reasserting` is set, native packets are
-//! dropped and a fresh session is rebuilt; only an explicit stop or a
-//! terminal custody failure cancels. Under S18 a wake forces one re-ACK (or
-//! the rebuild, when the lease lapsed during sleep), and a physical path
-//! change re-pins the relay interface and rebuilds.
+//! dropped and a fresh session is rebuilt. S17b: a filter stopped under the
+//! epoch, or a refusal no rebuild can cure, blocks the same way without a
+//! rebuild (`epoch_hold`); only an explicit stop ends a running epoch.
+//! Under S18 a wake forces one re-ACK (or the rebuild, when the lease lapsed
+//! during sleep), and a physical path change re-pins the relay interface and
+//! rebuilds.
 use crate::{
     app_group::{
         custody_refusal_code, CapturedAppGroupInputs, CapturedRenewalInputs, PROVIDER_APP_GROUP,
@@ -17,6 +19,7 @@ use crate::{
         provider_intent_matches, saved_provider_intent, SavedProviderIntent, WindowMode,
         WINDOW_POLICY_OPTION,
     },
+    epoch_hold::{self, EpochHold, FilterStep},
     identity_renewal::{self, Action, RenewalHandle},
     leak_guard::{self, ArmToken, Gate, Peer, PeerSet, LEAK_GUARD},
     path_watch::{self, EpochPath, RepinEffect, WakeAction},
@@ -357,9 +360,9 @@ struct ProviderState {
     // S20b: the epoch that armed the process-wide leak guard and the token
     // of that arm; only this token can open it.
     leak_arm: Option<(u64, ArmToken)>,
-    // v26: the epoch that armed the guard and the filter's stop count read
-    // just before that arm (`filter_stopped_since_arm`).
-    filter_stops_at_arm: Option<(u64, u64)>,
+    // S17b: what holds the epoch blocked without a rebuild, and the filter's
+    // stop count read just before its arm (v26).
+    hold: EpochHold,
 }
 #[doc(hidden)]
 #[derive(Default)]
@@ -565,28 +568,29 @@ define_class!(
                 let Some(engine)=state.engine.as_ref() else{return};
                 match engine.session_view(){
                     SessionView::Constructing=>return,
-                    SessionView::Ended=>{drop(state);self.fail_epoch_on_main(g,None);return;}
+                    SessionView::Ended=>{drop(state);self.fail_epoch_on_main(g);return;}
                     SessionView::Ready=>{}
                 }
                 let policy=engine.policy.clone();
                 let lan_allowed=engine.lan_access.allowed();
                 let pinned=engine.pinned.clone();
-                let guard=pinned.guard();
                 let primary=pinned.get();
                 if state.lifecycle.session_ready(g)!=Effect::ApplySettings{return;}
                 // S20b: guard the physical interfaces before the settings can
                 // take effect; Applying, Running and Reasserting are all
                 // covered. The arm's token is kept under this lock.
                 // v26: the filter's stop count is read before the arm, so
-                // any stop from here on fails this epoch closed.
-                state.filter_stops_at_arm=Some((g,leak_guard::ATTACHMENT.stops()));
+                // any stop from here on holds this epoch blocked (S17b).
+                state.hold=EpochHold::armed(g,leak_guard::ATTACHMENT.stops());
                 // v27: the pinned interface is the drop counters' `primary`
                 // class; the arm notes the epoch applied, and the span's
                 // wall time is read after the arm, so the logged span never
                 // starts before the gate guards.
                 LEAK_GUARD.set_primary(primary.as_ref().map(|interface|interface.name().as_bytes()));
-                let (token,relay,route)=arm_leak_guard_with_lan(&LEAK_GUARD,guard,lan_allowed);
-                pinned.set_leak_arm(token);
+                let (token,(relay,route))=pinned.arm_leak(&LEAK_GUARD,|guard|{
+                    let (token,relay,route)=arm_leak_guard_with_lan(&LEAK_GUARD,guard,lan_allowed);
+                    (token,(relay,route))
+                });
                 let armed_wall=leak_guard::wall_token(SystemTime::now());
                 state.leak_arm=Some((g,token));
                 (policy,relay,route,token,armed_wall)
@@ -640,9 +644,10 @@ define_class!(
         #[unsafe(method(drainOutput:))]
         fn drain_output(&self,timer:&NSTimer){
             let Some(g)=timer.userInfo().and_then(|o|o.downcast::<NSNumber>().ok()).map(|n|n.unsignedLongLongValue())else{timer.invalidate();return};
-            // v26: the leak-guard filter stopped while this epoch is
-            // guarded: fail closed before anything else is drained.
-            if self.filter_stop_on_main(g){return;}
+            // v26, S17b: the leak-guard filter stopped while this epoch is
+            // guarded, or nothing can be rebuilt: blocked, with nothing
+            // drained or swapped in. The path watch still re-pins.
+            if self.held_on_main(g){self.path_changed_on_main(g);log_filter_counters(Instant::now(),false);return;}
             let result=self.flush_output(g);
             // S17: a lost session is judged by the loss policy (this timer
             // runs on the main runloop), never failed outright.
@@ -659,7 +664,7 @@ define_class!(
             self.invalidate_owned_timer(generation.unsignedLongLongValue());
         }
         #[unsafe(method(failEpoch:))]
-        fn fail_on_main(&self,generation:&NSNumber){self.fail_epoch_on_main(generation.unsignedLongLongValue(),None);}
+        fn fail_on_main(&self,generation:&NSNumber){self.fail_epoch_on_main(generation.unsignedLongLongValue());}
         #[unsafe(method(sessionLost:))]
         fn lost_on_main(&self,generation:&NSNumber){self.session_lost_on_main(generation.unsignedLongLongValue());}
         #[unsafe(method(rebuildChanged:))]
@@ -898,6 +903,9 @@ impl AegisPacketTunnelProvider {
                 let opened =
                     disarm_after_join(&LEAK_GUARD, &state.lifecycle, g, &mut state.leak_arm);
                 let opened = opened.then_some((seq.unwrap_or(0), wall));
+                // S17b: the user's stop releases whatever held the epoch.
+                state.hold = EpochHold::default();
+                epoch_hold::publish(None);
                 if effect != Effect::CompleteStop {
                     return (None, opened);
                 }
@@ -1009,13 +1017,10 @@ impl AegisPacketTunnelProvider {
     }
     /// S17: judge a running session that is no longer live. A recoverable
     /// loss keeps the settings, sets `reasserting` and starts one rebuild; a
-    /// terminal one fails the epoch (one cancel). Main runloop only.
+    /// terminal one keeps them too, and rebuilds nothing (S17b). Never a
+    /// cancel. Main runloop only.
     fn session_lost_on_main(&self, g: u64) {
-        enum Act {
-            Reassert,
-            Fail,
-        }
-        let (act, code) = {
+        let (held, code) = {
             let mut guard = match self.ivars().state.lock() {
                 Ok(s) => s,
                 Err(_) => return,
@@ -1035,25 +1040,31 @@ impl AegisPacketTunnelProvider {
             let code = refusal.unwrap_or("packet_path_not_ready");
             match session_rebuild::session_lost(&mut state.lifecycle, g, code) {
                 Lost::Ignore => return,
-                Lost::Fail(code) => (Act::Fail, code),
+                Lost::Hold(code) => {
+                    state.hold.refuse(code);
+                    (true, code)
+                }
                 Lost::Reassert => {
                     // A spawn failure stays reasserting (fail closed); the
                     // drain timer retries it with backoff. Never a cancel.
                     if let Err(failed) = self.start_rebuild(engine, g) {
                         log_code("session_rebuild_refused", failed);
                     }
-                    (Act::Reassert, code)
+                    (false, code)
                 }
             }
         };
-        match act {
-            Act::Reassert => {
-                log_code("session_lost", code);
-                unsafe { self.setReasserting(true) };
-                log_code("reasserting", "on");
-            }
-            Act::Fail => self.fail_epoch_on_main(g, Some(code)),
+        log_code("session_lost", code);
+        unsafe { self.setReasserting(true) };
+        log_code("reasserting", "on");
+        if held {
+            self.report_hold(Some(code));
         }
+    }
+    /// S17b: name the hold to `status` and the log; none once it is over.
+    fn report_hold(&self, code: Option<&'static str>) {
+        epoch_hold::publish(code);
+        log_code("session_held", code.unwrap_or("released"));
     }
     /// S17: start one rebuild of the epoch's lost session, carrying the
     /// epoch's backoff. Its one notification is `rebuildChanged:`.
@@ -1071,9 +1082,11 @@ impl AegisPacketTunnelProvider {
             })
     }
     /// S17: a rebuild finished. A Ready session takes over the packet path
-    /// without re-applying settings; a terminal refusal fails the epoch.
-    /// Also observed from every drain tick, so an outcome is never missed,
-    /// and retries a rebuild whose thread could not be spawned.
+    /// without re-applying settings; a terminal refusal leaves the epoch
+    /// blocked with nothing to rebuild (S17b). While the epoch is held no
+    /// outcome is taken. Also observed from every drain tick, so an outcome
+    /// is never missed, and retries a rebuild whose thread could not be
+    /// spawned.
     fn rebuild_changed_on_main(&self, g: u64) {
         let finished = {
             let mut guard = match self.ivars().state.lock() {
@@ -1081,7 +1094,7 @@ impl AegisPacketTunnelProvider {
                 Err(_) => return,
             };
             let state = &mut *guard;
-            if state.lifecycle.generation != g {
+            if state.lifecycle.generation != g || state.hold.active() {
                 return;
             }
             let Some(engine) = state.engine.as_mut() else {
@@ -1106,7 +1119,10 @@ impl AegisPacketTunnelProvider {
                     engine.swap(session);
                     Ok(attempts)
                 }
-                Finished::Fail(code) => Err(code),
+                Finished::Hold(code) => {
+                    state.hold.refuse(code);
+                    Err(code)
+                }
                 Finished::Ignore => return,
             }
         };
@@ -1116,37 +1132,67 @@ impl AegisPacketTunnelProvider {
                 unsafe { self.setReasserting(false) };
                 log_code("reasserting", "off");
             }
-            Err(code) => self.fail_epoch_on_main(g, Some(code)),
+            Err(code) => self.report_hold(Some(code)),
         }
     }
-    /// v26: fail epoch `g` closed when the leak-guard filter stopped since
-    /// the epoch armed the guard: a host without the administrator prompt
-    /// (any older signed build) can disable or remove the filter
-    /// configuration, and nothing outside this process checks it. Once per
-    /// epoch (the record is taken). True when the epoch was failed.
-    fn filter_stop_on_main(&self, g: u64) -> bool {
-        let stopped = self.ivars().state.lock().ok().is_some_and(|mut state| {
-            let stopped =
-                filter_stopped_since_arm(&leak_guard::ATTACHMENT, state.filter_stops_at_arm, g);
-            if stopped {
-                state.filter_stops_at_arm = None;
-            }
-            stopped
-        });
-        if stopped {
-            log_fields(
-                "leak_guard",
-                &[
-                    "filter_stopped_while_guarding",
-                    &format!("gen:{g}"),
-                    &format!("stops:{}", leak_guard::ATTACHMENT.stops()),
-                ],
+    /// S17b (v26 until then cancelled): whether epoch `g` is held blocked.
+    /// When the leak-guard filter stopped since the epoch armed the guard (a
+    /// host without the administrator prompt, or System Settings, can switch
+    /// it off, and nothing outside this process checks it), the running
+    /// session is sealed and the epoch reasserts without a rebuild. Once the
+    /// filter is attached and guards this epoch again, the rebuild starts.
+    /// Main runloop only.
+    fn held_on_main(&self, g: u64) -> bool {
+        let (step, code) = {
+            let mut guard = match self.ivars().state.lock() {
+                Ok(s) => s,
+                Err(_) => return false,
+            };
+            let state = &mut *guard;
+            let arm = state.leak_arm;
+            let engine = state.engine.as_ref();
+            let step = state.hold.observe_filter(
+                &mut state.lifecycle,
+                g,
+                &leak_guard::ATTACHMENT,
+                || epoch_hold::guards_epoch(&LEAK_GUARD, arm, g),
+                || {
+                    if let Some(engine) = engine {
+                        engine.probe.seal(epoch_hold::FILTER_STOPPED);
+                    }
+                },
             );
-            self.fail_epoch_on_main(g, Some("leak_guard_filter_stopped"));
+            let code = state.hold.code();
+            // A rebuild that was in flight when the filter stopped is taken
+            // by this tick's ordinary observation instead.
+            if step == FilterStep::Restored && code.is_none() {
+                if let Some(engine) = state.engine.as_mut() {
+                    if engine.rebuilds.current.is_none() {
+                        if let Err(failed) = self.start_rebuild(engine, g) {
+                            log_code("session_rebuild_refused", failed);
+                        }
+                    }
+                }
+            }
+            (step, code)
+        };
+        let event = match step {
+            FilterStep::Steady | FilterStep::Off => return code.is_some(),
+            FilterStep::Stopped { .. } => "filter_stopped_while_guarding",
+            FilterStep::Restored => "filter_restored",
+        };
+        let stops = format!("stops:{}", leak_guard::ATTACHMENT.stops());
+        log_fields("leak_guard", &[event, &format!("gen:{g}"), &stops]);
+        if step == (FilterStep::Stopped { sealed: true }) {
+            unsafe { self.setReasserting(true) };
+            log_code("reasserting", "on");
         }
-        stopped
+        self.report_hold(code);
+        code.is_some()
     }
-    fn fail_epoch_on_main(&self, g: u64, code: Option<&'static str>) {
+    /// End an epoch that never ran: its start fails and the tunnel is
+    /// cancelled. A running epoch never comes here (S17, S17b).
+    fn fail_epoch_on_main(&self, g: u64) {
         // Only the first failure of a live generation acts. A stop already in
         // progress owns the join and its completion.
         let (start, session) = {
@@ -1162,10 +1208,7 @@ impl AegisPacketTunnelProvider {
             (start, s.engine.as_ref().map(|e| e.session.clone()))
         };
         let refusal = session.and_then(|session| session.lock().ok().and_then(|s| s.refusal()));
-        log_code(
-            "session_failed",
-            code.or(refusal).unwrap_or("provider_epoch_failed"),
-        );
+        log_code("session_failed", refusal.unwrap_or("provider_epoch_failed"));
         if let Some(done) = start {
             complete_failure(&done);
         }
@@ -1406,22 +1449,6 @@ fn renewal_guarded(gate: &Gate, guard: Option<GuardEndpoints>) -> bool {
         Some(authority) => gate.dial_refused(authority),
         None => gate.snapshot().0.mode == leak_guard::Mode::Guarding,
     }
-}
-
-/// v26: whether the leak-guard filter stopped since epoch `g` armed the
-/// guard (`recorded` is that epoch's `(g, stops)` read before the arm). A
-/// stop while an epoch is guarded means the filter configuration was
-/// disabled or removed under a Connected tunnel, by any signed host: the
-/// epoch then fails closed instead of running unguarded. An epoch that
-/// armed while no filter was attached is held to the same rule (a filter
-/// that starts and stops later counts), and a stop before the arm never
-/// counts.
-fn filter_stopped_since_arm(
-    attachment: &leak_guard::Attachment,
-    recorded: Option<(u64, u64)>,
-    g: u64,
-) -> bool {
-    matches!(recorded, Some((armed, stops)) if armed == g && attachment.stops() != stops)
 }
 
 /// S20b: open `gate` once epoch `g` has joined and stopped, with the token
@@ -2404,44 +2431,6 @@ mod tests {
         a.leak_arm = None;
         assert!(!a.disarm(&gate, g), "no arm at all");
         assert_eq!(gate.snapshot().0.mode, leak_guard::Mode::Guarding);
-    }
-
-    #[test]
-    fn a_filter_stop_after_the_arm_fails_only_that_epoch_closed() {
-        // v26: the provider-side enforcement of the leak guard's gate.
-        let attachment = leak_guard::Attachment::new();
-        assert_eq!(attachment.stops(), 0);
-        attachment.attach(7);
-        // A stop before the arm never counts against the epoch.
-        attachment.detach();
-        assert!(!attachment.attached());
-        assert_eq!(attachment.stops(), 1);
-        attachment.attach(7);
-        let g = 3;
-        let recorded = Some((g, attachment.stops()));
-        assert!(!filter_stopped_since_arm(&attachment, recorded, g));
-        assert!(
-            !filter_stopped_since_arm(&attachment, None, g),
-            "never armed"
-        );
-        // Disabled or removed by any host while the epoch is guarded.
-        attachment.detach();
-        assert!(filter_stopped_since_arm(&attachment, recorded, g));
-        // Only the epoch that recorded it: another generation's record, or
-        // a record already taken, never fails this one.
-        assert!(!filter_stopped_since_arm(&attachment, Some((g + 1, 1)), g));
-        assert!(!filter_stopped_since_arm(&attachment, None, g));
-        // A filter that restarted after the stop still counts: the guard
-        // was open in between.
-        attachment.attach(7);
-        assert!(filter_stopped_since_arm(&attachment, recorded, g));
-        // An epoch armed with no filter attached is held to the same rule.
-        let unattached = leak_guard::Attachment::new();
-        let recorded = Some((1, unattached.stops()));
-        unattached.attach(9);
-        assert!(!filter_stopped_since_arm(&unattached, recorded, 1));
-        unattached.detach();
-        assert!(filter_stopped_since_arm(&unattached, recorded, 1));
     }
 
     #[test]

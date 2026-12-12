@@ -176,9 +176,6 @@
 -            0 => {
 -                debug_assert!(!self.peer_completed_address_validation());
 -                1
--            }
--            // Conventional loss probe
--            _ => 2,
 +        let chrome_probe = self.chrome_initial.is_some()
 +            && space == SpaceId::Initial
 +            && self.total_authed_packets == 0;
@@ -197,7 +194,9 @@
 +                }
 +                // Conventional loss probe
 +                _ => 2,
-+            }
+             }
+-            // Conventional loss probe
+-            _ => 2,
          };
          self.spaces[space].loss_probes = self.spaces[space].loss_probes.saturating_add(count);
          self.pto_count = self.pto_count.saturating_add(1);
@@ -227,7 +226,23 @@
          if let Some(decoded) = packet_crypto::unprotect_header(
              partial_decode,
              &self.spaces,
-@@ -3260,8 +3327,48 @@
+@@ -2340,6 +2407,15 @@
+                 let is_duplicate = |n| self.spaces[packet.header.space()].dedup.insert(n);
+                 if number.is_some_and(is_duplicate) {
+                     debug!("discarding possible duplicate packet");
++                    return;
++                } else if self.side.is_client()
++                    && matches!(self.state, State::Established)
++                    && packet.header.space() == SpaceId::Initial
++                {
++                    // The Initial keys follow from a connection ID in the clear,
++                    // so anyone can write this packet. They live until the first
++                    // Handshake packet is sent; the handshake needs them no more.
++                    trace!("discarding Initial packet after the handshake");
+                     return;
+                 } else if self.state.is_handshake() && packet.header.is_short() {
+                     // TODO: SHOULD buffer these to improve reordering tolerance.
+@@ -3260,8 +3336,48 @@
              }
          }
  
@@ -278,7 +293,7 @@
              let mut frame = match space.pending.crypto.pop_front() {
                  Some(x) => x,
                  None => break,
-@@ -3387,7 +3494,9 @@
+@@ -3387,7 +3503,9 @@
                  &mut self.rng,
              );
              let new_token = NewToken {
@@ -289,7 +304,7 @@
              };
  
              if buf.len() + new_token.size() >= max_size {
-@@ -3498,6 +3607,7 @@
+@@ -3498,6 +3616,7 @@
  
      /// Handle transport parameters received from the peer
      fn handle_peer_params(&mut self, params: TransportParameters) -> Result<(), TransportError> {

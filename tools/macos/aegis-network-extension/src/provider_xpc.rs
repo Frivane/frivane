@@ -56,6 +56,7 @@ use crate::{
         ForgetReport, ImportPayload, ImportReport, IMPORT_MEMBERS, MAX_MANIFEST_BYTES,
     },
     profile_terms::{self, ProfileTerms},
+    provider_service_name,
     provider_session::{SessionPhase, SessionPhaseReader},
 };
 use block2::{Block, RcBlock};
@@ -85,13 +86,6 @@ const MAX_TEXT_BYTES: usize = 4096;
 /// Bound for the custody walk: `/`, the realpath components and the tail.
 const MAX_CUSTODY_STEPS: usize = 66;
 const MAX_REFUSAL_BYTES: usize = 64;
-
-/// The packaged `NEMachServiceName`: the provider App Group plus this suffix
-/// (see `assemble-unsigned.py`). NetworkExtension requires the App Group
-/// prefix for a system extension's Mach service.
-#[cfg(test)]
-pub(crate) const MACH_SERVICE_SUFFIX: &str = ".packet-tunnel";
-pub(crate) const MACH_SERVICE_NAME: &CStr = c"group.ABCDE12345.dev.aegis.macos.packet-tunnel";
 
 /// Required of the containing app when it connects to the provider (and,
 /// B-06 macOS LAN gateway, to the gateway helper's listener).
@@ -2214,7 +2208,9 @@ enum Observed {
 
 static OBSERVED: Mutex<Option<Observed>> = Mutex::new(None);
 
+/// A new session or a refused start ends whatever held the last epoch.
 fn observe(observed: Observed) {
+    crate::epoch_hold::publish(None);
     *OBSERVED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(observed);
@@ -2526,7 +2522,8 @@ impl Observer for NativeObserver {
         let (phase, refusal) = session_observation();
         StatusReport {
             session_phase: phase_name(phase).into(),
-            session_refusal: refusal.filter(|code| stable_code(code)).map(str::to_owned),
+            session_refusal: crate::epoch_hold::reported_refusal(refusal)
+                .filter(|code| stable_code(code)),
         }
     }
     fn authorize(&self, peer_euid: u32) -> Result<(), &'static str> {
@@ -3085,12 +3082,9 @@ pub(crate) fn start_listener() -> Result<(), &'static str> {
     if STARTED.set(()).is_err() {
         return Err("xpc_listener_already_started");
     }
+    let name = provider_service_name::own()?;
     let listener = unsafe {
-        xpc_connection_create_mach_service(
-            MACH_SERVICE_NAME.as_ptr(),
-            std::ptr::null_mut(),
-            LISTENER_FLAGS,
-        )
+        xpc_connection_create_mach_service(name.as_ptr(), std::ptr::null_mut(), LISTENER_FLAGS)
     };
     if listener.is_null() {
         return Err("xpc_listener_create_failed");
@@ -3134,14 +3128,8 @@ pub fn query_provider(verb: Verb) -> Result<Reply, &'static str> {
 /// as well as the signer, with the canonical decoder and a transport deadline.
 /// Never use reply_sync here: a silent peer must not defeat the startup bound.
 pub fn probe_provider_service(limit: std::time::Duration) -> Result<(), &'static str> {
-    use objc2_foundation::{NSBundle, NSString};
-    let build = NSBundle::mainBundle()
-        .objectForInfoDictionaryKey(&NSString::from_str("CFBundleVersion"))
-        .and_then(|value| value.downcast::<NSString>().ok())
-        .map(|value| value.to_string())
-        .ok_or("host_bundle_version_invalid")?;
-    let requirement = readiness_peer_requirement(&build)?;
-    let connection = client_connection()?;
+    let requirement = readiness_peer_requirement(&provider_service_name::own_build()?)?;
+    let connection = connect(&provider_service_name::own()?)?;
     probe_service(&NativeConnection(connection.as_ptr()), &requirement, limit)
 }
 
@@ -3200,12 +3188,12 @@ fn probe_service(
 }
 
 fn client_connection() -> Result<XpcOwned, &'static str> {
+    connect(&provider_service_name::to_dial()?)
+}
+
+fn connect(name: &CStr) -> Result<XpcOwned, &'static str> {
     XpcOwned::new(unsafe {
-        xpc_connection_create_mach_service(
-            MACH_SERVICE_NAME.as_ptr(),
-            std::ptr::null_mut(),
-            CLIENT_FLAGS,
-        )
+        xpc_connection_create_mach_service(name.as_ptr(), std::ptr::null_mut(), CLIENT_FLAGS)
     })
     .ok_or("xpc_connection_create_failed")
 }

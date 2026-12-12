@@ -100,9 +100,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "src/connection/mod.rs": {
-      "patched_sha256": "08dbef22cb25117074917401aa20cc4f87ae1f5a74b342970208d46984a5e116",
+      "patched_sha256": "3ec0351934f50e0df81cefba83b506b595ea5eb16c251c70c3972ac8742db508",
       "patch_file": "AEGIS-CHROME-connection-mod.diff",
-      "patch_sha256": "9996f10f0e0f7158dc8858a30559e89e3651acd7030aff88106060ec3acd4b1f",
+      "patch_sha256": "8ca31593690b3297fc189c490d5cc7d486e78aac4c1de3f5dd8e6f10882d4f42",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/connection/packet_builder.rs": {
@@ -154,9 +154,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "src/tests/mod.rs": {
-      "patched_sha256": "ce2e97d936e6ac8106ea1b3ae03c893e6e8dad0438c25c05fd4f8bff1257c37f",
+      "patched_sha256": "dffcda1cfdab85ccb21f923ee895e584388d2e07db5edff6900c9b71ca9d77ed",
       "patch_file": "AEGIS-V2-src-tests-mod.rs.diff",
-      "patch_sha256": "a8b1fd8285e3ef39cbfaa686a96c140398dfabec831bb957b5aa39f08483ba10",
+      "patch_sha256": "7b80e22c7488cfc0e468c793314c36573e385a06ce3113af281550a2f7d8df6e",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/token.rs": {
@@ -209,7 +209,7 @@
     }
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "751996e272b49896503c3a63ea17d74827494942b81e6696d83c7c2f9c06db64"
+    "AEGIS-PATCH.md": "5cbfb77cda4721a33b1c6d31c296096cc7c662bcf4a904cfa9f78446b730e228"
   },
   "local_additions": {
     "src/connection/chrome_initial.rs": "7b4943694c1f672b1abe378c14ced28504cd41134cb3bfc0cd0bb0222f2c2486",
@@ -218,6 +218,7 @@
     "src/connection/chrome_initial_tests.rs": "22b24652c46b23720c27470a8f22da28dbc4ee2fbfc5de82338938fffde44f38",
     "src/crypto/rustls_v2.rs": "d2e92bb70b6beb2bc1e8ae67217af858371cba3077bdcdec2a60537db5567587",
     "src/tests/data/rfc9369-client-initial.hex": "f1468c61943f8b4a7fe83e80908ffb312df88251c91fd4e7089d3dd4b99c19dd",
+    "src/tests/forged_initial.rs": "87e9b88bda474660904f7945f9b854ea3b4450c320ddd622062ed9e1fd64450e",
     "src/tests/quic_v2.rs": "c6f5f5f7088f9fede43ab44a7e4657294af6834da781f8c0e4f427eb9bc4fcce",
     "src/version.rs": "96c0c1e42ae244aa6ea544c33e65cc02573783ba873077e2f261457ed4fba395",
     "src/version_tests.rs": "1aff4209814883596d2c486ec518669cde26728c9acec748146dbef118f52169",

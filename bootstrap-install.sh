@@ -93,7 +93,7 @@ manifest_url_for_host_arch() {
 
 DEFAULT_MANIFEST_NAME="${AEGIS_MANIFEST_NAME}"
 [[ "${ROLE}" == "client" ]] && DEFAULT_MANIFEST_NAME="client-${AEGIS_MANIFEST_NAME}"
-MANIFEST_URL="$(manifest_url_for_host_arch "${AEGIS_INSTALL_MANIFEST_URL:-https://github.com/example-org/aegis-release/releases/latest/download/${DEFAULT_MANIFEST_NAME}}")"
+MANIFEST_URL="$(manifest_url_for_host_arch "${AEGIS_INSTALL_MANIFEST_URL:-https://github.com/Frivane/frivane/releases/latest/download/${DEFAULT_MANIFEST_NAME}}")"
 # Phase 5.0.D: bootstrap manifest fallback. Operators (or users running
 # from regions where the primary manifest host is blocked) may supply a
 # comma-separated list of mirror manifest URLs via AEGIS_INSTALL_MIRRORS.
@@ -1185,7 +1185,7 @@ if [[ "${OS_KIND}" == "macos" ]]; then
       ;;
   esac
 
-  RELEASE_BASE="${AEGIS_BOOTSTRAP_RELEASE_BASE:-https://github.com/example-org/aegis-release/releases/latest/download}"
+  RELEASE_BASE="${AEGIS_BOOTSTRAP_RELEASE_BASE:-https://github.com/Frivane/frivane/releases/latest/download}"
   MAC_TARBALL_URL="${RELEASE_BASE}/aegis-client-VERSION-macos-${MAC_ARCH}.tar.gz"
 
   if [[ -z "${DOWNLOAD_DIR}" ]]; then

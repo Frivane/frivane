@@ -1,10 +1,13 @@
 //! Explicit owner-delivered installation, list update and armored recovery.
 //! No clipboard, network or filesystem polling occurs in the provider.
-use super::{record::refused, store::Store};
+use super::{
+    record::refused,
+    store::{other_identity, Store},
+};
 use aegis_client::own_fleet::{Binding, State};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::io;
+use std::{io, path::Path};
 
 pub const MAX_REQUEST: usize = 192 * 1024;
 
@@ -55,11 +58,22 @@ pub fn request(operation: &str, binding: Option<Binding>, document: &[u8]) -> io
 fn candidate(store: &Store, request: &Value, now: u64) -> io::Result<State> {
     let document = request["document"].as_str().ok_or_else(refused)?.as_bytes();
     if request["operation"] == "install" {
-        if store.read()?.is_some() {
-            return Err(refused());
+        let binding: Binding =
+            serde_json::from_value(request["binding"].clone()).map_err(|_| refused())?;
+        let previous = store.read()?;
+        let state = State::install(binding, document, now).map_err(|_| refused())?;
+        if let Some(previous) = previous {
+            // Only a list of another identity gives way to a first
+            // installation, and never to an older list of the same owner.
+            let same_owner = previous.binding.fleet_id == state.binding.fleet_id
+                && previous.binding.signing_key == state.binding.signing_key;
+            if !other_identity(&previous, &state.binding.profile_sha256)
+                || same_owner && state.checkpoint.revision < previous.checkpoint.revision
+            {
+                return Err(refused());
+            }
         }
-        let binding = serde_json::from_value(request["binding"].clone()).map_err(|_| refused())?;
-        return State::install(binding, document, now).map_err(|_| refused());
+        return Ok(state);
     }
     let mut state = store.read()?.ok_or_else(refused)?;
     if request["operation"] == "envelope" {
@@ -91,18 +105,38 @@ pub(crate) fn provider(bytes: &[u8]) -> Result<Value, &'static str> {
     drop(inputs);
     let (container, uid) =
         crate::app_group::signed_provider_container().map_err(|_| "fleet_container_refused")?;
-    let store = Store::open(&container, uid, true)
-        .map_err(|_| "fleet_store_refused")?
-        .ok_or("fleet_store_refused")?;
     let now =
         aegis_core::secure_channel::registry::unix_now().map_err(|_| "fleet_clock_refused")?;
-    let state = candidate(&store, &request, now).map_err(|_| "fleet_document_refused")?;
-    if state.binding.profile_sha256 != profile || state.binding.device_ca_sha256 != ca {
+    accept(&container, uid, &request, &public, (&profile, &ca), now)
+}
+
+/// The provider's decision and publication in `container`. `identity` is the
+/// held bundle digest and device CA digest.
+pub(super) fn accept(
+    container: &Path,
+    uid: u32,
+    request: &Value,
+    public: &[Vec<u8>; 4],
+    identity: (&str, &str),
+    now: u64,
+) -> Result<Value, &'static str> {
+    let store = Store::open(container, uid, true)
+        .map_err(|_| "fleet_store_refused")?
+        .ok_or("fleet_store_refused")?;
+    let state = candidate(&store, request, now).map_err(|_| "fleet_document_refused")?;
+    if (
+        state.binding.profile_sha256.as_str(),
+        state.binding.device_ca_sha256.as_str(),
+    ) != identity
+    {
         return Err("fleet_binding_refused");
     }
     // Admit the whole generation against retained roots/template before publication.
-    super::provider::validate(&state, &public, now).map_err(|_| "fleet_template_refused")?;
-    store.commit(&state).map_err(|_| "fleet_commit_refused")?;
+    super::provider::validate(&state, public, now).map_err(|_| "fleet_template_refused")?;
+    store
+        .without_other_identity(&state.binding.profile_sha256)
+        .and_then(|store| store.commit(&state))
+        .map_err(|_| "fleet_commit_refused")?;
     Ok(
         json!({"revision": state.checkpoint.revision, "accepted_at": now, "preferred": state.preferred, "sha256": digest(&state).map_err(|_| "fleet_commit_refused")?}),
     )
@@ -140,19 +174,32 @@ pub fn host(
     let request = decode(bytes).map_err(|_| "fleet_request_refused")?;
     let (container, uid) =
         crate::app_group::signed_host_container().map_err(|_| "fleet_container_refused")?;
-    let store = Store::open(&container, uid, true)
+    host_in(&container, uid, bytes, &request, send)
+}
+
+pub(super) fn host_in(
+    container: &Path,
+    uid: u32,
+    bytes: &[u8],
+    request: &Value,
+    send: impl FnOnce(&[u8]) -> Result<Value, &'static str>,
+) -> Result<(), &'static str> {
+    let store = Store::open(container, uid, true)
         .map_err(|_| "fleet_store_refused")?
         .ok_or("fleet_store_refused")?;
     let reply = report(send(bytes)?).ok_or("fleet_reply_refused")?;
     let now = reply["accepted_at"].as_u64().ok_or("fleet_reply_refused")?;
-    let mut state = candidate(&store, &request, now).map_err(|_| "fleet_host_sync_refused")?;
+    let mut state = candidate(&store, request, now).map_err(|_| "fleet_host_sync_refused")?;
     state.preferred = reply["preferred"].as_str().map(str::to_owned);
     if state.checkpoint.revision != reply["revision"].as_u64().ok_or("fleet_reply_refused")?
         || digest(&state).map_err(|_| "fleet_host_sync_refused")? != reply["sha256"]
     {
         return Err("fleet_host_sync_refused");
     }
-    store.commit(&state).map_err(|_| "fleet_host_sync_refused")
+    store
+        .without_other_identity(&state.binding.profile_sha256)
+        .and_then(|store| store.commit(&state))
+        .map_err(|_| "fleet_host_sync_refused")
 }
 
 /// A selected file may contain a canonical request, an owner handoff with

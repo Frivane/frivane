@@ -149,6 +149,10 @@ fun HomeScreen(
             if (model.phase == "error") {
                 Spacer(Modifier.height(8.dp))
                 Text(reason(model.code, text), color = palette.errorText, fontSize = 16.sp, textAlign = TextAlign.Center)
+                if (model.running && model.code != Trouble.OPEN.code) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(text("hint_held"), color = palette.text, fontSize = 14.sp, textAlign = TextAlign.Center)
+                }
             }
         }
         if (backgroundHint) {
@@ -204,9 +208,9 @@ private fun ConnectButton(model: Model, onToggle: () -> Unit) {
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(if (reduce) 1 else 720, easing = LinearEasing), RepeatMode.Restart),
     )
-    val description = when (model.phase) {
-        "protected" -> text("cd_disconnect")
-        "connecting" -> text("cd_disconnect")
+    // The same rule as the tap itself: a held tunnel is there to be stopped.
+    val description = when {
+        model.running || model.phase == "protected" || model.phase == "connecting" -> text("cd_disconnect")
         else -> text("cd_connect")
     }
     Box(
@@ -289,7 +293,7 @@ private fun phaseLabel(model: Model, text: (String) -> String): String {
     return when (model.phase) {
         "protected" -> text("phase_protected")
         "connecting" -> text("phase_connecting")
-        "error" -> text("phase_error")
+        "error" -> text(if (model.running && model.code != Trouble.OPEN.code) "phase_held" else "phase_error")
         else -> text("phase_disconnected")
     }
 }

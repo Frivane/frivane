@@ -242,14 +242,16 @@ an empty table or ring.
 
 The tunnel does not depend on the filter: with the filter disabled or
 removed (also in System Settings) before a connect, the tunnel still
-connects, without the guard. From v26 (source only) a filter that stops
-while a tunnel session is guarded (Applying, Running, Reasserting) fails
-that session closed. The cause can be `--disable-filter`, `--remove-filter`
-from any host build, or System Settings. The tunnel then cancels instead of
-running unguarded, with provider log `leak_guard filter_stopped_while_guarding`
-and `session_failed leak_guard_filter_stopped`. The provider checks this, so
-it also holds for a host without the administrator prompt. Disconnect before
-disabling or removing the filter. What `--filter-status` exits with, per
+connects, without the guard. From 0.3.52 a filter that stops while a tunnel
+session is guarded (Applying, Running, Reasserting) blocks the tunnel. The
+cause can be `--disable-filter`, `--remove-filter` from any host build, or
+System Settings. The tunnel then stays up and passes nothing, with provider
+log `leak_guard filter_stopped_while_guarding` and
+`session_held leak_guard_filter_stopped`, until the filter is attached again
+(the session is then rebuilt) or the user disconnects. v26 to 0.3.51
+cancelled the tunnel instead. The provider checks this, so it also holds for
+a host without the administrator prompt. Disconnect before disabling or
+removing the filter. What `--filter-status` exits with, per
 filter state:
 
 | Filter state | Exit |

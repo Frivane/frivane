@@ -453,7 +453,7 @@ class ShellTests(Base):
         _, data = self.receipt()
         self.assertEqual(data["binaries_source"], "sealed-build")
         self.assertEqual(data["build_seal_sha256"], approve)
-        self.assertEqual(data["build_features"], "apple")
+        self.assertEqual(data["build_features"], "apple,udp-quic-datagram")
         self.assertEqual(data["own_server_packages"], "packed")
         self.assertEqual(data["source_dirty"], False)
         self.assertEqual([s["stage"] for s in data["stages"]], ["build", "assemble"])

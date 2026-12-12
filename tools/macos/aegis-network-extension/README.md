@@ -241,7 +241,9 @@ exact value. Both regenerated Developer ID profiles authorize it in the 13 Octob
 
 The **system extension's** `Contents/Info.plist` must contain
 `NetworkExtension` → `NEMachServiceName` =
-`group.ABCDE12345.dev.aegis.macos.packet-tunnel` (not a top-level key,
+`group.ABCDE12345.dev.aegis.macos.packet-tunnel.<CFBundleVersion>`: one name
+per build, because macOS registers a replacing extension before the replaced one
+is gone and launchd gives a name to only one job (not a top-level key,
 not `NSExtension`, and not the gateway helper's `MachServices` plist).
 The containing app and provider signing inputs both grant the exact App Group
 `group.ABCDE12345.dev.aegis.macos`; its Team is `ABCDE12345`. Both retain
@@ -3386,6 +3388,9 @@ mutant-checked regression test.
     drain tick (`filter_stopped_since_arm`), the epoch fails closed with
     log `leak_guard filter_stopped_while_guarding` and
     `session_failed leak_guard_filter_stopped`, and the tunnel cancels.
+    (0.3.52 replaced the cancel, which opened the direct route, with a
+    hold: `src/epoch_hold.rs`. The test below became
+    `a_filter_stop_counts_for_its_own_epoch_only_and_never_before_the_arm`.)
     This holds whatever changed the configuration: any host build or
     System Settings. A stop before the arm never counts. A stop after it
     counts even if the filter starts again. The filter's own `stopped` log

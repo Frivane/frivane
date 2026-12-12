@@ -107,7 +107,7 @@ def _registry_manifest(cargo_home, name, version):
 def receipt_entries(root, digest, *, metadata_path=None, tree_path=None):
     """Reuse the auditor's pinned metadata/tree receipt, without invoking Cargo."""
     graph = root / 'android/rust-notice-graph.json'
-    if digest(graph) != 'f5110de7629e921c9f7cc1069591d4d1757810b5b80ef65690d945a5c609b8af':
+    if digest(graph) != 'd992381359a70e44f3c7d8776cb9cc30714e6905c311ffb3f0a44aa0ef6aee1f':
         raise RuntimeError('Android reviewed graph changed')
     data = json.loads(graph.read_text())
     for relative, sha in data['source_pins'].items():

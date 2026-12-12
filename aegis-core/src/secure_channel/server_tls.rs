@@ -135,7 +135,15 @@ impl Server {
     }
 
     pub fn try_acquire_handshake(&self, peer: Option<IpAddr>) -> io::Result<AdmissionPermit> {
-        self.handshakes.acquire(peer)
+        self.handshakes
+            .acquire(peer.map(peer_network), self.handshakes.per_peer)
+    }
+
+    /// As [`Self::try_acquire_handshake`] for an address that stands for many
+    /// clients; its bound is [`group_share`] instead of one peer's quota.
+    pub fn try_acquire_group_handshake(&self, group: IpAddr) -> io::Result<AdmissionPermit> {
+        self.handshakes
+            .acquire(Some(group), self.handshakes.per_group)
     }
 
     /// Admit one established session for the device that `authorization`
@@ -147,7 +155,24 @@ impl Server {
         peer: Option<IpAddr>,
         authorization: &AuthorizationLease,
     ) -> io::Result<SessionPermit> {
-        self.sessions.acquire(peer, authorization.device())
+        let per_peer = self.sessions.quota.per_peer;
+        self.sessions
+            .acquire(peer.map(peer_network), per_peer, authorization.device())
+    }
+
+    /// As [`Self::try_acquire_session`] for an address that stands for many
+    /// clients. Device quotas and the device reserve apply unchanged.
+    pub fn try_acquire_group_session(
+        &self,
+        group: IpAddr,
+        authorization: &AuthorizationLease,
+    ) -> io::Result<SessionPermit> {
+        let quota = self.sessions.quota;
+        self.sessions.acquire(
+            Some(group),
+            group_share(quota.total, quota.per_peer),
+            authorization.device(),
+        )
     }
 
     /// Established sessions currently held, across all devices. Observation

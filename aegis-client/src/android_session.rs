@@ -60,6 +60,9 @@ struct State {
     enrolled: bool,
     lan: bool,
     running: bool,
+    /// The server refused this device, and `code` says how. Every `finish`
+    /// clears it; `set_refused` sets it.
+    refused: bool,
     renew: &'static str,
     transport: &'static str,
     actual: &'static str,
@@ -87,6 +90,7 @@ static STATUS: Mutex<State> = Mutex::new(State {
     enrolled: false,
     lan: true,
     running: false,
+    refused: false,
     renew: "idle",
     transport: "auto",
     actual: "",
@@ -101,6 +105,8 @@ static DOWN_BYTES: AtomicU64 = AtomicU64::new(0);
 static UP_BYTES: AtomicU64 = AtomicU64::new(0);
 const RTT_ABSENT: u64 = u64::MAX;
 static RTT_MS: AtomicU64 = AtomicU64::new(RTT_ABSENT);
+/// A network change asked a waiting session to try again now.
+static RETRY_NOW: AtomicBool = AtomicBool::new(false);
 static RENEW_GATE: Mutex<()> = Mutex::new(());
 static RATE: Mutex<Rate> = Mutex::new(Rate {
     at: None,
@@ -144,10 +150,7 @@ pub fn status(root: &Path) -> String {
         // without its last write). The screen and the service must not show
         // a tunnel that no longer exists.
         state.running = false;
-        if matches!(
-            state.code,
-            "connecting" | "reconnecting" | "connected" | "already_running"
-        ) {
+        if !state.refused {
             state.code = "disconnected";
         }
         state.actual = "";
@@ -219,6 +222,15 @@ fn import_prepared(bytes: &[u8], root: &Path, link_only: bool) -> String {
     crate::android_import::run(bytes, root, link_only, enroll, |c| publish_import(c, root))
 }
 
+/// Reads an invitation link that another app opened. The user confirms it on
+/// the screen; only then does the shell call `import_link` with it.
+pub fn preview_link(bytes: &[u8], root: &Path) -> String {
+    crate::android_import::preview(bytes, root, |shown| match shown {
+        Ok(shown) => shown.json(),
+        Err(code) => publish_import(code, root),
+    })
+}
+
 /// The JNI layer could not read an import's bytes: kept like a refused link.
 pub fn import_refused(root: &Path) -> String {
     crate::android_import::refuse(root, "invite_not_canonical", |c| publish_import(c, root))
@@ -231,7 +243,10 @@ pub fn import_refused(root: &Path) -> String {
 fn publish_import(code: &'static str, root: &Path) -> String {
     let session = lock(&SESSION);
     if session.is_some() {
-        return finish("session_live", identity_present(root), read_lan(root), true);
+        // The session owns the status. An import that came in beside it (a
+        // link opened while connected) must not turn a held tunnel into a
+        // connected one on the screen.
+        return render(&lock(&STATUS));
     }
     if code == "enrolled" {
         certificate::invalidate();
@@ -261,8 +276,11 @@ pub fn start(fd: i32, root: &Path, lan_access: bool) -> String {
     }
     let _ = write_lan(root, lan_access);
     let owned = unsafe { OwnedFd::from_raw_fd(fd) };
-    if let Err(reason) = certificate::check(root) {
-        return finish(reason.code(), identity_present(root), lan_access, false);
+    if let Err(certificate::Denied::Server(reason)) = certificate::check(root) {
+        drop(owned);
+        finish(reason.code(), identity_present(root), lan_access, false);
+        set_refused(reason.code());
+        return render(&lock(&STATUS));
     }
     let file = File::from(owned);
     if let Err(_error) = set_nonblocking(&file) {
@@ -334,6 +352,8 @@ pub fn reconnect() -> bool {
     if !session_alive() {
         return false;
     }
+    // Ends a running backoff; the flag below ends a running attempt.
+    RETRY_NOW.store(true, Ordering::Release);
     match lock(&ENGINE_STOP).clone() {
         Some(engine) => {
             diagnostic("network_changed");
@@ -359,21 +379,20 @@ pub fn stop() -> String {
     *lock(&ENGINE_STOP) = None;
     let state = lock(&STATUS);
     let enrolled = state.enrolled;
-    let state_code = state.code;
+    let refusal = state.refused.then_some(state.code);
     let lan = state.lan;
     drop(state);
-    finish(
-        if !crate::android_connection_guard::retry_allowed(state_code) {
-            state_code
-        } else if enrolled {
-            "disconnected"
-        } else {
-            "need_invite"
-        },
-        enrolled,
-        lan,
-        false,
-    )
+    let idle = if enrolled {
+        "disconnected"
+    } else {
+        "need_invite"
+    };
+    finish(refusal.unwrap_or(idle), enrolled, lan, false);
+    if let Some(code) = refusal {
+        // The shell reads the reason after the stop and tells the user.
+        set_refused(code);
+    }
+    render(&lock(&STATUS))
 }
 
 fn import_blocking(bytes: &[u8], root: &Path) -> Result<(), &'static str> {
@@ -462,6 +481,12 @@ fn set_code(code: &'static str) {
     lock(&STATUS).code = code;
 }
 
+fn set_refused(code: &'static str) {
+    let mut state = lock(&STATUS);
+    state.code = code;
+    state.refused = true;
+}
+
 fn set_renew(renew: &'static str) {
     lock(&STATUS).renew = renew;
 }
@@ -476,6 +501,7 @@ fn finish(code: &'static str, enrolled: bool, lan: bool, running: bool) -> Strin
     state.enrolled = enrolled;
     state.lan = lan;
     state.running = running;
+    state.refused = false;
     if !running {
         state.actual = "";
         *lock(&UP_SINCE) = None;
@@ -501,6 +527,7 @@ fn render(state: &State) -> String {
         enrolled: state.enrolled,
         lan: state.lan,
         running: state.running,
+        refused: state.refused || certificate::server_refusal().is_some(),
         renew: certificate::renew_label(state.renew),
         relay: &relay,
         transport: state.transport,
@@ -540,21 +567,18 @@ fn note_sample(elapsed: Duration, generation: u64) {
     let ms = u64::try_from(elapsed.as_millis())
         .unwrap_or(RTT_ABSENT - 1)
         .min(RTT_ABSENT - 1);
-    let mut state = lock(&STATUS);
+    let state = lock(&STATUS);
     if !state.running || GENERATION.load(Ordering::Acquire) != generation {
         return;
     }
     RTT_MS.store(ms, Ordering::Relaxed);
-    promote_locked(&mut state);
 }
 
-fn promote_connected() {
+/// Called only after the relay's authenticated ACK. Nothing else may make the
+/// status say "connected".
+fn confirm_connected() {
     let mut state = lock(&STATUS);
-    promote_locked(&mut state);
-}
-
-fn promote_locked(state: &mut State) {
-    if state.running && matches!(state.code, "connecting" | "reconnecting") {
+    if state.running {
         state.code = "connected";
     }
 }
@@ -614,7 +638,7 @@ fn ensure_idle_renew(root: &Path) {
             .name("aegis-android-renew-idle".into())
             .spawn(move || loop {
                 thread::sleep(Duration::from_secs(30));
-                if !crate::android_connection_guard::retry_allowed(lock(&STATUS).code) {
+                if !renewal_can_help(lock(&STATUS).code) {
                     continue;
                 }
                 if !identity_present(&path) {
@@ -629,6 +653,14 @@ fn ensure_idle_renew(root: &Path) {
                 }
             });
     });
+}
+
+/// A refused, expired or unanswered certificate is not renewed in the
+/// background: the first two need a new invitation, and the session renews by
+/// itself once the relay answers again.
+fn renewal_can_help(code: &str) -> bool {
+    code != crate::android_connection_guard::UNCONFIRMED
+        && crate::device_certificate_status::DeviceRefusal::from_code(code).is_none()
 }
 
 fn apply_transport(

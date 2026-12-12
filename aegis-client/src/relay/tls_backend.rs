@@ -143,12 +143,18 @@ pub(super) async fn connect_tls_with_negotiated_alpn_inner(
             let tcp = super::tls_read_fairness::WindowsRustlsTcp::new(tcp);
             #[cfg(test)]
             if let Some(wire) = wire {
-                let tls = connector.connect(server_name, wire.observe(tcp)).await?;
+                let tls = connector
+                    .connect(server_name, wire.observe(tcp))
+                    .await
+                    .map_err(aegis_core::unproven_alert::handshake_failed)?;
                 require_accepted_ech(settings, tls.get_ref().1.ech_status())?;
                 let alpn = tls.get_ref().1.alpn_protocol().map(|p| p.to_vec());
                 return Ok((Box::new(tls), alpn));
             }
-            let tls = connector.connect(server_name, tcp).await?;
+            let tls = connector
+                .connect(server_name, tcp)
+                .await
+                .map_err(aegis_core::unproven_alert::handshake_failed)?;
             require_accepted_ech(settings, tls.get_ref().1.ech_status())?;
             let alpn = tls.get_ref().1.alpn_protocol().map(|p| p.to_vec());
             Ok((Box::new(tls), alpn))
@@ -182,11 +188,17 @@ pub(super) async fn connect_tls_with_negotiated_alpn_inner(
                 let tcp = super::tls_read_fairness::WindowsRustlsTcp::new(tcp);
                 #[cfg(test)]
                 if let Some(wire) = wire {
-                    let tls = connector.connect(server_name, wire.observe(tcp)).await?;
+                    let tls = connector
+                        .connect(server_name, wire.observe(tcp))
+                        .await
+                        .map_err(aegis_core::unproven_alert::handshake_failed)?;
                     let alpn = tls.get_ref().1.alpn_protocol().map(|p| p.to_vec());
                     return Ok((Box::new(tls), alpn));
                 }
-                let tls = connector.connect(server_name, tcp).await?;
+                let tls = connector
+                    .connect(server_name, tcp)
+                    .await
+                    .map_err(aegis_core::unproven_alert::handshake_failed)?;
                 let alpn = tls.get_ref().1.alpn_protocol().map(|p| p.to_vec());
                 Ok((Box::new(tls), alpn))
             }

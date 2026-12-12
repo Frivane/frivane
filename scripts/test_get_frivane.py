@@ -69,16 +69,16 @@ exec {real_ssl} "$@"''')
         self.os.write_text(f'ID="{osid}"\nVERSION_ID="{version}"\n')
         deb_arch = 'amd64' if arch == 'x86_64' else 'arm64'
         if distro == 'almalinux98':
-            names = [f'aegis-client-0.3.51-16411.el9.{arch}.rpm', f'aegis-desktop-0.3.51-16411.el9.{arch}.rpm']
+            names = [f'aegis-client-0.3.52-16411.el9.{arch}.rpm', f'aegis-desktop-0.3.52-16411.el9.{arch}.rpm']
         else:
-            names = [f'aegis-client_0.3.51-16411_{deb_arch}.deb', f'aegis-desktop_0.3.51-16411_{deb_arch}.{distro}.deb']
+            names = [f'aegis-client_0.3.52-16411_{deb_arch}.deb', f'aegis-desktop_0.3.52-16411_{deb_arch}.{distro}.deb']
         artifacts = []
         for name in names:
             data = b'inert package fixture\n'
             (self.mirror / name).write_bytes(data)
             artifacts.append({'file': name, 'sha256': hashlib.sha256(data).hexdigest()})
         now = int(time.time())
-        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.51', 'tag': 'v0.3.51',
+        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.52', 'tag': 'v0.3.52',
                          'sequence': 1, 'issued_at_unix': now - 60, 'expires_at_unix': now + 3600,
                          'packages': [{'distro': distro, 'arch': arch, 'client': artifacts[0], 'desktop': artifacts[1]}]}
         self.names = names

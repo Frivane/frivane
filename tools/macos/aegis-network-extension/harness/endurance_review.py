@@ -225,7 +225,8 @@ def rebuilds_row(rows, log, recoverable, final):
     events = provider_events(log)
     lost = [v for e, v in events if e == "session_lost"]
     rebuilt = sum(1 for e, _ in events if e == "session_rebuilt")
-    failed = [v for e, v in events if e == "session_failed"]
+    # 0.3.52: an epoch that can only wait for the user is held, not cancelled.
+    failed = [v for e, v in events if e == "session_failed" or (e == "session_held" and v != "released")]
     outside = sorted(set(v for v in lost if v not in recoverable))
     pending = [r["cycle"] for r in rows if r["rebuild_pending"] == "1"]
     unknown = [r["cycle"] for r in rows if r["rebuild_pending"] == "unknown"]

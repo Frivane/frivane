@@ -136,6 +136,8 @@ pub(crate) struct PreparedCryptoInputs {
     web_credential: Option<aegis_web_carrier::Credential>,
     #[cfg(feature = "enrolled-quic")]
     quic: Option<Arc<aegis_client::prepared_enrolled_quic::PreparedQuicClient>>,
+    #[cfg(feature = "enrolled-quic")]
+    refreshes: refresh::Refreshes,
     #[cfg(feature = "sfu-media-vp8")]
     sfu_media: Option<(SfuDeclaration, Arc<CapturedSfuSnapshot>)>,
 }
@@ -277,7 +279,8 @@ fn link_driver(conn: &PooledConn, stream_id: u32) -> ChannelDriver {
 #[must_use = "retain the stream and H2 driver with the protected Store owner"]
 #[allow(dead_code)]
 pub(crate) struct AuthenticatedRelayObservation {
-    inner: crate::authorized_stream::AuthorizedRecordStream,
+    // None: a renewal on a kept channel (`Refreshes`), which keeps its stream.
+    inner: Option<crate::authorized_stream::AuthorizedRecordStream>,
     driver: ChannelDriver,
     // The driver returned; it is never polled again.
     driver_done: bool,
@@ -1532,6 +1535,8 @@ impl PreparedCryptoInputs {
             web_credential,
             #[cfg(feature = "enrolled-quic")]
             quic,
+            #[cfg(feature = "enrolled-quic")]
+            refreshes: Default::default(),
             #[cfg(feature = "sfu-media-vp8")]
             sfu_media,
         };
@@ -1954,7 +1959,7 @@ async fn exchange_on(
     // The relay ends the stream after its ACK: no longer live there.
     drop((awaiting, live));
     Ok(AuthenticatedRelayObservation {
-        inner,
+        inner: Some(inner),
         driver,
         driver_done,
         valid_until,
@@ -3166,6 +3171,10 @@ mod tests {
 #[cfg(feature = "enrolled-quic")]
 #[path = "prepared_crypto_quic.rs"]
 mod quic;
+
+#[cfg(feature = "enrolled-quic")]
+#[path = "prepared_crypto_refresh.rs"]
+mod refresh;
 
 #[cfg(feature = "udp-quic-datagram")]
 #[path = "prepared_crypto_udp.rs"]

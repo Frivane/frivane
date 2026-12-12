@@ -24,6 +24,8 @@ import uuid
 
 NE = Path('tools/macos/aegis-network-extension')
 NE_TARGET = 'aarch64-apple-darwin'
+# The default of packaging/build-sign-notarize.sh.
+NE_FEATURES = 'apple,udp-quic-datagram'
 WANTED = ('aegis-client', 'aegis-server', 'aegis-network-extension')
 ALMA_TARGET = 'x86_64-unknown-linux-gnu'
 ALMA_PACKAGE = 'aegis-rpm-policy'
@@ -254,7 +256,7 @@ def write_passes(root: Path, output: Path, target: str, wanted, digests: dict[st
         destinations = {name: dest / (name + '.cdx.json') for name in wanted}
         try:
             run_tool(root, root / 'Cargo.toml', target, prefix, None, epoch)
-            run_tool(root, root / NE / 'Cargo.toml', NE_TARGET, prefix, 'apple', epoch)
+            run_tool(root, root / NE / 'Cargo.toml', NE_TARGET, prefix, NE_FEATURES, epoch)
             collect(root, prefix, destinations, wanted)
         finally:
             sweep(root, prefix)
@@ -317,7 +319,7 @@ def main() -> None:
     try:
         write_passes(root, output, target, wanted, digests, commit, epoch, pins)
         features = {'aegis-client': 'workspace defaults', 'aegis-server': 'workspace defaults',
-                    'aegis-network-extension': 'apple'}
+                    'aegis-network-extension': NE_FEATURES}
         receipt = {
             'schema': 'aegis_binary_sbom_v1', 'tool': TOOL, 'spec': 'CycloneDX 1.5',
             'target': target, 'ne_target': NE_TARGET,

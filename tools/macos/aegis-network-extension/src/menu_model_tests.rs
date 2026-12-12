@@ -113,3 +113,6 @@ mod explanations;
 
 #[path = "menu_model/tests/authorization.rs"]
 mod authorization;
+
+#[path = "menu_model/tests/held.rs"]
+mod held;

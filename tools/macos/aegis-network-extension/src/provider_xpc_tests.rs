@@ -571,13 +571,9 @@ fn provider_xpc_libxpc_accepts_both_requirements_on_an_anonymous_connection() {
 }
 
 #[test]
-fn provider_xpc_mach_service_matches_the_packaged_ne_mach_service_name() {
-    assert_eq!(
-        MACH_SERVICE_NAME.to_str().unwrap(),
-        format!("{PROVIDER_APP_GROUP}{MACH_SERVICE_SUFFIX}")
-    );
+fn provider_xpc_mach_service_stays_in_the_privileged_bootstrap() {
     let assembler = include_str!("../assemble-unsigned.py");
-    assert!(assembler.contains("'NEMachServiceName':a.app_group+'.packet-tunnel'"));
+    assert!(assembler.contains("'NEMachServiceName':mach_service"));
     assert!(assembler.contains("a.app_group!='group.ABCDE12345.dev.aegis.macos'"));
     // The host looks up only the privileged bootstrap; the provider listens.
     assert_eq!(CLIENT_FLAGS, XPC_CONNECTION_MACH_SERVICE_PRIVILEGED);
@@ -1397,6 +1393,22 @@ fn provider_xpc_status_reports_the_published_session_after_it_ends() {
             session_refusal: Some("provider_stop".into())
         }
     );
+    // S17b: a hold names itself in place of the session's own code, over the
+    // wire an older host decodes, and ends with the epoch.
+    crate::epoch_hold::publish(Some(crate::epoch_hold::FILTER_STOPPED));
+    let held = NativeObserver.status();
+    assert_eq!(
+        held.session_refusal.as_deref(),
+        Some("held:leak_guard_filter_stopped")
+    );
+    let reply = encode_reply(&Reply::Status(held.clone())).unwrap();
+    assert_eq!(decode_reply(&reply, Verb::Status), Ok(Reply::Status(held)));
+    crate::epoch_hold::publish(None);
+    assert_eq!(
+        NativeObserver.status().session_refusal.as_deref(),
+        Some("provider_stop")
+    );
+    crate::epoch_hold::publish(Some(crate::epoch_hold::FILTER_STOPPED));
     // A later pre-session refusal replaces the ended session's record.
     publish_start_refusal("wrong_provider_protocol");
     assert_eq!(

@@ -88,7 +88,7 @@ verify_manifest_signature "$work/$manifest" "$work/$manifest.sig" || fail 'Relea
 # No manifest field is used until its detached signature has passed.
 now=$(date +%s)
 jq -e --argjson now "$now" '
-  .schema == "aegis_desktop_release_manifest_v1" and .version == "0.3.51" and .tag == "v0.3.51" and
+  .schema == "aegis_desktop_release_manifest_v1" and .version == "0.3.52" and .tag == "v0.3.52" and
   (.sequence | type == "number" and . > 0 and . < 9007199254740992 and floor == .) and
   (.issued_at_unix | type == "number" and floor == .) and
   (.expires_at_unix | type == "number" and floor == .) and
@@ -98,7 +98,7 @@ jq -e --argjson now "$now" '
 # Pin GitHub package downloads to the tag in the verified manifest, so a latest
 # redirect changing during installation cannot mix releases.
 if [[ $source_base == https://github.com/Frivane/frivane/releases/latest/download ]]; then
-  source_base='https://github.com/Frivane/frivane/releases/download/v0.3.51'
+  source_base='https://github.com/Frivane/frivane/releases/download/v0.3.52'
 fi
 jq -er --arg distro "$distro" --arg arch "$arch" '
   [.packages[] | select(.distro == $distro and .arch == $arch)] |
@@ -111,8 +111,8 @@ jq -er --arg distro "$distro" --arg arch "$arch" '
 packages=()
 while IFS=$'\t' read -r file digest; do
   case "$kind:${#packages[@]}:$file" in
-    deb:0:aegis-client_0.3.51-16411_"$deb_arch".deb|deb:1:aegis-desktop_0.3.51-16411_"$deb_arch"."$distro".deb|\
-    rpm:0:aegis-client-0.3.51-16411.el9."$arch".rpm|rpm:1:aegis-desktop-0.3.51-16411.el9."$arch".rpm) ;;
+    deb:0:aegis-client_0.3.52-16411_"$deb_arch".deb|deb:1:aegis-desktop_0.3.52-16411_"$deb_arch"."$distro".deb|\
+    rpm:0:aegis-client-0.3.52-16411.el9."$arch".rpm|rpm:1:aegis-desktop-0.3.52-16411.el9."$arch".rpm) ;;
     *) fail 'Signed package identity does not match the selected platform.' ;;
   esac
   fetch "$source_base/$file" "$work/$file"

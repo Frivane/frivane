@@ -208,7 +208,7 @@ Version:        ${VERSION}
 Release:        ${RPM_RELEASE}%{?dist}
 Summary:        ${summary}
 License:        ${license_expression}
-URL:            https://github.com/example-org/aegis
+URL:            https://github.com/Frivane/frivane
 BuildArch:      ${ARCH}
 Source0:        ${source_name}
 # Rust release binaries are already stripped according to the canonical Cargo

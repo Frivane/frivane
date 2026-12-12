@@ -2408,6 +2408,15 @@ impl Connection {
                 if number.is_some_and(is_duplicate) {
                     debug!("discarding possible duplicate packet");
                     return;
+                } else if self.side.is_client()
+                    && matches!(self.state, State::Established)
+                    && packet.header.space() == SpaceId::Initial
+                {
+                    // The Initial keys follow from a connection ID in the clear,
+                    // so anyone can write this packet. They live until the first
+                    // Handshake packet is sent; the handshake needs them no more.
+                    trace!("discarding Initial packet after the handshake");
+                    return;
                 } else if self.state.is_handshake() && packet.header.is_short() {
                     // TODO: SHOULD buffer these to improve reordering tolerance.
                     trace!("dropping short packet during handshake");

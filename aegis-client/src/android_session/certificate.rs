@@ -43,13 +43,28 @@ fn refresh_locked(root: &Path) -> CertificateStatus {
     current()
 }
 
-pub(super) fn check(root: &Path) -> Result<(), DeviceRefusal> {
+/// Why this certificate cannot carry traffic now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Denied {
+    /// The server refused it. The answer was authenticated and is on disk.
+    Server(DeviceRefusal),
+    /// This phone's finding: its clock, or a file it could not read. Both can
+    /// pass, and a wrong network time must not take the VPN down.
+    Local(DeviceRefusal),
+}
+
+pub(super) fn check(root: &Path) -> Result<(), Denied> {
     let _gate = lock(&RENEW_GATE);
     let status = refresh_locked(root);
-    match lock(&CACHED).refusal {
-        Some(reason) => Err(reason),
-        None => status.admit(),
+    match server_refusal() {
+        Some(reason) => Err(Denied::Server(reason)),
+        None => status.admit().map_err(Denied::Local),
     }
+}
+
+/// The server's saved refusal of the certificate on disk, as last read.
+pub(super) fn server_refusal() -> Option<DeviceRefusal> {
+    lock(&CACHED).refusal
 }
 
 /// Status polling never waits behind a network renewal. Keystore validation
@@ -96,7 +111,7 @@ pub(super) fn renew_label(renew: &'static str) -> &'static str {
 }
 
 pub(super) fn idle_code(code: &'static str) -> &'static str {
-    if let Some(reason) = lock(&CACHED).refusal {
+    if let Some(reason) = server_refusal() {
         return reason.code();
     }
     // Keep a transient refusal even if this phone's clock considers the
@@ -127,11 +142,16 @@ pub(super) fn expectation(root: &Path) -> Result<OnlineExpectation> {
 
 /// Rust owns admission; the JNI boolean only tells the shell whether it may
 /// call Builder.establish. A second check in start closes any raced fd.
+///
+/// Only the server's refusal says no. With a local finding the interface goes
+/// up and passes nothing: the shell also calls this to replace an interface
+/// that was lost, and at boot, when the phone's clock may still be wrong.
 pub fn prepare_tunnel(root: &Path) -> bool {
     match check(root) {
-        Ok(()) => true,
-        Err(reason) => {
+        Ok(()) | Err(Denied::Local(_)) => true,
+        Err(Denied::Server(reason)) => {
             finish(reason.code(), identity_present(root), read_lan(root), false);
+            set_refused(reason.code());
             false
         }
     }

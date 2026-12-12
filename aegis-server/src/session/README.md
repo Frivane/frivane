@@ -21,8 +21,10 @@ for defaults, operator limits and the finite ownership regression cases.
 Bundle redemption validates the exact issued 64-byte lowercase hex token format
 before taking the endpoint mutex. The store repeats that guard before OS locking
 or reload. Valid-format credentials still require fresh locked authorization,
-revocation rechecks and durable one-time commit. Canonical misses, request
-admission and per-peer fairness remain separate open work.
+revocation rechecks and durable one-time commit. Each network source (an IPv4
+address or an IPv6 /64) has 8 canonical misses per minute, charged before any
+store work. The journal holds 1024 sources; when it is full it replaces an
+older one and never refuses a source it does not know.
 
 TCP admission starts one `limits.read_timeout_ms` deadline before socket peek
 and outer TLS. HTTP header peek, WebSocket upgrade/first authenticated open,
@@ -49,6 +51,18 @@ drops. It never uses forwarded headers: an origin behind a reverse proxy has
 layer does not claim fairness between end users behind the same proxy. Verified
 forwarded identity quotas apply separately in the inner device channel. QUIC
 admission is outside this TCP quota.
+
+## The operator's first hop
+
+A first hop forwards bytes, so all its clients reach the exit from one
+address. `first_hop_peers.rs` knows these addresses from
+`rate_limit.first_hop_peers` and from the first-hop entries of the published
+`own-fleet.json`, which it reads again every minute. Such an address is never
+banned or counted by the authentication limiter, on any transport, and no
+forwarded header is read from it. Its share of the TCP and QUIC setup quotas,
+of inner TLS handshakes and sessions and of enrollment slots is three quarters
+of the pool instead of one client's quota, so direct clients keep the rest.
+Device quotas apply unchanged.
 
 ## Authenticated shaping cleanup
 

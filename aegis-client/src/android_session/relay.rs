@@ -33,9 +33,6 @@ impl RelayServices for AndroidRelay {
             let result =
                 crate::relay::run_relay_tunnel(local, settings, host, port, None, None, None).await;
             self.0.observe(&result);
-            if result.is_ok() {
-                promote_connected();
-            }
             result
         })
     }
@@ -50,9 +47,6 @@ impl RelayServices for AndroidRelay {
             self.0.check()?;
             let result = crate::relay::run_relay_udp_datagram_once(settings, target, payload).await;
             self.0.observe(&result);
-            if result.is_ok() {
-                promote_connected();
-            }
             result
         })
     }
@@ -70,9 +64,6 @@ impl RelayServices for AndroidRelay {
             let result =
                 crate::relay::run_relay_udp_flow(settings, host, port, outbound, incoming).await;
             self.0.observe(&result);
-            if result.is_ok() {
-                promote_connected();
-            }
             result
         })
     }

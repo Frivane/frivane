@@ -72,11 +72,11 @@ fn ubuntu26_keeps_both_reboots_and_common_enrollment_outside_the_module() {
 fn debian_prerequisites_do_not_make_ubuntu_require_a_newer_nftables() {
     for arch in ["amd64", "arm64"] {
         let d =
-            aegis_desktop::distro::package::deb_control("debian13", arch, "0.3.51-16411").unwrap();
+            aegis_desktop::distro::package::deb_control("debian13", arch, "0.3.52-16411").unwrap();
         assert!(d.contains("nftables (>= 1.1.3), libnftables1 (>= 1.1.3)"));
         for distro in ["ubuntu2404", "ubuntu2604"] {
             let u =
-                aegis_desktop::distro::package::deb_control(distro, arch, "0.3.51-16411").unwrap();
+                aegis_desktop::distro::package::deb_control(distro, arch, "0.3.52-16411").unwrap();
             assert!(!u.contains("nftables (>= 1.1.3)"));
         }
     }

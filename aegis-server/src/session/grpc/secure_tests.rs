@@ -1924,3 +1924,6 @@ mod cleanup_tests;
 
 #[path = "floor_delivery_tests.rs"]
 mod floor_delivery;
+
+#[path = "login_failure_count_tests.rs"]
+mod login_failure_count;

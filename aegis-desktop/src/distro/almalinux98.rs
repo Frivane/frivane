@@ -44,8 +44,8 @@ impl Distro for AlmaLinux98 {
     fn client_package_file(&self, arch: &str) -> String {
         // Never substitute a package for a different architecture.
         match arch {
-            "x86_64" | "amd64" => "aegis-client-0.3.51-16411.el9.x86_64.rpm".into(),
-            "aarch64" | "arm64" => "aegis-client-0.3.51-16411.el9.aarch64.rpm".into(),
+            "x86_64" | "amd64" => "aegis-client-0.3.52-16411.el9.x86_64.rpm".into(),
+            "aarch64" | "arm64" => "aegis-client-0.3.52-16411.el9.aarch64.rpm".into(),
             _ => String::new(),
         }
     }

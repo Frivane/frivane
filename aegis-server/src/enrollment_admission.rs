@@ -7,7 +7,9 @@
 //! 32). The same bound protects the relay's variant-B enrollment forwarder,
 //! keyed by the end-client address the relay trusts.
 //!
-//! * A source holds at most `per_source` of `capacity` slots.
+//! * A source holds at most `per_source` of `capacity` slots. One of the
+//!   operator's first hops stands for many clients and holds at most three
+//!   quarters, so a direct client still finds room.
 //! * When the pool is full, or the newcomer's source is at its bound, the
 //!   newcomer displaces one *displaceable* holder: admitted at least `grace`
 //!   ago and not inside a protected step (issuer signing). The victim comes
@@ -21,42 +23,13 @@
 //! deadline would. A displaced owner that has not yet seen the signal is
 //! still refused a protected step, so it never starts signing. Nothing here
 //! changes TLS, HTTP/2 or response shapes.
+use crate::source_prefix::Source;
+use aegis_core::secure_channel::group_share;
 use std::collections::HashMap;
-use std::net::IpAddr;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::time::Instant;
-
-/// One network source: an IPv4 address or an IPv6 /64 (one subscriber
-/// allocation). IPv4-mapped IPv6 is the IPv4 address. A relay forwarder
-/// supplies the end-client address it trusts, or `Unknown` without one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Source {
-    V4([u8; 4]),
-    V6Prefix([u8; 8]),
-    Unknown,
-}
-
-impl Source {
-    pub(crate) fn of(ip: IpAddr) -> Self {
-        match ip {
-            IpAddr::V4(ip) => Self::V4(ip.octets()),
-            IpAddr::V6(ip) => match ip.to_ipv4_mapped() {
-                Some(ip) => Self::V4(ip.octets()),
-                None => {
-                    let mut prefix = [0; 8];
-                    prefix.copy_from_slice(&ip.octets()[..8]);
-                    Self::V6Prefix(prefix)
-                }
-            },
-        }
-    }
-
-    pub(crate) fn of_client(ip: Option<IpAddr>) -> Self {
-        ip.map_or(Self::Unknown, Self::of)
-    }
-}
 
 struct Holder {
     source: Source,
@@ -131,10 +104,17 @@ impl FairAdmission {
         self.admit_at(source, Instant::now()).0
     }
 
+    fn share(&self, source: Source) -> usize {
+        match source {
+            Source::FirstHop(_) => group_share(self.capacity, self.per_source),
+            _ => self.per_source,
+        }
+    }
+
     fn admit_at(&self, source: Source, now: Instant) -> (Option<Lease>, Decision) {
         let mut state = lock(&self.state);
         let held = state.held(source);
-        let at_bound = held >= self.per_source;
+        let at_bound = held >= self.share(source);
         let decision = if at_bound || state.holders.len() >= self.capacity {
             let displaceable = |holder: &Holder| {
                 holder.protected == 0

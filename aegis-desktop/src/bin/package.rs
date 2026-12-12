@@ -57,7 +57,7 @@ fn run() -> Result<()> {
         PackageKind::Deb => matches!(arch, "amd64" | "arm64"),
         PackageKind::Rpm => matches!(arch, "x86_64" | "aarch64"),
     };
-    if !valid_arch || version != "0.3.51-16411" {
+    if !valid_arch || version != "0.3.52-16411" {
         return Err("unsupported desktop version/architecture".into());
     }
     let manifest: serde_json::Value =

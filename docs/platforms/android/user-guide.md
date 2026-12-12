@@ -1,14 +1,15 @@
-# AEGIS for Android
+# Frivane for Android
 
 This guide is for a person invited to use Frivane on an Android phone. The
-app in this release is AEGIS, in the file `AEGIS-Android-0.3.50-r7.apk`.
+file in the release is named `Frivane-Android-<version>-r<number>.apk`.
+Releases up to 0.3.51 used the name `AEGIS-Android-…` for the same app.
 
 [English](user-guide.md) · [Русский](user-guide.ru.md) · [Español](user-guide.es.md)
 
 ## What you need
 
 - A phone with Android 10 or later and a 64-bit ARM processor (arm64).
-- `AEGIS-Android-0.3.50-r7.apk` and `SHA256SUMS-macos-android` from the same
+- `Frivane-Android-….apk` and `SHA256SUMS-macos-android` from the same
   [release](https://github.com/Frivane/frivane/releases).
 - One invitation from the owner of the server: a file, a link, or a QR
   code, sent to you in private.
@@ -20,17 +21,17 @@ On the computer where you downloaded the release, compare the APK with
 contains the APK:
 
 ```sh
-shasum -a 256 AEGIS-Android-0.3.50-r7.apk
+shasum -a 256 Frivane-Android-*.apk
 ```
 
 On Linux, the same check is:
 
 ```sh
-sha256sum AEGIS-Android-0.3.50-r7.apk
+sha256sum Frivane-Android-*.apk
 ```
 
 Open `SHA256SUMS-macos-android` and find the line that names
-`AEGIS-Android-0.3.50-r7.apk`. Install the APK when the 64-character hash
+`Frivane-Android-….apk`. Install the APK when the 64-character hash
 on that line and the hash printed by the command are the same. When they
 differ, download the APK again from the same release and repeat the check.
 
@@ -61,13 +62,19 @@ the actions available on this release:
 - **Paste link** — paste the invitation link.
 - **Scan QR** — scan the invitation QR code.
 
+If another app or a website opened the link, Frivane first shows the
+server's name and the fingerprint of its certificate. Accept only an
+invitation you expected, and compare the fingerprint with the owner. The
+VPN does not start by itself after that: press **Connect**. Open an
+invitation file from inside Frivane.
+
 The phone creates its own key while it accepts the invitation and stores
 that key in the Android Keystore. The key stays on this phone. Keep the
 invitation to yourself.
 
 ## Allow the VPN
 
-AEGIS uses Android's system VPN. When you connect, Android asks you to
+Frivane uses Android's system VPN. When you connect, Android asks you to
 allow a VPN connection for this app, if that permission is not already in
 place. Allow it. The phone can then send its traffic through the tunnel.
 
@@ -75,6 +82,10 @@ place. Allow it. The phone can then send its traffic through the tunnel.
 
 Press **Connect** to start the tunnel. Press **Disconnect** to stop it.
 After you disconnect, the phone uses its ordinary connection again.
+
+If the server does not answer, the VPN stays up. The screen shows **No
+connection**, traffic does not leave outside the VPN, and the app keeps
+trying. To use the internet without the VPN, press **Disconnect**.
 
 ## Connected, but websites do not open
 

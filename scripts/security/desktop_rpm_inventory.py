@@ -45,7 +45,7 @@ def check(parsed, source_root, commit):
     declared_expected = set(ASSETS) | set(ELFS)
     facts.require(declared == declared_expected and directories == DIRECTORIES,
                   'Desktop RPM recipe inventory drifted')
-    client = ('usr/share/aegis-desktop/packages/aegis-client-0.3.51-16411.el9.' +
+    client = ('usr/share/aegis-desktop/packages/aegis-client-0.3.52-16411.el9.' +
               parsed['arch'] + '.rpm')
     expected = declared_expected | {ARCHIVE, client}
     rows = {row['path']: row for row in parsed['files']}

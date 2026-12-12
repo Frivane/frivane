@@ -65,6 +65,37 @@ including owner decisions, must be satisfied before an authorized release.
    environment precede publication. Required reviewers, restricted deployment
    branches and isolated secret scopes must already exist in GitHub.
 
+## Проверка комплектности загрузчика перед публикацией
+
+Запишите точные имена всех планируемых файлов выпуска в `release-assets.txt`,
+по одному имени без пути на строку. Перед публикацией выполните из чистого
+дерева выпускаемой версии:
+
+```sh
+python3 -I -B scripts/verify-release-deb-inventory.py --asset-list release-assets.txt
+```
+
+Если в списке есть `get-frivane.sh`, в нём обязаны быть все файлы, которые он
+скачивает: `desktop-release.manifest.json`, его подпись
+`desktop-release.manifest.json.sig` и пакеты клиента и Desktop для всех
+поддерживаемых систем и архитектур. Перечень берётся из самого загрузчика этой
+версии. Отказ называет каждый недостающий файл; выпуск с таким списком не
+публикуйте: либо добавьте файлы, либо уберите из списка `get-frivane.sh`.
+В 0.3.51 загрузчик опубликовали без манифеста и подписи, и команда установки
+одной строкой не работала.
+
+Тот же контроль входит в проверку полного DEB-комплекта. Поэтому комплект,
+собранный с `AEGIS_BUILD_DESKTOP=1`, запечатывают только после того, как манифест
+Desktop и его подпись положены рядом: состав запечатанного комплекта изменить нельзя.
+
+Режим `--asset-list` проверяет только имена. Подпись манифеста, хеши пакетов и
+доступность файлов по адресу тега проверьте отдельно. После публикации получите
+список фактических имён и повторите команду:
+
+```sh
+gh release view <tag> --repo <release-repository> --json assets --jq '.assets[].name' > release-assets.txt
+```
+
 ## Judging the result
 
 The optional macOS build is nonblocking for Linux delivery. Signing and

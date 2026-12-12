@@ -27,6 +27,32 @@ fn an_ownership_refusal_is_not_reported_as_joining_failed() {
     assert!(!exact.starts_with("Joining failed"));
 }
 
+/// "More than one" is said only when the host counted more than one.
+#[test]
+fn only_several_profiles_are_called_several() {
+    use crate::menu_l10n::{with, Lang};
+    for (lang, several, mismatch) in [
+        (
+            Lang::En,
+            "More than one",
+            "does not match your current server",
+        ),
+        (Lang::Ru, "Есть несколько", "не подходит к текущему серверу"),
+        (
+            Lang::Es,
+            "Hay más de una",
+            "no corresponde a su servidor actual",
+        ),
+    ] {
+        with(lang, || {
+            let many = explain::profile(Some("multiple_provider_profiles_refused"));
+            assert!(many.starts_with(several), "{many}");
+            let one = explain::profile(Some("exact_owned_profile_required"));
+            assert!(one.contains(mismatch) && !one.contains(several), "{one}");
+        });
+    }
+}
+
 #[test]
 fn import_refusals_are_explained() {
     assert!(
@@ -221,6 +247,7 @@ fn every_menu_string_has_a_russian_text() {
         Some("connect_state_refused"),
         Some("existing_profile_not_idle"),
         Some("multiple_provider_profiles_refused"),
+        Some("exact_owned_profile_required"),
         Some("operation_expired"),
         Some("profile_save_failed"),
         Some("profile_relay_mismatch"),

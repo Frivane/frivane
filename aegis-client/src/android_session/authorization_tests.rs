@@ -87,3 +87,36 @@ fn unauthenticated_outage_and_local_expiry_are_not_saved_as_server_refusals() {
         None
     );
 }
+
+/// The shell closes the VPN only for `server_refusal`. The certificate's end
+/// by this phone's clock stops the flows and nothing more: a network that
+/// sends a wrong time must not take the VPN down.
+#[test]
+fn only_the_servers_answer_is_a_server_refusal() {
+    let local = Authorization::new(Arc::new(AtomicBool::new(false)), now() - 1);
+    assert!(local.check().is_err());
+    assert_eq!(local.reason(), Some(DeviceRefusal::Expired));
+    assert_eq!(local.server_refusal(), None);
+
+    let remote = Authorization::new(Arc::new(AtomicBool::new(false)), now() + 300);
+    remote.observe::<()>(&Err(DeviceRefusal::Expired.into()));
+    assert_eq!(remote.reason(), Some(DeviceRefusal::Expired));
+    assert_eq!(remote.server_refusal(), Some(DeviceRefusal::Expired));
+}
+
+#[test]
+fn flows_that_fail_in_a_row_ask_for_a_new_relay_answer() {
+    let auth = Authorization::new(Arc::new(AtomicBool::new(false)), now() + 300);
+    let outage = || Err::<(), _>(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
+    auth.observe(&outage());
+    auth.observe(&outage());
+    auth.observe(&Ok(()));
+    auth.observe(&outage());
+    auth.observe(&outage());
+    assert!(!auth.doubt().needs_confirmation());
+    auth.observe(&outage());
+    assert!(auth.doubt().needs_confirmation());
+    assert_eq!(auth.server_refusal(), None);
+    auth.observe(&Ok(()));
+    assert!(!auth.doubt().needs_confirmation());
+}

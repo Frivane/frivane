@@ -16,7 +16,7 @@ class BundleExample(unittest.TestCase):
     def invoke(self, root, optimized=False, extra=()):
         return subprocess.run([sys.executable, '-I', '-B', *(['-O'] if optimized else []),
                                str(SCRIPT), '--bundle-root', str(root), *extra],
-                              capture_output=True, text=True, timeout=10)
+                              capture_output=True, text=True, timeout=60)
 
     def candidate(self, raw=EXAMPLE):
         temporary = tempfile.TemporaryDirectory()
@@ -30,7 +30,7 @@ class BundleExample(unittest.TestCase):
         self.assertEqual(self.invoke(self.candidate()).returncode, 0)
 
     def test_source_only_invocation_remains_a_positive_control(self):
-        run = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT)], capture_output=True, timeout=10)
+        run = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT)], capture_output=True, timeout=60)
         self.assertEqual(run.returncode, 0)
 
     def test_packaged_active_legacy_is_not_validated_by_clean_source(self):

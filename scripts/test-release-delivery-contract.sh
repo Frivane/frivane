@@ -253,7 +253,7 @@ done
 # per-architecture manifests are introduced — which is exactly what happened:
 # this check has failed since the aarch64 release work landed, and it took CI
 # down with it. Assert the two things that actually matter instead.
-grep -Fq -- "example-org/aegis-release/releases/latest/download" "${BOOTSTRAP_SH}"
+grep -Fq -- "Frivane/frivane/releases/latest/download" "${BOOTSTRAP_SH}"
 grep -Fq -- 'AEGIS_MANIFEST_NAME="release.manifest.json"' "${BOOTSTRAP_SH}"
 grep -Fq -- '${AEGIS_MANIFEST_NAME}' "${BOOTSTRAP_SH}"
 grep -Fq -- "Installing Ubuntu prerequisites via apt-get" "${BOOTSTRAP_SH}"

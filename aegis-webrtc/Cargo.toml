@@ -9,7 +9,7 @@ build = "build.rs"
 
 [dependencies]
 webrtc = { version = "=0.21.0", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
-aegis-chrome-profile = { version = "0.3.51", path = "../aegis-chrome-profile" }
+aegis-chrome-profile = { version = "0.3.52", path = "../aegis-chrome-profile" }
 rcgen14 = { package = "rcgen", version = "=0.14.8", default-features = false, features = ["pem"] }
 time = "=0.3.47"
 rtc = { version = "=0.21.0", default-features = false }
@@ -40,7 +40,7 @@ sfu-media-vp8 = ["dep:vpx-rs", "dep:base64", "dep:futures", "dep:httparse", "dep
 [dev-dependencies]
 rustls.workspace = true
 rcgen.workspace = true
-aegis-core = { version = "0.3.51", path = "../aegis-core" }
+aegis-core = { version = "0.3.52", path = "../aegis-core" }
 tempfile.workspace = true
 hex.workspace = true
 turn = "=0.17.2"

@@ -35,10 +35,15 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * While the user wants the VPN, the supervisor keeps it up: if the native
  * session ends without a stop (the interface was lost), it builds a new
- * interface with backoff. A relay failure never closes the interface; the
- * Rust session reconnects behind it, so traffic waits instead of leaving
- * around the tunnel. A terminal device refusal ends the VPN; Rust supplies
- * that decision and the status the shell keeps after shutdown.
+ * interface with backoff. No network failure, timeout or engine failure
+ * closes the interface; the Rust session reconnects behind it, so traffic
+ * waits instead of leaving around the tunnel. [guard] holds the interface
+ * also while no Rust session does.
+ *
+ * Only [release] ends the VPN, for one of these: the user's Disconnect or
+ * removal of the device, consent withdrawn in the system, and the server's
+ * own refusal of this device. Rust supplies the last decision and the status
+ * the shell keeps after shutdown.
  */
 class AegisVpnService : VpnService() {
     private val alive = AtomicBoolean(false)
@@ -50,6 +55,20 @@ class AegisVpnService : VpnService() {
     private var underlying: Underlying? = null
     @Volatile
     private var lan = true
+
+    /**
+     * A second descriptor of the current interface, closed only when the VPN
+     * ends. Android removes the interface, and with it the routes, when the
+     * last descriptor closes. Control thread only.
+     */
+    private var guard: ParcelFileDescriptor? = null
+
+    /** The last [rebuild] failed: the settings asked for are not in force. */
+    @Volatile
+    private var stale = false
+
+    /** The network changed while the supervisor was waiting. */
+    private val nudged = AtomicBoolean(false)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(withLanguage(newBase))
@@ -69,9 +88,7 @@ class AegisVpnService : VpnService() {
         startForeground(NOTIFICATION_ID, notification(text("notification_connecting")))
         val action = intent?.action
         if (action == ACTION_STOP) {
-            Wanted.set(this, false)
-            Watchdog.cancel(this)
-            control.execute { shutdown() }
+            release()
             return START_NOT_STICKY
         }
         val origin = when {
@@ -93,9 +110,7 @@ class AegisVpnService : VpnService() {
 
     override fun onRevoke() {
         // Another VPN took over, or the user turned AEGIS off in system settings.
-        Wanted.set(this, false)
-        Watchdog.cancel(this)
-        control.execute { shutdown() }
+        release()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -111,20 +126,38 @@ class AegisVpnService : VpnService() {
         underlying = null
         if (active.get() === this) {
             active.set(null)
+            trouble.set(null)
         }
-        control.execute { AegisNative.nativeStop() }
+        control.execute {
+            AegisNative.nativeStop()
+            dropGuard()
+        }
         control.shutdown()
         super.onDestroy()
     }
 
+    /** Null when the core gave no answer: that decides nothing. */
+    private fun status(): Model? {
+        val json = runCatching { AegisNative.nativeStatus(filesDir.absolutePath) }.getOrNull()
+        return json?.let { readModel(it) }
+    }
+
+    /** The VPN ends and stays off until the user turns it on again. */
+    private fun release() {
+        Wanted.set(this, false)
+        Watchdog.cancel(this)
+        control.execute { shutdown() }
+    }
+
+    /** The user revoked the VPN, or another app's VPN owns the device. */
+    private fun consentGone(): Boolean {
+        return runCatching { VpnService.prepare(this) }.getOrNull() != null
+    }
+
     private fun connect(origin: Origin, lanExtra: Boolean?) {
-        val model = parseModel(
-            runCatching { AegisNative.nativeStatus(filesDir.absolutePath) }.getOrDefault("{}"),
-        )
-        if (!model.enrolled) {
-            Wanted.set(this, false)
-            Watchdog.cancel(this)
-            shutdown()
+        val model = status()
+        if (model != null && !model.enrolled) {
+            release()
             return
         }
         if (!Wanted.get(this)) {
@@ -135,21 +168,11 @@ class AegisVpnService : VpnService() {
         }
         // A restart has no extra: it keeps the stored LAN choice instead of
         // silently allowing the local network again.
-        lan = lanExtra ?: model.lan
-        if (model.running && origin != Origin.APP) {
-            // Already up in this process (an always-on or watchdog start
-            // while connected). Keep the session.
-            startSupervisor()
-            startUnderlying()
-            Watchdog.schedule(this)
-            return
-        }
-        if (!rebuild()) {
-            // No interface: consent was withdrawn or another always-on VPN
-            // owns the device. Nothing is routed through AEGIS; stop.
-            Wanted.set(this, false)
-            Watchdog.cancel(this)
-            shutdown()
+        lan = lanExtra ?: model?.lan ?: lan
+        val keep = model?.running == true && origin != Origin.APP
+        // Already up in this process (an always-on or watchdog start while
+        // connected): keep the session.
+        if (!keep && !bringUp()) {
             return
         }
         Watchdog.schedule(this)
@@ -158,31 +181,67 @@ class AegisVpnService : VpnService() {
     }
 
     /**
+     * One try to put the interface up. False when the VPN ended instead. A
+     * try that only failed leaves the user's choice alone and the supervisor
+     * repeats it.
+     */
+    private fun bringUp(): Boolean {
+        val result = rebuild()
+        stale = result != Rebuild.UP
+        trouble.set(
+            when {
+                result == Rebuild.UP -> null
+                guard != null -> Trouble.HELD
+                else -> Trouble.OPEN
+            },
+        )
+        if (endsVpn(result, result == Rebuild.FAILED && consentGone())) {
+            release()
+            return false
+        }
+        return true
+    }
+
+    /**
      * The new interface is established before the old session is stopped.
      * Android moves the routes to the new interface, so there is no moment
      * without a VPN in which an app's packet could leave on the plain network.
      */
-    private fun rebuild(): Boolean {
+    private fun rebuild(): Rebuild {
         busy.set(true)
         try {
             if (!AegisNative.nativePrepare(filesDir.absolutePath)) {
-                return false
+                return Rebuild.REFUSED
             }
             val spec = AegisNative.nativeTunnelSpec(lan)
-            val tun = establish(spec) ?: return false
+            val tun = establish(spec) ?: return Rebuild.FAILED
+            val previous = guard
+            guard = runCatching { tun.dup() }.getOrNull()
             AegisNative.nativeStop()
+            runCatching { previous?.close() }
             val fd = tun.detachFd()
-            return AegisNative.nativeStart(fd, filesDir.absolutePath, lan) == 0
+            val started = AegisNative.nativeStart(fd, filesDir.absolutePath, lan) == 0
+            return if (started) Rebuild.UP else Rebuild.FAILED
+        } catch (_: RuntimeException) {
+            return Rebuild.FAILED
         } finally {
             busy.set(false)
         }
     }
 
+    private fun dropGuard() {
+        runCatching { guard?.close() }
+        guard = null
+    }
+
     private fun shutdown() {
         AegisNative.nativeStop()
+        dropGuard()
+        stale = false
+        trouble.set(null)
         stopForeground(STOP_FOREGROUND_REMOVE)
-        val model = parseModel(runCatching { AegisNative.nativeStatus(filesDir.absolutePath) }.getOrDefault("{}"))
-        if (!model.retryAllowed) {
+        val model = status()
+        if (model != null && !model.retryAllowed) {
             getSystemService(NotificationManager::class.java).notify(
                 NOTIFICATION_ID, notification(text("status_${model.code}"), false),
             )
@@ -201,54 +260,31 @@ class AegisVpnService : VpnService() {
     }
 
     private fun supervise() {
-        var shown = ""
-        var backoff = 2_000L
-        var nextTry = 0L
+        var said = ""
+        val plan = RetryPlan()
         while (alive.get()) {
-            val model = parseModel(
-                runCatching { AegisNative.nativeStatus(filesDir.absolutePath) }.getOrDefault("{}"),
-            )
-            if (!model.retryAllowed && !busy.get()) {
-                Wanted.set(this, false)
-                Watchdog.cancel(this)
-                control.execute { shutdown() }
+            val model = status()
+            if (model != null && !model.retryAllowed && !busy.get()) {
+                // The server refused this device. Nothing else ends it here.
+                release()
                 return
             }
-            val now = SystemClock.elapsedRealtime()
-            val down = !model.running && !busy.get()
-            if (down && Wanted.get(this)) {
-                if (nextTry == 0L) {
-                    nextTry = now + 1_000L
-                }
-                if (now >= nextTry) {
-                    // The session ended without a stop: the interface was
-                    // lost. Build a new one.
-                    nextTry = now + backoff
-                    backoff = (backoff * 2).coerceAtMost(60_000L)
-                    control.execute {
-                        if (alive.get() && Wanted.get(this) && !rebuild()) {
-                            Wanted.set(this, false)
-                            Watchdog.cancel(this)
-                            shutdown()
-                        }
+            if (!busy.get() && Wanted.get(this)) {
+                if (needsInterface(model)) {
+                    if (nudged.getAndSet(false)) {
+                        plan.wake()
                     }
-                }
-            } else if (!down) {
-                nextTry = 0L
-                if (model.phase == "protected") {
-                    backoff = 2_000L
+                    if (plan.due(SystemClock.elapsedRealtime())) {
+                        control.execute { repair() }
+                    }
+                } else {
+                    nudged.set(false)
+                    plan.running(model?.phase == "protected")
                 }
             }
-            val title = when {
-                model.renew == "expiring_soon" -> text("certificate_renew_hint")
-                model.running && model.phase == "protected" -> text("notification_protected")
-                model.running && model.phase == "error" -> text("notification_held")
-                model.running && model.code == "reconnecting" -> text("notification_reconnecting")
-                model.running -> text("notification_connecting")
-                else -> text("notification_reconnecting")
-            }
-            if (title != shown) {
-                shown = title
+            val title = title(model)
+            if (title != said) {
+                said = title
                 runCatching {
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(title))
                 }
@@ -261,8 +297,50 @@ class AegisVpnService : VpnService() {
         }
     }
 
+    /** No session runs, or the running one has settings the user changed. */
+    private fun needsInterface(model: Model?): Boolean {
+        return model != null && (!model.running || stale)
+    }
+
+    /** The session ended without a stop, or the last try failed: try again. */
+    private fun repair() {
+        // Asked again here: an earlier try in this queue may have succeeded.
+        val model = status() ?: return
+        if (!alive.get() || !Wanted.get(this) || !needsInterface(model)) {
+            return
+        }
+        if (!model.enrolled) {
+            release()
+            return
+        }
+        // The user may have changed it while the service was waiting.
+        lan = model.lan
+        bringUp()
+    }
+
+    private fun title(model: Model?): String {
+        val trouble = trouble.get()
+        return when {
+            model == null -> text("notification_reconnecting")
+            !model.running && trouble == Trouble.OPEN -> text("notification_open")
+            !model.running && trouble == Trouble.HELD -> text("notification_held")
+            model.running && model.phase == "error" -> text("notification_held")
+            model.renew == "expiring_soon" -> text("certificate_renew_hint")
+            model.running && model.phase == "protected" -> text("notification_protected")
+            model.running && model.code == "reconnecting" -> text("notification_reconnecting")
+            model.running -> text("notification_connecting")
+            else -> text("notification_reconnecting")
+        }
+    }
+
+    /** Called on the network thread: whatever waits for the relay goes now. */
+    private fun networkChanged() {
+        nudged.set(true)
+        runCatching { AegisNative.nativeReconnect() }
+    }
+
     private fun startUnderlying() {
-        if (underlying != null || Build.VERSION.SDK_INT < 31) {
+        if (underlying != null) {
             return
         }
         underlying = runCatching { Underlying(this) }.getOrNull()
@@ -364,42 +442,69 @@ class AegisVpnService : VpnService() {
 
     /**
      * Follows the device's own best network (not the VPN). When it changes,
-     * the VPN reports it as its underlying network and the engine reconnects
-     * at once instead of waiting for the old relay connection to time out.
+     * or comes back after it was lost, the VPN reports it as its underlying
+     * network and the engine reconnects at once instead of waiting for the
+     * old relay connection to time out or for the end of a backoff.
+     *
+     * Before Android 12 there is no callback for the best network, only one
+     * for every network. There a new network ends the backoff of a session
+     * that has no relay, and a connected session is left alone.
      */
     private class Underlying(private val service: AegisVpnService) : ConnectivityManager.NetworkCallback() {
         private val thread = HandlerThread("aegis-vpn-network").apply { start() }
+        private val handler = Handler(thread.looper)
         private val manager = service.getSystemService(ConnectivityManager::class.java)
+        private val follows = Build.VERSION.SDK_INT >= 31
         private var current: Network? = null
+        private var missing = false
         private var lastBounce = 0L
+        private val bounce = Runnable {
+            lastBounce = SystemClock.elapsedRealtime()
+            service.networkChanged()
+        }
 
         init {
             val request = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build()
-            manager.registerBestMatchingNetworkCallback(request, this, Handler(thread.looper))
+            if (Build.VERSION.SDK_INT >= 31) {
+                manager.registerBestMatchingNetworkCallback(request, this, handler)
+            } else {
+                manager.registerNetworkCallback(request, this, handler)
+            }
         }
 
         override fun onAvailable(network: Network) {
+            if (!follows) {
+                if (service.status()?.phase == "error" || trouble.get() != null) {
+                    bounceSoon()
+                }
+                return
+            }
             val previous = current
             current = network
             runCatching { service.setUnderlyingNetworks(arrayOf(network)) }
-            if (previous != null && previous != network) {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastBounce >= 3_000L) {
-                    lastBounce = now
-                    runCatching { AegisNative.nativeReconnect() }
-                }
+            if (missing || (previous != null && previous != network)) {
+                missing = false
+                bounceSoon()
             }
         }
 
         override fun onLost(network: Network) {
-            if (network == current) {
+            if (follows && network == current) {
                 current = null
+                missing = true
                 // Follow the system default until a new best network appears.
                 runCatching { service.setUnderlyingNetworks(null) }
             }
+        }
+
+        /** At most one reconnect in three seconds, and never a lost one. */
+        private fun bounceSoon() {
+            val rest = lastBounce + 3_000L - SystemClock.elapsedRealtime()
+            handler.removeCallbacks(bounce)
+            handler.postDelayed(bounce, if (lastBounce == 0L) 0L else rest.coerceIn(0L, 3_000L))
         }
 
         fun close() {
@@ -418,9 +523,13 @@ class AegisVpnService : VpnService() {
         private const val CHANNEL_ID = "aegis"
         private const val NOTIFICATION_ID = 91
         private val active = AtomicReference<AegisVpnService?>(null)
+        private val trouble = AtomicReference<Trouble?>(null)
 
         @JvmStatic
         fun protectFd(fd: Int): Boolean = active.get()?.protect(fd) == true
+
+        /** The user wants the VPN, no session runs and the service retries. */
+        internal fun trouble(): Trouble? = trouble.get()
 
         /** The service object exists in this process. */
         fun present(): Boolean = active.get() != null

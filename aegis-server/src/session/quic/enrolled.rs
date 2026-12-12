@@ -33,7 +33,14 @@ pub(super) async fn handle_enrolled_quic_request(
             .is_ok()
     });
     if !current {
-        rate_limiter.record_failure(peer.ip()).await;
+        // The handshake proved a certificate from our CA and its key. That is
+        // a device we issued, revoked or unknown now, or a device list we
+        // cannot read: nobody is guessing credentials. It keeps asking, so a
+        // ban would lock out the good devices behind the same address. It
+        // still gets nothing, under the same per-address admission limits.
+        if outer_leaf.is_none() {
+            rate_limiter.record_failure(peer.ip()).await;
+        }
         send_h3_decoy(stream, decoy_seed).await;
         anyhow::bail!("enrolled QUIC outer device authorization refused");
     }

@@ -162,8 +162,8 @@ class DebSbom(unittest.TestCase):
 ROOT = HERE.parents[1]
 CLIENT = 'usr/local/bin/aegis-client'
 DEBIAN13 = 'usr/local/bin/aegis-debian13'
-RUNTIME_TREE = '0aegis-client v0.3.51 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
-INVENTORY_TREE = ('0aegis-client v0.3.51 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
+RUNTIME_TREE = '0aegis-client v0.3.52 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
+INVENTORY_TREE = ('0aegis-client v0.3.52 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
                   '1derive v1.0.0 (proc-macro)\n2parser v1.0.0\n2shared v1.0.0 (*)\n'
                   '1cc v1.0.0\n')
 
@@ -310,7 +310,7 @@ class Collect(unittest.TestCase):
                  (tarfile.REGTYPE, (ROOT / 'THIRD-PARTY-NOTICES').read_bytes(), ''),
                  'usr/bin/aegis-desktop': (tarfile.REGTYPE, tiny_elf(), ''),
                  'usr/libexec/aegis-desktop-helper': (tarfile.REGTYPE, tiny_elf(), '')}
-        tree = '0aegis-desktop v0.3.51 (/src/aegis-desktop)\n1dep v1.0.0\n'
+        tree = '0aegis-desktop v0.3.52 (/src/aegis-desktop)\n1dep v1.0.0\n'
         commands = Recording(files, package='aegis-desktop', runtime=tree, inventory=tree)
         commands.kept = []
         facts = self.collect(commands)
@@ -366,10 +366,10 @@ class Collect(unittest.TestCase):
 
 class Reachability(unittest.TestCase):
     def test_first_path_follows_the_first_inverted_chain(self):
-        tree = ('rsa v0.10.0-rc.18\n├── russh v0.65.1\n│   └── aegis-provision v0.3.51 (/src/p)\n'
+        tree = ('rsa v0.10.0-rc.18\n├── russh v0.65.1\n│   └── aegis-provision v0.3.52 (/src/p)\n'
                 '└── ssh-key v0.7.0-rc.11\n    └── russh v0.65.1 (*)\n')
         self.assertEqual(reach.first_path(tree),
-                         'rsa v0.10.0-rc.18 <- russh v0.65.1 <- aegis-provision v0.3.51')
+                         'rsa v0.10.0-rc.18 <- russh v0.65.1 <- aegis-provision v0.3.52')
 
     def test_query_classification_and_locked_offline_argv(self):
         cases = ((0, 'rsa v0.10.0-rc.18\n└── russh v0.65.1\n', '', 'reachable'),

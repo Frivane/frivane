@@ -23,9 +23,9 @@ impl Distro for Ubuntu2604 {
 
     fn client_package_file(&self, arch: &str) -> String {
         match arch {
-            "x86_64" | "amd64" => "aegis-client_0.3.51-16411_amd64.deb".into(),
+            "x86_64" | "amd64" => "aegis-client_0.3.52-16411_amd64.deb".into(),
             // Package availability does not qualify an unreviewed boot profile.
-            "aarch64" | "arm64" => "aegis-client_0.3.51-16411_arm64.deb".into(),
+            "aarch64" | "arm64" => "aegis-client_0.3.52-16411_arm64.deb".into(),
             _ => String::new(),
         }
     }

@@ -68,6 +68,12 @@ cargo deny --offline --locked --manifest-path "${ROOT}/Cargo.toml" --config "${R
 mkdir -p "${ROOT}/target"
 policy_output="${ROOT}/target/supply-chain-policy-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 python3 -I -B "${ROOT}/scripts/security/check-license-profiles.py" --output "${policy_output}"
-python3 -I -B "${ROOT}/scripts/generate-third-party-notices.py" --check
+# The notice reads a private crate cache: the inventory also names packages that
+# neither lockfile fetches, and a shared Cargo home may be group-writable.
+notice_cache="${ROOT}/target/notice-crates-${policy_output##*-}"
+trap 'rm -rf -- "${notice_cache}"' EXIT
+python3 -I -B "${ROOT}/scripts/prepare-notice-crate-cache.py" --fetch --output "${notice_cache}"
+CARGO_HOME="${notice_cache}" python3 -I -B "${ROOT}/scripts/generate-third-party-notices.py" --check
+rm -rf -- "${notice_cache}"
 # Vulnerability checking retains the independently maintained RustSec policy.
 bash "${ROOT}/scripts/security/audit-dependencies.sh"

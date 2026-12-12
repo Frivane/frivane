@@ -43,11 +43,11 @@ path = "src/client_wire/main.rs"
 required-features = ["qa-client-wire"]
 
 [dependencies]
-aegis-core = { version = "0.3.51", path = "../../aegis-core" }
+aegis-core = { version = "0.3.52", path = "../../aegis-core" }
 # Initial-key decryption only. The `boring` feature pulls AWS-LC and is not
 # enabled here: this crate reads a captured Initial, it does not emit one,
 # and it must build where cmake is absent.
-aegis-quic-boring = { version = "0.3.51", path = "../../aegis-quic-boring", default-features = false }
+aegis-quic-boring = { version = "0.3.52", path = "../../aegis-quic-boring", default-features = false }
 aegis-transport-lab = { version = "0.1.0", path = "../transport-lab" }
 clap.workspace = true
 hex.workspace = true
@@ -70,7 +70,7 @@ libc = "0.2"
 
 [dev-dependencies]
 # Native producer fixtures are test-only, not an installed evidence producer.
-aegis-client = { version = "0.3.51", path = "../../aegis-client", features = ["research-export"] }
+aegis-client = { version = "0.3.52", path = "../../aegis-client", features = ["research-export"] }
 quinn-proto = { version = "0.11", default-features = false, features = ["rustls-ring"] }
 rand.workspace = true
 tokio = { workspace = true, features = ["process", "test-util"] }

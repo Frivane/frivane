@@ -67,7 +67,7 @@ fn release_pins_and_architecture_do_not_silently_fall_back() {
     for arch in ["x86_64", "amd64"] {
         assert_eq!(
             Ubuntu2604.client_package_file(arch),
-            "aegis-client_0.3.51-16411_amd64.deb"
+            "aegis-client_0.3.52-16411_amd64.deb"
         );
     }
     for arch in ["", "i386", "x86_64-linux-gnu", "AMD64", "../amd64"] {
@@ -257,10 +257,10 @@ fn refusal_explanations_are_unique_and_do_not_admit_unsupported_profiles() {
 #[test]
 fn deb_control_requires_the_exact_client_and_system_gui_authorization_packages() {
     let control =
-        crate::distro::package::deb_control("ubuntu2604", "amd64", "0.3.51-16411").unwrap();
+        crate::distro::package::deb_control("ubuntu2604", "amd64", "0.3.52-16411").unwrap();
     for field in [
         "Package: aegis-desktop",
-        "Version: 0.3.51-16411",
+        "Version: 0.3.52-16411",
         "Architecture: amd64",
         "Maintainer: degree team <degree-team@users.noreply.github.com>",
     ] {
@@ -271,7 +271,7 @@ fn deb_control_requires_the_exact_client_and_system_gui_authorization_packages()
         .find_map(|line| line.strip_prefix("Depends: "))
         .unwrap();
     for dep in [
-        "aegis-client (= 0.3.51-16411)",
+        "aegis-client (= 0.3.52-16411)",
         "zenity",
         "pkexec | policykit-1",
     ] {

@@ -8,9 +8,11 @@
 //! bridge passes nothing; only the provider's own bound relay sockets leave),
 //! while a fresh session (new claim, bridge, packet engine and ACK) is built
 //! with bounded, jittered exponential backoff. A Ready rebuild swaps the
-//! packet path without re-applying settings. Only an explicit stop or a
-//! terminal custody failure (identity gone or tampered, container custody
-//! refused, binding mismatch) or a panicked session cancels the tunnel. A
+//! packet path without re-applying settings. Only an explicit stop ends a
+//! running epoch. A terminal custody failure (identity gone or tampered,
+//! container custody refused, binding mismatch) or a panicked session ends
+//! the rebuilding, not the tunnel: S17b (`epoch_hold`) keeps the epoch
+//! blocked, and nothing is built again, until the user disconnects. A
 //! validity miss (certificate expired, clock moved back) or a failure to
 //! spawn the rebuild thread is recoverable. There is no automatic give-up:
 //! the tunnel stays blocked until the user disconnects. The backoff carries
@@ -44,7 +46,8 @@ use std::{
 pub(crate) enum Recovery {
     /// Keep the settings, drop packets, rebuild with backoff.
     Recoverable,
-    /// Cancel the tunnel exactly once.
+    /// Never rebuild: keep the settings and drop packets until the user
+    /// disconnects (S17b). Before the epoch runs it fails the start.
     Terminal,
 }
 
@@ -54,6 +57,9 @@ use Recovery::{Recoverable, Terminal};
 /// path can record, and its recovery. Claim-capture (custody) refusals are
 /// classified where the claim is captured: always terminal.
 pub(crate) const REFUSALS: &[(&str, Recovery)] = &[
+    // S17b: the leak-guard filter stopped under the epoch. The rebuild
+    // waits until it guards again (`epoch_hold`).
+    (crate::epoch_hold::FILTER_STOPPED, Recoverable),
     // Lease and re-ACK: the relay refused, timed out or was unreachable.
     ("capture_lease_expired", Recoverable),
     ("session_ack_refused", Recoverable),
@@ -259,8 +265,8 @@ pub(crate) enum RebuildOutcome {
         session: SessionHandle,
         attempts: u32,
     },
-    /// A terminal refusal: the tunnel is cancelled once. A rebuilt session
-    /// that unwound never joins: it is retained here for the stop path.
+    /// A terminal refusal: nothing more is built. A rebuilt session that
+    /// unwound never joins: it is retained here for the stop path.
     Terminal(&'static str, Option<SessionHandle>),
     /// Stopped by the provider; every session it owned has joined.
     Stopped,
@@ -501,7 +507,7 @@ fn run(
     };
     // The lost session's Store claim is released only by its join. One that
     // unwound keeps the Store for the process: nothing can be built beside
-    // it, and the provider (which retains it) cancels once.
+    // it, and the provider (which retains it) stays blocked.
     if !join_shared(lost) {
         crate::apple::log_code("session_rebuild_refused", "session_panicked");
         return RebuildOutcome::Terminal("session_panicked", None);
@@ -587,8 +593,9 @@ fn run(
 pub(crate) enum Lost {
     /// Keep the settings, set `reasserting`, start one rebuild.
     Reassert,
-    /// Fail the epoch (cancel once) with this code.
-    Fail(&'static str),
+    /// Keep the settings, set `reasserting`, rebuild nothing: blocked with
+    /// this code until the user disconnects.
+    Hold(&'static str),
     /// Stale, already reasserting, stopping or not yet running.
     Ignore,
 }
@@ -598,12 +605,10 @@ pub(crate) fn session_lost(lifecycle: &mut Lifecycle, generation: u64, code: &'s
     if lifecycle.generation != generation || lifecycle.phase != Phase::Running {
         return Lost::Ignore;
     }
-    match classify(code) {
-        Terminal => Lost::Fail(code),
-        Recoverable => match lifecycle.reassert(generation) {
-            Ok(Effect::Reassert) => Lost::Reassert,
-            _ => Lost::Ignore,
-        },
+    match (lifecycle.reassert(generation), classify(code)) {
+        (Ok(Effect::Reassert), Terminal) => Lost::Hold(code),
+        (Ok(Effect::Reassert), Recoverable) => Lost::Reassert,
+        _ => Lost::Ignore,
     }
 }
 
@@ -611,8 +616,9 @@ pub(crate) fn session_lost(lifecycle: &mut Lifecycle, generation: u64, code: &'s
 pub(crate) enum Finished {
     /// Swap the packet path to this session and clear `reasserting`.
     Swap(SessionHandle, u32),
-    /// Fail the epoch (cancel once) with this code.
-    Fail(&'static str),
+    /// Nothing more can be built: stay reasserting, blocked with this code
+    /// until the user disconnects.
+    Hold(&'static str),
     /// Not finished, stale, stopped or stopping: the stop path joins it.
     Ignore,
 }
@@ -644,7 +650,7 @@ pub(crate) fn rebuild_finished(
             if unjoined.is_some() {
                 rebuild.restore(RebuildOutcome::Terminal(code, unjoined));
             }
-            Finished::Fail(code)
+            Finished::Hold(code)
         }
         Some(RebuildOutcome::Stopped) | None => Finished::Ignore,
     }
@@ -744,4 +750,4 @@ pub(crate) fn native_packets(phase: Phase, live: bool) -> Disposition {
 
 #[cfg(test)]
 #[path = "session_rebuild_tests.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -24,9 +24,9 @@ udp-quic-datagram = ["enrolled-quic", "udp-flow-isolation", "aegis-client/udp-qu
 chrome-like-tls = ["client-engine", "aegis-client/chrome-like-tls"]
 chrome-like-quic = ["client-engine", "aegis-client/chrome-like-quic"]
 [dependencies]
-aegis-family-safari = { version = "0.3.51", path = "../../../aegis-family-safari", optional = true }
-aegis-client = { path = "../../../aegis-client", version = "0.3.51", default-features = false, optional = true }
-aegis-core = { path = "../../../aegis-core", version = "0.3.51", default-features = false, optional = true }
+aegis-family-safari = { version = "0.3.52", path = "../../../aegis-family-safari", optional = true }
+aegis-client = { path = "../../../aegis-client", version = "0.3.52", default-features = false, optional = true }
+aegis-core = { path = "../../../aegis-core", version = "0.3.52", default-features = false, optional = true }
 aegis-web-carrier = { path = "../../../aegis-web-carrier", version = "0.1.0", optional = true }
 aegis-webrtc = { path = "../../../aegis-webrtc", version = "0.1.0", default-features = false, optional = true }
 tokio-tungstenite = { version = "=0.24.0", optional = true }

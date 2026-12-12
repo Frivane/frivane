@@ -18,6 +18,7 @@ fn screen(code: &str, root: &Path) -> Value {
         enrolled: identity_present(root),
         lan: true,
         running: false,
+        refused: false,
         renew: "idle",
         relay: "",
         transport: "auto",

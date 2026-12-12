@@ -55,6 +55,8 @@ mod learning_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod mobile_latency_tests;
 #[cfg(test)]
+mod remote_close_tests;
+#[cfg(test)]
 #[path = "../../tests/research_profiles.rs"]
 pub(crate) mod research_profiles;
 #[cfg(test)]

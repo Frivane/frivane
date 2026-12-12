@@ -556,6 +556,15 @@ pub fn save_profile(
         NETunnelProviderManager::loadAllFromPreferencesWithCompletionHandler(&loaded);
     }
 }
+/// An owned verb acts on exactly one profile of its provider; only more than
+/// one is reported as several.
+pub(crate) fn one_owned(count: usize) -> Result<(), &'static str> {
+    match count {
+        1 => Ok(()),
+        0 => Err("exact_owned_profile_required"),
+        _ => Err("multiple_provider_profiles_refused"),
+    }
+}
 pub fn act_owned(
     target: OwnedTarget,
     action: Action,
@@ -588,8 +597,8 @@ pub fn act_owned(
                 .iter()
                 .filter(|m| same_provider_id(m, target.provider_id()))
                 .collect();
-            if selected.len() != 1 {
-                completion(Err("exact_owned_profile_required"));
+            if let Err(code) = one_owned(selected.len()) {
+                completion(Err(code));
                 return;
             }
             let intent = match target.resolve(&selected[0]) {
