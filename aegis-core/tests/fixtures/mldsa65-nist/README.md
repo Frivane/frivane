@@ -1,15 +1,15 @@
-# Вектор ML-DSA-65 NIST ACVP
+# ML-DSA-65 NIST ACVP vector
 
-Официальный источник: https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-keyGen-FIPS204
+Official source: https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-keyGen-FIPS204
 
-Взяты `seed` из `prompt.json` и `pk`, `sk` из `expectedResults.json`,
-группа 2, тест 26, ML-DSA-65. Hex декодирован в бинарные байты.
-Это опубликованные тестовые данные, не рабочие секреты.
-Ключ воспроизводится через стабильный `PqdsaKeyPair::from_seed`.
-Публичный API `sign` не позволяет задать случайность: детерминированный
-KAT подписи через него не воспроизводится. Подпись проверяется круговыми
-и отрицательными тестами.
+Taken: `seed` from `prompt.json` and `pk`, `sk` from `expectedResults.json`,
+group 2, test 26, ML-DSA-65. The hex is decoded into binary bytes.
+This is published test data, not working secrets.
+The key is reproduced through the stable `PqdsaKeyPair::from_seed`.
+The public `sign` API does not let the caller set the randomness: a deterministic
+signature KAT cannot be reproduced through it. The signature is checked by
+round-trip and negative tests.
 
-Полное уведомление из раздела License README того же коммита сохранено
-дословно в `NIST-NOTICE.md`. Источник данных — National Institute of
+The full notice from the License section of the README of the same commit is kept
+verbatim in `NIST-NOTICE.md`. The data source is the National Institute of
 Standards and Technology (NIST).

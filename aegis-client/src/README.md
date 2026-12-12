@@ -19,7 +19,7 @@ Shared-token hybrid Geneva requires an authenticated gRPC fallback and is refuse
 - [device_identity.rs](device_identity.rs)
 - [device_enrollment.rs](device_enrollment.rs)
 - [device_renewal.rs](device_renewal.rs)
-- [exit_timezone.rs](exit_timezone.rs) — чистое локальное сравнение страны выхода с IANA-зоной и нейтральная подсказка RU/EN; тесты находятся в [exit_timezone_tests.rs](exit_timezone_tests.rs).
+- [exit_timezone.rs](exit_timezone.rs) — a pure local comparison of the exit country with the IANA zone and a neutral RU/EN hint; tests are in [exit_timezone_tests.rs](exit_timezone_tests.rs).
 - [runtime_event_stream.rs](runtime_event_stream.rs)
 - [flow_timing.rs](flow_timing.rs) — TRACE-only timestamps along a new flow (accept, relay plan, transport attempt, dial, open, first bytes) under target `aegis_client::flow_timing`; static stage names and numbers only, dropped by the default filters and rendered without fields by the private format.
 - [prepared_outer_tls.rs](prepared_outer_tls.rs) — `enrolled_outer_connector`, the one selection seam for enrolled outer TLS (rustls or Chrome-class), shared by the binary and the NetworkExtension.
@@ -51,13 +51,13 @@ The filter names the enclosing module; feature and OS gates can exclude its test
 
 For dependency features and launch procedures, see [aegis-client](../README.md).
 
-Модуль `exit_timezone` принимает страну из проверенных подписанных
-метаданных флота, имя системной зоны и локальную таблицу tzdb. Он не читает
-систему и не отправляет данные. Неизвестные данные не вызывают предупреждения;
-`Compatible` означает принадлежность зоны стране, а не равенство UTC-смещений.
-Подключение списка флота, системного адаптера и UI остаётся отдельной работой;
-контракт приведён в проектном документе.
-На разрешённой площадке тесты библиотеки запускаются из корня репозитория:
+The `exit_timezone` module takes the country from verified signed fleet
+metadata, the system zone name and a local tzdb table. It does not read the
+system and does not send data. Unknown data raises no warning;
+`Compatible` means the zone belongs to the country, not that UTC offsets are equal.
+Wiring the fleet list, the system adapter and the UI remains separate work;
+the contract is given in the project document.
+On an approved host the library tests are run from the repository root:
 
 ```sh
 cargo test --locked -p aegis-client --lib exit_timezone:: -- --test-threads=1
@@ -133,6 +133,6 @@ Administrative AUTO configuration (archived: `docs/operations/linux-auto-configu
 records the module map and recovery protocol. Ordinary public AUTO planning
 remains in `profile_auto.rs`; this integration does not close native acceptance.
 
-Связка `assess_fleet_exit_timezone` берёт страну конечного выхода из
-проверенного `Fleet` с проверкой срока. Системный адаптер зоны и UI ещё нужны.
-Контракт сводного прогона находится в [модели флота](../../docs/architecture/own-fleet-rotation.md).
+The `assess_fleet_exit_timezone` link takes the final exit country from the
+verified `Fleet`, with the expiry check. The system zone adapter and the UI are still needed.
+The contract of the combined run is in the [fleet model](../../docs/architecture/own-fleet-rotation.md).

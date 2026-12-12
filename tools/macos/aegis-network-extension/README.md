@@ -4902,7 +4902,7 @@ closed. Residual risks (the sandbox clause not yet observed installed, the
 borrowed Apple right, password-only not yet seen, what the provider cannot
 see, old app copies that can re-activate older extensions, the installed
 v29) are in [known limits](../../../docs/platforms/macos/known-limits.md#identity-changes-under-the-provider-sandbox-v30).
-The owner's relayed "ничего не было" ("there was nothing") is read here as
+The owner's relayed "there was nothing" is read here as
 "no identity dialog was visibly answered", which the authd log explains
 (one Touch ID touch); that reading is not confirmed with the owner.
 

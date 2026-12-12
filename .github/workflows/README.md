@@ -2,11 +2,11 @@
 
 `CI` runs formatting, strict linting, builds and source-only tests on GitHub-hosted runners. `Public source boundary`, `Supply chain metadata` and `Knowledge Corpus` check the exported source.
 
-Правки только Markdown и документов в `docs/` запускают лёгкий `Documentation`: относительные ссылки и якоря в изменённых Markdown, быстрые Python-контракты пользовательских руководств, установки, лицензирования и сайта. Проверка не обращается к внешним ссылкам и не собирает Rust. `Public source boundary` продолжает запускаться отдельно при каждом push в main и PR.
+Changes to Markdown only and to documents in `docs/` start the light `Documentation` workflow: relative links and anchors in the changed Markdown, plus fast Python contracts for the user guides, installation, licensing and the website. It does not visit external links and does not build Rust. `Public source boundary` still runs on its own for every push to main and every PR.
 
-`CI` и `Supply chain metadata` используют упорядоченный `paths`, чтобы вернуть в полный прогон входные данные из `docs/`: JSON, TXT и TOML. Сейчас это `grants/study-receipt.schema.json`, `grants/study-receipt-example.json`, `operations/release-evidence-manifest.schema.json`, `platforms/macos/v35-ab-plan.json` и `platforms/macos/v36-ab-plan.json`. Файлы сайта вне `docs/`, каталоги `docs/**/assets/`, тексты `LICENSE*`, `COPYING*`, `NOTICE*` и атрибуция `AEGIS-PATCH.md` также сохраняют полный прогон. Изменения документов вместе с кодом запускают оба workflow.
+`CI` and `Supply chain metadata` use an ordered `paths` list to bring inputs from `docs/` back into the full run: JSON, TXT and TOML. Today these are `grants/study-receipt.schema.json`, `grants/study-receipt-example.json`, `operations/release-evidence-manifest.schema.json`, `platforms/macos/v35-ab-plan.json` and `platforms/macos/v36-ab-plan.json`. Website files outside `docs/`, `docs/**/assets/` folders, `LICENSE*`, `COPYING*` and `NOTICE*` texts, and `AEGIS-PATCH.md` attribution also keep the full run. Document changes made together with code start both workflows.
 
-Каждый понедельник в 04:23 UTC полный `CI` запускается на main без фильтра путей, включая Rust-контракты документов. Ручной запуск также сохранён. `Knowledge Corpus` проверяет JSON/YAML корпуса и Rust-код, а Markdown не читает. В его фильтрах исключены только Markdown-файлы внутри `aegis-knowledge/`.
+Every Monday at 04:23 UTC the full `CI` runs on main without a path filter, including the Rust document contracts. Manual runs are still available. `Knowledge Corpus` checks the corpus JSON/YAML and Rust code and does not read Markdown. Its filters exclude only Markdown files inside `aegis-knowledge/`.
 
 Installed-system/root, signed-package, native-generation seal and release acceptance remain in private CI; optional native portability and packaging workflows here run only by manual dispatch.
 

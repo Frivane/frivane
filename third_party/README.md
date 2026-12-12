@@ -27,8 +27,9 @@ vendored crates and can require
 network advisory data. [The directory index](../docs/PROJECT-MAP.md)
 catalogues all vendored subdirectories without modifying them.
 
-Клиентский Firefox: неизменённые ruzstd 0.9.1 и twox-hash 2.1.5 сохраняются
-в одноимённых каталогах с UPSTREAM.json, всеми upstream-файлами и MIT-текстами.
-Первый является единственной новой прямой зависимостью для zstd, второй — его
-проверкой контрольной суммы. Рецепт сервера их не включает. Опись лицензий:
-packaging/licenses/firefox-client.json; запись о распространении: NOTICE.
+Client Firefox: the unmodified ruzstd 0.9.1 and twox-hash 2.1.5 are kept in
+the directories of the same names, with UPSTREAM.json, all upstream files and
+the MIT texts. The first is the only new direct dependency for zstd, and the
+second is its checksum verification. The server recipe does not include them.
+License inventory: packaging/licenses/firefox-client.json; distribution record:
+NOTICE.

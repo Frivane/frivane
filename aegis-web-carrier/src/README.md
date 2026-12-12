@@ -12,9 +12,9 @@ Client/WebStream and Server/AcceptedSession expose opaque streams. Authenticatio
 - [settings.rs](settings.rs)
 - [protocol.rs](protocol.rs)
 - [client.rs](client.rs)
-- [client_connection.rs](client_connection.rs), [client_pump.rs](client_pump.rs), [client_rotation.rs](client_rotation.rs) — внешнее соединение, порядок потока и явная ротация.
-- [rotation_io.rs](rotation_io.rs) — предел байтов под TLS в каждом направлении.
-- [server_rotation.rs](server_rotation.rs), [server_exchange.rs](server_exchange.rs) — согласование, владение и фиксация обмена.
+- [client_connection.rs](client_connection.rs), [client_pump.rs](client_pump.rs), [client_rotation.rs](client_rotation.rs) — outer connection, stream order and explicit rotation.
+- [rotation_io.rs](rotation_io.rs) — the limit of bytes under TLS in each direction.
+- [server_rotation.rs](server_rotation.rs), [server_exchange.rs](server_exchange.rs) — negotiation, ownership and commit of the exchange.
 - [server.rs](server.rs)
 - [server_accept_tests.rs](server_accept_tests.rs) — actual accept-loop retry, cancellation and fatal cleanup regressions.
 - [server_request_custody_tests.rs](server_request_custody_tests.rs) — request tasks are joined before the owner loop returns.

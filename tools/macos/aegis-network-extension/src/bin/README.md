@@ -94,9 +94,9 @@ identity, and the menu says the identity is ready and to choose Connect.
 No identity rollback is attempted. A later enroll without
 `--replace-identity` stops in precheck and does not redeem another invitation.
 
-The menu's **Local network / Локальная сеть** checkmark is the saved profile's
+The menu's **Local network** checkmark is the saved profile's
 value. Disconnected changes save with `--replace-existing --lan …`. Connected
-changes ask **Reconnect to apply? / Переподключиться, чтобы применить?**, stop,
+changes ask **Reconnect to apply?**, stop,
 observe Disconnected, save, and start the exact new owner generation. Failed,
 ambiguous, stale or transitional observations do not authorize a change;
 failed saves never reconnect. The leak guard stays enabled throughout.
