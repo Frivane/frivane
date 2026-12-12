@@ -16,7 +16,14 @@ Frivane is a self-hosted tunnel for networks that use deep packet inspection (DP
 
 It is meant for people who can administer a small server for themselves, their family or their team, and for developers and researchers who work on censorship-resistant transports. The client, relay and installer are written in Rust.
 
-**Release 0.3.52.** The first public release was 0.3.50. Linux, macOS and Android. There is no central Frivane service or account: everything runs on a server you control.
+**Release 0.3.52.** The first public release was 0.3.50. There is no central Frivane service or account: everything runs on a server you control.
+
+**Supported systems and processors**
+
+- **Linux** (client, Linux Desktop and server): Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 on **x86_64** (Intel/AMD) and **arm64** (aarch64).
+- **macOS** 14.4 or later on **Apple Silicon** (M1 and newer). Intel Macs are not supported.
+- **Android** 10 or later on **arm64** phones and tablets.
+- **Windows** is not part of this release.
 
 [Quick start](#quick-start) · [Download](#download) · [How it works](#how-it-works) · [Technology](#technology) · [Threat model](#threat-model) · [Run your own server](#run-your-own-server) · [Build from source](#build-from-source)
 
@@ -46,7 +53,7 @@ Problems and recovery: [Linux recovery](docs/users/linux/recovery.md) · [Linux 
 | Platform | File in [Releases](https://github.com/Frivane/frivane/releases/latest) | Notes |
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Server packages and the Linux Desktop packages (`aegis-desktop`) are in the same release. [Linux Desktop in one command](#linux-desktop-install-with-one-command) · [Install guide](docs/users/linux/install.md) |
-| macOS | `Frivane-macOS-72.zip` | Signed with Developer ID and notarized by Apple. Includes the **Own Server…** window |
+| macOS 14.4+ (Apple Silicon) | `Frivane-macOS-72.zip` | Signed with Developer ID and notarized by Apple. Includes the **Own Server…** window |
 | Android 10+ (arm64) | `Frivane-Android-0.3.52-r8.apk` | [User guide](docs/platforms/android/user-guide.md) |
 
 Windows is not part of this release.

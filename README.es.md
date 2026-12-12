@@ -16,7 +16,14 @@ Frivane es un túnel alojado en tu propio servidor para redes que usan inspecci�
 
 Está pensado para personas que puedan administrar un servidor pequeño para sí mismas, su familia o su equipo, y para quienes desarrollan o investigan transportes resistentes a la censura. El cliente, el nodo de retransmisión y el instalador están escritos en Rust.
 
-**Versión 0.3.52.** La primera versión pública fue la 0.3.50. Linux, macOS y Android. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
+**Versión 0.3.52.** La primera versión pública fue la 0.3.50. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
+
+**Sistemas y procesadores compatibles**
+
+- **Linux** (cliente, Linux Desktop y servidor): Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 en **x86_64** (Intel/AMD) y **arm64** (aarch64).
+- **macOS** 14.4 o posterior en **Apple Silicon** (M1 y posteriores). Los Mac con procesador Intel no son compatibles.
+- **Android** 10 o posterior en teléfonos y tabletas **arm64**.
+- **Windows** no forma parte de esta versión.
 
 [Inicio rápido](#inicio-rápido) · [Descargas](#descargas) · [Cómo funciona](#cómo-funciona) · [Tecnología](#tecnología) · [Modelo de amenazas](#modelo-de-amenazas) · [Tu propio servidor](#tu-propio-servidor) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 
@@ -46,7 +53,7 @@ Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) ·
 | Plataforma | Archivo en [Releases](https://github.com/Frivane/frivane/releases/latest) | Notas |
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor y los paquetes de Linux Desktop (`aegis-desktop`) están en la misma versión. [Linux Desktop con un solo comando](#linux-desktop-instalación-con-un-solo-comando) · [Guía de instalación](docs/users/linux/install.md) |
-| macOS | `Frivane-macOS-72.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
+| macOS 14.4+ (Apple Silicon) | `Frivane-macOS-72.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
 | Android 10+ (arm64) | `Frivane-Android-0.3.52-r8.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Esta versión no incluye Windows.
