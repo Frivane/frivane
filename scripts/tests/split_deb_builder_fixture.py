@@ -131,6 +131,9 @@ def build_with_builder(base, package, inert_hooks, ROOT, BUILDER, function, buil
     scalars = "".join(re.findall(r'^[A-Z][A-Z0-9_]*="[^"$`\\]*"\n', source, re.M))
     helpers = "".join(re.search(r"^" + name + r"\(\) \{\n.*?^\}\n", source, re.M | re.S).group(0)
                       for name in ("copy_rootfs_file", "write_control"))
+    # build_package also calls the release SFU helper; it is a no-op unless SFU media is built.
+    sfu = (ROOT / "scripts/lib/release-sfu.sh").read_text()
+    helpers += re.search(r"^copy_release_sfu_documents\(\) \{\n.*?^\}\n", sfu, re.M | re.S).group(0)
     hooks = "\n".join(function(source, name) for name in (
         "write_client_removal_hook", "write_client_preinst", "write_postinst", "write_prerm",
         "write_postrm", "write_client_upgrade_roster"))
