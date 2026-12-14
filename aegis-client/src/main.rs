@@ -8315,6 +8315,14 @@ async fn run_client_inner(
             "signed LAN gateway cannot fall back to a local ingress"
         );
     }
+    // Шлюз OpenWrt в S19 (до netifd): у lo ещё нет 127.0.0.1, рабочий UDP захвата не привязался бы.
+    // Клиент ждёт с нарастающей паузой до 30 с, а не завершается; запрет держит шлюз.
+    #[cfg(target_os = "linux")]
+    if service_ready::openwrt_gateway() {
+        service_ready::openwrt_wait_loopback()
+            .await
+            .context("wait for the loopback address")?;
+    }
     let backend: Box<dyn IngressBackend> = match report.backend_choice() {
         ActiveIngressBackend::WidePrimary => {
             #[cfg(target_os = "linux")]
@@ -9105,7 +9113,13 @@ where
     let mut gateway_tick = tokio::time::interval(std::time::Duration::from_millis(200));
     #[cfg(target_os = "linux")]
     gateway_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let vm_change = aegis_client::vm_runtime::lifecycle::changed(cfg.ingress.wide.enabled);
+    // Шлюз OpenWrt: смена сети не завершает клиент (см. ветку vm_change ниже).
+    #[cfg(target_os = "linux")]
+    let openwrt_gateway = service_ready::openwrt_gateway();
+    #[cfg(not(target_os = "linux"))]
+    let openwrt_gateway = false;
+    let vm_change =
+        aegis_client::vm_runtime::lifecycle::changed(cfg.ingress.wide.enabled, openwrt_gateway);
     tokio::pin!(vm_change);
     loop {
         #[cfg(target_os = "linux")]
@@ -9177,6 +9191,19 @@ where
         let accept_result = tokio::select! {
             biased;
             reason = &mut vm_change => {
+                // OpenWrt: выход дал бы паузу respawn procd (5 с) с закрытым шлюзом. Захват,
+                // слушатель и подтверждение шлюза остаются; соединения со старого адреса
+                // снимаются, новые потоки открывают их заново.
+                #[cfg(target_os = "linux")]
+                if openwrt_gateway {
+                    let abandoned = relay::abandon_outer_pool().await;
+                    info!(reason, abandoned, "network changed; relay connections reopened in process");
+                    vm_change.set(aegis_client::vm_runtime::lifecycle::changed(
+                        cfg.ingress.wide.enabled,
+                        true,
+                    ));
+                    continue;
+                }
                 #[cfg(target_os = "linux")]
                 wide_forward_gate.revoke();
                 #[cfg(target_os = "linux")]

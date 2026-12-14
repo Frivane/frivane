@@ -80,6 +80,25 @@ fn create(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.sync_all()
 }
 
+/// Files openssl wrote into `dir`. openssl does not fsync its output.
+pub(crate) const WRITTEN: [&str; 5] = [
+    "ca-key.pem",
+    "server-key.pem",
+    "ca.pem",
+    "server.pem",
+    "wire.json",
+];
+
+/// A power cut right after install must not leave an empty key: fsync each
+/// file's bytes, then the directory that names them.
+fn persist(dir: &Path) -> io::Result<()> {
+    for name in WRITTEN {
+        fs::File::open(dir.join(name))?.sync_all()?;
+    }
+    // Standard library only: this module is also compiled alone by the wire contract test.
+    fs::File::open(dir)?.sync_all()
+}
+
 fn serial(bytes: &[u8]) -> String {
     let length = 12 + usize::from(bytes[0] % 9);
     let mut value = bytes[1..=length].to_vec();
@@ -242,6 +261,7 @@ pub fn init(dir: &Path, address: Ipv4Addr) -> io::Result<Material> {
         issue(dir, address, &random)?;
         cert_readback::verify(dir)?;
         create(&dir.join("wire.json"), material.public_json().as_bytes())?;
+        persist(dir)?;
         return Ok(material);
     }
     Err(io::Error::other("no neutral mount generated"))

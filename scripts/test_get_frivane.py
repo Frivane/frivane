@@ -62,23 +62,23 @@ exec {real_ssl} "$@"''')
         p.write_text('#!/bin/bash\nset -euo pipefail\n' + body + '\n')
         p.chmod(0o755)
 
-    def prepare(self, distro, arch):
+    def prepare(self, distro, arch, version=None):
         ids = {'ubuntu2404': ('ubuntu', '24.04'), 'ubuntu2604': ('ubuntu', '26.04'),
                'debian13': ('debian', '13'), 'almalinux98': ('almalinux', '9.8')}
-        osid, version = ids[distro]
+        osid, version = ids[distro][0], version or ids[distro][1]
         self.os.write_text(f'ID="{osid}"\nVERSION_ID="{version}"\n')
         deb_arch = 'amd64' if arch == 'x86_64' else 'arm64'
         if distro == 'almalinux98':
-            names = [f'aegis-client-0.3.52-16411.el9.{arch}.rpm', f'aegis-desktop-0.3.52-16411.el9.{arch}.rpm']
+            names = [f'aegis-client-0.3.53-16411.el9.{arch}.rpm', f'aegis-desktop-0.3.53-16411.el9.{arch}.rpm']
         else:
-            names = [f'aegis-client_0.3.52-16411_{deb_arch}.deb', f'aegis-desktop_0.3.52-16411_{deb_arch}.{distro}.deb']
+            names = [f'aegis-client_0.3.53-16411_{deb_arch}.deb', f'aegis-desktop_0.3.53-16411_{deb_arch}.{distro}.deb']
         artifacts = []
         for name in names:
             data = b'inert package fixture\n'
             (self.mirror / name).write_bytes(data)
             artifacts.append({'file': name, 'sha256': hashlib.sha256(data).hexdigest()})
         now = int(time.time())
-        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.52', 'tag': 'v0.3.52',
+        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.53', 'tag': 'v0.3.53',
                          'sequence': 1, 'issued_at_unix': now - 60, 'expires_at_unix': now + 3600,
                          'packages': [{'distro': distro, 'arch': arch, 'client': artifacts[0], 'desktop': artifacts[1]}]}
         self.names = names
@@ -106,11 +106,73 @@ exec {real_ssl} "$@"''')
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn('Next command: aegis-desktop --no-gui join', result.stdout)
                     calls = self.calls.read_text().splitlines()
-                    self.assertEqual(len(calls), 1)
-                    self.assertTrue(calls[0].startswith('dnf ' if distro == 'almalinux98' else 'apt '))
+                    if distro == 'almalinux98':
+                        self.assertEqual(len(calls), 1)
+                        self.assertTrue(calls[0].startswith('dnf '))
+                    else:
+                        # Fresh lists first, even with every prerequisite present.
+                        self.assertEqual(calls[0], 'apt update')
+                        self.assertEqual(len(calls), 2)
+                        self.assertTrue(calls[1].startswith('apt '))
                     for name in self.names:
-                        self.assertIn(name, calls[0])
-                    self.assertNotIn('invitation', calls[0])
+                        self.assertIn(name, calls[-1])
+                    self.assertNotIn('invitation', calls[-1])
+
+    def test_apt_lists_are_refreshed_before_the_package_install(self):
+        # 0.3.52: a fresh Ubuntu 24.04 cloud image had every tool, so the
+        # loader skipped apt-get update and the install hit 404 on old lists.
+        self.prepare('ubuntu2404', 'x86_64')
+        result = self.run_loader()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text().splitlines()
+        self.assertEqual(calls[0], 'apt update')
+        self.assertIn('install -y --', calls[-1])
+
+    def test_failed_apt_update_stops_before_the_package_install(self):
+        self.prepare('debian13', 'x86_64')
+        self.stub('apt-get', 'printf "apt %s\\n" "$*" >> "$FIXTURE_CALLS"; [[ $1 != update ]]')
+        result = self.run_loader()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('apt-get update failed', result.stderr)
+        self.assertEqual(self.calls.read_text().splitlines(), ['apt update'])
+
+    def test_missing_prerequisite_refreshes_lists_once(self):
+        self.prepare('ubuntu2604', 'x86_64')
+        probe = 'command -v "$tool" >/dev/null || missing=1'
+        self.assertEqual(self.script.count(probe), 1)
+        self.script = self.script.replace(probe, 'command -v "$tool" >/dev/null && [[ $tool != jq ]] || missing=1')
+        result = self.run_loader()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text().splitlines()
+        self.assertEqual(calls[0], 'apt update')
+        self.assertIn(' jq ', calls[1] + ' ')
+        self.assertEqual(calls.count('apt update'), 1)
+        self.assertEqual(len(calls), 3)
+
+    def test_almalinux_later_minor_installs_and_says_join_is_not_reviewed(self):
+        for version in ['9.9', '9.10']:
+            with self.subTest(version=version):
+                self.calls.unlink(missing_ok=True)
+                self.prepare('almalinux98', 'x86_64', version)
+                result = self.run_loader()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                calls = self.calls.read_text().splitlines()
+                self.assertEqual(len(calls), 1)
+                self.assertTrue(calls[0].startswith('dnf -y install -- '))
+                self.assertIn('reviewed for 9.8 only; this system is ' + version, result.stdout)
+                self.assertIn('Enrolled SOCKS-only device', result.stdout)
+                self.assertNotIn('enroll-local', result.stdout)
+                self.assertNotIn('Next command', result.stdout)
+
+    def test_almalinux_older_or_other_major_refuses_before_fetch(self):
+        for version in ['9.7', '9.0', '9', '10.0', '9.x', '8.10']:
+            with self.subTest(version=version):
+                self.calls.unlink(missing_ok=True)
+                self.prepare('almalinux98', 'x86_64', version)
+                result = self.run_loader()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('AlmaLinux 9.8 or a later 9.x', result.stderr)
+                self.assertFalse(self.calls.exists())
 
     def test_bad_signature_hash_expiry_and_duplicate_platform_refuse_before_manager(self):
         self.prepare('ubuntu2604', 'x86_64')

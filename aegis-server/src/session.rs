@@ -290,7 +290,15 @@ impl TunnelAuthKeyring {
         } else {
             None
         };
-        let inner_tls = cfg.transport.inner_tls.as_ref().map(load).transpose()?;
+        let inner_tls = match (&cfg.transport.inner_tls, &cfg.transport.inner_tls_group) {
+            (Some(settings), Some(group)) => Some(aegis_core::secure_channel::Server::load_group(
+                settings,
+                aegis_core::group_devices::GroupRuntime::load(group)?,
+            )?),
+            (Some(settings), None) => Some(load(settings)?),
+            (None, Some(_)) => anyhow::bail!("inner_tls_group requires inner_tls"),
+            (None, None) => None,
+        };
         let https_bridge = cfg
             .transport
             .https_bridge

@@ -44,8 +44,8 @@ impl Distro for AlmaLinux98 {
     fn client_package_file(&self, arch: &str) -> String {
         // Never substitute a package for a different architecture.
         match arch {
-            "x86_64" | "amd64" => "aegis-client-0.3.52-16411.el9.x86_64.rpm".into(),
-            "aarch64" | "arm64" => "aegis-client-0.3.52-16411.el9.aarch64.rpm".into(),
+            "x86_64" | "amd64" => "aegis-client-0.3.53-16411.el9.x86_64.rpm".into(),
+            "aarch64" | "arm64" => "aegis-client-0.3.53-16411.el9.aarch64.rpm".into(),
             _ => String::new(),
         }
     }
@@ -154,6 +154,23 @@ impl Distro for AlmaLinux98 {
             ),
         ]
     }
+}
+
+/// An AlmaLinux 9.x newer than the reviewed 9.8, for a precise refusal.
+/// It never selects a plan: alma-carrier, the boot-image check and the client
+/// SELinux module are reviewed for 9.8 only.
+pub fn unreviewed_later_release(os_release: &str) -> Option<String> {
+    let field = |key: &str| {
+        let mut values = os_release
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix(key)?.strip_prefix('='))
+            .filter_map(literal);
+        let first = values.next()?;
+        values.next().is_none().then_some(first)
+    };
+    let version = field("VERSION_ID")?;
+    let minor: u16 = version.strip_prefix("9.")?.parse().ok()?;
+    (field("ID")? == "almalinux" && minor > 8).then(|| version.to_owned())
 }
 
 fn literal(raw: &str) -> Option<&str> {

@@ -14,12 +14,22 @@ use zeroize::Zeroize;
 mod ech_cli;
 #[cfg(unix)]
 mod fleet_cli;
+#[cfg(unix)]
+mod group_cli;
 mod lifecycle_cli;
+
+const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (git ",
+    env!("AEGIS_BUILD_GIT_SHA"),
+    ")"
+);
 
 #[derive(Parser)]
 #[command(
     name = "aegis-provision",
-    about = "Install AEGIS on a server you already have"
+    about = "Install AEGIS on a server you already have",
+    version = VERSION
 )]
 struct Cli {
     #[command(subcommand)]
@@ -30,6 +40,9 @@ struct Cli {
 enum Command {
     #[cfg(unix)]
     Fleet(fleet_cli::FleetArgs),
+    /// Owner group center and one-run install of a group of servers over SSH.
+    #[cfg(unix)]
+    Group(group_cli::GroupArgs),
     /// Local server ECH keys and public device-profile pins.
     #[cfg(feature = "server-ech")]
     Ech(ech_cli::EchArgs),
@@ -225,6 +238,11 @@ fn dispatch() -> Result<(), ProvisionError> {
     match Cli::parse().command {
         #[cfg(unix)]
         Command::Fleet(args) => fleet_cli::run(args),
+        #[cfg(unix)]
+        Command::Group(args) => group_cli::run(args).map_err(|error| {
+            eprintln!("group: {error}");
+            failed(ErrorCode::Internal, "group", Lang::En)
+        }),
         #[cfg(feature = "server-ech")]
         Command::Ech(args) => ech_cli::run(args),
         Command::Devices(args) => lifecycle_cli::devices(args),
@@ -605,41 +623,36 @@ fn save_pin(dir: &Path, host: &str, port: u16, fingerprint: &str) -> Result<(), 
 }
 
 fn write_private(path: &Path, bytes: &[u8], mode: u32) -> Result<(), ProvisionError> {
-    use std::io::Write;
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)
                 .map_err(|_| failed(ErrorCode::Internal, "write", Lang::En))?;
         }
     }
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(mode);
-    }
-    #[cfg(not(unix))]
-    let _ = mode;
-    let mut file = options
-        .open(path)
-        .map_err(|_| failed(ErrorCode::Internal, "write", Lang::En))?;
-    file.write_all(bytes)
-        .map_err(|_| failed(ErrorCode::Internal, "write", Lang::En))?;
-    // open's mode is masked by umask and does not change a file that already
-    // existed. fchmod sets the mode we asked for.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        file.set_permissions(fs::Permissions::from_mode(mode))
-            .map_err(|_| failed(ErrorCode::Internal, "write", Lang::En))?;
-    }
-    Ok(())
+    // The pinned host key: a power cut must not leave an empty pin file.
+    aegis_provision::durable_file::write(path, bytes, mode)
+        .map_err(|_| failed(ErrorCode::Internal, "write", Lang::En))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn version_flag_prints_the_package_version_without_a_subcommand() {
+        use clap::CommandFactory;
+        let error = match Cli::try_parse_from(["aegis-provision", "--version"]) {
+            Err(error) => error,
+            Ok(_) => panic!("--version must not run a command"),
+        };
+        assert_eq!(error.kind(), clap::error::ErrorKind::DisplayVersion);
+        let text = Cli::command().render_version();
+        assert!(text.starts_with(concat!(
+            "aegis-provision ",
+            env!("CARGO_PKG_VERSION"),
+            " (git "
+        )));
+    }
 
     #[test]
     fn one_file_stays_the_old_call_and_two_files_are_a_set() {

@@ -150,7 +150,8 @@ fn extension(kind: u16, body: &[u8]) -> String {
             );
             // Stock AWS-LC picks the GREASE AEAD by CPU: AES-128-GCM (0x0001)
             // with hardware AES, ChaCha20-Poly1305 (0x0003) without. That is a
-            // platform parameter, not a profile value, so it is not pinned.
+            // platform parameter, not a profile value. The product pins 0x0001
+            // with the AES-hardware override; tests/no_aes_hardware.rs checks it.
             let aead = be16(body, 3);
             assert!(
                 matches!(aead, 0x0001 | 0x0003),

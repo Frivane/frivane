@@ -1,0 +1,6 @@
+#!/bin/sh
+# opkg отменяет удаление и обновление, если этот сценарий отказал.
+set -eu
+/usr/sbin/aegis-openwrt-control opkg-guard
+[ "${PKG_UPGRADE:-0}" = 1 ] || /etc/init.d/aegis disable
+/etc/init.d/aegis stop

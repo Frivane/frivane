@@ -729,7 +729,10 @@ async fn drive(
     } else {
         None
     };
-    progress(request, Stage::Installing)?;
+    match materials_stage(decision) {
+        Some(stage) => progress(request, stage)?,
+        None => cancelled(request)?,
+    }
     let mut run_id = String::new();
     let mut certificate_materials = serde_json::Value::Null;
     let ca_for_profile = if decision == "reuse" {
@@ -1396,6 +1399,12 @@ fn cancelled(request: &InstallRequest) -> Result<(), ProvisionError> {
     Ok(())
 }
 
+/// Reuse installs nothing. Showing "Installing" for it made owners think
+/// `invite` was reinstalling their server.
+fn materials_stage(decision: &str) -> Option<Stage> {
+    (decision != "reuse").then_some(Stage::Installing)
+}
+
 fn progress(request: &InstallRequest, stage: Stage) -> Result<(), ProvisionError> {
     cancelled(request)?;
     if let Some(callback) = &request.on_progress {
@@ -1465,22 +1474,8 @@ pub fn write_outcome(directory: &Path, outcome: &Outcome) -> Result<(), Provisio
 }
 
 fn write_file(path: &Path, bytes: &[u8], mode: u32) -> Result<(), ProvisionError> {
-    use std::io::Write;
-    let mut options = fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(mode);
-    }
-    #[cfg(not(unix))]
-    let _ = mode;
-    let mut file = options
-        .open(path)
-        .map_err(|_| ProvisionError::new(ErrorCode::Internal, "write", Lang::En))?;
-    file.write_all(bytes)
-        .map_err(|_| ProvisionError::new(ErrorCode::Internal, "write", Lang::En))?;
-    Ok(())
+    crate::durable_file::write(path, bytes, mode)
+        .map_err(|_| ProvisionError::new(ErrorCode::Internal, "write", Lang::En))
 }
 
 pub async fn remove_remote(request: &mut InstallRequest) -> Result<(), ProvisionError> {

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Основной отказ находится в commit hook: apk игнорирует отказ pre-deinstall.
+set -eu
+/usr/sbin/aegis-openwrt-control apk-guard pre-commit
+/etc/init.d/aegis disable
+/etc/init.d/aegis stop

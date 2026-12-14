@@ -33,6 +33,7 @@ cp "$ROOT/scripts/build-package-root.sh" "$ROOT/scripts/build-release-bundle.sh"
 cp "$ROOT/scripts/security/verify-server-release-keylog-exclusion.py" "$FIXTURE/scripts/security/"
 cp "$ROOT/aegis-server/Cargo.toml" "$FIXTURE/aegis-server/Cargo.toml"
 cp "$ROOT/scripts/lib/host-arch.sh" "$ROOT/scripts/lib/release-toolchain.sh" "$ROOT/scripts/lib/release-path-remap.sh" "$FIXTURE/scripts/lib/"
+cp "$ROOT/scripts/lib/release-sfu.sh" "$FIXTURE/scripts/lib/"
 cp "$ROOT/scripts/check-release-host-paths.py" "$FIXTURE/scripts/"
 # The packager runs the license helper only after checking its pinned SHA-256.
 cp "$ROOT/scripts/lib/package-license-metadata.py" "$FIXTURE/scripts/lib/"

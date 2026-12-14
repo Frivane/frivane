@@ -1,10 +1,17 @@
 #![deny(unsafe_code)]
 
 mod certificate_names;
+pub mod durable_file;
 mod enroll;
 mod error;
 pub mod ffi;
 pub mod fleet;
+#[cfg(unix)]
+pub mod group_install;
+#[cfg(unix)]
+pub mod group_issued;
+#[cfg(unix)]
+pub mod group_lifecycle;
 mod hostkey;
 mod identity;
 pub mod inline_secret_args;

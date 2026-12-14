@@ -2484,6 +2484,10 @@ async fn liu_cold_preparation_delay() {
 mod establishment;
 mod pool_establishment;
 mod pool_liveness;
+#[cfg(target_os = "linux")]
+mod pool_reset;
+#[cfg(target_os = "linux")]
+pub(crate) use pool_reset::abandon_outer_pool;
 mod quic_v2;
 use establishment::open_with_endpoint;
 

@@ -17,7 +17,7 @@ class InstalledD6ProfileBoundary(unittest.TestCase):
         self.assertIn('load_with_profile(path, None)', load)
         self.assertIn('admit_d6_profile_selection(cfg.browser_profile_id.as_deref())?', load)
         self.assertIn('cfg.browser_profile_id = selected_id.map(str::to_owned);', load)
-        sfu = source[source.index('async fn session_sfu('):source.index('pub async fn run(')]
+        sfu = (ROOT / 'aegis-client/src/webrtc/sfu_session.rs').read_text()
         self.assertIn('SfuLiveKitClient::connect_verified_with_profile(', sfu)
         self.assertIn('with_admitted_d6_profile(cfg.browser_profile_id.as_deref(), || {', sfu)
         self.assertLess(sfu.index('with_admitted_d6_profile(cfg.browser_profile_id.as_deref(), || {'),
@@ -56,7 +56,7 @@ class InstalledD6ProfileBoundary(unittest.TestCase):
 
     def test_signed_media_ca_is_held_before_any_dial(self):
         source = (ROOT / 'aegis-client/src/webrtc.rs').read_text()
-        session = source[source.index('async fn session_sfu('):source.index('pub async fn run(')]
+        session = (ROOT / 'aegis-client/src/webrtc/sfu_session.rs').read_text()
         self.assertIn('cfg.signed_sfu_ca_pem.as_deref()', session)
         self.assertIn('trust_roots_from_pem(', session)
         run = source[source.index('pub async fn run('):]

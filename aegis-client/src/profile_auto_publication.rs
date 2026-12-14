@@ -132,10 +132,11 @@ pub(crate) mod linux {
             gid: s.st_gid,
             links,
             size: s.st_size,
-            mtime: s.st_mtime,
-            mtime_ns: s.st_mtime_nsec,
-            ctime: s.st_ctime,
-            ctime_ns: s.st_ctime_nsec,
+            // `time_t` and its nanoseconds are 32-bit on ARMv7 musl; widening is exact.
+            mtime: s.st_mtime as _,
+            mtime_ns: s.st_mtime_nsec as _,
+            ctime: s.st_ctime as _,
+            ctime_ns: s.st_ctime_nsec as _,
         }
     }
     #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

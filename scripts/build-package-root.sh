@@ -73,6 +73,9 @@ verify_package_lockfile() {
 }
 export AEGIS_BUILD_TARGET="${TARGET_TRIPLE}"
 export AEGIS_CARGO_LOCK_SHA256="${CARGO_LOCK_SHA256}"
+# shellcheck source=scripts/lib/release-sfu.sh
+. "${ROOT}/scripts/lib/release-sfu.sh"
+configure_release_sfu
 HELPER_SCRIPTS=(
   "lib/aegis-device-guard-ruleset-settle.sh"
   "lib/root-state.sh"
@@ -268,14 +271,14 @@ fi
 SERVER_RELEASE="${AEGIS_RELEASE_CROSS_TARGET:+${AEGIS_RELEASE_CROSS_TARGET}/}release"
 SERVER_BUILD_MESSAGES="$(mktemp "${OUTPUT_DIR}/server-build-${ARCH}.jsonl.XXXXXX")"
 chmod 0600 "${SERVER_BUILD_MESSAGES}"
-AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-server --bin aegis-server \
-  --no-default-features --message-format=json-render-diagnostics > "${SERVER_BUILD_MESSAGES}"
+AEGIS_BUILD_FEATURES="${SFU_SERVER_FEATURES}" release_remapped cargo build --locked --release -p aegis-server --bin aegis-server \
+  --no-default-features "${SFU_CARGO_ARGS[@]}" --message-format=json-render-diagnostics > "${SERVER_BUILD_MESSAGES}"
 SERVER_CHECKED_SHA="$(python3 -I -B "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.py" \
   --messages "${SERVER_BUILD_MESSAGES}" --manifest "${ROOT}/aegis-server/Cargo.toml" \
-  --binary "${TARGET_DIR}/${SERVER_RELEASE}/aegis-server")"
-AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic" \
+  --binary "${TARGET_DIR}/${SERVER_RELEASE}/aegis-server" "${SFU_VERIFY_ARGS[@]}")"
+AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic${SFU_CLIENT_SUFFIX}" \
   release_remapped cargo build --locked --release -p aegis-client --features raw-socket,chrome-like-tls,chrome-like-quic \
-    --target "${TARGET_TRIPLE}"
+    --target "${TARGET_TRIPLE}" "${SFU_CARGO_ARGS[@]}"
 
 AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-boot-policy --bin aegis-debian13 --target "${TARGET_TRIPLE}"
 AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-measure --bin aegis-deb-ownership --target "${TARGET_TRIPLE}"
@@ -321,7 +324,7 @@ cp "${TARGET_DIR}/${SERVER_RELEASE}/aegis-server" "${ROOTFS_DIR}/usr/local/bin/a
 python3 -I -B "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.py" \
   --messages "${SERVER_BUILD_MESSAGES}" --manifest "${ROOT}/aegis-server/Cargo.toml" \
   --binary "${TARGET_DIR}/${SERVER_RELEASE}/aegis-server" \
-  --copy "${ROOTFS_DIR}/usr/local/bin/aegis-server" --expected-sha256 "${SERVER_CHECKED_SHA}" >/dev/null
+  --copy "${ROOTFS_DIR}/usr/local/bin/aegis-server" --expected-sha256 "${SERVER_CHECKED_SHA}" "${SFU_VERIFY_ARGS[@]}" >/dev/null
 cp "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-client" "${ROOTFS_DIR}/usr/local/bin/aegis-client"
 cp "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-debian13" "${ROOTFS_DIR}/usr/local/bin/aegis-debian13"
 cp "${ROOT}/aegis-server.toml.example" "${ROOTFS_DIR}/usr/share/aegis/examples/aegis-server.toml.example"
@@ -372,6 +375,8 @@ for project_license in LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES; do
   chmod 0644 "${ROOTFS_DIR}/usr/share/doc/aegis/${project_license}"
 done
 mkdir -p "${ROOTFS_DIR}/usr/share/doc/aegis/third-party/h2"
+stage_release_sfu "${ROOTFS_DIR}/usr/share/doc/aegis" \
+  "${ROOTFS_DIR}/usr/local/bin/aegis-client" "${ROOTFS_DIR}/usr/local/bin/aegis-server"
 python3 -I -B - "${ROOT}/scripts/lib/package-license-metadata.py" \
   8bb866d163f46a4b3b962e5f61332237b34868adbedbbdc76b4da3f31e933f07 dep5 \
   --package aegis --license-dir "${ROOTFS_DIR}/usr/share/doc/aegis" \

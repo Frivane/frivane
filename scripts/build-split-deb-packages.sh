@@ -3,6 +3,7 @@ set -euo pipefail
 umask 022
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "${ROOT}/scripts/lib/release-sfu.sh"
 export PATH="${HOME}/.cargo/bin:${PATH}"
 
 usage() {
@@ -4516,6 +4517,7 @@ build_package() {
     shift
   done
 
+  copy_release_sfu_documents "${ROOTFS_DIR}" "${stage_dir}" "${package_name}"
   python3 -I -B - "${ROOT}/scripts/lib/package-license-metadata.py" \
     8bb866d163f46a4b3b962e5f61332237b34868adbedbbdc76b4da3f31e933f07 dep5 \
     --package "${package_name}" --license-dir "${stage_dir}/usr/share/doc/${package_name}" \

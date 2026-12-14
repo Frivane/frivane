@@ -24,6 +24,10 @@ use tokio::task::{JoinHandle, JoinSet};
 #[path = "enrollment_notify.rs"]
 mod service_notify;
 
+#[path = "enrollment_credential_fault.rs"]
+mod credential_fault;
+use credential_fault::{Credential, CredentialFault};
+
 #[path = "enrollment_admission.rs"]
 pub(crate) mod admission;
 
@@ -108,7 +112,13 @@ pub async fn run(args: EnrollmentArgs) -> anyhow::Result<()> {
         EnrollmentCommand::Serve { config } => {
             let config = load_config(&config)?;
             let shutdown = crate::lifecycle::shutdown_signal()?;
-            run_with_shutdown(config, None, shutdown).await
+            let result = run_with_shutdown(config, None, shutdown).await;
+            if let Some(fault) = result.as_ref().err().and_then(CredentialFault::find) {
+                // Not a passing fault: stop the unit's restart loop (exit 78).
+                eprintln!("Error: {fault}");
+                std::process::exit(credential_fault::EXIT_CONFIG);
+            }
+            result
         }
         EnrollmentCommand::Recover {
             config,
@@ -266,9 +276,13 @@ impl Prepared {
         let key = aegis_core::secret_file::read(&config.outer_key, 1024 * 1024)?;
         let certs = CertificateDer::pem_slice_iter(&cert)
             .collect::<Result<Vec<_>, _>>()
-            .map_err(|_| anyhow::anyhow!("invalid authority outer certificate"))?;
+            .ok()
+            .filter(|certs| !certs.is_empty())
+            .ok_or_else(|| {
+                CredentialFault::new(Credential::Certificate, &config.outer_cert, &cert)
+            })?;
         let key = PrivateKeyDer::from_pem_slice(&key)
-            .map_err(|_| anyhow::anyhow!("invalid authority outer key"))?;
+            .map_err(|_| CredentialFault::new(Credential::Key, &config.outer_key, &key))?;
         let resolver = aegis_core::secure_channel::server_identity::resolver(
             certs.clone(),
             key.clone_key(),

@@ -344,6 +344,41 @@ async fn prepare_does_not_fetch_or_accept_an_expired_saved_list() {
     assert_eq!(fetch.calls, 0);
 }
 
+/// Review SC-8: the in-process history belongs to one fleet binding. A
+/// binding with the same server ids does not inherit the current server or the
+/// samples of another one.
+#[test]
+fn preference_history_belongs_to_one_binding() {
+    let mut slot = None;
+    preference_for(&mut slot, "first").opened("a", 1_000, 100);
+    assert_eq!(
+        preference_for(&mut slot, "first").choose(&["a", "b"], 101),
+        Some("a".to_owned())
+    );
+    assert_eq!(
+        preference_for(&mut slot, "second").choose(&["a", "b"], 101),
+        None
+    );
+    // Coming back to the first binding does not resurrect its old history.
+    assert_eq!(
+        preference_for(&mut slot, "first").choose(&["a", "b"], 101),
+        None
+    );
+}
+
+#[tokio::test]
+async fn fixtures_with_equal_server_ids_have_distinct_bindings() {
+    let (dir_a, _) = fixture();
+    let (dir_b, _) = fixture();
+    let a = aegis_client::own_fleet::read(dir_a.path())
+        .unwrap()
+        .unwrap();
+    let b = aegis_client::own_fleet::read(dir_b.path())
+        .unwrap()
+        .unwrap();
+    assert_ne!(binding_key(&a.binding), binding_key(&b.binding));
+}
+
 #[cfg(target_os = "linux")]
 #[path = "fleet_netns_tests.rs"]
 mod linux_wide;

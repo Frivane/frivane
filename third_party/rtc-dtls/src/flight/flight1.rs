@@ -105,6 +105,8 @@ impl Flight for Flight1 {
 
         state.named_curve = DEFAULT_NAMED_CURVE;
         state.cookie = vec![];
+        // A new handshake gets new key shares; a HelloVerifyRequest resend keeps them.
+        state.chrome_key_share = None;
         if let Err(error) = state.local_random.populate(cfg.provider().random()) {
             return Err((None, Some(error)));
         }

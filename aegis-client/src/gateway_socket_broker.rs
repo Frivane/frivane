@@ -176,7 +176,7 @@ fn recv_one_fd(socket: &OwnedFd) -> Result<OwnedFd> {
     message.msg_iov = &raw mut vector;
     message.msg_iovlen = 1;
     message.msg_control = control.as_mut_ptr().cast();
-    message.msg_controllen = size_of::<[usize; 8]>();
+    message.msg_controllen = size_of::<[usize; 8]>() as _;
     let received = unsafe {
         libc::recvmsg(
             socket.as_raw_fd(),
@@ -189,16 +189,17 @@ fn recv_one_fd(socket: &OwnedFd) -> Result<OwnedFd> {
     let mut header = unsafe { libc::CMSG_FIRSTHDR(&raw const message) };
     while !header.is_null() {
         let entry = unsafe { &*header };
+        let length: usize = entry.cmsg_len as _;
         let minimum = unsafe { libc::CMSG_LEN(0) as usize };
         if entry.cmsg_level != libc::SOL_SOCKET
             || entry.cmsg_type != libc::SCM_RIGHTS
-            || entry.cmsg_len < minimum
-            || (entry.cmsg_len - minimum) % size_of::<i32>() != 0
+            || length < minimum
+            || !(length - minimum).is_multiple_of(size_of::<i32>())
         {
             valid = false;
             break;
         }
-        for index in 0..(entry.cmsg_len - minimum) / size_of::<i32>() {
+        for index in 0..(length - minimum) / size_of::<i32>() {
             let raw = unsafe {
                 std::ptr::read_unaligned(libc::CMSG_DATA(header).cast::<i32>().add(index))
             };

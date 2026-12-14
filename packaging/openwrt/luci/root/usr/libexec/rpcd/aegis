@@ -1,0 +1,3 @@
+#!/bin/sh
+# Модуль rpcd: параметры запроса идут только через stdin.
+exec /usr/sbin/aegis-openwrt-control rpc "$@"

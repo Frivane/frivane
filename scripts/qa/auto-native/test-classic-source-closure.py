@@ -30,10 +30,21 @@ class ClassicSourceClosure(unittest.TestCase):
             'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
             'aegis-boot-policy/src/dracut_editions.json',
         }
+        snapshot_editions={
+            'aegis-boot-policy/src/debian13/data/editions/files.jsonl',
+            'aegis-boot-policy/src/debian13/data/editions/header.json',
+            'aegis-boot-policy/src/debian13/data/editions/modules.jsonl',
+            'aegis-boot-policy/src/debian13/editions.rs',
+            'aegis-boot-policy/src/debian13/tests/edition_tests.rs',
+        }
         self.assertEqual(len(libc_editions),4)
-        self.assertTrue(libc_editions<=expected)
-        self.assertEqual(len(controller['MODULES'])+len(expected-libc_editions),261)
-        self.assertEqual(len(controller['MODULES'])+len(expected),265)
+        linux_fs={'aegis-boot-policy/src/linux_fs.rs','aegis-boot-policy/src/linux_fs/tests.rs'}
+        self.assertEqual(len(snapshot_editions),5)
+        self.assertTrue(libc_editions<=expected and snapshot_editions<=expected and linux_fs<=expected)
+        self.assertEqual(len(controller['MODULES'])+len(expected-libc_editions-snapshot_editions-linux_fs),261)
+        self.assertEqual(len(controller['MODULES'])+len(expected-snapshot_editions-linux_fs),265)
+        self.assertEqual(len(controller['MODULES'])+len(expected-linux_fs),270)
+        self.assertEqual(len(controller['MODULES'])+len(expected),272)
         terminal={
             'scripts/lib/aegis_auto_boot_transition.py',
             'scripts/lib/aegis_auto_terminal_boot_store.py',

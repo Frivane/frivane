@@ -33,11 +33,9 @@ pub fn require_accepted_ech(
     settings: &RelaySettings,
     status: rustls::client::EchStatus,
 ) -> anyhow::Result<()> {
-    if settings.ech_config_list.is_some() || settings.ech_config_list_base64.is_some() {
-        anyhow::ensure!(
-            status == rustls::client::EchStatus::Accepted,
-            "required ECH was not accepted by the relay (status={status:?})"
-        );
+    let required = settings.ech_config_list.is_some() || settings.ech_config_list_base64.is_some();
+    if required && status != rustls::client::EchStatus::Accepted {
+        return Err(crate::foreign_server::EchNotAccepted(format!("{status:?}")).into());
     }
     Ok(())
 }

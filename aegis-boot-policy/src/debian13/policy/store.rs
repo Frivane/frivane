@@ -245,7 +245,7 @@ impl Store {
         self.revalidate(temporary, &new)?;
         need(
             unsafe {
-                libc::renameat2(
+                crate::linux_fs::renameat2(
                     parent.as_raw_fd(),
                     leaf.as_ptr(),
                     parent.as_raw_fd(),
@@ -285,7 +285,7 @@ impl Store {
         self.revalidate(path, expected)?;
         need(
             unsafe {
-                libc::renameat2(
+                crate::linux_fs::renameat2(
                     parent.as_raw_fd(),
                     leaf.as_ptr(),
                     parent.as_raw_fd(),

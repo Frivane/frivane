@@ -8,14 +8,15 @@ mod signed;
 pub use home_exit::{HomeExit, HomeExitLimits, HomeExitRole};
 pub use selection::{AttemptCycle, Failure};
 pub use signed::{
-    mldsa65_key_from_hex, Document, SignedManifestV2, MAX_V2_MANIFEST_BYTES, MLDSA65_DOMAIN,
-    SCHEMA_V2,
+    mldsa65_key_from_hex, Document, SignedManifestV2, ED25519_DOMAIN, MAX_V2_MANIFEST_BYTES,
+    MLDSA65_DOMAIN, SCHEMA_V2,
 };
 mod topology;
 pub use topology::ServerRole;
 pub mod envelope;
 pub mod network;
 pub mod opener;
+pub mod preference;
 
 #[cfg(test)]
 mod chain_tests;

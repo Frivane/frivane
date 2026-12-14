@@ -212,9 +212,10 @@ fn mono_ns() -> Option<u128> {
 }
 
 fn pause_ms(ms: i64) {
+    // Both fields are 32-bit on ARMv7; nanoseconds below one second fit them.
     let mut left = libc::timespec {
-        tv_sec: ms / 1000,
-        tv_nsec: (ms % 1000) * 1_000_000,
+        tv_sec: (ms / 1000) as _,
+        tv_nsec: ((ms % 1000) * 1_000_000) as _,
     };
     unsafe {
         libc::nanosleep(&left, &mut left);

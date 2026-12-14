@@ -41,6 +41,17 @@ class NativeVpxPrerequisite(unittest.TestCase):
                 self.assertNotIn("continue-on-error: true", step)
                 self.assertNotIn("|| true", step)
 
+    def test_both_linux_jobs_check_distinct_pkg_config_implementations(self):
+        workflow = WORKFLOW.read_text()
+        for name in ("rust", "linux-arm64"):
+            with self.subTest(job=name):
+                body = job(workflow, name)
+                check = body.index('bash scripts/qa/verify-libvpx-pkg-config.sh')
+                self.assertLess(check, body.index('--all-features'))
+                self.assertLess(body.index('sfu-libvpx-native-r1.py --source-repo'), check)
+                self.assertIn('"${execution}-pkg-config" "${execution}/prefix"', body)
+                self.assertIn('pkg-config pkgconf nasm', body)
+
     def test_native_source_identity_and_windows_feature_scope(self):
         helper = HELPER.read_text()
         for literal in ('TAG = "v1.17.0"',

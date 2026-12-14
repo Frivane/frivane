@@ -53,7 +53,7 @@ fn package_identity_is_the_set11_x86_64_rpm() {
     assert!(matches!(AlmaLinux98.package_kind(), PackageKind::Rpm));
     assert_eq!(
         AlmaLinux98.client_package_file("x86_64"),
-        "aegis-client-0.3.52-16411.el9.x86_64.rpm"
+        "aegis-client-0.3.53-16411.el9.x86_64.rpm"
     );
     assert_eq!(
         AlmaLinux98.client_package_file("amd64"),
@@ -139,4 +139,23 @@ fn refusal_text_preserves_boot_and_reboot_failures() {
     assert!(keys.contains("cloud_init_switch_root_unverified"));
     assert!(keys.contains("reboot_required_kernel_changed"));
     assert!(refusals.iter().all(|(_, text)| !text.is_empty()));
+}
+
+#[test]
+fn later_release_is_named_but_never_selected() {
+    let text = "NAME=\"AlmaLinux\"\nID=\"almalinux\"\nVERSION_ID=\"9.9\"\n";
+    assert!(!AlmaLinux98.matches(text));
+    assert_eq!(unreviewed_later_release(text).as_deref(), Some("9.9"));
+    let error = crate::distro::select(text).err().unwrap().to_string();
+    assert!(error.contains("AlmaLinux 9.9"), "{error}");
+    assert!(error.contains("reviewed for AlmaLinux 9.8 only"), "{error}");
+    for other in [
+        "ID=almalinux\nVERSION_ID=9.8",
+        "ID=almalinux\nVERSION_ID=9.7",
+        "ID=almalinux\nVERSION_ID=10.1",
+        "ID=rocky\nVERSION_ID=9.9",
+        "ID=almalinux\nID=almalinux\nVERSION_ID=9.9",
+    ] {
+        assert_eq!(unreviewed_later_release(other), None, "{other:?}");
+    }
 }

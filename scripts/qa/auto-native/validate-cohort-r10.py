@@ -249,6 +249,13 @@ def verify():
     actual_names = {p.stem for p in (ROOT / 'aegis-client/src').glob('profile_auto*.rs')}
     assert names == actual_names and len(names) == cohort['module_count'] == composition['module_count'] == 37
     extras = {
+    'aegis-boot-policy/src/linux_fs.rs',
+    'aegis-boot-policy/src/linux_fs/tests.rs',
+    'aegis-boot-policy/src/debian13/data/editions/files.jsonl',
+    'aegis-boot-policy/src/debian13/data/editions/header.json',
+    'aegis-boot-policy/src/debian13/data/editions/modules.jsonl',
+    'aegis-boot-policy/src/debian13/editions.rs',
+    'aegis-boot-policy/src/debian13/tests/edition_tests.rs',
     'aegis-boot-policy/src/debian13/data/libc_editions.json',
     'aegis-boot-policy/src/debian13/libc_editions.rs',
     'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
@@ -293,7 +300,7 @@ def verify():
     }
     expected = {'aegis-client/src/' + name + '.rs' for name in names} | extras
     assert set(new['source_pins']) == set(cohort['source_pins']) == set(composition['source_pins']) == expected
-    assert len(expected) == 265
+    assert len(expected) == 272
     assert controller['SERVER_CLOSURE_ROOTS'] == (
         'aegis-server', 'aegis-core', 'aegis-web-carrier', 'aegis-chrome-profile',
         'aegis-browser-profile', 'aegis-family-chromium', 'aegis-browser-catalog',
@@ -334,7 +341,7 @@ def verify():
         assert digest(ROOT / name) == expected_hash, name
     assert not any('r9.json' in name or name.endswith('/run-lane.py') for name in custody['frozen_recipe_sha256'])
     verify_native_admission(custody, new, selection_path, controller_path)
-    print('PASS: R10 conditional static custody; 37 AUTO modules, 265 pins (original 96 retained), 38+1 selector, 39 unique, four ignored; zero methods in source receipt')
+    print('PASS: R10 conditional static custody; 37 AUTO modules, 272 pins (original 96 retained), 38+1 selector, 39 unique, four ignored; zero methods in source receipt')
 
 if __name__ == '__main__':
     verify()

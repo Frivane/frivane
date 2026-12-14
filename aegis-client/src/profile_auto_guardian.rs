@@ -674,7 +674,7 @@ fn send_with_fds<const N: usize>(socket: RawFd, payload: &[u8], fds: [RawFd; N])
     message.msg_iov = &raw mut iov;
     message.msg_iovlen = 1;
     message.msg_control = control.as_mut_ptr().cast::<libc::c_void>();
-    message.msg_controllen = control.len();
+    message.msg_controllen = control.len() as _;
     // SAFETY: control is CMSG_SPACE-sized and msg_control points to it.
     unsafe {
         let cmsg = libc::CMSG_FIRSTHDR(&raw const message);
@@ -683,7 +683,7 @@ fn send_with_fds<const N: usize>(socket: RawFd, payload: &[u8], fds: [RawFd; N])
         }
         (*cmsg).cmsg_level = libc::SOL_SOCKET;
         (*cmsg).cmsg_type = libc::SCM_RIGHTS;
-        (*cmsg).cmsg_len = libc::CMSG_LEN((N * size_of::<RawFd>()) as u32) as usize;
+        (*cmsg).cmsg_len = libc::CMSG_LEN((N * size_of::<RawFd>()) as u32) as _;
         std::ptr::copy_nonoverlapping(
             fds.as_ptr().cast::<u8>(),
             libc::CMSG_DATA(cmsg),
@@ -730,7 +730,7 @@ fn recv_packet_one_guard_fd(socket: RawFd) -> Result<(Vec<u8>, OwnedFd)> {
     message.msg_iov = &raw mut iov;
     message.msg_iovlen = 1;
     message.msg_control = control.as_mut_ptr().cast::<libc::c_void>();
-    message.msg_controllen = control_len;
+    message.msg_controllen = control_len as _;
     let read = unsafe { libc::recvmsg(socket, &raw mut message, libc::MSG_CMSG_CLOEXEC) };
     if read < 0 {
         return Err(GuardianRefusal::Unavailable);
@@ -743,9 +743,9 @@ fn recv_packet_one_guard_fd(socket: RawFd) -> Result<(Vec<u8>, OwnedFd)> {
         while !header.is_null() {
             control_count += 1;
             let minimum = libc::CMSG_LEN(0) as usize;
-            let length = (*header).cmsg_len;
+            let length: usize = (*header).cmsg_len as _;
             let start = header as usize;
-            let control_end = message.msg_control as usize + message.msg_controllen;
+            let control_end = message.msg_control as usize + message.msg_controllen as usize;
             if length < minimum || start > control_end || length > control_end - start {
                 invalid = true;
                 break;

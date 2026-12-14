@@ -299,10 +299,10 @@ fn transport_failure_wraps_once_from_preferred_server_and_stops() {
 }
 
 #[test]
-fn trust_authorization_and_authenticated_session_failure_are_terminal() {
+fn configuration_authorization_and_authenticated_session_failure_are_terminal() {
     let fleet = admitted();
     for failure in [
-        Failure::Trust,
+        Failure::Configuration,
         Failure::Authorization,
         Failure::AfterAuthentication,
     ] {
@@ -313,6 +313,22 @@ fn trust_authorization_and_authenticated_session_failure_are_terminal() {
             .unwrap()
             .is_none());
     }
+}
+
+#[test]
+fn a_foreign_server_is_skipped_once_and_counted() {
+    let fleet = admitted();
+    let mut cycle = fleet.attempts(100, None).unwrap();
+    let first = cycle.current(100).unwrap().unwrap().id.clone();
+    let next = cycle
+        .failed(Failure::Trust, 101)
+        .unwrap()
+        .unwrap()
+        .id
+        .clone();
+    assert_ne!(first, next);
+    assert_eq!(cycle.foreign(), [first]);
+    assert!(!cycle.all_foreign());
 }
 
 #[test]

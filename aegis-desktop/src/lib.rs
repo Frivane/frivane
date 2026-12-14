@@ -18,6 +18,19 @@ pub const IDENTITY: &str = "/var/lib/aegis-identity/client";
 pub const RECOVERY: &str = "/usr/lib/aegis-desktop-recovery";
 pub const RECOVERY_HELPER: &str = "/usr/lib/aegis-desktop-recovery/aegis-desktop-helper";
 
+/// `aegis-desktop --version`: printed without a display or the helper.
+pub fn version_line() -> &'static str {
+    concat!(
+        "aegis-desktop ",
+        env!("CARGO_PKG_VERSION"),
+        " (git ",
+        env!("AEGIS_BUILD_GIT_SHA"),
+        ", target ",
+        env!("AEGIS_BUILD_TARGET"),
+        ")"
+    )
+}
+
 pub fn provenance() -> &'static str {
     concat!(
         "aegis-desktop ",

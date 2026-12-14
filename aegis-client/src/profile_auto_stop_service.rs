@@ -443,7 +443,7 @@ fn bind_handoff(
     message.msg_iov = &raw mut vector;
     message.msg_iovlen = 1;
     message.msg_control = control.as_mut_ptr().cast();
-    message.msg_controllen = std::mem::size_of_val(&control);
+    message.msg_controllen = std::mem::size_of_val(&control) as _;
     let received = unsafe {
         libc::recvmsg(
             peer.socket.as_raw_fd(),
@@ -459,16 +459,17 @@ fn bind_handoff(
     let mut header = unsafe { libc::CMSG_FIRSTHDR(&raw const message) };
     while !header.is_null() {
         let entry = unsafe { &*header };
+        let length: usize = entry.cmsg_len as _;
         let base_len = unsafe { libc::CMSG_LEN(0) as usize };
         if entry.cmsg_level != libc::SOL_SOCKET
             || entry.cmsg_type != libc::SCM_RIGHTS
-            || entry.cmsg_len < base_len
-            || (entry.cmsg_len - base_len) % size_of::<i32>() != 0
+            || length < base_len
+            || !(length - base_len).is_multiple_of(size_of::<i32>())
         {
             valid_ancillary = false;
             break;
         }
-        let count = (entry.cmsg_len - base_len) / size_of::<i32>();
+        let count = (length - base_len) / size_of::<i32>();
         for index in 0..count {
             let raw = unsafe {
                 std::ptr::read_unaligned(libc::CMSG_DATA(header).cast::<i32>().add(index))

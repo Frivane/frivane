@@ -135,3 +135,24 @@ fn serial_shape_has_no_product_width_or_tag() {
     }
     assert_eq!(sizes.len(), 9);
 }
+
+#[test]
+fn persisted_set_is_every_file_init_leaves() {
+    // persist() fsyncs WRITTEN. A new output file must be added there, or a
+    // power cut right after install can leave it empty (0.3.52 incident).
+    let fixture = Fixture::new();
+    let mut left: Vec<String> = fs::read_dir(&fixture.0)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    let mut expected: Vec<String> = WRITTEN.iter().map(|name| name.to_string()).collect();
+    expected.sort();
+    assert_eq!(left, expected);
+    for name in WRITTEN {
+        assert!(
+            fs::metadata(fixture.0.join(name)).unwrap().len() > 0,
+            "{name}"
+        );
+    }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "aegis-openwrt-control"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+# Отдельный инструмент упаковки: не меняет состав общего workspace.
+[workspace]
+
+[dependencies]
+aegis-openwrt-gateway = { path = "../../../aegis-openwrt-gateway" }
+libc = "=0.2.190"
+serde_json = "=1.0.157"
+zeroize = "=1.9.1"
+toml = "=0.8.23"
+
+[profile.release]
+panic = "abort"
+strip = false
+lto = "thin"

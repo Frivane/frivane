@@ -8,6 +8,7 @@ pub mod cloud;
 #[cfg(target_os = "linux")]
 mod cmdline;
 pub mod command;
+mod editions;
 pub mod error;
 #[cfg(target_os = "linux")]
 mod gate;

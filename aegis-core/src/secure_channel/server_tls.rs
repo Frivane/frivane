@@ -20,19 +20,26 @@ impl Server {
     }
 
     pub fn load(settings: &ServerSettings) -> io::Result<Self> {
-        Self::load_with_registry_reader(settings, registry::RuntimeRegistry::load)
+        Self::load_with_registry_reader(settings, registry::RuntimeRegistry::load, false)
     }
 
     /// Relay startup may overlap an operator's durable registry publication.
     /// This bounded blocking API retries only that verified registry read;
     /// callers on async executors must invoke it through spawn_blocking.
     pub fn load_for_startup(settings: &ServerSettings) -> io::Result<Self> {
-        Self::load_with_registry_reader(settings, registry::RuntimeRegistry::load_for_startup)
+        Self::load_with_registry_reader(
+            settings,
+            registry::RuntimeRegistry::load_for_startup,
+            false,
+        )
     }
 
-    fn load_with_registry_reader(
+    /// `group`: devices come from the owner-signed group list instead of the
+    /// registry or static pins; the caller replaces the client verifier.
+    pub(super) fn load_with_registry_reader(
         settings: &ServerSettings,
         read_registry: impl FnOnce(&Path) -> io::Result<registry::RuntimeRegistry>,
+        group: bool,
     ) -> io::Result<Self> {
         if !(1..=60_000).contains(&settings.handshake_timeout_ms) {
             return Err(invalid("inner TLS handshake timeout must be 1..60000ms"));
@@ -49,7 +56,16 @@ impl Server {
             return Err(invalid("invalid inner TLS admission limits"));
         }
         let session_quota = limits.session_quota()?;
-        if (settings.allowed_client_sha256.is_empty() && settings.device_registry.is_none())
+        if group
+            && (settings.device_registry.is_some() || !settings.allowed_client_sha256.is_empty())
+        {
+            return Err(invalid(
+                "inner TLS group mode replaces the device registry and static pins",
+            ));
+        }
+        if (!group
+            && settings.allowed_client_sha256.is_empty()
+            && settings.device_registry.is_none())
             || settings.allowed_client_sha256.len() > 4096
         {
             return Err(invalid(
@@ -112,6 +128,8 @@ impl Server {
             handshakes: AdmissionPool::new(limits.max_handshakes, limits.max_handshakes_per_peer),
             sessions: SessionPool::new(session_quota),
             registry,
+            #[cfg(feature = "device-enrollment")]
+            group: None,
         })
     }
 
@@ -217,6 +235,10 @@ impl Server {
     /// carrier response. This does not grant a target or allocate a session
     /// lease; the inner TLS handshake repeats the live authorization check.
     pub fn check_current_device_certificate(&self, leaf_der: &[u8]) -> io::Result<()> {
+        #[cfg(feature = "device-enrollment")]
+        if let Some(group) = &self.group {
+            return super::server_group::check_outer(group, leaf_der);
+        }
         let fingerprint: [u8; 32] = Sha256::digest(leaf_der).into();
         if let Some(registry) = &self.registry {
             return registry.check_current(fingerprint);
@@ -238,6 +260,10 @@ impl Server {
     where
         S: AsyncRead + AsyncWrite + Unpin,
     {
+        #[cfg(feature = "device-enrollment")]
+        if let Some(group) = self.group.clone() {
+            return self.accept_group(carrier, &group).await;
+        }
         let deadline = tokio::time::Instant::now() + self.timeout;
         let check_deadline = || {
             if tokio::time::Instant::now() >= deadline {

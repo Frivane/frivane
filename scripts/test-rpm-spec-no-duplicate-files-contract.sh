@@ -11,6 +11,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "${ROOT}/scripts/lib/release-sfu.sh"
 BUILDER="${ROOT}/scripts/build-rpm-packages.sh"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aegis-rpm-spec-contract.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT

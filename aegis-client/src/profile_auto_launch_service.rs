@@ -141,10 +141,10 @@ fn receive(fd: RawFd) -> Result<Packet, &'static str> {
     message.msg_iov = &raw mut iov;
     message.msg_iovlen = 1;
     message.msg_control = control.as_mut_ptr().cast();
-    message.msg_controllen = control_len;
+    message.msg_controllen = control_len as _;
     let deadline = Instant::now() + Duration::from_secs(10);
     let count = loop {
-        message.msg_controllen = control_len;
+        message.msg_controllen = control_len as _;
         message.msg_flags = 0;
         let count = unsafe { libc::recvmsg(fd, &raw mut message, libc::MSG_CMSG_CLOEXEC) };
         if count >= 0 {
@@ -182,22 +182,22 @@ fn receive(fd: RawFd) -> Result<Packet, &'static str> {
             if (*header).cmsg_level != libc::SOL_SOCKET {
                 invalid_control = true;
             } else if (*header).cmsg_type == libc::SCM_CREDENTIALS
-                && (*header).cmsg_len == libc::CMSG_LEN(size_of::<libc::ucred>() as u32) as usize
+                && (*header).cmsg_len as u64 == libc::CMSG_LEN(size_of::<libc::ucred>() as _) as u64
                 && credential.is_none()
             {
                 credential = Some(std::ptr::read_unaligned(
                     libc::CMSG_DATA(header).cast::<libc::ucred>(),
                 ));
             } else if (*header).cmsg_type == SCM_PIDFD || (*header).cmsg_type == libc::SCM_RIGHTS {
-                let minimum = libc::CMSG_LEN(0) as usize;
-                if (*header).cmsg_len < minimum {
+                let minimum = libc::CMSG_LEN(0) as u64;
+                if ((*header).cmsg_len as u64) < minimum {
                     invalid_control = true;
                 } else {
-                    let bytes = (*header).cmsg_len - minimum;
-                    if bytes == 0 || !bytes.is_multiple_of(size_of::<RawFd>()) {
+                    let bytes = (*header).cmsg_len as u64 - minimum;
+                    if bytes == 0 || !bytes.is_multiple_of(size_of::<RawFd>() as u64) {
                         invalid_control = true;
                     } else {
-                        for index in 0..bytes / size_of::<RawFd>() {
+                        for index in 0..bytes as usize / size_of::<RawFd>() {
                             let raw = std::ptr::read_unaligned(
                                 libc::CMSG_DATA(header)
                                     .add(index * size_of::<RawFd>())
@@ -211,7 +211,7 @@ fn receive(fd: RawFd) -> Result<Packet, &'static str> {
                         }
                     }
                 }
-                if (*header).cmsg_type != SCM_PIDFD || bytes_ne_one((*header).cmsg_len) {
+                if (*header).cmsg_type != SCM_PIDFD || bytes_ne_one((*header).cmsg_len as _) {
                     invalid_control = true;
                 }
             } else {
@@ -750,7 +750,7 @@ fn send_fds(fd: RawFd, payload: &[u8], fds: [RawFd; 3]) -> Result<(), &'static s
     message.msg_iov = &raw mut iov;
     message.msg_iovlen = 1;
     message.msg_control = storage.as_mut_ptr().cast();
-    message.msg_controllen = size;
+    message.msg_controllen = size as _;
     unsafe {
         let header = libc::CMSG_FIRSTHDR(&raw const message);
         if header.is_null() {
@@ -758,7 +758,7 @@ fn send_fds(fd: RawFd, payload: &[u8], fds: [RawFd; 3]) -> Result<(), &'static s
         }
         (*header).cmsg_level = libc::SOL_SOCKET;
         (*header).cmsg_type = libc::SCM_RIGHTS;
-        (*header).cmsg_len = libc::CMSG_LEN((3 * size_of::<RawFd>()) as u32) as usize;
+        (*header).cmsg_len = libc::CMSG_LEN((3 * size_of::<RawFd>()) as u32) as _;
         std::ptr::copy_nonoverlapping(
             fds.as_ptr().cast::<u8>(),
             libc::CMSG_DATA(header),

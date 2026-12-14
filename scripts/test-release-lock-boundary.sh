@@ -23,6 +23,7 @@ cp "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.py" "${FIXTU
 cp "${ROOT}/aegis-server/Cargo.toml" "${FIXTURE}/aegis-server/Cargo.toml"
 cp "${ROOT}/scripts/lib/host-arch.sh" "${FIXTURE}/scripts/lib/"
 cp "${ROOT}/scripts/lib/release-toolchain.sh" "${ROOT}/scripts/lib/release-path-remap.sh" "${FIXTURE}/scripts/lib/"
+cp "${ROOT}/scripts/lib/release-sfu.sh" "${FIXTURE}/scripts/lib/"
 cp "${ROOT}/rust-toolchain.toml" "${FIXTURE}/"
 FIXTURE_RUST_VERSION="$(sed -n 's/^channel = "\([0-9][0-9.]*\)"$/\1/p' "${FIXTURE}/rust-toolchain.toml")"
 [[ -n "${FIXTURE_RUST_VERSION}" ]]

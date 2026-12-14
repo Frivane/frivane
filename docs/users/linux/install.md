@@ -106,7 +106,10 @@ exist: Ubuntu 24.04 (initramfs-tools 0.142ubuntu25.8, arm64 or amd64) and
 Ubuntu 26.04 (dracut 110-11ubuntu0.1). Ubuntu 22.04 has a pinned cloud-init
 layout but no initrd boot profile, so it stays refused with
 `cloud_init_switch_root_unverified`. Debian 12, Debian 13 and AlmaLinux 9.8
-have no pinned layout: use an image without cloud-init. On AlmaLinux 9.8
+have no pinned layout: use an image without cloud-init. On Debian 13 remove it
+together with what `apt purge` leaves behind, then reboot:
+`sudo apt purge cloud-init && sudo rm -rf /etc/cloud /var/lib/cloud && sudo reboot`
+(the check refuses with `cloud_init_present` while either directory exists). On AlmaLinux 9.8
 remove it (`sudo dnf remove cloud-init`; the network profile it wrote stays),
 and stop the stock portmapper listener that the host assessment refuses
 (`sudo systemctl disable --now rpcbind.socket rpcbind.service`), then reboot
@@ -219,6 +222,11 @@ cloud-init units, do not use the `cloud-init=disabled` kernel option and do
 not create the marker through cloud-config. Only one normal reboot makes the
 marker effective: cloud-init must not have run in the boot that installs
 AEGIS.
+
+The Linux desktop (`aegis-desktop`) follows the same path on Ubuntu: when
+cloud-init is still enabled, `join` stops before any change and prints the
+marker commands above; after the reboot, `aegis-desktop --no-gui resume`
+continues with `prepare-cloud`.
 
 After the reboot, from the console or a new SSH session:
 
@@ -421,6 +429,10 @@ sudo test -f /var/lib/aegis-install/client/install-manifest.json
 sudo aegis-client --version
 ```
 
+On AlmaLinux the client RPM installs `/usr/local/bin/aegis-client`, and sudo's
+`secure_path` there leaves out `/usr/local/bin`: write `sudo /usr/local/bin/aegis-client`
+wherever this guide says `sudo aegis-client`.
+
 Compare the receipt's release identity with the operator's approved manifest.
 `install-manifest.json` does not contain the selected mode; inspect the separate
 mode record instead:
@@ -622,7 +634,9 @@ Use this only when the operator supplied a public bundle whose product mode is
 `socks-only`. This application proxy does not require the full-wide cloud-init
 or networkless boot preparation: the direct Ubuntu 24.04 walkthrough installed
 it with active cloud-init. Install the matching inactive client DEB as above,
-then use the same four public files and protected invitation:
+then use the same four public files and protected invitation (on AlmaLinux write
+`/usr/local/bin/aegis-client` after `sudo`). This path also serves AlmaLinux 9.9,
+where the desktop join still refuses:
 
 ```sh
 sudo install -d -o root -g root -m 0700 /root/aegis-access /root/aegis-access/public-bundle

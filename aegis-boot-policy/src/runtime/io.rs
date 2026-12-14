@@ -101,7 +101,7 @@ impl<'a> Temporary<'a> {
                     leaf.as_ptr(),
                 )
             } else {
-                libc::renameat2(
+                crate::linux_fs::renameat2(
                     self.directory.as_raw_fd(),
                     self.name.as_ptr(),
                     self.directory.as_raw_fd(),

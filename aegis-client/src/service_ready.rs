@@ -2,6 +2,14 @@
 
 use std::io;
 
+#[cfg(target_os = "linux")]
+#[path = "openwrt_ready.rs"]
+mod openwrt_ready;
+
+#[cfg(target_os = "linux")]
+#[path = "openwrt_loopback.rs"]
+mod openwrt_loopback;
+
 /// Recheck required local listeners and workers after the last awaited live ACK.
 /// No async work may separate this check from the readiness notification.
 pub(crate) async fn after_confirmation<F, C>(confirmation: F, check: C) -> anyhow::Result<()>
@@ -24,9 +32,18 @@ where
     notify().context("service readiness notification failed")
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) use openwrt_ready::gateway as openwrt_gateway;
+
+#[cfg(target_os = "linux")]
+pub(crate) use openwrt_loopback::wait as openwrt_wait_loopback;
+
 pub(crate) fn notify() -> io::Result<()> {
     #[cfg(target_os = "linux")]
-    return notify_at(std::env::var_os("NOTIFY_SOCKET").as_deref());
+    {
+        notify_at(std::env::var_os("NOTIFY_SOCKET").as_deref())?;
+        openwrt_ready::notify()
+    }
     #[cfg(not(target_os = "linux"))]
     Ok(())
 }

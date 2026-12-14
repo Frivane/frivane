@@ -1,0 +1,13 @@
+#!/bin/sh
+# Изменение адреса или firewall не даёт разрешения на прямой выход.
+case "$ACTION" in
+	ifup|ifupdate|ifdown) ;;
+	*) exit 0 ;;
+esac
+[ "$(/sbin/uci -q get aegis.main.enabled)" = 1 ] || exit 0
+/usr/sbin/aegis-openwrt-gateway close || exit 1
+# Службу хотплаг не запускает: это работа procd (S19/enable и respawn). Включение fw4
+# всегда закрыто, и события netifd могут сорвать apply. Сторож (procd, aegis-openwrt-gateway
+# guard) повторяет apply, пока шлюз не придёт в protected, а метка события сбрасывает его
+# паузы: последнее событие побеждает. Хук стоит после 20-firewall.
+/usr/sbin/aegis-openwrt-gateway wake

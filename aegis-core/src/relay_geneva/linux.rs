@@ -811,7 +811,7 @@ fn owned_tun_identity_fields(actual: &[u8], flags: u16, name: &str, index: u32) 
 fn recheck_owned_tun_descriptor(tun: &OwnedFd, name: &str, index: u32) -> io::Result<()> {
     let mut identity: libc::ifreq = unsafe { std::mem::zeroed() };
     ensure(
-        unsafe { libc::ioctl(tun.as_raw_fd(), 0x800454d2_u64, &mut identity) } == 0,
+        unsafe { libc::ioctl(tun.as_raw_fd(), 0x800454d2_u32 as _, &mut identity) } == 0,
         "owned TUN descriptor readback refused",
     )?;
     let actual: Vec<u8> = identity
@@ -1109,7 +1109,7 @@ fn configure_owned_link(
     operation_live()?;
     let mut identity: libc::ifreq = unsafe { std::mem::zeroed() };
     ensure(
-        unsafe { libc::ioctl(tun.as_raw_fd(), 0x800454d2_u64, &mut identity) } == 0,
+        unsafe { libc::ioctl(tun.as_raw_fd(), 0x800454d2_u32 as _, &mut identity) } == 0,
         "owned TUN identity refused",
     )?;
     let actual: Vec<_> = identity
@@ -1910,12 +1910,12 @@ impl NativeIo {
         }
         ifr.ifr_ifru.ifru_flags = (1 | 0x1000 | 0x8000) as i16;
         ensure(
-            unsafe { libc::ioctl(tun.as_raw_fd(), 0x400454ca_u64, &mut ifr) } == 0,
+            unsafe { libc::ioctl(tun.as_raw_fd(), 0x400454ca_u32 as _, &mut ifr) } == 0,
             "exclusive nonpersistent TUN refused",
         )?;
         let zero = 0i32;
         ensure(
-            unsafe { libc::ioctl(tun.as_raw_fd(), 0x400454d0_u64, zero) } == 0,
+            unsafe { libc::ioctl(tun.as_raw_fd(), 0x400454d0_u32 as _, zero) } == 0,
             "TUN offload disable refused",
         )?;
         let (tun_ifindex, local_alias) = configure_owned_link(&tun, &tun_name, request, ifindex)?;

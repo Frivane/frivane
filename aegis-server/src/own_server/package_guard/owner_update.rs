@@ -32,7 +32,7 @@ const NAME: &str = "owner-update.json";
 // Keep the owner-migration admission input inside the server source closure.
 // After any installer edit, update this pin; the canonical-source test checks it.
 const INSTALLED_INSTALLER_SHA256: &str =
-    "cf33006f743c134e0508da81d6c9bbe06ba1cd450e429254e2efa04eef95d069";
+    "4992a85ac776f5e8ca2a077426900bd936f10d662eda70238c8130fdb42fbdc4";
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]

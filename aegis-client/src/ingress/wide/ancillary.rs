@@ -148,13 +148,16 @@ pub(super) mod tests {
         control[offset..offset + bytes.len()].copy_from_slice(bytes);
     }
 
+    /// musl pads `cmsg_len`, so a field-by-field literal builds only on glibc.
+    fn empty_header() -> libc::cmsghdr {
+        // SAFETY: an all-zero value of this integer-only C structure is valid.
+        unsafe { std::mem::zeroed() }
+    }
+
     fn control(payload_len: usize, level: libc::c_int, kind: libc::c_int) -> Vec<u8> {
         let mut bytes = vec![0; cmsg_space(payload_len)];
-        let header = libc::cmsghdr {
-            cmsg_len: (cmsg_align(size_of::<libc::cmsghdr>()) + payload_len) as _,
-            cmsg_level: level,
-            cmsg_type: kind,
-        };
+        let mut header = empty_header();
+        header.cmsg_len = (cmsg_align(size_of::<libc::cmsghdr>()) + payload_len) as _;
         put(
             &mut bytes,
             offset_of!(libc::cmsghdr, cmsg_len),
@@ -299,14 +302,7 @@ pub(super) mod tests {
         assert!(original_destination_v4(&wrong, 1, 20).is_err());
         let mut malformed = control(0, 1, 20);
         // Zero length is invalid even when a full header is present.
-        let size = size_of_val(
-            &libc::cmsghdr {
-                cmsg_len: 0,
-                cmsg_level: 0,
-                cmsg_type: 0,
-            }
-            .cmsg_len,
-        );
+        let size = size_of_val(&empty_header().cmsg_len);
         malformed[offset_of!(libc::cmsghdr, cmsg_len)..offset_of!(libc::cmsghdr, cmsg_len) + size]
             .fill(0);
         assert!(original_destination_v4(&malformed, 1, 20).is_err());

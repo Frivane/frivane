@@ -103,8 +103,10 @@ impl Watch {
     }
 }
 
-pub async fn changed(enabled: bool) -> &'static str {
-    if !enabled || super::assessment().hypervisor.is_none() {
+/// `any_host`: следить и без гипервизора. Шлюз OpenWrt снимает соединения со старого
+/// адреса WAN и на железе, а не ждёт, пока их обнаружит проверка живости.
+pub async fn changed(enabled: bool, any_host: bool) -> &'static str {
+    if !enabled || (!any_host && super::assessment().hypervisor.is_none()) {
         return std::future::pending().await;
     }
     let mut watch = Watch::new(Network::collect());

@@ -1,0 +1,95 @@
+#!/bin/sh /etc/rc.common
+# Закрываем выход до network (S20) командой early. apply вызывается после передачи клиента procd.
+START=19
+STOP=89
+USE_PROCD=1
+
+start_service() {
+	AEGIS_STARTED=failed
+	config_load aegis
+	config_get_bool enabled main enabled 0
+	[ "$enabled" = 1 ] || { AEGIS_STARTED=disabled; return 0; }
+	# Начальный запрет без netifd, UCI и dnsmasq (S19 раньше network). Сторож регистрируется
+	# и при его отказе: он повторяет закрытие, когда это станет возможно. Отказ early — отказ службы.
+	AEGIS_SEALED=0
+	/usr/sbin/aegis-openwrt-gateway early && AEGIS_SEALED=1
+	# Сторож защиты: после перезагрузки fw4 и событий сети снова доводит шлюз до protected.
+	procd_open_instance guard
+	procd_set_param command /usr/sbin/aegis-openwrt-gateway guard
+	procd_set_param respawn 3600 1 0
+	procd_set_param stderr 1
+	procd_close_instance
+	[ "$AEGIS_SEALED" = 1 ] || return 1
+	# Службу запускают только S19/enable и respawn procd; хотплаг её не запускает (12.12.2026:
+	# мигнувший running вызывал start и runtime-prepare). Пока netifd, uci или dnsmasq
+	# не готовы, close отказывает: уточнение LAN, check и apply выполнит сторож.
+	AEGIS_NETWORK=0
+	if ubus -t 2 list network.interface >/dev/null 2>&1 && /usr/sbin/aegis-openwrt-gateway close; then
+		AEGIS_NETWORK=1
+		/usr/sbin/aegis-openwrt-gateway check || return 1
+	fi
+	config_get config_path main config_path /etc/aegis/client.toml
+	[ "$config_path" = /etc/aegis/client.toml ] || {
+		echo 'This version requires /etc/aegis/client.toml.' >&2
+		echo 'Для этой версии требуется /etc/aegis/client.toml.' >&2
+		return 1
+	}
+	[ -f "$config_path" ] && [ ! -L "$config_path" ] || return 1
+	[ -x /sbin/ujail ] || return 1
+	umask 077
+	/usr/sbin/aegis-openwrt-control runtime-prepare || return 1
+	procd_open_instance client
+	procd_set_param command /usr/sbin/aegis-client --config /var/run/aegis/client/client.toml --no-runtime-events
+	procd_set_param user aegis-gateway
+	procd_set_param group aegis-gateway
+	procd_set_param env AEGIS_OPENWRT_READY=1 HOME=/var/run/aegis/client
+	procd_set_param respawn 3600 5 5
+	procd_set_param limits core="0 0" nofile="4096 4096" as="805306368 805306368"
+	procd_set_param term_timeout 15
+	# Причина выхода клиента попадает в logread. Без --diagnostic-logs клиент пишет только
+	# коды событий и вид ошибки: адресов реле, ключей и приглашений в выводе нет.
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param no_new_privs 1
+	procd_set_param capabilities /usr/share/aegis/openwrt-capabilities.json
+	# ujail здесь только сбрасывает UID/capabilities. PID должен быть виден gateway.
+	# mount/procfs включили бы также PID namespace и сломали привязку ready.json.
+	procd_add_jail aegis requirejail
+	procd_close_instance
+	AEGIS_STARTED=1
+}
+
+service_started() {
+	case "${AEGIS_STARTED:-failed}" in
+		1) ;;
+		disabled) return 0 ;;
+		*)
+			# Сторож уже объявлен: пусть сразу повторит закрытие.
+			/usr/sbin/aegis-openwrt-gateway wake
+			return 1 ;;
+	esac
+	[ "${AEGIS_NETWORK:-1}" = 1 ] || { /usr/sbin/aegis-openwrt-gateway wake; return 0; }
+	# Gateway сам проверяет готовность; неуспех оставляет закрытые правила.
+	attempt=0
+	while [ "$attempt" -lt 30 ]; do
+		/usr/sbin/aegis-openwrt-gateway apply && return 0
+		attempt=$((attempt + 1))
+		sleep 1
+	done
+	echo 'The client is not ready. The direct-exit block is kept.' >&2
+	echo 'Клиент не готов. Запрет прямого выхода сохранён.' >&2
+	return 1
+}
+
+stop_service() {
+	# Сначала сторож: иначе он мог бы снова включить захват между close и остановкой клиента.
+	procd_kill aegis guard
+	config_load aegis
+	config_get_bool enabled main enabled 0
+	[ "$enabled" = 1 ] || return 0
+	/usr/sbin/aegis-openwrt-gateway close
+}
+
+service_triggers() {
+	procd_add_reload_trigger aegis
+}

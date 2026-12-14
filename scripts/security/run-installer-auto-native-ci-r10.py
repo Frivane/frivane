@@ -43,8 +43,8 @@ QA_GUEST_USER = qa_guest_user()
 QA_GUEST_HOME = '/home/' + QA_GUEST_USER + '.guest'
 QA_HOME = qa_operator_home()
 
-SELECTION_SHA256 = '7c52f0c2a954ba275e988ef5aae478b5715dd70b0e5bdca5b6fddbe6d595f032'
-COHORT_RECEIPT_SHA256 = 'f4e415e41149aa8158a13df526e58a35059f7d16a7dcd413c05a0e23b27e8bf7'
+SELECTION_SHA256 = '2896e26719eb7e7acbd201990b13a306d0e34c5d99e3b262a5f76900ed232391'
+COHORT_RECEIPT_SHA256 = '14ab421a99a5af77bf08319adf91554b6fe4ca8d2cf9abd2d9776f13d826c093'
 # Per-method bound for the 39 native methods (suite cutoff 700 s, stage 900 s).
 NATIVE_METHOD_SECONDS = 180
 LOCAL_ARM64_IMAGE_SHA256 = 'sha256:7df0201546f75b8bcc1044594c806c35749421ad3c9bc1be2a3ab806cfae39cc'
@@ -112,6 +112,13 @@ MODULES = (
     'profile_auto_worker_successor_tests',
 )
 EXTRAS = {
+    'aegis-boot-policy/src/linux_fs.rs',
+    'aegis-boot-policy/src/linux_fs/tests.rs',
+    'aegis-boot-policy/src/debian13/data/editions/files.jsonl',
+    'aegis-boot-policy/src/debian13/data/editions/header.json',
+    'aegis-boot-policy/src/debian13/data/editions/modules.jsonl',
+    'aegis-boot-policy/src/debian13/editions.rs',
+    'aegis-boot-policy/src/debian13/tests/edition_tests.rs',
     'aegis-boot-policy/src/debian13/data/libc_editions.json',
     'aegis-boot-policy/src/debian13/libc_editions.rs',
     'aegis-boot-policy/src/debian13/tests/libc_edition_tests.rs',
@@ -3734,7 +3741,7 @@ def main():
     if selection['cohort_schema'] != 'aegis_auto_native_r10_source_binding_v1' or selection['cohort_receipt_sha256'] != COHORT_RECEIPT_SHA256:
         refuse('cohort_binding_required')
     expected_cohort = {'aegis-client/src/' + name + '.rs' for name in MODULES} | set(EXTRAS)
-    if len(expected_cohort) != 265 or len(SOURCES) != 267 or set(selection['source_pins']) != expected_cohort:
+    if len(expected_cohort) != 272 or len(SOURCES) != 274 or set(selection['source_pins']) != expected_cohort:
         refuse('whole_cohort_binding_required')
     source = {name: digest(regular(Path(name), 4 * 1024 * 1024)) for name in SOURCES}
     if any(source[name] != value for name, value in selection['source_pins'].items()):

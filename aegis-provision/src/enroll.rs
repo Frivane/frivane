@@ -112,7 +112,7 @@ pub fn enroll_local(request: &EnrollRequest) -> Result<(), ProvisionError> {
     for (source, dest) in [("outer-ca.pem", "ca.pem"), ("inner-ca.pem", "inner-ca.pem")] {
         let bytes = fs::read(request.bundle_dir.join(source))
             .map_err(|_| ProvisionError::new(ErrorCode::EnrollFailed, source, request.lang))?;
-        fs::write(request.config_dir.join(dest), bytes)
+        crate::durable_file::write(&request.config_dir.join(dest), &bytes, 0o644)
             .map_err(|_| ProvisionError::new(ErrorCode::EnrollFailed, dest, request.lang))?;
     }
     shred(&request.invitation);

@@ -1,6 +1,6 @@
 [package]
 name = "aegis-browser-profile"
-version = "0.3.52"
+version = "0.3.53"
 edition.workspace = true
 license.workspace = true
 description = "Browser-profile code points and HTTP/2 preface shared by every browser family"

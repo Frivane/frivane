@@ -524,6 +524,7 @@ unsafe fn configure_chrome_like_ciphers_for(
     if aws_lc_sys::SSL_CTX_set_strict_cipher_list(ctx.as_ptr(), tls12.as_ptr()) != 1 {
         bail!("aws-lc set Chrome-like TLS 1.2 ciphers failed");
     }
+    parity::chrome_aes_hardware(ctx.as_ptr())?;
     Ok(())
 }
 

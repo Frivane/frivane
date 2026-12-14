@@ -25,6 +25,8 @@ mod policy;
 mod reported_transport;
 mod request_shape;
 mod secure;
+#[cfg(target_os = "linux")]
+pub(crate) use secure::abandon_outer_pool;
 pub(crate) use secure::fetch_floor;
 pub(crate) use secure::open_enrollment;
 pub(crate) use secure::policy_ack;

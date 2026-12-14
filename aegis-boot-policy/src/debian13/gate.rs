@@ -60,7 +60,8 @@ pub(crate) fn late(nonce: &str) -> Result<()> {
             && identity.kernel == host::kernel()?
             && identity.publisher_release_sha256 == publisher::catalog().release_sha256
             && identity.publisher_security_release_sha256
-                == publisher::catalog().security_release_sha256,
+                == publisher::catalog().security_release_sha256
+            && identity.publisher_editions_sha256 == publisher::catalog().editions_sha256,
         "archive_identity",
     )?;
     let program = reader.read(&format!("/{}", archive::GATE), 32 << 20, 0o755)?;

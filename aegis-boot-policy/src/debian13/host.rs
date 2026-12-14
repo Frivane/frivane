@@ -217,7 +217,7 @@ impl Host {
             .files
             .get(logical)
             .ok_or_else(|| refuse("package_unreviewed"))?;
-        if pin.package == "libc6" {
+        if super::libc_editions::revised(&pin.package) {
             let actual = self.package(&pin.package)?;
             super::libc_editions::file(pin, &actual.version, &actual.architecture)
         } else {
@@ -662,7 +662,7 @@ pub(crate) fn proc_read(path: &str, maximum: u64) -> Result<Vec<u8>> {
     let mut filesystem: libc::statfs = unsafe { std::mem::zeroed() };
     need(
         unsafe { libc::fstatfs(file.as_raw_fd(), &mut filesystem) } == 0
-            && filesystem.f_type == libc::PROC_SUPER_MAGIC,
+            && filesystem.f_type as u64 == libc::PROC_SUPER_MAGIC as u64,
         "proc_unproved",
     )?;
     let meta = file.metadata().map_err(|_| refuse("proc_unproved"))?;

@@ -1211,7 +1211,7 @@ fn group_members(group: u32, deadline: Instant) -> Result<Vec<(u32, u8)>> {
     test_runner_mark!(ProcFs);
     need(
         unsafe { libc::fstatfs(proc.as_raw_fd(), &mut fs) } == 0
-            && fs.f_type == libc::PROC_SUPER_MAGIC,
+            && fs.f_type as u64 == libc::PROC_SUPER_MAGIC as u64,
     )?;
     let mut members = Vec::new();
     let mut count = 0usize;
@@ -1678,7 +1678,7 @@ impl Cgroup {
         let mut fs: libc::statfs = unsafe { std::mem::zeroed() };
         need(
             unsafe { libc::fstatfs(root.as_raw_fd(), &mut fs) } == 0
-                && fs.f_type == libc::CGROUP2_SUPER_MAGIC,
+                && fs.f_type as u64 == libc::CGROUP2_SUPER_MAGIC as u64,
         )?;
         let parent = directory(root.as_raw_fd(), "system.slice")?;
         trusted_dir(&parent)?;

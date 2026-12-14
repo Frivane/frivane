@@ -142,6 +142,7 @@ async fn continuously_readable_snapshot_expires_despite_reloads_and_clock_rollba
             expires: Instant::now() + Duration::from_secs(10_000),
         }),
         [0x11; 32],
+        None,
     );
     let deadline = runtime.0.state.read().unwrap().policy_deadline;
     for elapsed in 1..=4 {

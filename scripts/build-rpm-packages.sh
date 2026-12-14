@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "${ROOT}/scripts/lib/release-sfu.sh"
 export PATH="${HOME}/.cargo/bin:${PATH}"
 
 usage() {
@@ -135,6 +136,7 @@ make_source_tree() {
     esac
     shift
   done
+  copy_release_sfu_documents "${ROOTFS_DIR}" "${stage_root}" "${package_name}" || return 1
   printf '%s\n' "${stage_root}"
 }
 
@@ -194,6 +196,7 @@ PY_LICENSE_HELPER
   project_license_entries+=$'\n'"%license /usr/share/doc/${package_name}/third-party/quinn-proto/LICENSE-MIT"
   project_license_entries+=$'\n'"%license /usr/share/doc/${package_name}/third-party/quinn-proto/LICENSE-APACHE"
   project_license_entries+=$'\n'"%license /usr/share/doc/${package_name}/third-party/tomli/LICENSE"
+  project_license_entries+=$'\n'"$(release_sfu_rpm_entries "${package_name}")"
 
   # The config file is emitted below as %config(noreplace), so it must not also
   # appear in the plain file list: rpmbuild rejects the spec outright with

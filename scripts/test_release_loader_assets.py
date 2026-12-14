@@ -25,7 +25,7 @@ class LoaderAssets(unittest.TestCase):
                                   capture_output=True, text=True, timeout=10)
 
     def test_required_files_come_from_the_loader(self):
-        version = '0.3.52-16411'
+        version = '0.3.53-16411'
         expected = {MANIFEST, MANIFEST + '.sig'}
         for arch in ('amd64', 'arm64'):
             expected.add(f'aegis-client_{version}_{arch}.deb')

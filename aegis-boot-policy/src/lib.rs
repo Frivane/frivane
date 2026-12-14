@@ -13,6 +13,8 @@ mod inherited;
 mod lease;
 mod lexical;
 #[cfg(target_os = "linux")]
+pub mod linux_fs;
+#[cfg(target_os = "linux")]
 mod profile;
 #[cfg(target_os = "linux")]
 pub mod runtime;

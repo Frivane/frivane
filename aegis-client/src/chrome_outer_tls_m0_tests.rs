@@ -33,7 +33,8 @@ async fn m0_chrome_157_tcp_clienthello_matches_the_golden_text() {
         actual.push_str(&format!("dial {name}\n"));
         for (field, mut value) in first {
             // Stock AWS-LC picks the GREASE ECH AEAD by CPU (0x0001 with
-            // hardware AES, 0x0003 without): a platform parameter, not pinned.
+            // hardware AES, 0x0003 without). The product pins 0x0001 with the
+            // AES-hardware override; chrome_outer_tls_no_aes_tests.rs checks it.
             // Canonical hex: type(4) length(4) outer(2) kdf(4) aead(4).
             if field.ends_with("fe0d") {
                 let aead = value[14..18].to_owned();

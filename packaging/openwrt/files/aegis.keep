@@ -1,0 +1,15 @@
+/etc/aegis/
+/etc/config/aegis
+/etc/rc.d/S19aegis
+/etc/rc.d/K89aegis
+/etc/init.d/aegis
+/etc/apk/commit_hooks.d/aegis
+/etc/hotplug.d/iface/19-aegis
+/usr/sbin/aegis-client
+/usr/sbin/aegis-openwrt-gateway
+/usr/sbin/aegis-openwrt-control
+/usr/share/aegis/openwrt-capabilities.json
+/usr/share/nftables.d/ruleset-pre/90-aegis-gateway.nft
+/usr/share/doc/aegis/
+
+/usr/share/aegis/aegis.firewall

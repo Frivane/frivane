@@ -19,6 +19,8 @@ mod debian13_manifest;
 mod qa_exclusion;
 #[path = "release_removal_template.rs"]
 mod removal_template;
+#[path = "release_sfu_features.rs"]
+mod sfu_features;
 
 pub struct DebPackageContractInputs<'a> {
     pub deb_path: &'a Path,
@@ -179,12 +181,12 @@ pub fn build_package_root_manifest(
             "aegis-server": {
                 "path": "rootfs/usr/local/bin/aegis-server",
                 "sha256": server_sha256,
-                "features": [],
+                "features": sfu_features::for_build(true)?,
             },
             "aegis-client": {
                 "path": "rootfs/usr/local/bin/aegis-client",
                 "sha256": client_sha256,
-                "features": ["raw-socket", "chrome-like-tls", "chrome-like-quic"],
+                "features": sfu_features::for_build(false)?,
             },
             "aegis-debian13": {
                 "path": "rootfs/usr/local/bin/aegis-debian13",
@@ -336,12 +338,12 @@ fn build_bundle_manifest(
             "aegis-server": {
                 "path": "bin/aegis-server",
                 "sha256": server_sha256,
-                "features": [],
+                "features": sfu_features::for_build(true)?,
             },
             "aegis-client": {
                 "path": "bin/aegis-client",
                 "sha256": client_sha256,
-                "features": ["raw-socket", "chrome-like-tls", "chrome-like-quic"],
+                "features": sfu_features::for_build(false)?,
             },
         },
         "install_entrypoints": [

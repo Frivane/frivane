@@ -9,6 +9,45 @@ use std::cell::Cell;
 struct Evidence {
     authenticated: bool,
     retryable: bool,
+    /// Start of this server's attempt and the time to inner authentication.
+    started: Option<std::time::Instant>,
+    authenticated_after: Option<std::time::Duration>,
+}
+
+/// Which server to start the next cycle with: the fastest measured one, with
+/// hysteresis. In memory for this process and owned by one verified fleet
+/// binding: another binding (another fleet, signer or device identity) starts
+/// a history of its own, even when its server ids are the same. A fresh
+/// process starts from the saved preferred server.
+#[cfg(unix)]
+static PREFERENCE: std::sync::Mutex<
+    Option<(String, aegis_core::own_fleet::preference::Preference)>,
+> = std::sync::Mutex::new(None);
+
+/// The history of `binding`; a different binding replaces the old history.
+#[cfg(unix)]
+fn preference_for<'a>(
+    slot: &'a mut Option<(String, aegis_core::own_fleet::preference::Preference)>,
+    binding: &str,
+) -> &'a mut aegis_core::own_fleet::preference::Preference {
+    if slot.as_ref().is_none_or(|(owner, _)| owner != binding) {
+        *slot = Some((binding.to_owned(), Default::default()));
+    }
+    &mut slot.as_mut().expect("set above").1
+}
+
+/// Everything that makes a fleet binding distinct.
+#[cfg(unix)]
+pub(super) fn binding_key(binding: &aegis_client::own_fleet::Binding) -> String {
+    format!(
+        "{}|{}|{}|{}|{}|{}",
+        binding.version,
+        binding.profile_sha256,
+        binding.fleet_id,
+        binding.signing_key,
+        binding.mldsa65_key.as_deref().unwrap_or("-"),
+        binding.device_ca_sha256
+    )
 }
 tokio::task_local! { static EVIDENCE: Cell<Evidence>; }
 
@@ -29,6 +68,9 @@ pub(super) fn failed(error: &anyhow::Error, committed: bool) {
 pub(super) async fn authenticated(settings: &RelaySettings) -> anyhow::Result<()> {
     let _ = EVIDENCE.try_with(|cell| {
         let mut evidence = cell.get();
+        if !evidence.authenticated {
+            evidence.authenticated_after = evidence.started.map(|started| started.elapsed());
+        }
         evidence.authenticated = true;
         cell.set(evidence);
     });
@@ -77,6 +119,7 @@ trait Operation: Send {
 struct SharedOpener<'a, O> {
     settings: &'a RelaySettings,
     operation: &'a mut O,
+    binding: String,
 }
 
 #[cfg(unix)]
@@ -94,7 +137,7 @@ impl<O: Operation> aegis_core::own_fleet::opener::ServerOpener for SharedOpener<
             aegis_client::own_fleet::project(self.settings, server).map_err(|error| {
                 AttemptFailure {
                     error,
-                    failure: Failure::Trust,
+                    failure: Failure::Configuration,
                 }
             })?;
         #[cfg(target_os = "linux")]
@@ -104,8 +147,12 @@ impl<O: Operation> aegis_core::own_fleet::opener::ServerOpener for SharedOpener<
                 error: anyhow::anyhow!("Флот: подготовка сети отклонена. Защита сохраняется."),
                 failure: Failure::TransportBeforeAuthentication,
             })?;
+        let attempt = Evidence {
+            started: Some(std::time::Instant::now()),
+            ..Evidence::default()
+        };
         let (result, evidence) = EVIDENCE
-            .scope(Cell::new(Evidence::default()), async {
+            .scope(Cell::new(attempt), async {
                 let result = self.operation.run(&selected).await;
                 (result, EVIDENCE.with(Cell::get))
             })
@@ -113,7 +160,23 @@ impl<O: Operation> aegis_core::own_fleet::opener::ServerOpener for SharedOpener<
         if evidence.authenticated {
             authentication.mark_authenticated();
         }
+        if let (Some(after), Ok(clock)) = (evidence.authenticated_after, now()) {
+            if let Ok(mut slot) = PREFERENCE.lock() {
+                let micros = u64::try_from(after.as_micros()).unwrap_or(u64::MAX);
+                preference_for(&mut slot, &self.binding).opened(&server.id, micros, clock);
+            }
+        }
         result.map_err(|error| {
+            if !evidence.authenticated && aegis_client::foreign_server::is_foreign_server(&error) {
+                tracing::warn!(
+                    server = %server.id,
+                    "Флот: на этом адресе отвечает чужой сервер. Адрес пропущен до конца цикла; защита сети остаётся включённой."
+                );
+                return AttemptFailure {
+                    error,
+                    failure: Failure::Trust,
+                };
+            }
             let retry = !evidence.authenticated
                 && (evidence.retryable || secure::retryable_pre_auth_failure(&error));
             if retry {
@@ -144,16 +207,24 @@ async fn walk<O: Operation>(
             return operation.run(settings).await;
         };
         let fleet = state.verify(now()?)?;
+        let binding = binding_key(&state.binding);
         let mut opener = SharedOpener {
             settings,
             operation,
+            binding: binding.clone(),
         };
+        let fastest = {
+            let ids: Vec<&str> = fleet.servers().iter().map(|s| s.id.as_str()).collect();
+            let clock = now()?;
+            PREFERENCE.lock().ok().and_then(|mut slot| {
+                let preference = preference_for(&mut slot, &binding);
+                preference.retain(&ids);
+                preference.choose(&ids, clock)
+            })
+        };
+        let preferred = fastest.as_deref().or(state.preferred.as_deref());
         // A failed wall clock maps to zero, which the common cycle rejects.
-        match open(&fleet, state.preferred.as_deref(), &mut opener, || {
-            now().unwrap_or(0)
-        })
-        .await
-        {
+        match open(&fleet, preferred, &mut opener, || now().unwrap_or(0)).await {
             Ok(opened) => Ok(opened.value),
             Err(OpenError::Fleet(error)) => Err(error.into()),
             Err(OpenError::Attempt(error)) => {
@@ -161,6 +232,12 @@ async fn walk<O: Operation>(
                     "Флот: цикл подключения завершён отказом. Прямой выход не разрешён."
                 );
                 Err(error)
+            }
+            Err(OpenError::AllForeign(servers)) => {
+                tracing::warn!(
+                    "Флот: на всех адресах отвечают чужие серверы. Вероятен перехват в сети. Прямой выход не разрешён."
+                );
+                Err(aegis_client::foreign_server::ForeignServersEverywhere { servers }.into())
             }
             Err(OpenError::Exhausted) => {
                 tracing::warn!("Флот: доступные серверы закончились. Прямой выход не разрешён.");

@@ -80,6 +80,12 @@ pub fn anyhow_error_kind_code(err: &anyhow::Error) -> Option<&'static str> {
     {
         return Some(aegis_core::outer_tls_refusal::RELAY_OUTER_KEY_NOT_CHROME_COMPATIBLE);
     }
+    if err
+        .chain()
+        .any(|cause| cause.is::<crate::foreign_server::ForeignServersEverywhere>())
+    {
+        return Some(crate::foreign_server::ForeignServersEverywhere::CODE);
+    }
     for cause in err.chain() {
         if let Some(profile) = cause.downcast_ref::<ProfileCommandFailure>() {
             return Some(profile.kind);

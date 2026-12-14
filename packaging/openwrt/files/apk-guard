@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/sbin/aegis-openwrt-control apk-guard "$@"

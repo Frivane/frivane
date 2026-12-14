@@ -52,7 +52,8 @@ pub(crate) fn write(directory: &Path, outcome: &Outcome) -> Result<(), Provision
         .open(directory.join("device.aegis-invite"))
         .map_err(|_| refused())?;
     file.write_all(&bytes).map_err(|_| refused())?;
-    file.sync_all().map_err(|_| refused())
+    file.sync_all().map_err(|_| refused())?;
+    crate::durable_file::sync_directory(directory).map_err(|_| refused())
 }
 
 #[cfg(test)]

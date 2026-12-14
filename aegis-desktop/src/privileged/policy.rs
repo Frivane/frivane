@@ -19,7 +19,8 @@ pub fn advance(store: &Store, state: &mut State) -> Result<()> {
         let args: Vec<&str> = command.argv.iter().skip(1).map(String::as_str).collect();
         process::run_bounded(&command.argv[0], &args, command.timeout_s)?;
         Ok(())
-    })?;
+    })
+    .map_err(|error| super::refusal::explain(distro, &error.to_string()))?;
     store.save(state)
 }
 

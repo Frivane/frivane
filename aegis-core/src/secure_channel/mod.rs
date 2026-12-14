@@ -30,10 +30,14 @@ pub mod kx_floor_paths;
 #[cfg(feature = "device-enrollment")]
 pub mod leaf_renewal;
 pub mod registry;
+#[cfg(feature = "device-enrollment")]
+mod server_group;
 pub mod server_identity;
+#[cfg(feature = "device-enrollment")]
+pub use server_group::GroupConnection;
 mod server_tls;
 mod settings;
-pub use registry::{AuthorizationLease, RegistryWatcher};
+pub use registry::{AuthorizationLease, LiveAuthorization, RegistryWatcher};
 pub use settings::{ClientSettings, ServerSettings};
 pub mod datagram;
 mod early_device_verifier;
@@ -382,7 +386,7 @@ fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
 }
 
-fn credential(path: &Path, private: bool) -> io::Result<Zeroizing<Vec<u8>>> {
+pub(crate) fn credential(path: &Path, private: bool) -> io::Result<Zeroizing<Vec<u8>>> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(windows)]
@@ -461,7 +465,7 @@ fn certificates_from_pem(bytes: &[u8]) -> io::Result<Vec<CertificateDer<'static>
     Ok(certs)
 }
 
-fn key(path: &Path) -> io::Result<PrivateKeyDer<'static>> {
+pub(crate) fn key(path: &Path) -> io::Result<PrivateKeyDer<'static>> {
     key_from_pem(&credential(path, true)?)
 }
 
@@ -550,6 +554,8 @@ pub struct Server {
     handshakes: AdmissionPool,
     sessions: SessionPool,
     registry: Option<registry::RuntimeRegistry>,
+    #[cfg(feature = "device-enrollment")]
+    group: Option<Arc<crate::group_devices::GroupRuntime>>,
 }
 
 /// This control message exists only inside the authenticated TLS channel.

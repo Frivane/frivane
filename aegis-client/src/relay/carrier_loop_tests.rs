@@ -1258,7 +1258,7 @@ fn production_source(source: &str) -> String {
 fn carrier_tcp_dials_disable_nagle() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut files = vec![root.join("relay.rs"), root.join("webrtc.rs")];
-    let mut directories = vec![root.join("relay")];
+    let mut directories = vec![root.join("relay"), root.join("webrtc")];
     while let Some(directory) = directories.pop() {
         for entry in std::fs::read_dir(directory).unwrap() {
             let path = entry.unwrap().path();

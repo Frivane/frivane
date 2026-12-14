@@ -390,6 +390,7 @@
       "/home/builder",
       "/home/fixture-op.guest",
       "/home/foreign-login",
+      "/home/ftp",
       "/home/later",
       "/home/operator",
       "/home/ops",
@@ -426,5 +427,17 @@
       "/home/строитель"
     ],
     "reason": "Synthetic path used by negative/admission/redaction tests; exact form only."
+  },
+  "aegis-openwrt-gateway/tests/fixtures/openwrt-25.12.0/out-02/ids.txt": {
+    "forms": [
+      "/home/ftp"
+    ],
+    "reason": "Stock OpenWrt 25.12.0 /etc/passwd entry of the ftp system account in a captured router snapshot; exact form only."
+  },
+  "aegis-openwrt-gateway/tests/fixtures/openwrt-25.12.0/out-03/ids.txt": {
+    "forms": [
+      "/home/ftp"
+    ],
+    "reason": "Stock OpenWrt 25.12.0 /etc/passwd entry of the ftp system account in a captured router snapshot; exact form only."
   }
 }

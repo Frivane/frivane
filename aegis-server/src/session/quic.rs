@@ -409,6 +409,11 @@ pub(crate) async fn run_quic_server_with_ready_and_controls(
                 .secure_quic_authority
                 .as_ref()
                 .and(cfg.transport.inner_tls.as_ref()),
+            cfg.transport
+                .secure_quic_authority
+                .as_ref()
+                .and(auth_keyring.inner_tls.as_ref())
+                .and_then(|server| server.group_client_verifier()),
             keylog,
         ),
         startup::Phase::Tls,
@@ -1354,6 +1359,7 @@ fn load_quic_server_config(
     cert: &std::path::Path,
     key: &std::path::Path,
     enrolled: Option<&aegis_core::secure_channel::ServerSettings>,
+    group: Option<Arc<dyn rustls::server::danger::ClientCertVerifier>>,
     keylog: crate::QuicKeyLog,
 ) -> anyhow::Result<quinn::ServerConfig> {
     let cert_file =
@@ -1372,25 +1378,40 @@ fn load_quic_server_config(
         &aegis_core::tls_provider::relay(),
         cert,
     )?;
-    let mut crypto = quic_tls_config(certs, key, enrolled, keylog)?;
+    let mut crypto = quic_tls_config_with(certs, key, enrolled, group, keylog)?;
     crypto.cert_resolver = resolver;
     let quic_crypto = quinn::crypto::rustls::QuicServerConfig::try_from(crypto)?;
     Ok(quinn::ServerConfig::with_crypto(Arc::new(quic_crypto)))
 }
 
 /// The relay's QUIC TLS: the same key exchange as its TCP outer TLS.
+#[cfg(test)]
 fn quic_tls_config(
     certs: Vec<CertificateDer<'static>>,
     key: PrivateKeyDer<'static>,
     enrolled: Option<&aegis_core::secure_channel::ServerSettings>,
     keylog: crate::QuicKeyLog,
 ) -> anyhow::Result<rustls::ServerConfig> {
+    quic_tls_config_with(certs, key, enrolled, None, keylog)
+}
+
+/// `group`: group mode replaces the device CA with the owner-signed list.
+fn quic_tls_config_with(
+    certs: Vec<CertificateDer<'static>>,
+    key: PrivateKeyDer<'static>,
+    enrolled: Option<&aegis_core::secure_channel::ServerSettings>,
+    group: Option<Arc<dyn rustls::server::danger::ClientCertVerifier>>,
+    keylog: crate::QuicKeyLog,
+) -> anyhow::Result<rustls::ServerConfig> {
     let provider = aegis_core::tls_provider::relay();
     let builder = rustls::ServerConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .context("relay QUIC TLS protocol versions")?;
-    let mut crypto = match enrolled {
-        Some(identity) => {
+    let mut crypto = match (enrolled, group) {
+        (Some(_), Some(verifier)) => builder
+            .with_client_cert_verifier(verifier)
+            .with_single_cert(certs, key),
+        (Some(identity), None) => {
             let roots = aegis_core::secure_channel::load_trust_roots(&identity.client_ca)?;
             let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
                 Arc::new(roots),
@@ -1401,7 +1422,7 @@ fn quic_tls_config(
                 .with_client_cert_verifier(verifier)
                 .with_single_cert(certs, key)
         }
-        None => builder.with_no_client_auth().with_single_cert(certs, key),
+        (None, _) => builder.with_no_client_auth().with_single_cert(certs, key),
     }
     .context("quic rustls server config")?;
     crypto.alpn_protocols = vec![b"h3".to_vec()];

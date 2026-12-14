@@ -173,7 +173,7 @@ fn filesystem(file: &File, expected: libc::c_long) -> Result<()> {
         note_errno(std::io::Error::last_os_error().raw_os_error());
         return Err(super::super::refuse());
     }
-    require(unsafe { value.assume_init() }.f_type == expected)
+    require(unsafe { value.assume_init() }.f_type as u64 == expected as u64)
 }
 fn read(parent: &File, name: &str) -> Result<String> {
     let mut bytes = Vec::new();

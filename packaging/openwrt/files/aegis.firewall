@@ -1,0 +1,8 @@
+#!/bin/sh
+# Штатный script include fw4. Никаких рекурсивных reload.
+[ "$(/sbin/uci -q get aegis.main.enabled)" = 1 ] || exit 0
+/usr/sbin/aegis-openwrt-control fw4-recover
+code=$?
+# Сторож проверит ещё 15 с с частым шагом: если единственный apply сорвался, повтор придёт за доли секунды.
+/usr/sbin/aegis-openwrt-gateway wake >/dev/null 2>&1
+exit $code

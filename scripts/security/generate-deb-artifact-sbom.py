@@ -79,15 +79,15 @@ PROFILES = {
     'usr/local/bin/aegis-client': {
         'package': 'aegis-client', 'no_default_features': False, 'features': CLIENT_FEATURES,
         'stamp_features': CLIENT_FEATURES, 'scope': 'client',
-        'build_lines': ('AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic" \\',
+        'build_lines': ('AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic${SFU_CLIENT_SUFFIX}" \\',
                         '  release_remapped cargo build --locked --release -p aegis-client --features '
                         'raw-socket,chrome-like-tls,chrome-like-quic \\')},
     'usr/local/bin/aegis-server': {
         'package': 'aegis-server', 'no_default_features': True, 'features': '',
         'stamp_features': 'none', 'scope': 'server',
-        'build_lines': ('AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release '
-                        '-p aegis-server --bin aegis-server \\', '  --no-default-features '
-                        '--message-format=json-render-diagnostics > "${SERVER_BUILD_MESSAGES}"')},
+        'build_lines': ('AEGIS_BUILD_FEATURES="${SFU_SERVER_FEATURES}" release_remapped cargo build --locked '
+                        '--release -p aegis-server --bin aegis-server \\', '  --no-default-features '
+                        '"${SFU_CARGO_ARGS[@]}" --message-format=json-render-diagnostics > "${SERVER_BUILD_MESSAGES}"')},
     'usr/local/bin/aegis-debian13': {
         'package': 'aegis-boot-policy', 'no_default_features': False, 'features': '',
         'stamp_features': 'none', 'scope': 'debian13',
@@ -460,6 +460,10 @@ def collect(args, commands, source, round_):
             profile = PROFILES[path]
             elf = parse_elf(row['data'])
             data = row['data']
+            # The profiles describe the default build; the opt-in SFU media build
+            # (scripts/lib/release-sfu.sh) has another crate graph and is refused here.
+            require((CLIENT_FEATURES + ',sfu-media-vp8').encode() not in data,
+                    f'{path}: built with the opt-in SFU media feature; its SBOM profile is not described here')
             stamps = {'source_commit': args.source_commit.encode() in data,
                       'target': target.encode() in data,
                       'features': profile['stamp_features'].encode() in data,

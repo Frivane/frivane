@@ -301,7 +301,7 @@ def fixture(directory):
     write(root / "packaging/research-operator-guides.txt", "private-operator-delivery.md\n")
     write(root / "docs/research/private-operator-delivery.md", "# Fixture research documentation\n")
     write(root / "scripts/lib/release-toolchain.sh", "verify_release_toolchain() { :; }\nrelease_source_timestamp() { printf fixture; }\n")
-    for name in ("scripts/lib/release-path-remap.sh", "scripts/check-release-host-paths.py"):
+    for name in ("scripts/lib/release-path-remap.sh", "scripts/lib/release-sfu.sh", "scripts/check-release-host-paths.py"):
         write(root / name, (ROOT / name).read_bytes())
     write(root / "scripts/lib/release-abi.sh", "verify_linux_release_abi() { :; }\n")
     write(root / "scripts/lib/host-arch.sh", (ROOT / "scripts/lib/host-arch.sh").read_text()

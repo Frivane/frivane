@@ -1,0 +1,1 @@
+[{"dst":"fd25:12:10::/64","dev":"br-lan","protocol":"static","metric":1024,"flags":[],"pref":"medium"},{"dst":"fe80::/64","dev":"br-lan","protocol":"static","metric":1024,"flags":[],"pref":"medium"}]

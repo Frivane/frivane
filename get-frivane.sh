@@ -37,25 +37,39 @@ while IFS='=' read -r key value; do
       fi ;;
   esac
 done < /etc/os-release
+supported='Supported systems: Ubuntu 24.04/26.04, Debian 13, AlmaLinux 9.8 or a later 9.x.'
 case "$id:$version" in
   ubuntu:24.04) distro=ubuntu2404; kind=deb ;;
   ubuntu:26.04) distro=ubuntu2604; kind=deb ;;
   debian:13) distro=debian13; kind=deb ;;
-  almalinux:9.8) distro=almalinux98; kind=rpm ;;
-  *) fail 'Supported systems: Ubuntu 24.04/26.04, Debian 13, AlmaLinux 9.8.' ;;
+  # AlmaLinux moves 9.8 to the vault when 9.9 ships; the el9 packages are
+  # the same for every 9.x from 9.8 on.
+  almalinux:9.*)
+    minor=${version#9.}
+    [[ $minor =~ ^[0-9]{1,3}$ ]] && (( 10#$minor >= 8 )) || fail "$supported"
+    distro=almalinux98; kind=rpm ;;
+  *) fail "$supported" ;;
 esac
 case "$(uname -m)" in
   x86_64|amd64) arch=x86_64; deb_arch=amd64 ;;
   aarch64|arm64) arch=aarch64; deb_arch=arm64 ;;
   *) fail 'Supported architectures: x86_64 and aarch64.' ;;
 esac
+# Every apt install runs on fresh package lists. A fresh cloud image ships
+# stale lists: dependencies then 404 even when every tool is present.
+lists_fresh=0
+refresh_lists() {
+  [[ $lists_fresh == 1 ]] && return 0
+  apt-get update || fail 'apt-get update failed. Fix the package sources shown above and run again.'
+  lists_fresh=1
+}
 missing=0
 for tool in curl openssl sha256sum jq mktemp date; do
   command -v "$tool" >/dev/null || missing=1
 done
 if [[ $missing == 1 ]]; then
   if [[ $kind == deb ]]; then
-    apt-get update
+    refresh_lists
     DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates openssl jq coreutils
   else
     dnf -y install curl ca-certificates openssl jq coreutils
@@ -101,7 +115,7 @@ verify_manifest_signature "$work/$manifest" "$work/$manifest.sig" || fail 'Relea
 # No manifest field is used until its detached signature has passed.
 now=$(date +%s)
 jq -e --argjson now "$now" '
-  .schema == "aegis_desktop_release_manifest_v1" and .version == "0.3.52" and .tag == "v0.3.52" and
+  .schema == "aegis_desktop_release_manifest_v1" and .version == "0.3.53" and .tag == "v0.3.53" and
   (.sequence | type == "number" and . > 0 and . < 9007199254740992 and floor == .) and
   (.issued_at_unix | type == "number" and floor == .) and
   (.expires_at_unix | type == "number" and floor == .) and
@@ -111,7 +125,7 @@ jq -e --argjson now "$now" '
 # Pin GitHub package downloads to the tag in the verified manifest, so a latest
 # redirect changing during installation cannot mix releases.
 if [[ $source_base == https://github.com/Frivane/frivane/releases/latest/download ]]; then
-  source_base='https://github.com/Frivane/frivane/releases/download/v0.3.52'
+  source_base='https://github.com/Frivane/frivane/releases/download/v0.3.53'
 fi
 jq -er --arg distro "$distro" --arg arch "$arch" '
   [.packages[] | select(.distro == $distro and .arch == $arch)] |
@@ -124,8 +138,8 @@ jq -er --arg distro "$distro" --arg arch "$arch" '
 packages=()
 while IFS=$'\t' read -r file digest; do
   case "$kind:${#packages[@]}:$file" in
-    deb:0:aegis-client_0.3.52-16411_"$deb_arch".deb|deb:1:aegis-desktop_0.3.52-16411_"$deb_arch"."$distro".deb|\
-    rpm:0:aegis-client-0.3.52-16411.el9."$arch".rpm|rpm:1:aegis-desktop-0.3.52-16411.el9."$arch".rpm) ;;
+    deb:0:aegis-client_0.3.53-16411_"$deb_arch".deb|deb:1:aegis-desktop_0.3.53-16411_"$deb_arch"."$distro".deb|\
+    rpm:0:aegis-client-0.3.53-16411.el9."$arch".rpm|rpm:1:aegis-desktop-0.3.53-16411.el9."$arch".rpm) ;;
     *) fail 'Signed package identity does not match the selected platform.' ;;
   esac
   fetch "$source_base/$file" "$work/$file"
@@ -135,9 +149,17 @@ done < "$work/packages"
 [[ ${#packages[@]} == 2 ]] || fail 'The signed release must supply both packages.'
 # /tmp is private to root; apt's download sandbox cannot read it as _apt.
 if [[ $kind == deb ]]; then
+  refresh_lists
   DEBIAN_FRONTEND=noninteractive apt-get -o APT::Sandbox::User=root install -y -- "${packages[@]}"
 else
   dnf -y install -- "${packages[@]}"
+fi
+# Full-device boot admission is reviewed for AlmaLinux 9.8 only. On a later
+# 9.x the packages work, but the desktop join refuses: say so, do not offer it.
+if [[ $kind == rpm && $version != 9.8 ]]; then
+  printf 'Installed. Full-device protection on AlmaLinux is reviewed for 9.8 only; this system is %s.\n' "$version"
+  printf '%s\n' 'The desktop join will refuse until this release is reviewed. aegis-client works SOCKS-only: Linux install guide, "Enrolled SOCKS-only device".'
+  exit 0
 fi
 # Select the original desktop session only when sudo supplied its user identity.
 # No invitation is read by the loader, and none is placed on a command line.

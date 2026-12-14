@@ -13,7 +13,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub(crate) fn refuse(code: &'static str) -> Error {
     let (action, message) = match code {
         "root_required" => ("run_on_authorized_disposable_root_stand", "Нужен разрешённый одноразовый стенд с root внутри."),
-        "cloud_init_present" => ("purge_cloud_init_then_reboot", "Полный режим Debian 13 требует apt purge cloud-init и обычную перезагрузку. Остатки cloud-init также должны отсутствовать."),
+        "cloud_init_present" => ("purge_cloud_init_then_reboot", "Полный режим Debian 13 требует удалить cloud-init вместе с остатками и перезагрузиться: sudo apt purge cloud-init && sudo rm -rf /etc/cloud /var/lib/cloud && sudo reboot."),
         "framework_modules_unreviewed" | "framework_inventory_unreviewed" => ("review_local_initramfs_configuration", "Конфигурация или хук initramfs не входит в проверенный профиль. Защита сохраняется."),
         "reboot_evidence_required" => ("collect_before_then_reboot_and_collect_after", "Смена загрузки после подготовки не доказана."),
         "distribution_unreviewed" | "kernel_unreviewed" | "package_unreviewed" => ("collect_and_review_distribution_profile", "Этот набор дистрибутива, ядра или пакетов ещё не просмотрен."),
@@ -37,8 +37,8 @@ pub(crate) fn refuse(code: &'static str) -> Error {
     }
 }
 
-// Every caller is a Linux-only module; other targets (Android JNI, macOS) build only the types.
-#[cfg(target_os = "linux")]
+// Used on every target: the snapshot edition tables (editions, libc_editions) are
+// validated wherever sources.rs is built, including Android JNI and macOS.
 pub(crate) fn need(value: bool, code: &'static str) -> Result<()> {
     if value {
         Ok(())

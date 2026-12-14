@@ -44,11 +44,13 @@ class ProductCardinality(unittest.TestCase):
         cls.libc=renewal['LIBC_EDITIONS_ADDED']
         classic=renewal['CLASSIC_EDITIONS_ADDED']
         cloud=renewal['CLOUD_INERT_ADDED']
-        assert (len(cls.libc),len(classic),len(cloud))==(4,3,24)
-        cls.added=cls.libc|classic|cloud
-        assert len(cls.added)==31 and cls.added<=cls.expected
+        cls.snapshot=renewal['SNAPSHOT_EDITIONS_ADDED']
+        cls.linux_fs=renewal['LINUX_FS_ADDED']
+        assert (len(cls.libc),len(classic),len(cloud),len(cls.snapshot),len(cls.linux_fs))==(4,3,24,5,2)
+        cls.added=cls.libc|classic|cloud|cls.snapshot|cls.linux_fs
+        assert len(cls.added)==38 and cls.added<=cls.expected
         cls.predecessor=cls.expected-cls.added
-        assert len(cls.modules)==37 and len(cls.expected)==265
+        assert len(cls.modules)==37 and len(cls.expected)==272
         assert len(cls.predecessor)==234
         assert SETTLE<=cls.expected
 
@@ -93,7 +95,7 @@ class ProductCardinality(unittest.TestCase):
         selection=json.loads((ROOT/'scripts/security/installer-auto-native-selection-r10.json').read_text())
         pins=selection['source_pins']
         self.assertEqual(set(pins),self.expected)
-        self.assertEqual(len(pins),265)
+        self.assertEqual(len(pins),272)
         purge={'scripts/lib/aegis-ubuntu-manual-purge.sh'}
         self.assertTrue(purge<=set(pins))
         self.assertEqual(len(set(pins)-self.added-terminal-self.boot-purge-SETTLE-SOCKS),96)
@@ -129,9 +131,10 @@ class ProductCardinality(unittest.TestCase):
         self.assertIn(before_settle,variants)
         self.assertIn(before_socks,variants)
         self.assertNotIn(self.expected,variants)
-        recent=(self.predecessor,self.expected-self.libc)
+        recent=(self.predecessor,self.expected-self.linux_fs-self.snapshot-self.libc,
+                self.expected-self.linux_fs-self.snapshot,self.expected-self.linux_fs)
         self.assertEqual([len(roster) for roster in variants],
-                         [86,92,91,93,95,96,105,145,147,231,232,233,234,261])
+                         [86,92,91,93,95,96,105,145,147,231,232,233,234,261,265,270])
         for roster in recent:
             self.assertIn(roster,variants)
             self.assertNotIn((roster-{'install.sh'})|{'foreign.py'},variants)

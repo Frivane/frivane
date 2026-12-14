@@ -16,6 +16,9 @@ mod client_hello_family;
 
 use client_hello_family::{ClientHelloFamily, Transport};
 
+#[path = "../../no_aes_test_support.rs"]
+mod no_aes;
+
 /// The canonical byte comparison of `chrome_outer_tls_tests`, the same file.
 #[allow(dead_code)]
 #[path = "../../chrome_157_canonical.rs"]
@@ -149,4 +152,47 @@ async fn explicit_rustls_keeps_the_rustls_outer_clienthello() {
     let family = ClientHelloFamily::from_handshake(&record, Transport::Tcp).unwrap();
     assert_eq!(family.ja4, "t13d0910h2_f91f431d341e_6a7d638fc319");
     assert!(family.diff(&chrome_157_with_sni()).contains(&"ja4"));
+}
+
+/// On a CPU without hardware AES the enrolled hello must still be Chrome with
+/// AES: the same cipher list and GREASE ECH AEAD 0x0001 as the Chrome 157
+/// capture. Before `chrome_aes_hardware` the child sent AEAD 0x0003 here.
+#[tokio::test]
+async fn enrolled_outer_hello_keeps_the_aes_pair_without_aes_hardware() {
+    let name = no_aes::harness_name(
+        module_path!(),
+        "enrolled_outer_hello_keeps_the_aes_pair_without_aes_hardware",
+    );
+    if !no_aes::rerun_without_aes(&name) {
+        return;
+    }
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let dir = tempfile::tempdir().unwrap();
+    let (mut settings, _server) = configs(dir.path(), "127.0.0.1:9");
+    settings.relay.tls_backend = aegis_core::RelayTlsBackend::ChromeLikeExperimental;
+    let record = enrolled_first_record(&settings.relay).await;
+    let chrome = CHROME_157_SNI
+        .lines()
+        .find(|line| !line.starts_with('#') && !line.trim().is_empty())
+        .map(|line| {
+            let line = line.trim();
+            (0..line.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&line[at..at + 2], 16).unwrap())
+                .collect::<Vec<u8>>()
+        })
+        .unwrap();
+    let (ours, ours_aead) = no_aes::ciphers_and_ech_aead(&record);
+    let (theirs, theirs_aead) = no_aes::ciphers_and_ech_aead(&chrome);
+    assert_eq!(
+        theirs_aead,
+        Some(0x0001),
+        "Chrome 157 capture GREASE ECH AEAD"
+    );
+    assert_eq!(
+        ours_aead,
+        Some(0x0001),
+        "GREASE ECH AEAD without hardware AES"
+    );
+    assert_eq!(ours, theirs, "cipher list without hardware AES");
 }

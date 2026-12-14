@@ -1,0 +1,49 @@
+{
+	"values": {
+		"loopback": {
+			".anonymous": false,
+			".type": "interface",
+			".name": "loopback",
+			".index": 0,
+			"device": "lo",
+			"proto": "static",
+			"ipaddr": [
+				"127.0.0.1/8"
+			]
+		},
+		"cfg020f15": {
+			".anonymous": true,
+			".type": "device",
+			".name": "cfg020f15",
+			".index": 1,
+			"name": "br-lan",
+			"type": "bridge",
+			"ports": [
+				"eth0"
+			]
+		},
+		"lan": {
+			".anonymous": false,
+			".type": "interface",
+			".name": "lan",
+			".index": 2,
+			"device": "br-lan",
+			"proto": "static",
+			"ipaddr": [
+				"192.168.1.1/24"
+			]
+		},
+		"wan": {
+			".anonymous": false,
+			".type": "interface",
+			".name": "wan",
+			".index": 3,
+			"device": "eth1.35",
+			"proto": "pppoe",
+			"username": "lab",
+			"password": "lab",
+			"ipv6": "auto",
+			"pppd_options": "rp_pppoe_sess 1:52:54:00:25:35:02 noauth 198.18.35.2:198.18.35.1"
+		}
+	}
+}

@@ -25,7 +25,7 @@ pub fn build(stage: &Path, output: &Path, arch: &str, version: &str) -> Result<(
         .replace(
             "@RELEASE@",
             version
-                .strip_prefix("0.3.52-")
+                .strip_prefix("0.3.53-")
                 .ok_or("unsupported RPM version")?,
         );
     fs::write(&spec, source)?;

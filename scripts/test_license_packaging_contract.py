@@ -47,7 +47,7 @@ class LicensePackaging(unittest.TestCase):
         }
 '''
         for package in ('aegis-server', 'aegis-client'):
-            body = 'set -eu\n' + copier + 'build_package() {\n' + prefix + '\n}\n'
+            body = 'set -eu\n. "$ROOT/scripts/lib/release-sfu.sh"\n' + copier + 'build_package() {\n' + prefix + '\n}\n'
             body += 'build_package ' + package + ' fixture ' + ' '.join(
                 shlex.quote('usr/share/doc/aegis/' + n) for n in ('LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'THIRD-PARTY-NOTICES'))
             result = subprocess.run(['bash', '-c', body], env={**os.environ, 'ROOT': str(ROOT),
@@ -67,7 +67,7 @@ class LicensePackaging(unittest.TestCase):
         legal = self.stage / 'rootfs/usr/share/doc/aegis'
         legal.mkdir(parents=True)
         (legal / 'THIRD-PARTY-NOTICES').write_bytes((ROOT / 'THIRD-PARTY-NOTICES').read_bytes())
-        body = 'set -eu\nwrite_spec() {\n' + function + '\n}\n'
+        body = 'set -eu\n. "$ROOT/scripts/lib/release-sfu.sh"\nwrite_spec() {\n' + function + '\n}\n'
         body += 'write_spec ' + shlex.quote(str(spec)) + ' aegis-server fixture src.tgz src /etc/aegis "" "" "" "" ""'
         result = subprocess.run(['bash', '-c', body], env={**os.environ, 'ROOT': str(ROOT),
             'ROOTFS_DIR': str(self.stage / 'rootfs'), 'VERSION': '0.0.0', 'RPM_RELEASE': '1', 'ARCH': 'x86_64'}, capture_output=True, timeout=10)

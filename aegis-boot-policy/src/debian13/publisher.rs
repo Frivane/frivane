@@ -30,7 +30,7 @@ pub(crate) struct Module {
 }
 
 // Positional rows remove repeated JSON keys, preserving every pinned field.
-type FileRow = (String, String, u32, String, String, String, u64);
+type FileRow = super::editions::FileRow;
 impl From<FileRow> for FilePin {
     fn from((package, path, mode, kind, target, sha256, size): FileRow) -> Self {
         Self {
@@ -44,15 +44,7 @@ impl From<FileRow> for FilePin {
         }
     }
 }
-type ModuleRow = (
-    String,
-    String,
-    Vec<String>,
-    Vec<String>,
-    Vec<String>,
-    Vec<String>,
-    String,
-);
+type ModuleRow = super::editions::ModuleRow;
 impl From<ModuleRow> for Module {
     fn from((path, name, depends, aliases, softdeps, exports, vermagic): ModuleRow) -> Self {
         Self {
@@ -83,6 +75,7 @@ pub(crate) struct Catalog {
     pub snapshot: String,
     pub release_sha256: String,
     pub security_release_sha256: String,
+    pub editions_sha256: String,
     pub packages: BTreeMap<String, PackagePin>,
     pub files: BTreeMap<String, FilePin>,
     pub modules: BTreeMap<String, Module>,
@@ -135,19 +128,29 @@ fn parse() -> Result<Catalog> {
         )?;
         modules.insert(module.path.clone(), module);
     }
-    let packages = header
+    let mut packages = header
         .packages
         .into_iter()
         .map(|pin| (pin.name.clone(), pin))
         .collect();
+    let mut builtins = header.builtins;
+    let editions = super::editions::editions();
+    super::editions::merge(
+        editions,
+        &mut packages,
+        &mut files,
+        &mut modules,
+        &mut builtins,
+    )?;
     Ok(Catalog {
         snapshot: header.snapshot,
         release_sha256: header.inrelease_sha256,
         security_release_sha256: header.security_inrelease_sha256,
+        editions_sha256: editions.sha256.clone(),
         packages,
         files,
         modules,
-        builtins: header.builtins,
+        builtins,
     })
 }
 

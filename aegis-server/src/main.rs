@@ -52,6 +52,10 @@ enum Command {
         #[arg(long)]
         advertise: std::net::Ipv4Addr,
     },
+    /// A clean group server for the owner's multi-server installer.
+    #[cfg(unix)]
+    #[command(hide = true, subcommand)]
+    InstallerGroup(aegis_server::installer_group::Command),
     /// Installed own-server owner lifecycle; never starts an admin HTTP endpoint.
     #[cfg(unix)]
     OwnServer(aegis_server::own_server::OwnServerArgs),
@@ -348,6 +352,8 @@ async fn async_main() -> anyhow::Result<()> {
             println!("{}", material.public_json());
             Ok(())
         }
+        #[cfg(unix)]
+        Some(Command::InstallerGroup(command)) => aegis_server::installer_group::run(command),
         #[cfg(unix)]
         Some(Command::OwnServer(command)) => {
             println!(

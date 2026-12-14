@@ -2057,9 +2057,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "aws-lc/ssl/encrypted_client_hello.cc": {
-      "patched_sha256": "8517cde2cfa9452b7e363daaaa68100e527b6e5497fe54d668292e68813caaff",
+      "patched_sha256": "dae9603cbd7bdab9814e730c81665ac1a57ec844ed0b740bc51d8add57b13aa8",
       "patch_file": "AEGIS-PATCH-5.diff",
-      "patch_sha256": "b9cf74b2b58ac41cecd732cf0e72182ce9d9321f11fc1bf774034e8d97442b2a",
+      "patch_sha256": "05ae58f02e40921202baca01f4cafeadd43f2fbb3ff35e1479d189282b8d9884",
       "documentation": "AEGIS-PATCH.md"
     },
     "aws-lc/ssl/ssl_key_share.cc": {
@@ -2100,7 +2100,7 @@
     }
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "739956a068d68461edfc3f6edaf604c908c15d317e35c5aff57667905ea930bf"
+    "AEGIS-PATCH.md": "11b685a7234ac61dcb4e08b1fa14e73053b1a3b56cedfd771c24b53b35b46ddf"
   },
   "local_additions": {
     "aws-lc/ssl/aegis_record_size_limit.h": "aad14c5cc8f978e5ee2f75cc14266124a1f5b15db15dc717d44e87b520be25f4"

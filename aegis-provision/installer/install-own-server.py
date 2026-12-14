@@ -417,6 +417,7 @@ def save_journal(journal: dict) -> None:
         os.fsync(handle.fileno())
     os.replace(ROOT / "journal.tmp", JOURNAL)
     os.chmod(JOURNAL, 0o600)
+    fsync_directory(ROOT)
 
 
 def arm(step: str, **info: object) -> None:
@@ -694,6 +695,7 @@ def install_binary(source: Path, expected_sha: str, arch: str) -> None:
         if os.geteuid() == 0:
             shutil.chown(temporary, "root", "root")
         os.replace(temporary, BIN)
+        fsync_directory(BIN.parent)
     except OSError as exc:
         temporary.unlink(missing_ok=True)
         reason = exc.strerror or type(exc).__name__
@@ -718,16 +720,62 @@ def generate_certs(advertise: str) -> list[str]:
         shutil.chown(ETC / name, "root", SHARE_GROUP)
     shutil.chown(ETC / "ca-key.pem", "root", "root")
     shutil.chown(ETC / "server-key.pem", RELAY_USER, RELAY_USER)
+    fsync_files(ETC, ("ca.pem", "server.pem", "ca-key.pem", "server-key.pem", "wire.json"))
     arm("certs")
     return material["server_names"]
 
 
+def fsync_path(path: Path, flags: int = os.O_DIRECTORY) -> None:
+    # A directory fsync persists a create, rename or unlink; a file fsync its bytes.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | flags)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def fsync_directory(path: Path) -> None:
+    fsync_path(path)
+
+
+def fsync_files(directory: Path, names: tuple[str, ...]) -> None:
+    for name in names:
+        fsync_path(directory / name, 0)
+    fsync_path(directory)
+
+
+def durable_replace(path: Path, data: bytes, mode: int) -> None:
+    # New inode, fsync, rename, directory fsync: a power cut leaves the old or the
+    # whole new file (0.3.52 kept a 0-byte authority key). Mode/owner are kept.
+    temporary = path.parent / ("." + path.name + "." + os.urandom(4).hex())
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+    try:
+        info = os.lstat(path) if os.path.lexists(path) else None
+        if info is not None and stat.S_ISREG(info.st_mode):
+            os.fchmod(fd, stat.S_IMODE(info.st_mode))
+            if os.geteuid() == 0:
+                os.fchown(fd, info.st_uid, info.st_gid)
+        view, offset = memoryview(data), 0
+        while offset < len(view):
+            offset += os.write(fd, view[offset:]) or _short_write()
+        os.fsync(fd)
+        os.close(fd)
+        fd = -1
+        os.replace(temporary, path)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        temporary.unlink(missing_ok=True)
+        raise
+    fsync_path(path.parent)
+
+
+def _short_write() -> int:
+    raise OSError("short write")
+
+
 def write_exact(path: Path, data: bytes, mode: int) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
+    durable_replace(path, data, mode)
 
 
 
@@ -1025,6 +1073,9 @@ WantedBy=multi-user.target
 """
 
 
+AUTHORITY_CONFIG_EXIT = 78  # enrollment serve: empty/damaged key or certificate
+
+
 def authority_unit_text(enroll_port: int = 9445, sandbox: str = "") -> str:
     cap = "CAP_NET_BIND_SERVICE" if enroll_port < 1024 else ""
     return f"""[Unit]
@@ -1041,6 +1092,7 @@ WorkingDirectory={ROOT}
 ExecStart={BIN} enrollment serve --config {ETC / "authority.toml"}
 Restart=on-failure
 RestartSec=5
+RestartPreventExitStatus={AUTHORITY_CONFIG_EXIT}
 AmbientCapabilities={cap}
 CapabilityBoundingSet={cap}
 {SERVICE_HARDENING}{sandbox}ReadWritePaths={ROOT}
@@ -2865,11 +2917,36 @@ def publish_service_files() -> None:
             chown(path, user, group, mode)
 
 
+def pem_private_key(data: bytes) -> bool:
+    text = data.strip()
+    return text.startswith(b"-----BEGIN ") and b"PRIVATE KEY-----" in text and text.endswith(b"-----")
+
+
 def copy_authority_key() -> None:
-    source = ETC / "server-key.pem"
+    source = read_regular(ETC / "server-key.pem", 65536)
+    if not pem_private_key(source):
+        raise Fail("certs_missing", "server-key.pem is empty or damaged; remove the server and install again", True)
     target = ETC / "authority-key.pem"
-    shutil.copy2(source, target)
+    durable_replace(target, source, 0o600)
     chown(target, "root", "root", 0o600)
+    fsync_files(ETC, ("authority-key.pem",))
+
+
+def key_bytes(name: str) -> bytes:
+    try:
+        return read_regular(ETC / name, 65536)
+    except Fail:
+        return b""
+
+
+def repair_authority_key() -> bool:
+    # The authority key is a never-rotated copy of server-key.pem; reuse
+    # (install/invite again) restores it (a 0.3.52 power cut left it empty).
+    current, source = key_bytes("authority-key.pem"), key_bytes("server-key.pem")
+    if (current == source and pem_private_key(current)) or not pem_private_key(source):
+        return False  # intact, or nothing to restore from: the old path reports it
+    copy_authority_key()
+    return True
 
 
 def init_registry() -> None:
@@ -3065,6 +3142,7 @@ def shred(path: Path) -> None:
     finally:
         os.close(fd)
     path.unlink()
+    fsync_directory(path.parent)
 
 
 def issue_invite(device_id: str, digest: str) -> None:
@@ -3112,6 +3190,10 @@ def commit_reuse(request: dict) -> None:
         shred(JOURNAL)
     if not STATE.is_file():
         raise Fail("not_installed", "reuse", False)
+    if repair_authority_key():
+        # Stopped with exit 78 or still looping on the old key: start it again.
+        systemctl_exec(["systemctl", "reset-failed", "aegis-own-authority.service"], 30)
+        run(["systemctl", "restart", "aegis-own-authority.service"], timeout=SYSTEMCTL_START_TIMEOUT)
     for name in ("aegis-own-relay.service", "aegis-own-authority.service"):
         # Shorter than TimeoutStartSec, systemctl killed a start systemd was
         # still waiting on and reuse reported a failure for a live server.
@@ -3230,6 +3312,7 @@ def commit(request: dict) -> None:
     if lab_fault_name(request) == "authority-silent":
         raise Fail("authority_not_ready", "lab", True)
     wait_for_authority(enroll_port)
+    os.sync()  # unit links and child-written files reach disk before "installed"
     payload = {
         "advertise": request["advertise"],
         "binary_sha256": request["binary_sha256"],
@@ -3401,6 +3484,7 @@ def place_file(dest: Path, data: bytes, mode: int, failure: str, rollback: bool)
         if os.geteuid() == 0:
             shutil.chown(temporary, "root", "root")
         os.replace(temporary, dest)
+        fsync_directory(dest.parent)
     except OSError as exc:
         temporary.unlink(missing_ok=True)
         reason = exc.strerror or type(exc).__name__

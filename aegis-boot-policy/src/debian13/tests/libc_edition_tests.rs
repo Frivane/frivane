@@ -2,8 +2,12 @@ use super::*;
 
 #[test]
 fn exact_artifacts_for_both_architectures_do_not_admit_a_foreign_profile() {
-    assert_eq!(editions().len(), 2);
-    for edition in editions() {
+    let legacy: Vec<_> = editions()
+        .iter()
+        .filter(|edition| edition.version == "2.41-12+deb13u5")
+        .collect();
+    assert_eq!(legacy.len(), 2);
+    for edition in legacy {
         let original = PackagePin {
             name: "libc6".into(),
             version: "2.41-12+deb13u4".into(),
@@ -40,7 +44,7 @@ fn package_set_stays_exact_and_keeps_old_editions() {
     let libc = selected.iter_mut().find(|pin| pin.name == "libc6").unwrap();
     let edition = editions()
         .iter()
-        .find(|edition| edition.architecture == "amd64")
+        .find(|edition| edition.name == "libc6" && edition.architecture == "amd64")
         .unwrap();
     libc.version = edition.version.clone();
     libc.sha256 = edition.sha256.clone();
@@ -61,7 +65,7 @@ fn installed_version_selects_one_complete_file_edition() {
         assert_eq!(new.path, original.path);
         assert_eq!(new.mode, original.mode);
         assert_eq!(new.target, original.target);
-        assert!(file(original, "2.41-12+deb13u6", "amd64").is_err());
+        assert!(file(original, "2.41-12+deb13u99", "amd64").is_err());
         assert!(file(original, "2.41-12+deb13u5", "arm64").is_err());
     }
     let libc = &catalog.files["/usr/lib/x86_64-linux-gnu/libc.so.6"];
@@ -69,4 +73,21 @@ fn installed_version_selects_one_complete_file_edition() {
         file(libc, "2.41-12+deb13u4", "amd64").unwrap().sha256,
         file(libc, "2.41-12+deb13u5", "amd64").unwrap().sha256
     );
+}
+
+#[test]
+fn a_revision_never_admits_another_package_name() {
+    for edition in editions() {
+        let actual = PackagePin {
+            name: edition.name.clone(),
+            version: edition.version.clone(),
+            architecture: edition.architecture.clone(),
+            sha256: edition.sha256.clone(),
+        };
+        let other = PackagePin {
+            name: format!("{}-other", edition.name),
+            ..actual.clone()
+        };
+        assert!(!package_allowed(&other, &actual));
+    }
 }

@@ -52,6 +52,7 @@ specs = {
             "src/handshake/handshake_message_hello_verify_request.rs",
             "src/handshake/handshake_message_hello_verify_request/handshake_message_hello_verify_request_test.rs",
             "src/handshake/mod.rs",
+            "src/state.rs",
         ],
         "addition": "src/flight/chrome_client_hello.rs",
     },

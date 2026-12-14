@@ -110,7 +110,7 @@ impl<P: Sync, O: HeldTransport<P>> ServerOpener for Adapter<'_, P, O> {
             .position(|(id, _)| id == &server.id)
             .ok_or(AttemptFailure {
                 error: HeldError::MissingServer,
-                failure: Failure::Trust,
+                failure: Failure::Configuration,
             })?;
         self.transport
             .open(server, &self.prepared.inputs[index].1, authentication)

@@ -24,6 +24,7 @@ pub struct ImageIdentity {
     pub gate_sha256: String,
     pub publisher_release_sha256: String,
     pub publisher_security_release_sha256: String,
+    pub publisher_editions_sha256: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -257,6 +258,7 @@ fn payloads(
         gate_sha256: digest(gate),
         publisher_release_sha256: publisher::catalog().release_sha256.clone(),
         publisher_security_release_sha256: publisher::catalog().security_release_sha256.clone(),
+        publisher_editions_sha256: publisher::catalog().editions_sha256.clone(),
     };
     let id = serde_json::to_vec(&identity).map_err(|_| refuse("archive_identity"))?;
     Ok(BTreeMap::from([

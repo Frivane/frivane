@@ -19,6 +19,22 @@ pub unsafe fn configure(
     if aws_lc_sys::SSL_CTX_set_ciphersuites(ctx.as_ptr(), suites.as_ptr()) != 1 {
         return Err(Error::Ssl("set Chrome TLS 1.3 cipher suites"));
     }
+    // Chrome with hardware AES on every CPU. The suites above are AES-first,
+    // BoringSSL's order with hardware AES (ssl_cipher.cc,
+    // ssl_create_default_tls13_cipher_list); the GREASE ECH AEAD follows the
+    // same CPU check (encrypted_client_hello.cc, setup_ech_grease). Without the
+    // override a CPU without AES declared ChaCha20 next to an AES-first list.
+    // AWS-LC declares the setter only for C++; the vendored crate exports it
+    // with C linkage (third_party/aws-lc-sys/AEGIS-PATCH.md, AEGIS-PATCH-5).
+    extern "C" {
+        fn AEGIS_SSL_CTX_set_aes_hw_override(
+            ctx: *mut aws_lc_sys::SSL_CTX,
+            value: std::ffi::c_int,
+        ) -> std::ffi::c_int;
+    }
+    if AEGIS_SSL_CTX_set_aes_hw_override(ctx.as_ptr(), 1) != 1 {
+        return Err(Error::Ssl("set AES-hardware override"));
+    }
     Ok(())
 }
 

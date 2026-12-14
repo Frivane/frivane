@@ -4,6 +4,8 @@ use crate::mldsa65::{self, Domain, SignaturePair};
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_V2: &str = "aegis_fleet_servers_v2";
+/// Домен подписи Ed25519 списка серверов (v1 и v2).
+pub const ED25519_DOMAIN: &[u8] = DOMAIN;
 pub const MLDSA65_DOMAIN: &[u8] = b"AEGIS-FLEET-MLDSA65-V1\0";
 /// JSON-обёртка, Ed25519 (128 hex) и ML-DSA-65 (6618 hex) входят в 64 КиБ.
 pub const MAX_V2_MANIFEST_BYTES: usize = MAX_DOCUMENT_BYTES

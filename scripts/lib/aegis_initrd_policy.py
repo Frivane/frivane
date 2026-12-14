@@ -2199,6 +2199,10 @@ def prepare_cloud_dependencies(*, opt_in=False, root=None, read=None, run=None):
     root = Path('/') if root is None else Path(root)
     read = trusted_read if read is None else read
     run = command if run is None else run
+    need(os.path.lexists(root / CLOUD_MARKER.lstrip('/')),
+         'cloud-init is still enabled: create its marker '
+         '(sudo install -m 0644 -o root -g root /dev/null /etc/cloud/cloud-init.disabled), '
+         'restart the computer, then continue. Do not edit or mask cloud-init units.')
     _cloud_marker(lambda name: root / name.lstrip('/'), {})
     _cloud_preparation_quiet(root, run)
     if not os.path.lexists(root / CLOUD_BOOTSTRAP_EDGE.lstrip('/')) and not os.path.lexists(

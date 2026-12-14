@@ -12,6 +12,7 @@ members = [
     "aegis-browser-catalog",
     "aegis-chrome-profile",
     "aegis-client",
+    "aegis-openwrt-gateway",
     "aegis-capture-privsep",
     "aegis-vm-detect",
     "aegis-server",
@@ -78,6 +79,14 @@ opt-level = 3
 # Active-owner admission reads and hashes the complete client ELF, including
 # nonloaded symbol tables. Match the release symbol policy for this package
 # without changing test optimization, assertions, or any integrity readback.
+# The owner backup KDF uses 256 MiB Argon2id. Unoptimized test builds would
+# take minutes per derivation; optimize only this KDF, never weaken parameters.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
 [profile.dev.package.aegis-client]
 strip = "symbols"
 

@@ -322,6 +322,37 @@ def run(label, argv, cwd, env, logs, deadline, execution, floor):
     return result
 
 
+def native_install_layout(source, prefix, platform):
+    if platform == "linux":
+        return "../source/configure", "/aegis-libvpx", ["make", "install", "DIST_DIR=" + str(prefix)]
+    return str(source / "configure"), str(prefix), ["make", "install"]
+
+
+def relocate_linux_pkg_config(prefix, logs):
+    """Keep the installed .pc identical and bound to its own installation."""
+    path = prefix / "lib/pkgconfig/vpx.pc"
+    fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(fd, "r+b") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or info.st_uid != os.geteuid() or info.st_mode & 0o022
+                or not 0 < info.st_size <= 16384):
+            raise RuntimeError("native_pkg_config_relocation_refusal")
+        raw = stream.read(16385)
+        original = b"prefix=/aegis-libvpx\n"
+        lines = raw.splitlines(keepends=True)
+        if (len(raw) != info.st_size or original not in lines
+                or sum(line.startswith(b"prefix=") for line in lines) != 1
+                or any(line.startswith(b"pcfiledir=") for line in lines)):
+            raise RuntimeError("native_pkg_config_relocation_refusal")
+        with (logs / "pkg-config-original.stdout").open("xb") as output:
+            output.write(raw)
+        stream.seek(0)
+        stream.write(b"".join(b"prefix=${pcfiledir}/../..\n" if line == original else line
+                              for line in lines))
+        stream.truncate()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-repo", required=True, type=Path)
@@ -403,8 +434,9 @@ def main():
         build.mkdir(mode=0o700)
         prefix.mkdir(mode=0o700)
         env = dict(os.environ)
-        configure = [str(source / "configure"), "--prefix=" + str(prefix),
-                     "--libdir=" + str(prefix / "lib"), "--disable-examples",
+        configure_path, configured_prefix, install = native_install_layout(source, prefix, sys.platform)
+        configure = [configure_path, "--prefix=" + configured_prefix,
+                     "--libdir=" + configured_prefix + "/lib", "--disable-examples",
                      "--disable-tools", "--disable-docs", "--disable-unit-tests",
                      "--disable-shared", "--enable-static", "--enable-vp8",
                      "--enable-vp9"]
@@ -421,7 +453,10 @@ def main():
             "make", ["nice", "-n", "10", "make", "-j2"], build, env, logs, 3600, root,
             run_floor)
         report["steps"]["install"] = run(
-            "install", ["make", "install"], build, env, logs, 300, root, run_floor)
+            "install", install, build, env, logs, 300, root, run_floor)
+        if sys.platform == "linux":
+            relocate_linux_pkg_config(prefix, logs)
+            report["install_layout"] = "relocatable-pcfiledir-v1"
         pkg_env = dict(env)
         pkg_env["PKG_CONFIG_LIBDIR"] = str(prefix / "lib/pkgconfig")
         pkg_env.pop("PKG_CONFIG_PATH", None)

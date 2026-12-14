@@ -1,0 +1,20 @@
+#!/bin/sh
+# Регистрация раннего запуска безопасна: enabled=0, сеть не меняется.
+set -e
+# Пользователь и правила создаются только на роутере, не в сборщике прошивок.
+[ -z "${IPKG_INSTROOT:-}" ] || { printf '%s\n' 'The aegis package is installed on a running router only.' 'Пакет aegis ставят на работающий роутер.' >&2; exit 1; }
+. /lib/functions.sh
+pkgname=aegis
+root=
+add_group_and_user aegis
+/etc/init.d/aegis enable
+
+# S19aegis идёт перед S19firewall. include работает и после reload без iface.
+uci set firewall.aegis_gateway=include
+uci set firewall.aegis_gateway.type=script
+uci set firewall.aegis_gateway.enabled=1
+uci set firewall.aegis_gateway.path=/usr/share/aegis/aegis.firewall
+uci set firewall.aegis_gateway.fw4_compatible=1
+uci commit firewall
+# opkg не сбрасывает файлы на диск: без sync обрыв питания оставляет пустые файлы и /etc/passwd без пользователя.
+sync

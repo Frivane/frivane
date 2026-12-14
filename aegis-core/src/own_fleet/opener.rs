@@ -31,6 +31,8 @@ pub struct AttemptFailure<E> {
 pub struct Opened<T> {
     pub value: T,
     pub server_id: String,
+    /// Servers skipped in this cycle because a foreign server answered there.
+    pub foreign: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -38,14 +40,16 @@ pub enum OpenError<E> {
     Fleet(Error),
     Attempt(E),
     Exhausted,
+    /// A foreign server answered at every address of the cycle.
+    AllForeign(Vec<String>),
 }
 
 pub trait ServerOpener: Send {
     type Output;
     type Error;
 
-    /// Exhaust this server's admitted carriers. Trust/authorization failures
-    /// are terminal. Do not send application bytes before inner TLS and never
+    /// Exhaust this server's admitted carriers. A trust failure skips this
+    /// server for the cycle; configuration/authorization failures are terminal. Do not send application bytes before inner TLS and never
     /// replay an established stream. A held platform must not reopen paths.
     fn open(
         &mut self,
@@ -71,10 +75,12 @@ pub async fn open<O: ServerOpener>(
         let evidence = AttemptEvidence::default();
         match opener.open(server, &evidence).await {
             Ok(value) => {
+                let server_id = server.id.clone();
                 return Ok(Opened {
                     value,
-                    server_id: server.id.clone(),
-                })
+                    server_id,
+                    foreign: attempts.foreign().to_vec(),
+                });
             }
             Err(error) => {
                 let failure = if evidence.authenticated() {
@@ -82,11 +88,20 @@ pub async fn open<O: ServerOpener>(
                 } else {
                     error.failure
                 };
+                if failure == Failure::Trust {
+                    tracing::warn!(
+                        server = %server.id,
+                        "own fleet: a foreign server answers at this address; skipped for this cycle"
+                    );
+                }
                 if attempts
                     .failed(failure, clock())
                     .map_err(OpenError::Fleet)?
                     .is_none()
                 {
+                    if attempts.all_foreign() {
+                        return Err(OpenError::AllForeign(attempts.foreign().to_vec()));
+                    }
                     return Err(OpenError::Attempt(error.error));
                 }
             }

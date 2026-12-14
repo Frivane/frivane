@@ -63,10 +63,10 @@ async fn authentication_latches_even_if_adapter_mislabels_a_later_dial_error() {
 }
 
 #[tokio::test]
-async fn shared_opener_never_rotates_on_trust_or_authorization_failure() {
+async fn shared_opener_never_rotates_on_configuration_or_authorization_failure() {
     let fleet = trust().verify(&signed(manifest()), 100, None).unwrap();
     for failure in [
-        Failure::Trust,
+        Failure::Configuration,
         Failure::Authorization,
         Failure::AfterAuthentication,
     ] {
@@ -78,6 +78,80 @@ async fn shared_opener_never_rotates_on_trust_or_authorization_failure() {
         assert!(open(&fleet, None, &mut script, || 100).await.is_err());
         assert_eq!(script.calls, ["first"]);
     }
+}
+
+#[tokio::test]
+async fn a_foreign_server_does_not_stop_the_cycle_and_is_reported() {
+    let fleet = trust().verify(&signed(manifest()), 100, None).unwrap();
+    let mut script = Script {
+        calls: vec![],
+        authenticated: false,
+        failure: Failure::Trust,
+    };
+    let opened = open(&fleet, None, &mut script, || 100).await.unwrap();
+    assert_eq!(script.calls, ["first", "second"]);
+    assert_eq!(opened.server_id, "second");
+    assert_eq!(opened.foreign, ["first"]);
+}
+
+#[tokio::test]
+async fn foreign_servers_on_every_address_end_with_their_own_error() {
+    struct Foreign(Vec<String>);
+    impl ServerOpener for Foreign {
+        type Output = ();
+        type Error = &'static str;
+        async fn open(
+            &mut self,
+            server: &Server,
+            _: &AttemptEvidence,
+        ) -> Result<(), AttemptFailure<Self::Error>> {
+            self.0.push(server.id.clone());
+            Err(AttemptFailure {
+                error: "foreign",
+                failure: Failure::Trust,
+            })
+        }
+    }
+    let fleet = trust().verify(&signed(manifest()), 100, None).unwrap();
+    let mut script = Foreign(vec![]);
+    let error = open(&fleet, Some("second"), &mut script, || 100)
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(script.0, ["second", "third", "first"]);
+    assert_eq!(
+        error,
+        OpenError::AllForeign(vec!["second".into(), "third".into(), "first".into()])
+    );
+}
+
+#[tokio::test]
+async fn mixed_foreign_and_offline_is_an_ordinary_failure() {
+    struct Mixed(usize);
+    impl ServerOpener for Mixed {
+        type Output = ();
+        type Error = &'static str;
+        async fn open(
+            &mut self,
+            _: &Server,
+            _: &AttemptEvidence,
+        ) -> Result<(), AttemptFailure<Self::Error>> {
+            self.0 += 1;
+            Err(AttemptFailure {
+                error: "down",
+                failure: if self.0 == 1 {
+                    Failure::Trust
+                } else {
+                    Failure::TransportBeforeAuthentication
+                },
+            })
+        }
+    }
+    let fleet = trust().verify(&signed(manifest()), 100, None).unwrap();
+    assert_eq!(
+        open(&fleet, None, &mut Mixed(0), || 100).await.err(),
+        Some(OpenError::Attempt("down"))
+    );
 }
 
 #[tokio::test]

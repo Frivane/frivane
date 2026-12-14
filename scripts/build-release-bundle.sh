@@ -92,6 +92,9 @@ verify_lockfile_unchanged() {
 }
 export AEGIS_BUILD_TARGET="${TARGET_TRIPLE}"
 export AEGIS_CARGO_LOCK_SHA256="${CARGO_LOCK_SHA256}"
+# shellcheck source=scripts/lib/release-sfu.sh
+. "${ROOT}/scripts/lib/release-sfu.sh"
+configure_release_sfu
 HELPER_SCRIPTS=(
   "lib/aegis-device-guard-ruleset-settle.sh"
   "lib/root-state.sh"
@@ -194,16 +197,16 @@ if ! command -v cmake >/dev/null 2>&1; then
 fi
 SERVER_BUILD_MESSAGES="$(mktemp "${OUTPUT_DIR}/server-build-${ARCH}.jsonl.XXXXXX")"
 chmod 0600 "${SERVER_BUILD_MESSAGES}"
-AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-server --bin aegis-server \
-  --no-default-features --message-format=json-render-diagnostics > "${SERVER_BUILD_MESSAGES}"
+AEGIS_BUILD_FEATURES="${SFU_SERVER_FEATURES}" release_remapped cargo build --locked --release -p aegis-server --bin aegis-server \
+  --no-default-features "${SFU_CARGO_ARGS[@]}" --message-format=json-render-diagnostics > "${SERVER_BUILD_MESSAGES}"
 SERVER_CHECKED_SHA="$(python3 -I -B "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.py" \
   --messages "${SERVER_BUILD_MESSAGES}" --manifest "${ROOT}/aegis-server/Cargo.toml" \
-  --binary "${TARGET_DIR}/release/aegis-server")"
+  --binary "${TARGET_DIR}/release/aegis-server" "${SFU_VERIFY_ARGS[@]}")"
 CLIENT_BUILD_MESSAGES="$(mktemp "${OUTPUT_DIR}/client-build-${ARCH}.jsonl.XXXXXX")"
 chmod 0600 "${CLIENT_BUILD_MESSAGES}"
-AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic" \
+AEGIS_BUILD_FEATURES="raw-socket,chrome-like-tls,chrome-like-quic${SFU_CLIENT_SUFFIX}" \
   release_remapped cargo build --locked --release -p aegis-client --features raw-socket,chrome-like-tls,chrome-like-quic \
-    --target "${TARGET_TRIPLE}" --message-format=json-render-diagnostics > "${CLIENT_BUILD_MESSAGES}"
+    --target "${TARGET_TRIPLE}" "${SFU_CARGO_ARGS[@]}" --message-format=json-render-diagnostics > "${CLIENT_BUILD_MESSAGES}"
 release_order_build_messages "${CLIENT_BUILD_MESSAGES}"
 AEGIS_BUILD_FEATURES="live-linux" release_remapped cargo build --locked --release -p aegis-geneva --features live-linux --bin aegis-geneva-bridge
 AEGIS_BUILD_FEATURES="none" release_remapped cargo build --locked --release -p aegis-measure -p aegis-transport-lab --bins
@@ -229,7 +232,7 @@ cp "${TARGET_DIR}/release/aegis-server" "${BUNDLE_DIR}/bin/aegis-server"
 python3 -I -B "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.py" \
   --messages "${SERVER_BUILD_MESSAGES}" --manifest "${ROOT}/aegis-server/Cargo.toml" \
   --binary "${TARGET_DIR}/release/aegis-server" \
-  --copy "${BUNDLE_DIR}/bin/aegis-server" --expected-sha256 "${SERVER_CHECKED_SHA}" >/dev/null
+  --copy "${BUNDLE_DIR}/bin/aegis-server" --expected-sha256 "${SERVER_CHECKED_SHA}" "${SFU_VERIFY_ARGS[@]}" >/dev/null
 cp "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-client" "${BUNDLE_DIR}/bin/aegis-client"
 cp "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-debian13" "${BUNDLE_DIR}/bin/aegis-debian13"
 cp "${TARGET_DIR}/release/aegis-geneva-bridge" "${BUNDLE_DIR}/bin/aegis-geneva-bridge"
@@ -280,6 +283,7 @@ for project_license in LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-NOTICES; do
   chmod 0644 "${BUNDLE_DIR}/${project_license}"
 done
 mkdir -p "${BUNDLE_DIR}/third-party/h2"
+stage_release_sfu "${BUNDLE_DIR}" "${BUNDLE_DIR}/bin/aegis-client" "${BUNDLE_DIR}/bin/aegis-server"
 cp "${ROOT}/third_party/h2/LICENSE" "${BUNDLE_DIR}/third-party/h2/LICENSE"
 chmod 0644 "${BUNDLE_DIR}/third-party/h2/LICENSE"
 mkdir -p "${BUNDLE_DIR}/third-party/tungstenite"

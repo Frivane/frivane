@@ -563,3 +563,10 @@ fn bare_request(cancel: Option<Arc<AtomicBool>>) -> InstallRequest {
         cancel,
     }
 }
+
+#[test]
+fn reuse_does_not_announce_installing() {
+    assert_eq!(materials_stage("reuse"), None);
+    assert_eq!(materials_stage("install"), Some(Stage::Installing));
+    assert_eq!(materials_stage("update"), Some(Stage::Installing));
+}

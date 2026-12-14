@@ -563,7 +563,12 @@ mod tests {
         )
         .is_err());
         let mut flipped = statement.clone();
-        flipped.signature.replace_range(0..2, "00");
+        // XOR always changes the byte; writing "00" did nothing to a
+        // signature that already started with 00 (about 1 run in 256).
+        let first = u8::from_str_radix(&flipped.signature[0..2], 16).unwrap() ^ 0xff;
+        flipped
+            .signature
+            .replace_range(0..2, &format!("{first:02x}"));
         assert!(flipped
             .verify(predecessor.as_bytes(), successor.as_bytes(), now + 10)
             .is_err());

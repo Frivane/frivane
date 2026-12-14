@@ -4,8 +4,13 @@ use super::{Error, Fleet, Server};
 pub enum Failure {
     /// Only a network/transport failure before inner device authentication.
     TransportBeforeAuthentication,
-    /// Certificate, ECH, signature or identity rejection. Stop the session.
+    /// The server at this address failed its identity check before device
+    /// authentication (outer or inner CA pin, ECH, server key). Only the outer
+    /// hello reached it. Skip it for the rest of this cycle and go on.
     Trust,
+    /// This device cannot use the server entry at all (local profile, missing
+    /// pin or prepared input). Stop the session, as before.
+    Configuration,
     /// A refusal by an authenticated peer. Stop the session.
     Authorization,
     /// No replay of bytes after authentication; a later session may try anew.
@@ -21,6 +26,7 @@ pub struct AttemptCycle<'a> {
     offset: usize,
     last_now: u64,
     stopped: bool,
+    foreign: Vec<String>,
 }
 
 impl Fleet {
@@ -62,6 +68,7 @@ impl Fleet {
             offset: 0,
             last_now: now,
             stopped: false,
+            foreign: Vec::new(),
         })
     }
 }
@@ -86,9 +93,18 @@ impl AttemptCycle<'_> {
         if self.current(now)?.is_none() {
             return Ok(None);
         }
-        if failure != Failure::TransportBeforeAuthentication {
-            self.stopped = true;
-            return Ok(None);
+        match failure {
+            Failure::TransportBeforeAuthentication => {}
+            Failure::Trust => {
+                let id = self.servers[(self.start + self.offset) % self.servers.len()]
+                    .id
+                    .clone();
+                self.foreign.push(id);
+            }
+            Failure::Configuration | Failure::Authorization | Failure::AfterAuthentication => {
+                self.stopped = true;
+                return Ok(None);
+            }
         }
         self.offset += 1;
         if self.offset == self.servers.len() {
@@ -96,5 +112,18 @@ impl AttemptCycle<'_> {
             return Ok(None);
         }
         self.current(now)
+    }
+}
+
+impl AttemptCycle<'_> {
+    /// Servers skipped in this cycle because a foreign server answered.
+    pub fn foreign(&self) -> &[String] {
+        &self.foreign
+    }
+
+    /// Every server of the cycle failed its identity check: most likely the
+    /// device's own network intercepts. There is nothing to fall back to.
+    pub fn all_foreign(&self) -> bool {
+        self.foreign.len() == self.servers.len()
     }
 }

@@ -162,3 +162,7 @@ impl RefusalLatch {
 #[cfg(test)]
 #[path = "device_certificate_status_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "device_refusal_group_tests.rs"]
+mod group_tests;

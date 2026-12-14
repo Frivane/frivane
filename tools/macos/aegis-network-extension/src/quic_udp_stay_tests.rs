@@ -247,6 +247,22 @@ fn remember(provider: &Provider, fault: Option<CarrierSignal>) {
     forget(provider.profile);
 }
 
+/// The handshake count once it has not changed for one second (at most 10 s).
+fn settled_connections(connections: &std::sync::atomic::AtomicUsize) -> usize {
+    use std::sync::atomic::Ordering::SeqCst;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut seen = connections.load(SeqCst);
+    let mut since = Instant::now();
+    while since.elapsed() < Duration::from_secs(1) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+        let now = connections.load(SeqCst);
+        if now != seen {
+            (seen, since) = (now, Instant::now());
+        }
+    }
+    seen
+}
+
 /// A relay that never offers datagrams is asked twice, then left alone, and
 /// its UDP works over HTTP/2.
 #[test]
@@ -259,7 +275,10 @@ fn a_relay_without_datagrams_is_asked_twice() {
     let running = provider.start();
     served.answer_plainly(usize::MAX);
     assert!(running.echo(4_001) && running.echo(4_002));
-    let asked = served.connections.load(std::sync::atomic::Ordering::SeqCst);
+    // The last QUIC handshake of these two asks can complete after UDP
+    // already works over HTTP/2 (seen with opt-level 1 on macOS: 5, then 6).
+    // Count once no handshake has completed for a full second.
+    let asked = settled_connections(&served.connections);
     assert!(running.echo(4_003) && running.echo(4_004));
     assert_eq!(
         served.connections.load(std::sync::atomic::Ordering::SeqCst),

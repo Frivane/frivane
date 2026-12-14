@@ -42,9 +42,16 @@ static DISTROS: [&(dyn Distro + Sync); 4] = [
 
 pub fn select(os_release: &str) -> crate::Result<&'static dyn Distro> {
     let mut matches = DISTROS.iter().filter(|d| d.matches(os_release));
-    let distro = *matches
-        .next()
-        .ok_or("Supported systems: Ubuntu 24.04/26.04, Debian 13, AlmaLinux 9.8")?;
+    let Some(distro) = matches.next().copied() else {
+        if let Some(version) = almalinux98::unreviewed_later_release(os_release) {
+            return Err(format!(
+                "AlmaLinux {version}: full-device protection is reviewed for AlmaLinux 9.8 only. \
+                 The client works in SOCKS mode; the desktop join waits for a reviewed {version} profile."
+            )
+            .into());
+        }
+        return Err("Supported systems: Ubuntu 24.04/26.04, Debian 13, AlmaLinux 9.8".into());
+    };
     if matches.next().is_some() {
         return Err("ambiguous distribution identity".into());
     }

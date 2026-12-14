@@ -1,0 +1,15 @@
+{
+	"luci-app-aegis": {
+		"description": "Frivane: status, invitation and switching",
+		"read": {
+			"ubus": {
+				"aegis": [ "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"aegis": [ "invite", "resume", "enable", "disable" ]
+			}
+		}
+	}
+}

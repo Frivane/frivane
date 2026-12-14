@@ -13,7 +13,7 @@ def text(path):
 
 class Rotation3R2(unittest.TestCase):
     def test_intermediary_retrieves_session_proof_and_wraps_real_issuer(self):
-        self.assertIn('.take_connect_device_media(', text('aegis-server/src/webrtc.rs'))
+        self.assertIn('.take_connect_device_media(', text('aegis-server/src/webrtc/runtime.rs'))
         bootstrap = text('aegis-server/src/sfu_bootstrap.rs')
         product = bootstrap.split('pub(crate) async fn take_connect_device_media(', 1)[1]
         self.assertIn('device_admission::connect(self.broker, self.issuer', product)
@@ -52,7 +52,7 @@ class Rotation3R2(unittest.TestCase):
         self.assertIn('serve_device_carrier_with_logging(', body)
 
     def test_linux_and_extension_preflight_precede_media_begin(self):
-        linux = text('aegis-client/src/webrtc.rs').split('async fn session_sfu(', 1)[1]
+        linux = text('aegis-client/src/webrtc/sfu_session.rs').split('async fn session_sfu(', 1)[1]
         self.assertLess(linux.index('begin_media_device_v2('), linux.index('identity.connect(tls)'))
         self.assertLess(linux.index('identity.connect(tls)'), linux.index('Operation::MediaBegin'))
         owner = text('tools/macos/aegis-network-extension/src/sfu_media_owner.rs')

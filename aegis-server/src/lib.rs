@@ -43,6 +43,8 @@ mod failure_history;
 pub mod first_hop;
 pub mod first_hop_peers;
 pub mod installer_enrollment;
+#[cfg(unix)]
+pub mod installer_group;
 pub mod outer_tls;
 pub mod own_enrollment;
 pub mod own_fleet;
@@ -308,6 +310,12 @@ async fn run_server_with_readiness(
         .inner_tls
         .as_ref()
         .and_then(|server| server.start_registry_watcher());
+    // Group mode: startup exchange with neighbors, owner revisions, schedule.
+    let _group_tasks = auth
+        .inner_tls
+        .as_ref()
+        .and_then(|server| server.group())
+        .map(|group| group.start());
     let acceptor = outer_tls::Acceptor::new(&cfg)?;
     let listener = TcpListener::bind(&cfg.listen)
         .await

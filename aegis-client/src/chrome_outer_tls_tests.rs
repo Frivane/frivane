@@ -31,6 +31,10 @@ mod chrome_157_canonical;
 #[path = "chrome_outer_tls_m0_tests.rs"]
 mod m0_golden;
 
+/// Chrome with AES on a CPU without hardware AES.
+#[path = "chrome_outer_tls_no_aes_tests.rs"]
+mod no_aes_tests;
+
 use chrome_157_canonical::{assert_canonical_chrome_157, canonical_hello, captures_for};
 
 const CHROME_157: &str =

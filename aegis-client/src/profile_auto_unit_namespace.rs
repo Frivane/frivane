@@ -158,10 +158,11 @@ fn metadata(m: &libc::stat, regular: bool) -> Metadata {
         mode: m.st_mode,
         links: if regular { links } else { 0 },
         size: if regular { m.st_size } else { 0 },
-        mtime_sec: if regular { m.st_mtime } else { 0 },
-        mtime_nsec: if regular { m.st_mtime_nsec } else { 0 },
-        ctime_sec: if regular { m.st_ctime } else { 0 },
-        ctime_nsec: if regular { m.st_ctime_nsec } else { 0 },
+        // `time_t` and its nanoseconds are 32-bit on ARMv7 musl; widening is exact.
+        mtime_sec: if regular { m.st_mtime as _ } else { 0 },
+        mtime_nsec: if regular { m.st_mtime_nsec as _ } else { 0 },
+        ctime_sec: if regular { m.st_ctime as _ } else { 0 },
+        ctime_nsec: if regular { m.st_ctime_nsec as _ } else { 0 },
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

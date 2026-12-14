@@ -14923,7 +14923,7 @@ fn fresh_prebind_retire_pointer_with_cut(
         }
         let archive_name = std::ffi::CString::new(archive_leaf).map_err(|_| refuse())?;
         if unsafe {
-            libc::renameat2(
+            aegis_boot_policy::linux_fs::renameat2(
                 control,
                 c"current.json".as_ptr(),
                 control,

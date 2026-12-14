@@ -85,3 +85,6 @@ mod tests;
 
 #[cfg(test)]
 mod pq_audit_tests;
+
+#[cfg(all(test, feature = "sfu-media-vp8", target_os = "linux"))]
+mod sfu_host_candidates_tests;

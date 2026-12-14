@@ -6,14 +6,14 @@ pub struct Debian13;
 
 const REFUSALS: &[(&str, &str)] = &[
     ("invalid_release_root", "Use an absolute verified administrative release directory."),
-    ("cloud_init_present", "Purge cloud-init, including its configuration, then reboot before applying the boot policy."),
+    ("cloud_init_present", "Remove cloud-init and what apt purge leaves behind, then restart: sudo apt purge cloud-init && sudo rm -rf /etc/cloud /var/lib/cloud && sudo reboot. Then run aegis-desktop --no-gui resume."),
     ("policy_cloud_preparation_forbidden", "Debian 13 requires cloud-init removal and a reboot; prepare-cloud is unsupported."),
     ("policy_classic_preparation_unsupported", "Use apply with the classic backend on Debian 13; prepare-classic is unsupported."),
     ("policy_reboot_after_purge_required", "Reboot after the last package operation before applying the boot policy."),
     ("framework_modules_unreviewed", "This initramfs configuration is outside the reviewed Debian profile. Keep protection and collect facts."),
     ("framework_inventory_unreviewed", "An initramfs hook or package is outside the reviewed Debian profile. Keep protection and collect facts."),
-    ("package_unreviewed", "The installed package versions differ from the reviewed Debian profile."),
-    ("kernel_unreviewed", "The installed kernel is outside the reviewed Debian profile."),
+    ("package_unreviewed", "Installed boot packages (for example libc6 after a Debian security update) are newer than the versions reviewed for this Frivane release. Full-device protection stays off. Do not downgrade packages; a Frivane update that includes the newer versions is needed."),
+    ("kernel_unreviewed", "The running kernel is not among the kernels reviewed for this Frivane release. Full-device protection stays off. Do not downgrade; a Frivane update that includes this kernel is needed."),
     ("distribution_unreviewed", "This distribution is outside the reviewed Debian profile."),
     ("local_root_unproved", "The Debian policy could not prove the supported local boot and root layout."),
     ("unsupported_platform", "The reviewed Debian 13 boot profile requires Linux x86_64."),
@@ -37,9 +37,9 @@ impl Distro for Debian13 {
 
     fn client_package_file(&self, arch: &str) -> String {
         match arch {
-            "x86_64" | "amd64" => "aegis-client_0.3.52-16411_amd64.deb".into(),
+            "x86_64" | "amd64" => "aegis-client_0.3.53-16411_amd64.deb".into(),
             // Package availability does not bypass the installer boot-profile gate.
-            "aarch64" | "arm64" => "aegis-client_0.3.52-16411_arm64.deb".into(),
+            "aarch64" | "arm64" => "aegis-client_0.3.53-16411_arm64.deb".into(),
             _ => String::new(),
         }
     }

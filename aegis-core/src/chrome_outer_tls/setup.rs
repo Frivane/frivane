@@ -36,6 +36,14 @@ impl Session {
                 ssl::SSL_CTX_set_strict_cipher_list(c, tls12.as_ptr()) == 1,
                 "set TLS 1.2 cipher suites"
             );
+            // Chrome with hardware AES on every CPU: the GREASE ECH AEAD follows
+            // the same CPU check as BoringSSL's default cipher order, and the
+            // lists above are pinned AES-first (see `chrome_aes_hardware` in
+            // aegis-client relay/tls_backend/aws_lc_parity.rs).
+            anyhow::ensure!(
+                AEGIS_SSL_CTX_set_aes_hw_override(c, 1) == 1,
+                "set AES-hardware override"
+            );
             let groups = CString::new(tls.groups_string())?;
             anyhow::ensure!(
                 ssl::SSL_CTX_set1_groups_list(c, groups.as_ptr()) == 1,
@@ -193,4 +201,13 @@ impl Session {
             })
         }
     }
+}
+
+// The vendored AWS-LC exports the C++-only SSL_CTX_set_aes_hw_override_for_testing
+// with C linkage (third_party/aws-lc-sys/AEGIS-PATCH.md, AEGIS-PATCH-5).
+extern "C" {
+    fn AEGIS_SSL_CTX_set_aes_hw_override(
+        ctx: *mut ssl::SSL_CTX,
+        value: std::ffi::c_int,
+    ) -> std::ffi::c_int;
 }

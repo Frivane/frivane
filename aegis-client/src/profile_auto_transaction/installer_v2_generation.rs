@@ -700,7 +700,7 @@ pub(super) fn write_passive_atomic(
     let old = std::ffi::CString::new(temporary).map_err(|_| refuse())?;
     let new = std::ffi::CString::new(name).map_err(|_| refuse())?;
     if unsafe {
-        libc::renameat2(
+        aegis_boot_policy::linux_fs::renameat2(
             parent,
             old.as_ptr(),
             parent,
@@ -3246,7 +3246,7 @@ pub(super) fn retire_cold_unpublished_stage(
         let old = std::ffi::CString::new(stage_name.as_str()).map_err(|_| refuse())?;
         let new = std::ffi::CString::new(archive_name.as_str()).map_err(|_| refuse())?;
         if unsafe {
-            libc::renameat2(
+            aegis_boot_policy::linux_fs::renameat2(
                 attempts.as_raw_fd(),
                 old.as_ptr(),
                 cold.as_raw_fd(),

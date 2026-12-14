@@ -156,7 +156,7 @@ pub(crate) mod tests {
             if !text.contains("TcpListener::bind(") {
                 continue;
             }
-            listeners.push(name.to_string());
+            listeners.push(path.strip_prefix(&root).unwrap());
             if name == "carrier.rs" {
                 assert!(
                     text.contains(".serve(listener,"),
@@ -188,12 +188,12 @@ pub(crate) mod tests {
         for expected in [
             "lib.rs",
             "enrollment_service.rs",
-            "webrtc.rs",
+            "webrtc/runtime.rs",
             "carrier.rs",
             "first_hop.rs",
         ] {
             assert!(
-                listeners.iter().any(|name| name == expected),
+                listeners.contains(&Path::new(expected)),
                 "{expected} no longer binds a listener: {listeners:?}"
             );
         }

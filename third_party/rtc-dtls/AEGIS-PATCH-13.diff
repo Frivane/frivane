@@ -1,0 +1,20 @@
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -48,6 +48,9 @@
+     pub(crate) local_verify_data: Vec<u8>,         // cached VerifyData
+     pub(crate) local_key_signature: Vec<u8>,       // cached keySignature
+     pub(crate) peer_certificates_verified: bool,
++    /// Chrome ClientHello key_share extension body, made once per handshake
++    /// (flight 1) and resent unchanged after a HelloVerifyRequest, as Chrome does.
++    pub(crate) chrome_key_share: Option<Vec<u8>>,
+     //pub(crate) replay_detector: Vec<Box<dyn ReplayDetector>>,
+ }
+ 
+@@ -103,6 +106,7 @@
+             local_verify_data: vec![],
+             local_key_signature: vec![],
+             peer_certificates_verified: false,
++            chrome_key_share: None,
+         }
+     }
+ }

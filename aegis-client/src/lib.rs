@@ -106,6 +106,9 @@ pub mod device_invite;
 pub mod device_key_ops;
 #[cfg(test)]
 mod floor_profile_tests;
+pub mod foreign_server;
+#[cfg(unix)]
+pub mod group_enrollment;
 
 // Relay control boxes its startup future. Host builds define that helper in
 // the binary. Android compiles the same relay into this library.

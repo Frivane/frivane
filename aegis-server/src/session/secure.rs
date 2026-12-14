@@ -278,6 +278,8 @@ where
         Ok(inner) => inner,
         Err(error) => {
             // A stalled or interrupted transport is not evidence of bad credentials.
+            // In group mode the concealed close is the failure: a stranger key,
+            // no certificate and a wrong slot code are counted alike.
             if matches!(
                 secure_channel::AuthenticationFailure::from_io(&error),
                 Some(
@@ -285,7 +287,8 @@ where
                         | secure_channel::AuthenticationFailure::CertificateRejected(_)
                         | secure_channel::AuthenticationFailure::DeviceNotAllowed
                 )
-            ) {
+            ) || group_concealed(&error)
+            {
                 if let Some(identity) = rate_limit_identity {
                     rate_limiter.record_failure(identity).await;
                 }
@@ -602,4 +605,15 @@ where
             }
         }
     }
+}
+
+/// The group's concealed path ended this connection (not a claim or a
+/// neighbor exchange).
+fn group_concealed(error: &std::io::Error) -> bool {
+    matches!(
+        error
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<secure_channel::GroupConnection>()),
+        Some(secure_channel::GroupConnection::Concealed)
+    )
 }

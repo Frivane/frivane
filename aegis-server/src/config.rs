@@ -310,6 +310,10 @@ pub struct TransportConfig {
     pub fronted_origin: Option<aegis_core::fronted_origin::Settings>,
     #[serde(default)]
     pub inner_tls: Option<aegis_core::secure_channel::ServerSettings>,
+    /// Group mode of `inner_tls`: devices by the owner-signed group list
+    /// instead of the device registry; see `docs/architecture/server-center-adr.ru.md`.
+    #[serde(default)]
+    pub inner_tls_group: Option<aegis_core::group_devices::GroupSettings>,
     /// Server-only root plan and private runtime journal. Never a profile alias list.
     #[serde(default)]
     pub own_server_routes: Option<crate::own_server_routes::Settings>,
@@ -378,6 +382,7 @@ impl Default for TransportConfig {
             https_bridge: None,
             fronted_origin: None,
             inner_tls: None,
+            inner_tls_group: None,
             own_server_routes: None,
             device_policy_status_socket: None,
             websocket_path: default_websocket_path(),
@@ -584,6 +589,9 @@ pub fn load(path: impl AsRef<std::path::Path>) -> anyhow::Result<ServerConfig> {
     cfg.key = resolve_config_relative_path(config_dir, &cfg.key);
     if let Some(inner) = &mut cfg.transport.inner_tls {
         inner.resolve_paths(config_dir);
+    }
+    if let Some(group) = &mut cfg.transport.inner_tls_group {
+        group.resolve_paths(config_dir);
     }
     cfg.validate_auth_tokens()?;
     Ok(cfg)

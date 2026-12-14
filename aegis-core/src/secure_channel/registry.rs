@@ -521,6 +521,7 @@ impl RuntimeRegistry {
                     .ok_or_else(|| invalid("device lease expiry is out of range"))?,
             }),
             fingerprint,
+            None,
         ))
     }
 
@@ -778,10 +779,23 @@ struct Lease {
     expires: Instant,
 }
 
+/// Authorization kept live by something other than the CA registry: the
+/// owner-signed device list of a server group. Completes when the device is
+/// no longer admitted.
+pub trait LiveAuthorization: Send + Sync {
+    fn revoked(
+        &self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = io::Error> + Send + '_>>;
+}
+
 /// The authorization of one authenticated device channel. The second field
 /// is the verified leaf certificate SHA-256 that session admission charges.
 #[derive(Clone)]
-pub struct AuthorizationLease(Option<Lease>, [u8; 32]);
+pub struct AuthorizationLease(
+    Option<Lease>,
+    [u8; 32],
+    Option<std::sync::Arc<dyn LiveAuthorization>>,
+);
 
 fn revoked() -> io::Error {
     io::Error::new(
@@ -865,7 +879,13 @@ impl AuthorizationLease {
     }
 
     pub(super) fn static_allowlist(fingerprint: [u8; 32]) -> Self {
-        Self(None, fingerprint)
+        Self(None, fingerprint, None)
+    }
+
+    /// A group device: no registry; the device list keeps it live.
+    #[cfg(feature = "device-enrollment")]
+    pub(crate) fn live(fingerprint: [u8; 32], live: std::sync::Arc<dyn LiveAuthorization>) -> Self {
+        Self(None, fingerprint, Some(live))
     }
 
     /// The authenticated device this lease was issued for.
@@ -876,6 +896,9 @@ impl AuthorizationLease {
     /// Completes on revocation, expiry, invalid registry or stale/missing
     /// watcher. Wrap the entire post-auth setup and forwarding future with it.
     pub async fn revoked(&self) -> io::Error {
+        if let Some(live) = &self.2 {
+            return live.revoked().await;
+        }
         let Some(lease) = &self.0 else {
             return std::future::pending().await;
         };

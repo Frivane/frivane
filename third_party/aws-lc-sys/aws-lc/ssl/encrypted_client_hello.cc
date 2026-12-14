@@ -1,4 +1,5 @@
-// Modified by AEGIS: per-connection ECH GREASE AEAD and payload length.
+// Modified by AEGIS: per-connection ECH GREASE AEAD and payload length;
+// a C-linkage AES-hardware override for Chrome-class contexts.
 // See ../../AEGIS-PATCH.md (AEGIS-PATCH-5) for the local delta.
 // Copyright (c) 2021, Google Inc.
 // SPDX-License-Identifier: ISC
@@ -961,6 +962,20 @@ extern "C" int AEGIS_SSL_set_ech_grease_params(SSL *ssl, int aead_mode,
   const uintptr_t value = 1 | (static_cast<uintptr_t>(aead_mode) << 1) |
                           (static_cast<uintptr_t>(payload_len) << 8);
   return SSL_set_ex_data(ssl, index, reinterpret_cast<void *>(value));
+}
+
+// AEGIS-PATCH-5, 13.12.2026: C linkage for SSL_CTX_set_aes_hw_override_for_testing,
+// which ssl.h declares only for C++. AEGIS passes 1 on every Chrome-class
+// context: the GREASE and real ECH AEAD then follow Chrome with hardware AES,
+// matching the pinned AES-first cipher lists, on CPUs without AES too.
+// Returns 1, or 0 for a null context.
+extern "C" int AEGIS_SSL_CTX_set_aes_hw_override(SSL_CTX *ctx, int value);
+extern "C" int AEGIS_SSL_CTX_set_aes_hw_override(SSL_CTX *ctx, int value) {
+  if (ctx == nullptr) {
+    return 0;
+  }
+  SSL_CTX_set_aes_hw_override_for_testing(ctx, value != 0);
+  return 1;
 }
 
 BSSL_NAMESPACE_END

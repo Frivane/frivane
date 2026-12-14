@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 
-def verify(messages: Path, manifest: Path, binary: Path) -> str:
+def verify(messages: Path, manifest: Path, binary: Path, *, sfu_media_vp8=False) -> str:
     if not messages.is_file() or messages.stat().st_size > 32 * 1024 * 1024:
         raise ValueError("server Cargo build messages missing or oversized")
     records = []
@@ -29,8 +29,12 @@ def verify(messages: Path, manifest: Path, binary: Path) -> str:
     if len(records) != 1:
         raise ValueError("expected exactly one server Cargo compiler artifact")
     record = records[0]
-    if record.get("features") != []:
-        raise ValueError("server release features are not empty")
+    # Cargo reports the package's enabled features, including the media
+    # feature's local dependency. Keep an exact list for each build variant;
+    # accepting arbitrary non-keylog features would weaken this boundary.
+    expected_features = ["sfu-media-vp8", "webrtc-carrier"] if sfu_media_vp8 else []
+    if record.get("features") != expected_features:
+        raise ValueError("server release features differ from the requested variant")
     profile = record.get("profile", {})
     if profile.get("debug_assertions") is not False or profile.get("opt_level") != "3":
         raise ValueError("server Cargo artifact is not the release profile")
@@ -55,11 +59,14 @@ def main() -> int:
     parser.add_argument("--messages", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--sfu-media-vp8", action="store_true",
+                        help="Require the exact opt-in SFU media feature set")
     parser.add_argument("--copy", type=Path)
     parser.add_argument("--expected-sha256")
     args = parser.parse_args()
     try:
-        digest = verify(args.messages, args.manifest, args.binary)
+        digest = verify(args.messages, args.manifest, args.binary,
+                        sfu_media_vp8=args.sfu_media_vp8)
         if args.copy is not None or args.expected_sha256 is not None:
             if args.copy is None or args.expected_sha256 != digest:
                 raise ValueError("server artifact changed after feature check")

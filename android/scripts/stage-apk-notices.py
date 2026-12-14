@@ -52,13 +52,13 @@ def stage(libs, runtime, out, rows=None, runtime_rows=None):
     # Exact pinned roster: the Gradle-pinned stdlib 2.3.20 (never the compiler's
     # fallback jar) and every transitive runtime artifact, or refuse.
     resolved = RUNTIME.checked(runtime, RUNTIME.load() if runtime_rows is None else runtime_rows)
-    if hashlib.sha256(RUST.read_bytes()).hexdigest() != '21bed6313308af7968c7f93901ec71e7a230e2e3bf2739f1f3405856f2e72170':
+    if hashlib.sha256(RUST.read_bytes()).hexdigest() != 'e0ee048c8da9485e7ce9cef3ae979c0970fff0586ec97e55dca939e28d009a7b':
         raise ValueError('Rust notice bytes changed; regenerate and review')
     rust = RUST.read_text()
     if 'aarch64-linux-android-jni-chrome' not in rust: raise ValueError('Android Rust notice missing')
     # Bind the generated Rust text to the current committed Cargo inputs.
     graph = ROOT / 'android/rust-notice-graph.json'
-    if hashlib.sha256(graph.read_bytes()).hexdigest() != 'd992381359a70e44f3c7d8776cb9cc30714e6905c311ffb3f0a44aa0ef6aee1f':
+    if hashlib.sha256(graph.read_bytes()).hexdigest() != 'de1dd828d6770db32764e7a8462f770f30795d397a950d9da4265b76a7a96d0e':
         raise ValueError('Rust notice graph changed; review required')
     import json
     data = json.loads(graph.read_text())

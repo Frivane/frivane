@@ -346,3 +346,26 @@ TCP, сервер и сборка без фичи сохраняют прежн�
 не меняются. Тест прикладного Initial сравнивает эти байты с 11 Firefox
 фикстурами, а Chrome QUIC regression проверяет путь без явного шаблона.
 Изменён только прежний накопительный AEGIS-PATCH-2.diff и его опись.
+
+## Аппаратный AES для контекстов Chrome, 13.12.2026
+
+`aws-lc/ssl/encrypted_client_hello.cc`, накопительный `AEGIS-PATCH-5.diff`;
+другие файлы не меняются. `SSL_CTX_set_aes_hw_override_for_testing` в
+`ssl.h` объявлена только для C++ (`extern "C++"`, пространство `bssl`), и
+Rust не может вызвать её через C ABI. Добавлена обёртка с C-связыванием и без
+префикса символов, как у прежних сеттеров:
+`AEGIS_SSL_CTX_set_aes_hw_override(SSL_CTX *, int value)`. Она вызывает
+upstream-функцию с `value != 0` и возвращает 1, для нулевого контекста — 0.
+
+AEGIS вызывает её со значением 1 для каждого контекста Chrome: TLS
+ретранслятора (`aegis-client`), общий внешний TLS (`aegis-core`) и QUIC
+(`aegis-quic-boring`). Override в AWS-LC 0.44 читается только в
+`encrypted_client_hello.cc`: при выборе AEAD для GREASE ECH и набора шифров
+настоящего ECH. Без него процессор без AES (armv7, aarch64 без crypto)
+объявлял ChaCha20-Poly1305 рядом с закреплённым списком «AES впереди». Такой
+пары Chrome не шлёт. Порядок шифров задаётся явно и не меняется, выбор шифра
+сервером тоже. Контекст без вызова ведёт себя как раньше, поэтому метка
+`aegis-aws-lc-sys-0.44.0-chrome157-r2` не меняется. Тесты:
+`chrome_outer_tls_no_aes_tests.rs`, `relay/secure/chrome_family_tests.rs`,
+`aegis-quic-boring/tests/no_aes_hardware.rs`. Каждый перезапускает себя без
+AES через `OPENSSL_ia32cap`/`OPENSSL_armcap` и требует AEAD 0x0001.

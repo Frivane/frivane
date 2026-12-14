@@ -117,13 +117,14 @@
     "src/endpoint.rs",
     "src/handshake/handshake_message_hello_verify_request.rs",
     "src/handshake/handshake_message_hello_verify_request/handshake_message_hello_verify_request_test.rs",
-    "src/handshake/mod.rs"
+    "src/handshake/mod.rs",
+    "src/state.rs"
   ],
   "local_patches": {
     "Cargo.toml": {
-      "patched_sha256": "7bcfdea5c063d4ca343934522b4a25819048b2a64a72449e736bd9808c2d860e",
+      "patched_sha256": "35b5deb1a2bd806f058fdd119738d97ab0fccf3522bc76242b7d0f28783830c8",
       "patch_file": "AEGIS-PATCH-1.diff",
-      "patch_sha256": "cc345e97e3d80c017fda881b038bf10b193204ef55b0e06b75a89705ec17304c",
+      "patch_sha256": "c67e8cae77479d9b9e22dfaa1d410c2b8d1e3935ae8f721bf959179dc7c26006",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/cipher_suite/mod.rs": {
@@ -151,9 +152,9 @@
       "documentation": "AEGIS-PATCH.md"
     },
     "src/flight/flight1.rs": {
-      "patched_sha256": "71a3202d5f3ea04d067492906fa4a7ebdcdcda2c4494906dac18ff88b2ab89ae",
+      "patched_sha256": "9fc571efdb1f95d286470c8fa7ea1cf76326d631ad9a42663209eca940a3d71d",
       "patch_file": "AEGIS-PATCH-6.diff",
-      "patch_sha256": "fed518f2b66bd0d9d560e8beba1a59a9b831786c402bf54c6c3c9524bfbf1262",
+      "patch_sha256": "12c4e73b1ede73d9495a52d6267f5e6ad5d3fe8603e1f7487d7a86b1267574d7",
       "documentation": "AEGIS-PATCH.md"
     },
     "src/flight/flight3.rs": {
@@ -191,13 +192,19 @@
       "patch_file": "AEGIS-PATCH-12.diff",
       "patch_sha256": "f02c9f00581692e402efae1fbcd6fbfdb997154b9c067bb330befffa5a932761",
       "documentation": "AEGIS-PATCH.md"
+    },
+    "src/state.rs": {
+      "patched_sha256": "25d7a2fa345a94d1b8a0cce29f5104cd96bd39be251ca2bfa2753aad5ab1166e",
+      "patch_file": "AEGIS-PATCH-13.diff",
+      "patch_sha256": "725f1012d5937cbcb65cead98dac0d3e4fe412c4846c96727a8153a29543f8f1",
+      "documentation": "AEGIS-PATCH.md"
     }
   },
   "local_additions": {
-    "src/flight/chrome_client_hello.rs": "110036715f5155e17244c93f3df72e858b2d04d54fb4988a9b70a67b8d785286"
+    "src/flight/chrome_client_hello.rs": "27764423fee10eb4110a9b05d937f233b5dc4c64055cae5b0e347453ee340cbf"
   },
   "local_metadata_sha256": {
-    "AEGIS-PATCH.md": "d2eb930effbf0e5f285970de27a71f462bd71678128bae5e93b31c3d1825d560",
+    "AEGIS-PATCH.md": "85475431cccd9fdc3628754b71627241e13777d6324205d230068f1b16c0ab5e",
     "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
     "LICENSE-MIT": "56cc6c08157f4faf70d351b3a7ceac143399d5359a78c180e06dcd0390784f4d"
   }
