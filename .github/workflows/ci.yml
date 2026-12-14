@@ -215,7 +215,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           sudo -n /usr/bin/python3 -I -B -m unittest discover -s scripts/tests -p 'test_installer_*.py'
-          python3 -I -B -m unittest discover -s scripts/tests -p 'test_split_deb_upgrade_hooks.py'
+          bash scripts/test-split-deb-upgrade-hooks-native.sh
           sudo -n /usr/bin/python3 -I -B -m unittest discover -s scripts/tests -p 'test_removal_after_update.py'
           python3 -I -B -m unittest discover -s scripts/tests -p 'test_combined_deb_shared_parents.py'
       - name: Self-hosted carrier manifest source contract
@@ -401,7 +401,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config nasm
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config pkgconf nasm
           source_repo="${RUNNER_TEMP}/aegis-libvpx-source-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           execution="${RUNNER_TEMP}/aegis-libvpx-execution-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           receipt="${RUNNER_TEMP}/aegis-libvpx-receipt-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
@@ -411,6 +411,7 @@ jobs:
           python3 -I -B scripts/qa/sfu-libvpx-native-r1.py --source-repo "$source_repo" --execution-dir "$execution" --receipt "$receipt" --ci-runner
           pc="${execution}/prefix/lib/pkgconfig"
           test "$(PKG_CONFIG_LIBDIR="$pc" PKG_CONFIG_PATH= pkg-config --modversion vpx)" = "1.17.0"
+          bash scripts/qa/verify-libvpx-pkg-config.sh "${execution}-pkg-config" "${execution}/prefix"
           echo "PKG_CONFIG_LIBDIR=$pc" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_PATH=" >> "$GITHUB_ENV"
           echo "VPX_VERSION=1.17.0" >> "$GITHUB_ENV"
@@ -506,7 +507,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config nasm
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config pkgconf nasm
           source_repo="${RUNNER_TEMP}/aegis-libvpx-source-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           execution="${RUNNER_TEMP}/aegis-libvpx-execution-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           receipt="${RUNNER_TEMP}/aegis-libvpx-receipt-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
@@ -516,6 +517,7 @@ jobs:
           python3 -I -B scripts/qa/sfu-libvpx-native-r1.py --source-repo "$source_repo" --execution-dir "$execution" --receipt "$receipt" --ci-runner
           pc="${execution}/prefix/lib/pkgconfig"
           test "$(PKG_CONFIG_LIBDIR="$pc" PKG_CONFIG_PATH= pkg-config --modversion vpx)" = "1.17.0"
+          bash scripts/qa/verify-libvpx-pkg-config.sh "${execution}-pkg-config" "${execution}/prefix"
           echo "PKG_CONFIG_LIBDIR=$pc" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_PATH=" >> "$GITHUB_ENV"
           echo "VPX_VERSION=1.17.0" >> "$GITHUB_ENV"
