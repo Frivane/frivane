@@ -1,6 +1,8 @@
 //! Pure install payload planning; no filesystem, service, driver or native calls.
 use std::collections::BTreeMap;
 
+pub(crate) mod driver_package;
+
 pub(crate) const LEGACY_PROJECT_LICENSE_NAMES: &[&str] =
     &["LICENSE-APACHE", "LICENSE-MIT", "NOTICE"];
 pub(crate) const PROJECT_LICENSE_NAMES: &[&str] = &[
@@ -8,6 +10,24 @@ pub(crate) const PROJECT_LICENSE_NAMES: &[&str] = &[
     "LICENSE-MIT",
     "NOTICE",
     "THIRD-PARTY-NOTICES",
+];
+/// Kits built with the GNU toolchain (schemas 21 and 22) add the notices of
+/// the runtime linked into their executables. Sorted, as receipts list them.
+pub(crate) const GNU_PROJECT_LICENSE_NAMES: &[&str] = &[
+    "GNU-RUNTIME-NOTICES.txt",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES",
+];
+/// The Wintun kit adds the Wintun license exactly as published with the DLL.
+pub(crate) const WINTUN_PROJECT_LICENSE_NAMES: &[&str] = &[
+    "GNU-RUNTIME-NOTICES.txt",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES",
+    "WINTUN-LICENSE.txt",
 ];
 const CLIENT_BINARIES: &[&str] = &["aegis-client.exe", "aegis-winctl.exe"];
 const TUNNEL_BINARIES: &[&str] = CLIENT_BINARIES;
@@ -22,7 +42,11 @@ pub(crate) fn plan<T>(
     project_licenses: bool,
     verified_files: &BTreeMap<String, T>,
 ) -> Result<InstallPayloadPlan, &'static str> {
-    let binary_names = if system_tunnel {
+    let binary_names = if verified_files.contains_key("wintun.dll") {
+        super::package::desktop::WINTUN_INSTALLED_NAMES
+    } else if verified_files.contains_key("aegis-tray.exe") {
+        super::package::desktop::INSTALLED_NAMES
+    } else if system_tunnel {
         TUNNEL_BINARIES
     } else {
         CLIENT_BINARIES
@@ -37,10 +61,19 @@ pub(crate) fn plan<T>(
         .iter()
         .filter(|name| verified_files.contains_key(**name))
         .count();
-    let license_names = match (project_licenses, count) {
-        (false, 0) => &[][..],
-        (true, 4) => PROJECT_LICENSE_NAMES,
-        (true, 3) if !verified_files.contains_key("THIRD-PARTY-NOTICES") => {
+    let gnu = verified_files.contains_key("GNU-RUNTIME-NOTICES.txt");
+    let wintun = verified_files.contains_key("WINTUN-LICENSE.txt");
+    // The Wintun license never travels without its DLL, nor the DLL without
+    // it; both come only in a GNU-built kit.
+    if wintun != verified_files.contains_key("wintun.dll") || (wintun && !gnu) {
+        return Err("installed Wintun payload and its license disagree");
+    }
+    let license_names = match (project_licenses, count, gnu, wintun) {
+        (true, 4, true, true) => WINTUN_PROJECT_LICENSE_NAMES,
+        (true, 4, true, false) => GNU_PROJECT_LICENSE_NAMES,
+        (false, 0, false, false) => &[][..],
+        (true, 4, false, false) => PROJECT_LICENSE_NAMES,
+        (true, 3, false, false) if !verified_files.contains_key("THIRD-PARTY-NOTICES") => {
             LEGACY_PROJECT_LICENSE_NAMES
         }
         _ => return Err("installed project-license declaration and payload disagree"),
@@ -58,7 +91,14 @@ pub(crate) fn validate_license_receipt(
         return Ok(());
     }
     let names = files.keys().map(String::as_str).collect::<Vec<_>>();
-    if names != PROJECT_LICENSE_NAMES && names != LEGACY_PROJECT_LICENSE_NAMES {
+    if ![
+        PROJECT_LICENSE_NAMES,
+        LEGACY_PROJECT_LICENSE_NAMES,
+        GNU_PROJECT_LICENSE_NAMES,
+        WINTUN_PROJECT_LICENSE_NAMES,
+    ]
+    .contains(&names.as_slice())
+    {
         return Err("installed project-license receipt leaf set rejected");
     }
     if files.values().any(|hash| {
@@ -150,6 +190,51 @@ mod tests {
                 .binary_names
                 .iter()
                 .all(|name| !PROJECT_LICENSE_NAMES.contains(name)));
+        }
+    }
+    #[test]
+    fn gnu_and_wintun_kits_install_their_notices_and_only_with_their_payload() {
+        let mut files = binaries();
+        for name in PROJECT_LICENSE_NAMES {
+            files.insert(name.to_string(), ());
+        }
+        files.insert("GNU-RUNTIME-NOTICES.txt".into(), ());
+        assert_eq!(
+            plan(true, true, &files).unwrap().license_names,
+            GNU_PROJECT_LICENSE_NAMES
+        );
+        // Runtime notices with no project licenses declared are refused.
+        assert!(plan(true, false, &files).is_err());
+        let mut wintun = files.clone();
+        wintun.insert("WINTUN-LICENSE.txt".into(), ());
+        // The license alone, without the DLL, is refused, and the reverse.
+        assert!(plan(true, true, &wintun).is_err());
+        wintun.insert("wintun.dll".into(), ());
+        for name in super::super::package::desktop::INSTALLED_NAMES {
+            wintun.insert(name.to_string(), ());
+        }
+        let planned = plan(true, true, &wintun).unwrap();
+        assert_eq!(planned.license_names, WINTUN_PROJECT_LICENSE_NAMES);
+        assert_eq!(
+            planned.binary_names,
+            super::super::package::desktop::WINTUN_INSTALLED_NAMES
+        );
+        wintun.remove("WINTUN-LICENSE.txt");
+        assert!(plan(true, true, &wintun).is_err());
+        // Wintun never comes without the GNU runtime notices.
+        let mut no_runtime = wintun.clone();
+        no_runtime.insert("WINTUN-LICENSE.txt".into(), ());
+        no_runtime.remove("GNU-RUNTIME-NOTICES.txt");
+        assert!(plan(true, true, &no_runtime).is_err());
+        for set in [GNU_PROJECT_LICENSE_NAMES, WINTUN_PROJECT_LICENSE_NAMES] {
+            let receipt: BTreeMap<_, _> = set
+                .iter()
+                .map(|n| (n.to_string(), "a".repeat(64)))
+                .collect();
+            assert!(validate_license_receipt(&receipt).is_ok());
+            let mut sorted = set.to_vec();
+            sorted.sort_unstable();
+            assert_eq!(sorted, set);
         }
     }
     #[test]

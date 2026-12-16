@@ -24,7 +24,8 @@ codes!(Decision {
     Skipped => "skipped", Cooldown => "cooldown", Probe => "probe",
     Opened => "opened", Recovered => "recovered", Observed => "observed",
     Loaded => "loaded", Missing => "missing", Saved => "saved", Reset => "reset",
-    Ranked => "ranked", Applied => "applied", RustlsFallback => "rustls_fallback"
+    Ranked => "ranked", Applied => "applied", RustlsFallback => "rustls_fallback",
+    Closed => "closed"
 });
 codes!(Reason {
     LegacyCatalog => "legacy_catalog", SignedCatalog => "signed_catalog",
@@ -58,7 +59,9 @@ codes!(Reason {
     LearnedOrder => "learned_order", BackendUnavailable => "backend_unavailable",
     BackendRefused => "backend_refused", ExplicitRustls => "explicit_rustls",
     AdmissionRefused => "admission_refused", RawCapabilityMissing => "missing_raw_capability",
-    AddressFamilyUnsupported => "unsupported_address_family"
+    AddressFamilyUnsupported => "unsupported_address_family",
+    ConnectionEnded => "connection_ended", ConnectionFailed => "connection_failed",
+    SendStall => "send_stall"
 });
 
 #[derive(Clone, Copy, Debug, Default)]

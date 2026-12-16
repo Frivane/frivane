@@ -1,17 +1,21 @@
 //! Persistent, transactional WFP kill switch. Dropping a process handle never
 //! opens the physical network: only an explicit disconnect removes protection.
-use std::{
-    ffi::c_void,
-    io,
-    net::{IpAddr, SocketAddr},
-    os::windows::ffi::OsStrExt,
-    path::Path,
-    ptr,
-};
+//! Layers, permits and blocks follow [`crate::windows_tunnel_filter_plan`].
+use crate::windows_tunnel_filter_plan::{self as plan, Layer, Permit, Stage, TunnelMatch};
+use crate::windows_tunnel_filter_timing as timing;
+use std::{ffi::c_void, io, net::SocketAddr, os::windows::ffi::OsStrExt, path::Path, ptr};
 use windows_sys::{
     core::GUID,
     Win32::{Foundation::*, NetworkManagement::WindowsFilteringPlatform::*},
 };
+
+mod handover;
+mod icmp_error;
+mod packet;
+mod rearm;
+
+pub use handover::hand_over;
+pub use rearm::protect_control_unless_armed;
 
 pub const PROVIDER: GUID = GUID::from_u128(0x7982f03b_10ba_4e75_a481_ae615c10a001);
 pub const SUBLAYER: GUID = GUID::from_u128(0x7982f03b_10ba_4e75_a481_ae615c10a002);
@@ -76,16 +80,23 @@ impl AppId {
         })
     }
 }
+/// Holds the engine lock from begin to commit or abort: only filter additions
+/// and deletions belong inside, never a wait, sleep or network call. Each one
+/// is timed into `windows_tunnel_filter_timing::LOG`.
 struct Transaction<'a> {
     engine: &'a Engine,
     committed: bool,
+    timer: Option<timing::Timer>,
 }
 impl<'a> Transaction<'a> {
-    fn new(engine: &'a Engine) -> io::Result<Self> {
+    fn new(engine: &'a Engine, label: &'static str) -> io::Result<Self> {
+        let mut timer = timing::Timer::ask(label);
         check(unsafe { FwpmTransactionBegin0(engine.0, 0) })?;
+        timer.begun();
         Ok(Self {
             engine,
             committed: false,
+            timer: Some(timer),
         })
     }
     fn commit(mut self) -> io::Result<()> {
@@ -96,10 +107,16 @@ impl<'a> Transaction<'a> {
 }
 impl Drop for Transaction<'_> {
     fn drop(&mut self) {
-        if !self.committed {
+        let outcome = if self.committed {
+            timing::Outcome::Committed
+        } else {
             unsafe {
                 FwpmTransactionAbort0(self.engine.0);
             }
+            timing::Outcome::Aborted
+        };
+        if let Some(timer) = self.timer.take() {
+            timer.end(outcome, &timing::LOG);
         }
     }
 }
@@ -130,18 +147,35 @@ fn u16_condition(key: GUID, value: u16) -> FWPM_FILTER_CONDITION0 {
 fn u8_condition(key: GUID, value: u8) -> FWPM_FILTER_CONDITION0 {
     condition(key, FWP_UINT8, FWP_CONDITION_VALUE0_0 { uint8: value })
 }
+fn same(a: &GUID, b: &GUID) -> bool {
+    (a.data1, a.data2, a.data3, a.data4) == (b.data1, b.data2, b.data3, b.data4)
+}
+/// The WFP GUID of a planned layer. Every installed, inspected or removed
+/// filter lives on one of these layers.
+fn guid(layer: Layer) -> GUID {
+    match (layer.stage, layer.v6) {
+        (Stage::AleAuthConnect, false) => FWPM_LAYER_ALE_AUTH_CONNECT_V4,
+        (Stage::AleAuthConnect, true) => FWPM_LAYER_ALE_AUTH_CONNECT_V6,
+        (Stage::AleAuthRecvAccept, false) => FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4,
+        (Stage::AleAuthRecvAccept, true) => FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6,
+        (Stage::OutboundTransport, false) => FWPM_LAYER_OUTBOUND_TRANSPORT_V4,
+        (Stage::OutboundTransport, true) => FWPM_LAYER_OUTBOUND_TRANSPORT_V6,
+        (Stage::OutboundIpPacket, false) => FWPM_LAYER_OUTBOUND_IPPACKET_V4,
+        (Stage::OutboundIpPacket, true) => FWPM_LAYER_OUTBOUND_IPPACKET_V6,
+        (Stage::OutboundIcmpError, false) => FWPM_LAYER_OUTBOUND_ICMP_ERROR_V4,
+        (Stage::OutboundIcmpError, true) => FWPM_LAYER_OUTBOUND_ICMP_ERROR_V6,
+    }
+}
+fn layer_of(key: &GUID) -> Option<Layer> {
+    Layer::ALL
+        .into_iter()
+        .find(|layer| same(&guid(*layer), key))
+}
 
 fn enumerate(engine: &Engine, provider: GUID) -> io::Result<Vec<u64>> {
     let mut ids = vec![];
-    for layer in [
-        FWPM_LAYER_ALE_AUTH_CONNECT_V4,
-        FWPM_LAYER_ALE_AUTH_CONNECT_V6,
-        FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4,
-        FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6,
-        FWPM_LAYER_OUTBOUND_IPPACKET_V4,
-        FWPM_LAYER_OUTBOUND_IPPACKET_V6,
-    ] {
-        ids.extend(enumerate_layer(engine, provider, layer)?);
+    for layer in Layer::ALL {
+        ids.extend(enumerate_layer(engine, provider, guid(layer))?);
     }
     Ok(ids)
 }
@@ -205,47 +239,31 @@ impl TunnelPermit {
         sublayer: GUID,
     ) -> io::Result<Self> {
         let engine = Engine::dynamic()?;
-        let transaction = Transaction::new(&engine)?;
+        let transaction = Transaction::new(&engine, "live_permit")?;
         let scope = scope.map(AppId::new).transpose()?;
         let mut name: Vec<u16> = "AEGIS live tunnel interface"
             .encode_utf16()
             .chain(Some(0))
             .collect();
-        for (layer, interface, inbound_reauthorization) in [
-            (
-                FWPM_LAYER_ALE_AUTH_CONNECT_V4,
-                FWPM_CONDITION_IP_NEXTHOP_INTERFACE,
-                false,
-            ),
-            (
-                FWPM_LAYER_ALE_AUTH_CONNECT_V4,
-                FWPM_CONDITION_IP_ARRIVAL_INTERFACE,
-                true,
-            ),
-            (
-                FWPM_LAYER_ALE_AUTH_CONNECT_V6,
-                FWPM_CONDITION_IP_NEXTHOP_INTERFACE,
-                false,
-            ),
-            (
-                FWPM_LAYER_ALE_AUTH_CONNECT_V6,
-                FWPM_CONDITION_IP_ARRIVAL_INTERFACE,
-                true,
-            ),
-            (
-                FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4,
-                FWPM_CONDITION_IP_LOCAL_INTERFACE,
-                false,
-            ),
-            (
-                FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6,
-                FWPM_CONDITION_IP_LOCAL_INTERFACE,
-                false,
-            ),
-        ] {
-            if luid == 0 {
-                continue;
-            }
+        // Every planned layer, packet-level ones included: those also carry
+        // packets of flows authorized before protection (see the plan).
+        let permits = Layer::ALL
+            .into_iter()
+            .filter(|_| luid != 0)
+            .flat_map(|layer| {
+                plan::tunnel_permits(layer)
+                    .iter()
+                    .map(move |via| (layer, via))
+            });
+        for (planned, via) in permits {
+            let layer = guid(planned);
+            let (interface, inbound_reauthorization) = match via {
+                TunnelMatch::NextHopInterface => (FWPM_CONDITION_IP_NEXTHOP_INTERFACE, false),
+                TunnelMatch::ArrivalInterfaceOnReauthorize => {
+                    (FWPM_CONDITION_IP_ARRIVAL_INTERFACE, true)
+                }
+                TunnelMatch::LocalInterface => (FWPM_CONDITION_IP_LOCAL_INTERFACE, false),
+            };
             let mut luid = luid;
             let mut conditions = vec![condition(
                 interface,
@@ -267,7 +285,9 @@ impl TunnelPermit {
                 reauthorize.matchType = FWP_MATCH_FLAGS_ALL_SET;
                 conditions.push(reauthorize);
             }
-            if let Some(app) = &scope {
+            // Only ALE layers know the application; a stack-formed ICMP error
+            // or a transport segment / IP packet is matched by interface only.
+            if let Some(app) = scope.as_ref().filter(|_| planned.carries_app_id()) {
                 conditions.push(app_condition(app));
             }
             let filter = FWPM_FILTER0 {
@@ -281,7 +301,9 @@ impl TunnelPermit {
                 subLayerKey: sublayer,
                 weight: FWP_VALUE0 {
                     r#type: FWP_UINT8,
-                    Anonymous: FWP_VALUE0_0 { uint8: 14 },
+                    Anonymous: FWP_VALUE0_0 {
+                        uint8: plan::TUNNEL_WEIGHT,
+                    },
                 },
                 numFilterConditions: conditions.len() as u32,
                 filterCondition: conditions.as_mut_ptr(),
@@ -307,13 +329,19 @@ pub fn install(
     relays: &[SocketAddr],
     scope: Option<&Path>,
 ) -> io::Result<TunnelPermit> {
-    install_with_identity(executable, relays, scope, PROVIDER, SUBLAYER)?;
+    install_with_identity(executable, relays, scope, PROVIDER, SUBLAYER, &Layer::ALL)?;
     TunnelPermit::new(luid, scope, PROVIDER, SUBLAYER)
+}
+/// Live interface permit over the persistent protection this attempt already
+/// armed with [`protect_control`] for the same pins. The persistent filters
+/// are not rewritten a second time: one tunnel attempt, one rewrite.
+pub fn permit_armed(luid: u64) -> io::Result<TunnelPermit> {
+    TunnelPermit::new(luid, None, PROVIDER, SUBLAYER)
 }
 /// Arm persistent protection without permitting an adapter. Used before online
 /// certificate recovery; only this executable's pinned control tuples can dial.
 pub fn protect_control(executable: &Path, controls: &[SocketAddr]) -> io::Result<usize> {
-    install_with_identity(executable, controls, None, PROVIDER, SUBLAYER)
+    install_with_identity(executable, controls, None, PROVIDER, SUBLAYER, &Layer::ALL)
 }
 
 fn install_with_identity(
@@ -322,6 +350,7 @@ fn install_with_identity(
     scope: Option<&Path>,
     provider: GUID,
     sublayer: GUID,
+    layers: &[Layer],
 ) -> io::Result<usize> {
     if relays.is_empty() || relays.len() > 128 {
         return Err(io::Error::new(
@@ -329,8 +358,14 @@ fn install_with_identity(
             "kill switch requires bounded pinned relay endpoints",
         ));
     }
+    if relays
+        .iter()
+        .any(|relay| relay.port() == 0 || relay.ip().is_unspecified() || relay.ip().is_multicast())
+    {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let engine = Engine::open()?;
-    let transaction = Transaction::new(&engine)?;
+    let transaction = Transaction::new(&engine, "protection")?;
     let mut name: Vec<u16> = "AEGIS full tunnel protection"
         .encode_utf16()
         .chain(Some(0))
@@ -349,11 +384,7 @@ fn install_with_identity(
     if code != FWP_E_PROVIDER_NOT_FOUND as u32 {
         check(code)?;
     }
-    let mut owner = executable
-        .canonicalize()?
-        .to_string_lossy()
-        .to_lowercase()
-        .into_bytes();
+    let mut owner = crate::windows_file::file_identity(executable)?.into_bytes();
     let p = FWPM_PROVIDER0 {
         providerKey: provider,
         displayData: display,
@@ -403,13 +434,20 @@ fn install_with_identity(
                    weight: u8,
                    mut conditions: Vec<FWPM_FILTER_CONDITION0>|
      -> io::Result<()> {
-        if let Some(scope) = scope.as_ref().filter(|_| !boot) {
-            if !conditions.iter().any(|c| {
-                c.fieldKey.data1 == FWPM_CONDITION_ALE_APP_ID.data1
-                    && c.fieldKey.data2 == FWPM_CONDITION_ALE_APP_ID.data2
-                    && c.fieldKey.data3 == FWPM_CONDITION_ALE_APP_ID.data3
-                    && c.fieldKey.data4 == FWPM_CONDITION_ALE_APP_ID.data4
-            }) {
+        // A handover keeps only the layers the receiving version knows.
+        if layer_of(&layer).is_some_and(|planned| !layers.contains(&planned)) {
+            return Ok(());
+        }
+        // APP_ID exists only at ALE layers; elsewhere isolated blocks are
+        // narrowed to the canary (plan::block_is_canary_when_isolated).
+        if let Some(scope) = scope
+            .as_ref()
+            .filter(|_| !boot && layer_of(&layer).is_none_or(Layer::carries_app_id))
+        {
+            if !conditions
+                .iter()
+                .any(|c| same(&c.fieldKey, &FWPM_CONDITION_ALE_APP_ID))
+            {
                 conditions.push(app_condition(scope));
             }
         }
@@ -444,56 +482,30 @@ fn install_with_identity(
         count += 1;
         Ok(())
     };
-    for (v6, layer, inbound) in [
-        (false, FWPM_LAYER_ALE_AUTH_CONNECT_V4, false),
-        (true, FWPM_LAYER_ALE_AUTH_CONNECT_V6, false),
-        (false, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, true),
-        (true, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6, true),
-    ] {
-        let mut loopback = condition(
-            FWPM_CONDITION_FLAGS,
-            FWP_UINT32,
-            FWP_CONDITION_VALUE0_0 {
-                uint32: FWP_CONDITION_FLAG_IS_LOOPBACK,
-            },
-        );
-        loopback.matchType = FWP_MATCH_FLAGS_ALL_SET;
-        add(layer, false, true, 15, vec![loopback])?;
+    for planned in Layer::ALL.into_iter().filter(|layer| layer.is_ale()) {
+        let (v6, layer) = (planned.v6, guid(planned));
+        let has = |permit: Permit| plan::persistent_permits(planned).contains(&permit);
+        if has(Permit::Loopback) {
+            add(
+                layer,
+                false,
+                true,
+                Permit::Loopback.weight(),
+                vec![packet::loopback_flag()],
+            )?;
+        }
         for relay in relays
             .iter()
-            .filter(|endpoint| !inbound && endpoint.is_ipv6() == v6)
+            .filter(|endpoint| has(Permit::RelayEndpoint) && endpoint.is_ipv6() == v6)
         {
-            if relay.port() == 0 || relay.ip().is_unspecified() || relay.ip().is_multicast() {
-                return Err(io::ErrorKind::InvalidInput.into());
-            }
-            let mut v6_bytes = FWP_BYTE_ARRAY16 {
-                byteArray16: [0; 16],
-            };
-            let remote = match relay.ip() {
-                IpAddr::V4(ip) => condition(
-                    FWPM_CONDITION_IP_REMOTE_ADDRESS,
-                    FWP_UINT32,
-                    FWP_CONDITION_VALUE0_0 {
-                        uint32: u32::from(ip),
-                    },
-                ),
-                IpAddr::V6(ip) => {
-                    v6_bytes.byteArray16 = ip.octets();
-                    condition(
-                        FWPM_CONDITION_IP_REMOTE_ADDRESS,
-                        FWP_BYTE_ARRAY16_TYPE,
-                        FWP_CONDITION_VALUE0_0 {
-                            byteArray16: &mut v6_bytes,
-                        },
-                    )
-                }
-            };
+            let mut v6_bytes = FWP_BYTE_ARRAY16::default();
+            let remote = packet::remote_address(relay.ip(), &mut v6_bytes);
             for protocol in [6, 17] {
                 add(
                     layer,
                     false,
                     true,
-                    13,
+                    Permit::RelayEndpoint.weight(),
                     vec![
                         app_condition(&app),
                         remote,
@@ -505,12 +517,12 @@ fn install_with_identity(
         }
         // Only the Windows service host may use the DHCP exception. An
         // ordinary app binding source port 68/546 must not gain direct egress.
-        if scope.is_none() {
+        if scope.is_none() && has(Permit::Dhcp) {
             add(
                 layer,
                 false,
                 true,
-                12,
+                Permit::Dhcp.weight(),
                 vec![
                     app_condition(&dhcp),
                     u8_condition(FWPM_CONDITION_IP_PROTOCOL, 17),
@@ -519,84 +531,49 @@ fn install_with_identity(
                 ],
             )?;
         }
-        if v6 {
-            // Inbound DAD has an unspecified source. Multicast ff02::/16 is
-            // an outbound destination, never an inbound remote peer address.
-            let neighbors = if inbound {
-                [(0xfe, 0x80, 10), (0, 0, 128)]
-            } else {
-                [(0xfe, 0x80, 10), (0xff, 0x02, 16)]
-            };
-            for (first, second, bits) in neighbors {
-                let mut mask = FWP_V6_ADDR_AND_MASK {
-                    addr: [0; 16],
-                    prefixLength: bits,
-                };
-                mask.addr[0] = first;
-                mask.addr[1] = second;
-                add(
-                    layer,
-                    false,
-                    true,
-                    12,
-                    vec![
-                        u8_condition(FWPM_CONDITION_IP_PROTOCOL, 58),
-                        condition(
-                            FWPM_CONDITION_IP_REMOTE_ADDRESS,
-                            FWP_V6_ADDR_MASK,
-                            FWP_CONDITION_VALUE0_0 {
-                                v6AddrMask: &mut mask,
-                            },
-                        ),
-                    ],
-                )?;
-            }
+        for matched in plan::neighbor_matches(planned) {
+            let mut mask = FWP_V6_ADDR_AND_MASK::default();
+            let conditions = packet::neighbor_conditions(*matched, true, &mut mask);
+            add(
+                layer,
+                false,
+                true,
+                Permit::NeighborDiscovery.weight(),
+                conditions,
+            )?;
         }
-        add(layer, false, false, 1, vec![])?;
+        if plan::blocks(planned) {
+            add(layer, false, false, plan::BLOCK_WEIGHT, vec![])?;
+        }
     }
-    // Boot filters cover the interval before BFE rehydrates persistent ALE
+    let isolated = scope.is_some();
+    icmp_error::persistent(isolated, &mut |layer, permit, weight, conditions| {
+        add(layer, false, permit, weight, conditions)
+    })?;
+    // ALE does not see every packet of a flow it authorized before protection
+    // (see the plan's module comment); these layers do.
+    packet::persistent(
+        relays,
+        isolated,
+        &mut |layer, permit, weight, conditions| add(layer, false, permit, weight, conditions),
+    )?;
+    // Boot filters cover the interval before BFE rehydrates persistent
     // policy. Isolated tests narrow these otherwise inactive rules to TEST-NET.
-    for (v6, layer) in [
-        (false, FWPM_LAYER_OUTBOUND_IPPACKET_V4),
-        (true, FWPM_LAYER_OUTBOUND_IPPACKET_V6),
-    ] {
-        let mut loopback = condition(
-            FWPM_CONDITION_FLAGS,
-            FWP_UINT32,
-            FWP_CONDITION_VALUE0_0 {
-                uint32: FWP_CONDITION_FLAG_IS_LOOPBACK,
-            },
-        );
-        loopback.matchType = FWP_MATCH_FLAGS_ALL_SET;
-        add(layer, true, true, 15, vec![loopback])?;
+    for planned in Layer::BOOT {
+        let layer = guid(planned);
+        add(
+            layer,
+            true,
+            true,
+            Permit::Loopback.weight(),
+            vec![packet::loopback_flag()],
+        )?;
+        let mut canary = FWP_BYTE_ARRAY16::default();
         let mut restricted = vec![];
-        let mut v6_bytes = FWP_BYTE_ARRAY16 {
-            byteArray16: [0; 16],
-        };
-        if scope.is_some() {
-            restricted.push(if v6 {
-                v6_bytes.byteArray16 = "2001:db8::123"
-                    .parse::<std::net::Ipv6Addr>()
-                    .unwrap()
-                    .octets();
-                condition(
-                    FWPM_CONDITION_IP_REMOTE_ADDRESS,
-                    FWP_BYTE_ARRAY16_TYPE,
-                    FWP_CONDITION_VALUE0_0 {
-                        byteArray16: &mut v6_bytes,
-                    },
-                )
-            } else {
-                condition(
-                    FWPM_CONDITION_IP_REMOTE_ADDRESS,
-                    FWP_UINT32,
-                    FWP_CONDITION_VALUE0_0 {
-                        uint32: u32::from(std::net::Ipv4Addr::new(192, 0, 2, 123)),
-                    },
-                )
-            });
+        if isolated {
+            restricted.push(packet::canary(planned.v6, &mut canary));
         }
-        add(layer, true, false, 1, restricted)?;
+        add(layer, true, false, plan::BLOCK_WEIGHT, restricted)?;
     }
     transaction.commit()?;
     Ok(count)
@@ -641,19 +618,15 @@ fn inspect_identity(provider: GUID, executable: Option<&Path>) -> io::Result<Pro
                 let key = condition.fieldKey;
                 // Every dynamic permit is scoped to the tunnel interface:
                 // next hop and arrival on connect, local interface on the
-                // inbound accept layers that 21cbe018 added.
+                // accept, transport, IP packet and ICMP error layers.
                 if [
                     FWPM_CONDITION_IP_NEXTHOP_INTERFACE,
                     FWPM_CONDITION_IP_ARRIVAL_INTERFACE,
                     FWPM_CONDITION_IP_LOCAL_INTERFACE,
                 ]
                 .iter()
-                .any(|expected| {
-                    key.data1 == expected.data1
-                        && key.data2 == expected.data2
-                        && key.data3 == expected.data3
-                        && key.data4 == expected.data4
-                }) {
+                .any(|expected| same(&key, expected))
+                {
                     result.live_interface_permits += 1;
                 }
             }
@@ -691,6 +664,7 @@ impl ScopedProtection {
             Some(executable),
             result.provider,
             result.sublayer,
+            &Layer::ALL,
         )?;
         let mut result = result;
         result.permit = Some(TunnelPermit::new(
@@ -733,16 +707,11 @@ fn owner_matches(engine: &Engine, identity: GUID, executable: &Path) -> io::Resu
         return Err(io::ErrorKind::InvalidData.into());
     }
     let owner = unsafe { std::slice::from_raw_parts(data.data, data.size as usize) };
-    Ok(owner
-        == executable
-            .canonicalize()?
-            .to_string_lossy()
-            .to_lowercase()
-            .as_bytes())
+    Ok(owner == crate::windows_file::file_identity(executable)?.as_bytes())
 }
 fn disconnect_identity(provider: GUID, sublayer: GUID) -> io::Result<()> {
     let engine = Engine::open()?;
-    let transaction = Transaction::new(&engine)?;
+    let transaction = Transaction::new(&engine, "disconnect")?;
     remove_filters(&engine, provider)?;
     let code = unsafe { FwpmSubLayerDeleteByKey0(engine.0, &sublayer) };
     if code != FWP_E_SUBLAYER_NOT_FOUND as u32 {
@@ -754,6 +723,8 @@ fn disconnect_identity(provider: GUID, sublayer: GUID) -> io::Result<()> {
     }
     transaction.commit()
 }
+#[cfg(test)]
+mod arm_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -800,6 +771,7 @@ mod tests {
             Some(&exe),
             cleanup.provider,
             cleanup.sublayer,
+            &Layer::ALL,
         )
         .unwrap();
         struct Child(std::process::Child);
@@ -837,7 +809,7 @@ mod tests {
             inspect_identity(cleanup.provider, Some(&exe))
                 .unwrap()
                 .live_interface_permits,
-            6
+            plan::live_interface_permit_count()
         );
         child.0.kill().unwrap();
         child.0.wait().unwrap();
@@ -845,8 +817,8 @@ mod tests {
         loop {
             let state = inspect_identity(cleanup.provider, Some(&exe)).unwrap();
             if state.live_interface_permits == 0 {
-                assert_eq!(state.persistent_blocks, 4);
-                assert_eq!(state.boot_blocks, 2);
+                assert_eq!(state.persistent_blocks, plan::persistent_block_count());
+                assert_eq!(state.boot_blocks, plan::boot_block_count());
                 break;
             }
             assert!(
@@ -874,9 +846,26 @@ mod tests {
         let provider = protection.provider;
         let before = enumerate(&Engine::open().unwrap(), provider).unwrap().len();
         let status = inspect_identity(provider, Some(&exe)).unwrap();
-        assert_eq!(status.live_interface_permits, 6);
-        assert_eq!(status.persistent_blocks, 4);
-        assert_eq!(status.boot_blocks, 2);
+        // Live permits: six ALE, two transport, two IP packet, two ICMP error.
+        // Persistent blocks: four ALE, two transport, two IP packet, two ICMP.
+        assert_eq!(
+            status.live_interface_permits,
+            plan::live_interface_permit_count()
+        );
+        assert_eq!(status.persistent_blocks, plan::persistent_block_count());
+        let icmp = Layer::ALL
+            .into_iter()
+            .filter(|l| l.stage == Stage::OutboundIcmpError);
+        for layer in icmp.map(guid) {
+            assert_eq!(
+                enumerate_layer(&Engine::open().unwrap(), provider, layer)
+                    .unwrap()
+                    .len(),
+                3,
+                "loopback permit, block and live tunnel permit"
+            );
+        }
+        assert_eq!(status.boot_blocks, plan::boot_block_count());
         assert_eq!(status.disabled_filters, 0);
         assert!(status.owned_by_installation);
         let send = || {
@@ -888,7 +877,7 @@ mod tests {
         drop(protection.permit.take());
         assert_eq!(
             enumerate(&Engine::open().unwrap(), provider).unwrap().len(),
-            before - 6
+            before - plan::live_interface_permit_count()
         );
         assert_eq!(
             inspect_identity(provider, Some(&exe))
@@ -927,6 +916,7 @@ mod tests {
             Some(&exe),
             provider,
             sublayer,
+            &Layer::ALL,
         )
         .unwrap();
         assert!(count >= 8);
@@ -938,7 +928,8 @@ mod tests {
                 &["127.0.0.1:9".parse().unwrap()],
                 Some(&exe),
                 provider,
-                sublayer
+                sublayer,
+                &Layer::ALL,
             )
             .unwrap(),
             count
@@ -948,7 +939,8 @@ mod tests {
             &["127.0.0.1:0".parse().unwrap()],
             Some(&exe),
             provider,
-            sublayer
+            sublayer,
+            &Layer::ALL,
         )
         .is_err());
         assert_eq!(

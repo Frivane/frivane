@@ -8,13 +8,17 @@
 //! runs, the own-server install) never touch windows: they push a `Done`
 //! and post `WM_WAKE`.
 
+mod controls;
 mod dialog;
+mod measure;
+mod repaint;
+mod result_window;
 mod sys;
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -30,13 +34,13 @@ use windows_sys::Win32::UI::Shell::{
     NOTIFYICON_VERSION_4,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyMenu,
-    DestroyWindow, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, IsDialogMessageW,
-    LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW,
-    SetForegroundWindow, SetTimer, TrackPopupMenu, TranslateMessage, HICON, IDC_ARROW, MF_CHECKED,
-    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_NONOTIFY, TPM_RETURNCMD,
-    TPM_RIGHTBUTTON, WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_NULL, WM_TIMER, WNDCLASSEXW, WNDPROC,
-    WS_EX_TOOLWINDOW, WS_POPUP,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+    DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, IsDialogMessageW, LoadCursorW,
+    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow,
+    SetTimer, TrackPopupMenu, TranslateMessage, HICON, IDC_ARROW, MF_CHECKED, MF_GRAYED,
+    MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_NULL, WM_TIMER, WNDCLASSEXW, WNDPROC, WS_EX_TOOLWINDOW,
+    WS_POPUP,
 };
 use zeroize::Zeroize;
 
@@ -50,18 +54,23 @@ use crate::tray::l10n::{self, tr, Lang};
 use crate::tray::menu::{self, Action, Item, Job};
 use crate::tray::report::{self, History};
 use crate::tray::screen::{self, Button, Command, Device, Phase, Screen};
-use crate::tray::status::{self, Probe, Status, View};
+use crate::tray::status::{self, Probe, Reason, Status, View};
 use crate::tray::{autostart, form, invite};
 
 const WM_TRAY: u32 = WM_APP + 1;
+mod installed_actions;
+mod invitation_export;
+mod keyboard;
 mod owner_actions;
+mod viewport;
+mod watch;
 const WM_WAKE: u32 = WM_APP + 2;
 /// A second aegis-tray asks the running one to show its menu.
 const WM_SHOW_MENU: u32 = WM_APP + 3;
 /// `NIN_SELECT | NINF_KEY`.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 const TIMER_STATUS: usize = 1;
-const STATUS_EVERY_MS: u32 = 5000;
+const STATUS_EVERY_MS: u32 = 2000;
 const TRAY_CLASS: &str = "AEGIS.Tray";
 const ICON_ID: u32 = 1;
 
@@ -75,6 +84,7 @@ pub(crate) enum Input {
     TaskbarCreated,
     Dialog(u16),
     DialogClose,
+    DialogScale,
     InvitePicked(PathBuf),
     KeyPicked(PathBuf),
 }
@@ -92,6 +102,20 @@ enum Done {
     Install(Result<Value, ProvisionError>),
     Enroll(Outcome),
     Service(Outcome),
+    Installed {
+        action: &'static str,
+        outcome: Outcome,
+        next: Next,
+    },
+}
+
+/// What follows a finished update or uninstall.
+enum Next {
+    Nothing,
+    /// Join with this invitation (change of profile).
+    Join(PathBuf),
+    /// The notification-area program of the new kit takes over.
+    Program(PathBuf),
 }
 
 /// An invitation written as an own-server result, waiting for enroll.
@@ -110,12 +134,15 @@ struct App {
     probe: Probe,
     blocks: Option<usize>,
     view: View,
+    /// One reading saw the service stopped (`status::settle`).
+    suspected: bool,
     root: Option<PathBuf>,
     job: Option<Job>,
     autostart: bool,
     history: History,
     icon: HICON,
-    tint: Option<Tint>,
+    /// What the icon shows: its tint and its size in pixels.
+    drawn: Option<(Tint, i32)>,
     dialog: Option<Dialog>,
     install_events: Option<mpsc::Receiver<Event>>,
     install_running: bool,
@@ -123,6 +150,8 @@ struct App {
 }
 
 thread_local! {
+    /// Started when this program has left the notification area.
+    static SUCCESSOR: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
     static QUEUE: RefCell<VecDeque<Input>> = const { RefCell::new(VecDeque::new()) };
     static DRAINING: Cell<bool> = const { Cell::new(false) };
@@ -183,12 +212,19 @@ fn handle(input: Input) {
         Input::Wake => drain_workers(),
         Input::TaskbarCreated => {
             with_app(|app| {
-                app.tint = None;
+                app.drawn = None;
                 app.add_icon();
             });
         }
         Input::Dialog(id) => on_dialog(id),
         Input::DialogClose => close_dialog(),
+        Input::DialogScale => {
+            with_app(|app| {
+                if let Some(dialog) = app.dialog.as_mut() {
+                    dialog.rescale();
+                }
+            });
+        }
         Input::InvitePicked(path) => join(path),
         Input::KeyPicked(path) => {
             with_app(|app| {
@@ -231,17 +267,13 @@ impl App {
     fn update_icon(&mut self) {
         let view = menu::effective(&self.menu_state());
         let tint = view.tint();
-        if self.tint != Some(tint) || self.icon.is_null() {
-            let icon = sys::make_icon(tint);
+        let wanted = (tint, sys::small_icon(sys::taskbar_dpi()));
+        let mut previous = ptr::null_mut();
+        if self.drawn != Some(wanted) || self.icon.is_null() {
+            let icon = sys::make_icon(wanted.0, wanted.1);
             if !icon.is_null() {
-                if !self.icon.is_null() {
-                    // SAFETY: the previous icon, no longer shown after NIM_MODIFY.
-                    unsafe {
-                        DestroyIcon(self.icon);
-                    }
-                }
-                self.icon = icon;
-                self.tint = Some(tint);
+                previous = std::mem::replace(&mut self.icon, icon);
+                self.drawn = Some(wanted);
             }
         }
         let mut data = self.icon_data();
@@ -252,28 +284,30 @@ impl App {
         unsafe {
             Shell_NotifyIconW(NIM_MODIFY, &data);
         }
+        sys::destroy_icon(previous);
     }
 
     fn add_icon(&mut self) {
         if self.icon.is_null() {
             let tint = menu::effective(&self.menu_state()).tint();
-            self.icon = sys::make_icon(tint);
-            self.tint = Some(tint);
+            let size = sys::small_icon(sys::taskbar_dpi());
+            self.icon = sys::make_icon(tint, size);
+            self.drawn = Some((tint, size));
         }
         let mut data = self.icon_data();
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = WM_TRAY;
         data.hIcon = self.icon;
-        fill(
-            &mut data.szTip,
-            &menu::effective(&self.menu_state()).tooltip(),
-        );
+        // Windows 11 keeps the first text in the name it tells a screen reader,
+        // ahead of every later one, so the first text states nothing.
+        fill(&mut data.szTip, "Frivane");
         // SAFETY: a filled NOTIFYICONDATAW; then the version-4 callbacks.
         unsafe {
             Shell_NotifyIconW(NIM_ADD, &data);
             data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
             Shell_NotifyIconW(NIM_SETVERSION, &data);
         }
+        self.update_icon();
     }
 
     fn remove_icon(&mut self) {
@@ -314,17 +348,16 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
-        if !self.icon.is_null() {
-            // SAFETY: our icon.
-            unsafe {
-                DestroyIcon(self.icon);
-            }
-        }
+        sys::destroy_icon(self.icon);
     }
 }
 
-fn app_hwnd() -> HWND {
-    with_app(|app| app.hwnd).unwrap_or(ptr::null_mut())
+/// The window a message or a file picker belongs to. The hidden one only
+/// when nothing else is open: it would keep the keyboard after the answer
+/// and leave the open window usable under the question.
+fn message_owner() -> HWND {
+    with_app(|app| app.dialog.as_ref().map_or(app.hwnd, |dialog| dialog.hwnd))
+        .unwrap_or(ptr::null_mut())
 }
 
 fn show_menu(x: i32, y: i32) {
@@ -384,35 +417,23 @@ fn on_menu(id: u16) {
         Action::Nothing => {}
         Action::Connect | Action::Disconnect => start_job(action),
         Action::PickInvitation => {
-            let picked = sys::open_file(
-                app_hwnd(),
-                tr("Join with Invitation", "Присоединиться по приглашению"),
-                &[
-                    (
-                        tr("AEGIS invitation", "Приглашение AEGIS"),
-                        "*.aegis-invite",
-                    ),
-                    (tr("All files", "Все файлы"), "*.*"),
-                ],
-            );
-            if let Some(path) = picked {
+            if let Some(path) = pick_invitation() {
                 deliver(Input::InvitePicked(path));
             }
         }
+        Action::PickUpdate => installed_actions::update(),
+        Action::ChangeProfile => installed_actions::change_profile(),
+        Action::Remove => installed_actions::remove(),
         Action::OpenOwnServer => open_own_server(),
         Action::ShareLog => share_log(),
         Action::ToggleAutostart => toggle_autostart(),
-        Action::Quit { confirm } => {
-            let go = !confirm
-                || sys::ask(
-                    app_hwnd(),
-                    "AEGIS",
-                    tr(
-                        "Your server is still being installed. Quit anyway? The install stops where it is.",
-                        "Сервер ещё устанавливается. Всё равно выйти? Установка остановится на текущем шаге.",
-                    ),
-                );
+        Action::Quit(farewell) => {
+            let go = farewell
+                .question()
+                .is_none_or(|text| sys::ask(message_owner(), "Frivane", text));
             if go {
+                // Left on purpose: the icon does not come back by itself.
+                watch::forget();
                 quit();
             }
         }
@@ -421,6 +442,20 @@ fn on_menu(id: u16) {
 
 /// Connect or Disconnect: the installed `aegis-winctl client connect|disconnect
 /// --root`, elevated, on a worker thread.
+fn pick_invitation() -> Option<PathBuf> {
+    sys::open_file(
+        message_owner(),
+        tr("Join with Invitation", "Присоединиться по приглашению"),
+        &[
+            (
+                tr("Frivane invitation", "Приглашение Frivane"),
+                "*.aegis-invite",
+            ),
+            (tr("All files", "Все файлы"), "*.*"),
+        ],
+    )
+}
+
 fn start_job(action: Action) {
     let plan = with_app(|app| {
         let root = app.root.clone()?;
@@ -465,25 +500,45 @@ fn refresh() {
     let name = status::SERVICE_NAME;
     let probe = sys::query_service(name);
     let exists = matches!(probe, Probe::Service(snapshot) if snapshot.exists);
-    let root = if exists {
-        sys::service_command(name).and_then(|line| command::root_from_service_command(&line))
-    } else {
-        None
-    };
+    let config = exists.then(|| sys::service_config(name)).flatten();
+    let root = config
+        .as_ref()
+        .and_then(|config| command::root_from_service_command(&config.command));
     let blocks = match probe {
         Probe::Service(snapshot) if snapshot.exists && snapshot.state_code == status::STOPPED => {
             sys::persistent_blocks()
         }
         _ => None,
     };
-    let view = status::classify(&probe, blocks);
+    let read = status::classify(
+        &probe,
+        blocks,
+        config.map_or(status::Start::Other, |config| config.start),
+        sys::link_record(),
+    );
     let exe = with_app(|app| app.exe.clone()).flatten();
     let autostart = match (sys::autostart_value(), exe) {
         (Some(value), Some(exe)) => autostart::is_ours(&value, &exe),
         _ => false,
     };
+    // The service is gone for good, perhaps removed from another account. This
+    // person's own autostart then starts nothing useful. Uninstalling may have
+    // taken the value already, but it cannot see this person's task.
+    let gone = matches!(read.reason, Reason::NotInstalled)
+        && with_app(|app| app.view.reason != Reason::QueryFailed && app.view.installed())
+            .unwrap_or(false);
+    let autostart = autostart && !(gone && sys::set_autostart(None));
+    if gone {
+        watch::forget();
+    } else if autostart {
+        if let Some(program) = with_app(|app| app.exe.clone()).flatten() {
+            watch::renew(program);
+        }
+    }
     with_app(|app| {
         let was = app.view;
+        let (view, suspected) = status::settle(was, read, app.suspected);
+        app.suspected = suspected;
         app.probe = probe;
         app.root = root;
         app.blocks = blocks;
@@ -492,6 +547,9 @@ fn refresh() {
         app.update_icon();
         if let Some(dialog) = app.dialog.as_mut() {
             dialog.screen.set_service_installed(exists);
+            dialog
+                .screen
+                .set_network_held(exists && view.status != Status::Off);
         }
         if was.status != Status::Error && view.status == Status::Error && app.job.is_none() {
             app.balloon(view.title(), view.hint(), true);
@@ -540,14 +598,20 @@ fn on_done(done: Done) {
             refresh();
             match (job, staged) {
                 (Job::Join, Some(staged)) => join_finished(outcome, staged),
+                (Job::Connect, _)
+                    if with_app(|app| app.view.keeps_trying(outcome)) == Some(true) =>
+                {
+                    let text = with_app(|app| app.view.tooltip()).unwrap_or_default();
+                    sys::message(message_owner(), "Frivane", &text, Kind::Info);
+                }
                 (_, _) if !matches!(outcome, Outcome::Done | Outcome::TimedOut) => {
                     let verb = match job {
                         Job::Connect => "client connect",
                         _ => "client disconnect",
                     };
                     sys::message(
-                        app_hwnd(),
-                        tr("AEGIS", "AEGIS"),
+                        message_owner(),
+                        tr("Frivane", "Frivane"),
                         &outcome.text(verb),
                         if outcome == Outcome::Declined {
                             Kind::Info
@@ -560,6 +624,11 @@ fn on_done(done: Done) {
             }
         }
         Done::Owner(result) => owner_actions::finished(result),
+        Done::Installed {
+            action,
+            outcome,
+            next,
+        } => installed_actions::finished(action, outcome, next),
         Done::Install(result) => {
             let code = match &result {
                 Ok(_) => "ok".to_owned(),
@@ -588,14 +657,26 @@ fn on_done(done: Done) {
             });
         }
         Done::Service(outcome) => {
+            refresh();
             with_app(|app| {
+                let service = app.view;
+                let own_driver = app
+                    .root
+                    .as_deref()
+                    .is_some_and(crate::tray::maintenance::has_own_driver);
                 app.history.push(at, "install_service", outcome.code());
                 if let Some(dialog) = app.dialog.as_mut() {
-                    dialog.screen.service_install_finished(outcome);
+                    dialog
+                        .screen
+                        .service_install_finished(outcome, &service, own_driver);
                     dialog.render();
                 }
+                // The service starts with Windows; so does the icon that can
+                // turn it off. The menu item takes this back.
+                if app.view.installed() && !app.autostart {
+                    app.autostart = app.exe.clone().is_some_and(autostart_on);
+                }
             });
-            refresh();
         }
     }
 }
@@ -650,6 +731,7 @@ fn on_dialog(id: u16) {
         Command::None => {}
         Command::StartInstall => start_install(),
         Command::StartOwner(action) => owner_actions::start(action),
+        Command::SaveInvitation(dir) => invitation_export::save(&dir),
         Command::ReadSudoPassword => {
             with_app(|app| {
                 if let Some(dialog) = app.dialog.as_mut() {
@@ -719,7 +801,7 @@ fn spawn_elevated(
     verb: Verb,
     done: Arc<Mutex<VecDeque<Done>>>,
     hwnd: isize,
-    wrap: fn(Outcome) -> Done,
+    wrap: impl FnOnce(Outcome) -> Done + Send + 'static,
 ) {
     std::thread::spawn(move || {
         let outcome = match winctl {
@@ -772,7 +854,9 @@ fn start_service_install() {
         let root = sys::program_data()
             .and_then(|program_data| command::free_root(&program_data, |path| path.exists()));
         let (Some(hash), Some(kit), Some(root)) = (hash, kit, root) else {
-            dialog.screen.service_install_finished(Outcome::Missing);
+            dialog
+                .screen
+                .service_install_finished(Outcome::Missing, &app.view, false);
             dialog.render();
             return;
         };
@@ -809,28 +893,42 @@ fn close_dialog() {
 
 /// «Присоединиться по приглашению…»: admit the file, stage it as an
 /// own-server result and run the elevated `own-server enroll` on it.
+/// The invitation in `path`; nothing is copied or used up.
+fn readable_invitation(path: &Path) -> Result<invite::InvitePackage, &'static str> {
+    if !invite::has_extension(path) {
+        return Err("invite_extension_required");
+    }
+    let mut bytes = Vec::with_capacity(invite::MAX_PACKAGE_BYTES + 1);
+    let read = std::fs::File::open(path).and_then(|file| {
+        file.take(invite::MAX_PACKAGE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+    });
+    let parsed = match read {
+        Ok(_) => invite::parse(&bytes),
+        Err(_) => Err("invite_unreadable"),
+    };
+    bytes.zeroize();
+    parsed
+}
+
 fn join(path: PathBuf) {
-    let owner = app_hwnd();
+    let owner = message_owner();
     let title = tr("Joining did not start", "Присоединение не началось");
     let refuse = |code: &'static str| {
         with_app(|app| app.history.push(now(), "join", code));
         sys::message(owner, title, invite::text(code), Kind::Error);
     };
-    if !invite::has_extension(&path) {
-        return refuse("invite_extension_required");
+    // Without the client nothing can enroll: say so before the invitation
+    // is read, copied or given to an elevated process.
+    if !with_app(|app| app.client_present()).unwrap_or(false) {
+        return refuse("client_missing");
     }
-    let mut bytes = Vec::with_capacity(invite::MAX_PACKAGE_BYTES + 1);
-    let read = std::fs::File::open(&path).and_then(|file| {
-        file.take(invite::MAX_PACKAGE_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-    });
-    if read.is_err() {
-        bytes.zeroize();
-        return refuse("invite_unreadable");
+    // An installed service keeps its profile: neither this window nor
+    // `client upgrade` can give it another one. Do not use the invitation up.
+    if with_app(|app| app.service_exists()).unwrap_or(false) {
+        return refuse("service_already_installed");
     }
-    let parsed = invite::parse(&bytes);
-    bytes.zeroize();
-    let package = match parsed {
+    let package = match readable_invitation(&path) {
         Ok(package) => package,
         Err(code) => return refuse(code),
     };
@@ -877,14 +975,13 @@ fn join(path: PathBuf) {
 }
 
 fn join_finished(outcome: Outcome, staged: Staged) {
-    let owner = app_hwnd();
     if outcome != Outcome::Done {
         // The chosen file still holds the token for another try.
         invite::shred_staged(&staged.dir);
         sys::message(
-            owner,
+            message_owner(),
             tr("Joining did not finish", "Присоединение не завершено"),
-            &outcome.text("own-server enroll"),
+            &invite::enroll_failure(&outcome),
             if outcome == Outcome::Declined {
                 Kind::Info
             } else {
@@ -905,9 +1002,10 @@ fn join_finished(outcome: Outcome, staged: Staged) {
         let screen = Screen::joined(app.lang, device, app.service_exists());
         app.dialog = Dialog::open(screen);
     });
+    // Asked for again: the window of the next step has just opened.
     let delete = sys::ask(
-        owner,
-        tr("You joined AEGIS", "Вы присоединились к AEGIS"),
+        message_owner(),
+        tr("You joined Frivane", "Вы присоединились к Frivane"),
         tr(
             "The invitation is used up. Delete the invitation file?",
             "Приглашение использовано. Удалить файл приглашения?",
@@ -955,14 +1053,14 @@ fn share_log() {
     let Some(report) = report else {
         return;
     };
-    let owner = app_hwnd();
+    let owner = message_owner();
     if sys::copy_text(owner, &report) {
         sys::message(
             owner,
-            tr("Log copied", "Журнал скопирован"),
+            tr("Support information copied", "Сведения скопированы"),
             tr(
-                "The AEGIS log is on the clipboard. Paste it into a message to the person who helps you. It holds state codes only: no addresses, keys or invitations.",
-                "Журнал AEGIS в буфере обмена. Вставьте его в сообщение тому, кто вам помогает. В нём только коды состояния: без адресов, ключей и приглашений.",
+                "The support information is on the clipboard. Paste it into a message to the person who helps you. It holds state codes only: no addresses, keys or invitations.",
+                "Сведения для поддержки в буфере обмена. Вставьте их в сообщение тому, кто вам помогает. В них только коды состояния: без адресов, ключей и приглашений.",
             ),
             Kind::Info,
         );
@@ -971,12 +1069,30 @@ fn share_log() {
             owner,
             tr("Log not copied", "Журнал не скопирован"),
             tr(
-                "Windows did not give AEGIS the clipboard. Try again.",
-                "Windows не дала AEGIS буфер обмена. Попробуйте ещё раз.",
+                "Windows did not give Frivane the clipboard. Try again.",
+                "Windows не дала Frivane буфер обмена. Попробуйте ещё раз.",
             ),
             Kind::Error,
         );
     }
+}
+
+/// The icon appears at sign-in and returns after its program was ended.
+fn autostart_on(program: PathBuf) -> bool {
+    let written =
+        autostart::run_value(&program).is_some_and(|value| sys::set_autostart(Some(&value)));
+    if written {
+        watch::keep(program);
+    }
+    written
+}
+
+fn autostart_off() -> bool {
+    let removed = sys::set_autostart(None);
+    if removed {
+        watch::forget();
+    }
+    removed
 }
 
 fn toggle_autostart() {
@@ -984,18 +1100,16 @@ fn toggle_autostart() {
         return;
     };
     let written = if on {
-        sys::set_autostart(None)
+        autostart_off()
     } else {
-        exe.as_deref()
-            .and_then(autostart::run_value)
-            .is_some_and(|value| sys::set_autostart(Some(&value)))
+        exe.is_some_and(autostart_on)
     };
     if written {
         with_app(|app| app.autostart = !on);
     } else {
         sys::message(
-            app_hwnd(),
-            "AEGIS",
+            message_owner(),
+            "Frivane",
             tr(
                 "The autostart setting could not be changed.",
                 "Не удалось изменить автозапуск.",
@@ -1078,136 +1192,5 @@ fn register_class(
     }
 }
 
-/// Run the app; returns the process exit code.
-pub(crate) fn run() -> i32 {
-    // No console: a panic message would go nowhere and could quote state.
-    std::panic::set_hook(Box::new(|_| {}));
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let lang = args
-        .iter()
-        .position(|arg| arg == "--lang")
-        .and_then(|index| args.get(index + 1))
-        .and_then(|value| l10n::from_arg(value))
-        .unwrap_or_else(|| l10n::from_langid(sys::ui_langid()));
-    l10n::set(lang);
-    let autostarted = args.iter().any(|arg| arg == autostart::FLAG);
-    let Some(_instance) = sys::single_instance() else {
-        let class = wide(TRAY_CLASS);
-        // SAFETY: NUL-terminated class name; posting to the running app.
-        unsafe {
-            let other = FindWindowW(class.as_ptr(), ptr::null());
-            if !other.is_null() {
-                PostMessageW(other, WM_SHOW_MENU, 0, 0);
-            }
-        }
-        return 0;
-    };
-    // SAFETY: this module's handle.
-    let instance = unsafe { GetModuleHandleW(ptr::null()) };
-    if !register_class(instance, TRAY_CLASS, Some(tray_proc))
-        || !register_class(instance, dialog::CLASS, Some(dialog::window_proc))
-    {
-        return 1;
-    }
-    let taskbar = wide("TaskbarCreated");
-    // SAFETY: NUL-terminated message name.
-    TASKBAR_CREATED.with(|cell| cell.set(unsafe { RegisterWindowMessageW(taskbar.as_ptr()) }));
-    let class = wide(TRAY_CLASS);
-    let title = wide("AEGIS");
-    // SAFETY: the class registered above; a hidden owner window.
-    let hwnd = unsafe {
-        CreateWindowExW(
-            WS_EX_TOOLWINDOW,
-            class.as_ptr(),
-            title.as_ptr(),
-            WS_POPUP,
-            0,
-            0,
-            0,
-            0,
-            ptr::null_mut(),
-            ptr::null_mut(),
-            instance,
-            ptr::null(),
-        )
-    };
-    if hwnd.is_null() {
-        return 1;
-    }
-    let exe = std::env::current_exe().ok();
-    let exe_dir = exe.as_ref().and_then(|exe| exe.parent().map(PathBuf::from));
-    let app = App {
-        hwnd,
-        lang,
-        exe,
-        exe_dir,
-        elevated: crate::is_elevated(),
-        probe: Probe::Failed,
-        blocks: None,
-        view: status::classify(&Probe::Failed, None),
-        root: None,
-        job: None,
-        autostart: false,
-        history: History::default(),
-        icon: ptr::null_mut(),
-        tint: None,
-        dialog: None,
-        install_events: None,
-        install_running: false,
-        done: Arc::new(Mutex::new(VecDeque::new())),
-    };
-    APP.with(|cell| *cell.borrow_mut() = Some(app));
-    with_app(App::add_icon);
-    deliver(Input::Timer);
-    // SAFETY: our window; WM_TIMER drives `refresh`.
-    unsafe {
-        SetTimer(hwnd, TIMER_STATUS, STATUS_EVERY_MS, None);
-    }
-    if !autostarted {
-        with_app(|app| {
-            app.balloon(
-                tr(
-                    "AEGIS is in the notification area",
-                    "AEGIS — в области уведомлений",
-                ),
-                tr(
-                    "Click the AEGIS icon for the menu.",
-                    "Нажмите на значок AEGIS, чтобы открыть меню.",
-                ),
-                false,
-            )
-        });
-    }
-    // SAFETY: the standard message loop of this thread.
-    unsafe {
-        let mut message: MSG = std::mem::zeroed();
-        loop {
-            let got = GetMessageW(&mut message, ptr::null_mut(), 0, 0);
-            if got == 0 || got == -1 {
-                break;
-            }
-            let dialog = APP.with(|cell| {
-                cell.try_borrow().ok().and_then(|app| {
-                    app.as_ref()
-                        .and_then(|app| app.dialog.as_ref().map(|d| d.hwnd))
-                })
-            });
-            if let Some(dialog) = dialog {
-                if IsDialogMessageW(dialog, &message) != 0 {
-                    continue;
-                }
-            }
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-    }
-    APP.with(|cell| {
-        if let Ok(mut app) = cell.try_borrow_mut() {
-            if let Some(app) = app.as_mut() {
-                app.remove_icon();
-            }
-            app.take();
-        }
-    });
-    0
-}
+mod startup;
+pub(crate) use startup::run;

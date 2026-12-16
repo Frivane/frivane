@@ -10,14 +10,13 @@ pub(super) async fn open_with_endpoint(
     endpoint: Option<&super::super::endpoint_bandit::Attempt>,
     channel: Option<CarrierChannel>,
 ) -> anyhow::Result<(aegis_core::carrier_runtime::OwnedCarrier, CarrierDriver)> {
-    // Queue here, before any clock of this attempt starts. Released when the
-    // Open ACK has arrived or the attempt failed.
-    let _handshake_slot = handshake_slots(&settings.server)
-        .acquire_owned()
-        .await
-        .context("relay handshake queue closed")?;
+    // Queue here, before any clock of this attempt starts. Given back by an
+    // estimate of when the relay is done with the handshake, or with the
+    // attempt.
+    let slot = super::handshake_slot::HandshakeSlot::take(&settings.server).await?;
     let operation = open_with_endpoint_observed(
         settings,
+        &slot,
         target_host,
         target_port,
         transport,
@@ -33,8 +32,10 @@ pub(super) async fn open_with_endpoint(
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn open_with_endpoint_observed(
     settings: &RelaySettings,
+    slot: &super::handshake_slot::HandshakeSlot,
     target_host: String,
     target_port: u16,
     transport: secure_channel::Transport,
@@ -147,10 +148,15 @@ async fn open_with_endpoint_observed(
     // on this same carrier. The second failure keeps today's classification.
     let pre_response_refusal = AtomicBool::new(false);
     let mut same_carrier_retry = true;
+    // The relay refused the inner handshake for its budget. Nothing of the
+    // flow has been sent yet: Open goes only after the handshake. One retry.
+    let budget_refusal = AtomicBool::new(false);
+    let mut budget_retry = true;
     let opened = loop {
         tcp_established.store(false, Ordering::Relaxed);
         inner_started.store(false, Ordering::Relaxed);
         pre_response_refusal.store(false, Ordering::Relaxed);
+        budget_refusal.store(false, Ordering::Relaxed);
         let operation = async {
             let (carrier, mut driver) = if caller_deadline {
                 outer_traffic(settings, connector.clone(), &tcp_established, channel).await?
@@ -208,13 +214,25 @@ async fn open_with_endpoint_observed(
             } else {
                 carrier
             };
+            let answered = std::sync::Arc::new(AtomicBool::new(false));
+            let carrier = Box::new(super::handshake_slot::Answered {
+                inner: carrier,
+                answered: answered.clone(),
+            }) as TrafficCarrier;
             let finish_inner = async {
+                let handshake_started = tokio::time::Instant::now();
                 let inner = match identity.connect(carrier).await {
                     Ok(inner) => inner,
                     Err(error) => {
                         if driver.reused_refused_before_headers() {
                             driver.fail_pooled();
                             pre_response_refusal.store(true, Ordering::Release);
+                        } else if super::handshake_slot::refused_for_budget(
+                            &error,
+                            answered.load(Ordering::Acquire),
+                        ) {
+                            slot.refused();
+                            budget_refusal.store(true, Ordering::Release);
                         }
                         let converted = carried_outer_response_error(error);
                         return Err(
@@ -229,6 +247,7 @@ async fn open_with_endpoint_observed(
                         );
                     }
                 };
+                let handshake_finished = tokio::time::Instant::now();
                 super::super::fleet::authenticated(settings).await?;
                 let unreliable = transport == secure_channel::Transport::Udp
                     && cfg!(feature = "udp-quic-datagram")
@@ -289,7 +308,14 @@ async fn open_with_endpoint_observed(
                     },
                 )
                 .await?;
-                super::super::target_refusal::admit_open("secure", inner.read_u8().await?)?;
+                let status = slot
+                    .open_status(
+                        &mut inner,
+                        handshake_finished,
+                        handshake_finished - handshake_started,
+                    )
+                    .await?;
+                super::super::target_refusal::admit_open("secure", status)?;
                 if let Some(endpoint) = endpoint {
                     endpoint.establishment_boundary(
                         aegis_core::routing_export::EstablishmentBoundary::OpenAccepted,
@@ -349,6 +375,11 @@ async fn open_with_endpoint_observed(
         };
         if pre_response_refusal.load(Ordering::Acquire) && same_carrier_retry {
             same_carrier_retry = false;
+            continue;
+        }
+        if budget_refusal.load(Ordering::Acquire) && budget_retry {
+            budget_retry = false;
+            tokio::time::sleep(super::handshake_slot::RETRY_PAUSE).await;
             continue;
         }
         break opened;

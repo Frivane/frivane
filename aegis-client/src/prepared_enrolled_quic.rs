@@ -461,6 +461,13 @@ impl PreparedQuicClient {
                 received = stream.recv_response() => received?,
                 _ = &mut h3_driver.0 => anyhow::bail!("held H3 driver closed before response"),
             };
+            if let Some(refusal) = crate::device_certificate_status::enrolled_quic_refusal(
+                response.status(),
+                response.headers(),
+            ) {
+                return Err(anyhow::Error::new(refusal)
+                    .context("the verified relay does not list this device (enrolled QUIC)"));
+            }
             ensure!(
                 response.status() == http::StatusCode::OK,
                 "held enrolled QUIC carrier refused"

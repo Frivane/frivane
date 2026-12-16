@@ -16,7 +16,7 @@ Frivane es un túnel alojado en tu propio servidor para redes que usan inspecci�
 
 Está pensado para personas que puedan administrar un servidor pequeño para sí mismas, su familia o su equipo, y para quienes desarrollan o investigan transportes resistentes a la censura. El cliente, el nodo de retransmisión y el instalador están escritos en Rust.
 
-**Versión 0.3.53.** La primera versión pública fue la 0.3.50. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
+**Versión 0.3.54.** La primera versión pública fue la 0.3.50. No hay un servicio central ni una cuenta de Frivane: todo funciona en un servidor bajo tu control.
 
 **Sistemas y procesadores compatibles**
 
@@ -24,7 +24,7 @@ Está pensado para personas que puedan administrar un servidor pequeño para sí
 - **macOS** 14.4 o posterior en **Apple Silicon** (M1 y posteriores). Los Mac con procesador Intel no son compatibles.
 - **Android** 10 o posterior en teléfonos y tabletas **arm64**.
 - **OpenWrt** 25.12 y 24.10 en routers: solo paquetes de prueba preliminares, no una versión; por ahora probados en routers virtuales. [Guía de OpenWrt](docs/platforms/openwrt/install.es.md)
-- **Windows** no forma parte de esta versión.
+- **Windows 11** en **x64**: el kit estándar usa el controlador de red Wintun, con Secure Boot activado. Un kit opcional con el controlador propio de Frivane solo funciona en el modo de prueba de Windows. Windows 10 y Windows 11 en ARM64 no son compatibles. [Guía de Windows](docs/platforms/windows/friends-guide-es.md)
 
 [Inicio rápido](#inicio-rápido) · [Descargas](#descargas) · [Cómo funciona](#cómo-funciona) · [Tecnología](#tecnología) · [Modelo de amenazas](#modelo-de-amenazas) · [Tu propio servidor](#tu-propio-servidor) · [Compilar desde el código fuente](#compilar-desde-el-código-fuente)
 
@@ -54,11 +54,13 @@ Ayuda y recuperación: [recuperación en Linux](docs/users/linux/recovery.md) ·
 | Plataforma | Archivo en [Releases](https://github.com/Frivane/frivane/releases/latest) | Notas |
 | --- | --- | --- |
 | Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Los paquetes del servidor y los paquetes de Linux Desktop (`aegis-desktop`) están en la misma versión. [Linux Desktop con un solo comando](#linux-desktop-instalación-con-un-solo-comando) · [Guía de instalación](docs/users/linux/install.md) |
-| macOS 14.4+ (Apple Silicon) | `Frivane-macOS-73.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
-| Android 10+ (arm64) | `Frivane-Android-0.3.53-r9.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
-| OpenWrt 25.12 / 24.10 (x86_64, aarch64_cortex-a53), preliminar | `aegis-0.3.53-r1.*.apk`, `aegis_0.3.53-r1_*.ipk`, `luci-app-aegis*` | Paquetes de prueba preliminares, no una versión y sin firma; sumas en `SHA256SUMS-openwrt`. No los instales en tu router principal. [Guía de OpenWrt](docs/platforms/openwrt/install.es.md) |
+| macOS 14.4+ (Apple Silicon) | `Frivane-macOS-74.zip` | Firmado con Developer ID y notarizado por Apple. Incluye la ventana **Own Server…** |
+| Android 10+ (arm64) | `Frivane-Android-0.3.54-r10.apk` | [Guía de uso](docs/platforms/android/user-guide.es.md) |
+| Windows 11 (x64) | `Frivane-Windows-0.3.54-x64.zip` | Kit estándar con el controlador Wintun; Secure Boot sigue activado. Los programas aún no tienen firma de código, así que SmartScreen puede avisar. [Guía de Windows](docs/platforms/windows/friends-guide-es.md) |
+| Windows 11 (x64), controlador propio, opcional | `Frivane-Windows-0.3.54-x64-own-driver-test-mode.zip`, `frivane-test-mode-driver.cer` | Solo en el modo de prueba de Windows, que activas tú. Compara la huella del certificado con la de la página de la versión antes de confiar en él. |
+| OpenWrt 25.12 / 24.10 (x86_64, aarch64_cortex-a53), preliminar | `aegis-0.3.54-r1.*.apk`, `aegis_0.3.54-r1_*.ipk`, `luci-app-aegis*` | Paquetes de prueba preliminares, no una versión y sin firma; sumas en `SHA256SUMS-openwrt`. No los instales en tu router principal. [Guía de OpenWrt](docs/platforms/openwrt/install.es.md) |
 
-Esta versión no incluye Windows.
+En Windows, mientras la protección está activa, los dispositivos de la red local (impresoras, carpetas compartidas, un servidor doméstico por su dirección local) quedan bloqueados. Elige «Desconectar» para llegar a ellos.
 
 ### Verifica las descargas
 
@@ -69,7 +71,7 @@ openssl pkeyutl -verify -pubin -inkey scripts/release-ed25519-public.pem -rawin 
   -in release.manifest.json -sigfile release.manifest.json.sig
 ```
 
-Después compara el SHA-256 de cada paquete con el del manifiesto verificado. `SHA256SUMS-linux` y `SHA256SUMS-macos-android` son las listas de sumas de esta versión; una suma de comprobación por sí sola no acredita su autoría. Mantén activadas las comprobaciones de firma de macOS y Android.
+Después compara el SHA-256 de cada paquete con el del manifiesto verificado. `SHA256SUMS-linux`, `SHA256SUMS-macos-android` y `SHA256SUMS-windows` son las listas de sumas de esta versión, y `windows-release.manifest.json` está firmado con la misma clave; una suma de comprobación por sí sola no acredita su autoría. Mantén activadas las comprobaciones de firma de macOS y Android.
 
 ### Linux Desktop: instalación con un solo comando
 
@@ -205,7 +207,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 Guarda el valor `SHA256:…`. Si esa clave no existe, comprueba `ssh_host_ecdsa_key.pub` o `ssh_host_rsa_key.pub` en el mismo directorio. Compara el valor con el instalador, carácter por carácter: identifica tu servidor. [Guía de la huella](docs/clients/own-server-user-guide.md#the-server-key-fingerprint)
 
-**2. Obtén el paquete firmado de Own Server.** Descarga `Frivane-macOS-73.zip` de la [versión v0.3.53](https://github.com/Frivane/frivane/releases/tag/v0.3.53). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
+**2. Obtén el paquete firmado de Own Server.** Descarga `Frivane-macOS-74.zip` de la [versión v0.3.54](https://github.com/Frivane/frivane/releases/tag/v0.3.54). Contiene los paquetes de servidor Linux para ambas arquitecturas y su clave pública de firma en `Frivane.app/Contents/Resources/`. Son los mismos paquetes que usa la aplicación Mac. Los paquetes de servidor `.deb` y `.rpm` separados usan otro instalador; no son archivos de entrada para `aegis-provision`.
 
 Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#compilar-desde-el-código-fuente) y añade su directorio al `PATH`. Crea un directorio privado nuevo en tu ordenador y extrae solo los paquetes y la clave pública del archivo descargado. Si falta `unzip`, como en las imágenes cloud de Ubuntu, instálalo antes con `sudo apt-get install unzip`:
 
@@ -213,7 +215,7 @@ Para usar la línea de comandos en Linux o macOS, [compila `aegis-provision`](#c
 umask 077
 PRIVATE="$HOME/frivane-server"
 mkdir "$PRIVATE"
-unzip -j Frivane-macOS-73.zip \
+unzip -j Frivane-macOS-74.zip \
   'Frivane.app/Contents/Resources/own-server-*.aegis' \
   'Frivane.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
 ```
@@ -252,7 +254,7 @@ SSH usa el puerto 22 por defecto; añade `--port` para indicar otro. Detente si 
 
 > **La aplicación para Mac 0.3.51 no admitía QUIC.** Se negaba a unirse a un servidor que lo ofreciera, con el código `enroll_profile_refused`. La aplicación para Mac 0.3.52 sí se une a ese servidor: actualiza la aplicación antes de unirte. Elige **TCP only (no QUIC)** («Solo TCP (sin QUIC)») o `--carriers tcp-only` solo si UDP 443 no llega a tu servidor. Actualizar un servidor ya instalado no cambia este ajuste.
 
-**En un Mac, puedes usar la aplicación.** Descomprime `Frivane-macOS-73.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)») solo si UDP 443 no llega al servidor, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.md)
+**En un Mac, puedes usar la aplicación.** Descomprime `Frivane-macOS-74.zip`, mueve la aplicación a Aplicaciones y abre **Own Server…**. Introduce la dirección y las credenciales SSH, marca **TCP only (no QUIC)** («Solo TCP (sin QUIC)») solo si UDP 443 no llega al servidor, pulsa **Install server**, compara la huella con la consola del proveedor y confirma **This is my server**. La aplicación incluye ambos paquetes firmados, elige la arquitectura correcta y registra este Mac después de instalar el servidor. Completa las solicitudes de permiso de macOS y elige **Connect**. [Guía Own Server](docs/clients/own-server-user-guide.md)
 
 ### Invita a otra persona
 
@@ -281,7 +283,8 @@ En un Mac, abre **Own Server… → Invite a device**, vuelve a introducir el ac
 | Linux Desktop (Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8) | Instálalo con el [comando de una línea](#linux-desktop-instalación-con-un-solo-comando). Elige **Join with Invitation** y selecciona el archivo `.aegis-invite`, o ejecuta `aegis-desktop --no-gui join` en una terminal. Sigue los pasos de configuración y el reinicio que se pide, y pulsa **Connect**. Necesita un servidor `full-wide-tun`. [Guía del cliente](docs/users/client-guide.en.md) |
 | Linux, SOCKS5 (línea de comandos) | Solo para un servidor `socks-only`. Instala `aegis-client` de la versión publicada y compila `aegis-provision` como se indica arriba. Guarda los archivos recibidos en un directorio privado. Ejecuta los comandos de abajo con el identificador que te haya dado el propietario. |
 | macOS | Instala la aplicación publicada en Aplicaciones. Para un archivo `.aegis-invite`, elige **Join with Invitation…**, selecciona el archivo, sigue la configuración y pulsa **Connect**. La clave se crea en el Mac de la persona invitada. |
-| Android 10+, arm64 | Instala `Frivane-Android-0.3.53-r9.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
+| Windows 11, x64 | Descomprime `Frivane-Windows-0.3.54-x64.zip` donde vaya a quedarse y ejecuta `aegis-tray.exe`. Elige «Unirse con una invitación…», indica el archivo, pega la línea SHA-256 del `manifest.json` del kit e instala el servicio. [Guía de Windows](docs/platforms/windows/friends-guide-es.md) |
+| Android 10+, arm64 | Instala `Frivane-Android-0.3.54-r10.apk` de la versión publicada. Acepta la invitación mediante **Open file**, **Paste link** o **Scan QR**, según las opciones de la aplicación, y conecta. [Guía de uso](docs/platforms/android/user-guide.es.md) |
 
 Ejemplo de Linux SOCKS5 para un servidor `socks-only`, en el **ordenador de la persona invitada** (`PRIVATE` es su propio directorio privado y `phone-b/` contiene los archivos recibidos):
 

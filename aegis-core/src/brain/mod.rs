@@ -17,6 +17,7 @@ mod hybrid_route_learning;
 mod key;
 mod observation;
 mod probe;
+mod proven;
 pub mod recent_routes;
 mod scoring;
 mod selection;
@@ -64,6 +65,7 @@ pub use probe::{
     ActiveStallProbeRetrySuppressedReasonCode, DirectRelayFailoverReasonCode,
     ProbeHistoryDisposition, ProbeHistoryReasonCode,
 };
+pub use proven::StrategyRecord;
 
 /// Runtime evidence, not application completion or Internet-service proof.
 /// Completion can only be measured separately by a controlled application.
@@ -99,6 +101,8 @@ pub struct Brain {
     persist_failure_reported: std::sync::Arc<std::sync::atomic::AtomicBool>,
     recent_routes: Option<std::sync::Arc<tokio::sync::Mutex<recent_routes::RecentRouteSelector>>>,
     recent_failure_domains: std::collections::BTreeMap<String, String>,
+    /// Per-strategy records cached for one epoch (proven.rs).
+    record_cache: std::sync::Arc<std::sync::Mutex<proven::RecordCache>>,
 }
 
 impl Brain {
@@ -112,6 +116,7 @@ impl Brain {
             )),
             recent_routes: None,
             recent_failure_domains: std::collections::BTreeMap::new(),
+            record_cache: Default::default(),
         }
     }
 
@@ -283,6 +288,7 @@ impl Brain {
                     .record_with_observation(&signal, latency_ms, bytes_sent, observation.as_ref());
             })
             .await;
+        self.note_record(strategy, &signal);
         self.persist().await;
     }
 

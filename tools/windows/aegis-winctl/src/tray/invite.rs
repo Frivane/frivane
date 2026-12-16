@@ -216,20 +216,46 @@ pub(crate) fn shred_staged(dir: &Path) {
 }
 
 /// One sentence per code, for the message box.
+/// What a failed `own-server enroll` tells the user, for both ways in
+/// (the join menu and the own-server window): a refused invitation in plain
+/// words, any other failure with its exit code.
+pub(crate) fn enroll_failure(outcome: &super::command::Outcome) -> String {
+    match outcome {
+        super::command::Outcome::Failed(code)
+            if i64::from(*code) == i64::from(crate::own_server::EXIT_INVITATION_REFUSED) =>
+        {
+            text("invitation_refused").to_owned()
+        }
+        _ => outcome.text("own-server enroll"),
+    }
+}
+
 pub(crate) fn text(code: &str) -> &'static str {
     match code {
+        "client_missing" => tr(
+            "aegis-client.exe is not next to Frivane, so this PC cannot join. Open Frivane from its complete kit and choose the same file again.",
+            "Рядом с Frivane нет aegis-client.exe, поэтому этот ПК не может присоединиться. Откройте Frivane из полного комплекта и выберите тот же файл снова.",
+        ),
+        "service_already_installed" => tr(
+            "Frivane is already installed on this PC and keeps its profile. To use another invitation, choose Change Profile in the menu. The invitation was not used.",
+            "Frivane уже установлен на этом ПК и держит свой профиль. Чтобы взять другое приглашение, выберите в меню «Сменить профиль…». Приглашение не использовано.",
+        ),
         "invite_extension_required" => tr(
             "Choose a file whose name ends in .aegis-invite.",
-            "Выберите файл с именем на .aegis-invite.",
+            "Выберите файл с расширением .aegis-invite.",
         ),
         "invite_unreadable" => tr("The file cannot be read.", "Файл не читается."),
         "invite_oversized" | "invite_not_canonical" | "invite_schema_mismatch" => tr(
-            "This is not an AEGIS invitation, or it was changed. Ask for a new one.",
-            "Это не приглашение AEGIS, или его изменили. Попросите новое.",
+            "This is not a Frivane invitation, or it was changed. Ask for a new one.",
+            "Это не приглашение Frivane, или его изменили. Попросите новое.",
         ),
         "invite_device_id_invalid" | "invite_bundle_member_invalid" | "invite_token_invalid" => tr(
             "The invitation is damaged. Ask for a new one.",
             "Приглашение повреждено. Попросите новое.",
+        ),
+        "invitation_refused" => tr(
+            "The server did not accept this invitation: it has expired or was already used. Ask for a new invitation and choose its file.",
+            "Сервер не принял приглашение: срок его действия истёк или оно уже использовано. Попросите новое приглашение и выберите его файл.",
         ),
         "invite_already_staged" => tr(
             "This invitation was already opened on this PC. If joining failed, ask for a new invitation.",

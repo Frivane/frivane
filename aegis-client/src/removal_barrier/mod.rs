@@ -10,6 +10,7 @@ mod store;
 mod units;
 
 use aegis_boot_policy::custody::Root;
+use aegis_client::flock_fork::Owned;
 use commit::Decision;
 use host::{Host, System};
 use std::fs::File;
@@ -222,9 +223,13 @@ fn left_down(host: &mut impl Host, manager: &str) -> io::Result<bool> {
 
 /// The private directory is the lock. After its removal there is nothing to
 /// serialize except the last idempotent unlinks.
-fn lock(root: &Root, patience: Duration) -> io::Result<Option<File>> {
+///
+/// The descriptor is tracked by `flock_fork` before it is locked: a child
+/// that another thread forks while the lock is held must not keep it after
+/// the barrier drops it (the next `LOCK_NB` would defer the release).
+fn lock(root: &Root, patience: Duration) -> io::Result<Option<Owned<File>>> {
     let directory = match root.parent(RULES) {
-        Ok((directory, _)) => directory,
+        Ok((directory, _)) => aegis_client::flock_fork::track(directory),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };

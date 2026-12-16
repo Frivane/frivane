@@ -48,6 +48,7 @@ use super::udp_conntrack::{
 use super::udp_conntrack_lookup;
 use crate::runtime_event_stream as runtime_jsonl;
 use crate::runtime_events::RuntimeEventCode;
+use aegis_client::packet_engine::udp_slots;
 use aegis_core::RelaySettings;
 use serde_json::json;
 use socket2::{Domain, Protocol, Socket, Type};
@@ -96,6 +97,8 @@ pub struct UdpRedirectProxyConfig {
     /// dropped (fail-closed, never native) — bounds fd/port/memory against a
     /// datagram flood.
     pub max_flows: usize,
+    /// Relay sessions of every UDP capture in this process (`udp_slots`).
+    pub udp_sessions: udp_slots::UdpSessions,
     /// Explicit controlled startup; closed input is discarded, revoke is permanent.
     pub(crate) forward_gate: Option<super::forward_gate::ForwardGate>,
 }
@@ -109,6 +112,7 @@ impl UdpRedirectProxyConfig {
             idle_timeout: Duration::from_secs(30),
             max_datagram: 65_535,
             max_flows: 512,
+            udp_sessions: udp_slots::UdpSessions::default(),
             forward_gate: None,
         }
     }
@@ -154,6 +158,8 @@ struct ProxyUdpFlow {
     outbound_tx: tokio::sync::mpsc::Sender<Vec<u8>>,
     last_active: Instant,
     next_open_at: Instant,
+    heard: udp_slots::LastHeard,
+    _session: Option<udp_slots::UdpSession>,
     _mapping_lease: Option<super::dns_preview::FakeIpLease>,
 }
 
@@ -163,6 +169,8 @@ impl ProxyUdpFlow {
             outbound_tx,
             last_active: opened_at,
             next_open_at: opened_at + UDP_FLOW_RECONNECT_COOLDOWN,
+            heard: udp_slots::LastHeard::new(opened_at),
+            _session: None,
             _mapping_lease: None,
         }
     }
@@ -600,6 +608,26 @@ fn sweep_finished(
     expired
 }
 
+/// Make room for one more relay session. Past the UDP share, or with the
+/// table full, the flow silent longest in both directions ends; the caller
+/// reports it. `Err`: no flow may be closed, so the new one is refused.
+fn make_room(
+    sessions: &mut HashMap<FlowKey, ProxyUdpFlow>,
+    udp_sessions: &udp_slots::UdpSessions,
+    max_flows: usize,
+    now: Instant,
+) -> Result<Option<FlowKey>, ()> {
+    if sessions.len() < max_flows && !udp_sessions.full() {
+        return Ok(None);
+    }
+    let silent = sessions
+        .iter()
+        .map(|(key, flow)| (*key, flow.heard.silent(flow.last_active, now)));
+    let quietest = udp_slots::quietest(silent).ok_or(())?;
+    sessions.remove(&quietest);
+    Ok(Some(quietest))
+}
+
 /// Resolve each datagram independently. This new 400ms lookup cutoff includes
 /// both proc acquisition and the complete native dump; it is not the socket's
 /// existing 400ms receive interval and is never renewed by a receive wake.
@@ -916,15 +944,20 @@ fn run_udp_redirect_proxy_with_receiver(
                             payload
                         }
                     };
-                // New flow: at the concurrency cap -> drop (fail-closed), never
-                // native. This bounds fd/port/memory against a datagram flood.
-                if sessions.len() >= cfg.max_flows {
-                    emit_reply_fail_closed(
-                        &key,
-                        "max_flows_saturated",
-                        "concurrent MASQUE flow cap reached",
-                    );
-                    continue;
+                // New flow: with no room -> drop (fail-closed), never native.
+                // This bounds fd/port/memory against a datagram flood.
+                let now = Instant::now();
+                match make_room(&mut sessions, &cfg.udp_sessions, cfg.max_flows, now) {
+                    Ok(None) => {}
+                    Ok(Some(closed)) => emit_flow_closed(&closed, "quiet_for_new_flow"),
+                    Err(()) => {
+                        emit_reply_fail_closed(
+                            &key,
+                            "max_flows_saturated",
+                            "concurrent MASQUE flow cap reached",
+                        );
+                        continue;
+                    }
                 }
                 let (target, mapping_lease) =
                     match lease_relay_target_for_flow(&key, fake_ip_map.as_deref()) {
@@ -952,6 +985,8 @@ fn run_udp_redirect_proxy_with_receiver(
                 let reply_socket = Arc::clone(&socket);
                 let reply_gate = cfg.forward_gate.clone();
                 let packet_gate = reply_gate.clone();
+                let heard = udp_slots::LastHeard::new(now);
+                let reply_heard = heard.clone();
                 rt.spawn(async move {
                     let _ = super::forward_gate::run_optional(reply_gate.as_ref(), async move {
                         // A reaped flow may still have queued replies. Keep the IP
@@ -961,6 +996,7 @@ fn run_udp_redirect_proxy_with_receiver(
                             if packet_gate.as_ref().is_some_and(|gate| !gate.is_open()) {
                                 break;
                             }
+                            reply_heard.heard(Instant::now());
                             deliver_response(reply_socket.as_raw_fd(), &key, &pkt.payload);
                         }
                     })
@@ -988,10 +1024,10 @@ fn run_udp_redirect_proxy_with_receiver(
                     .await;
                 });
                 let _ = out_tx.try_send(payload);
-                sessions.insert(
-                    key,
-                    ProxyUdpFlow::new(out_tx, Instant::now()).with_mapping_lease(mapping_lease),
-                );
+                let mut flow = ProxyUdpFlow::new(out_tx, now).with_mapping_lease(mapping_lease);
+                flow.heard = heard;
+                flow._session = Some(cfg.udp_sessions.open());
+                sessions.insert(key, flow);
             }
             Err(e)
                 if matches!(
@@ -1030,6 +1066,9 @@ fn run_udp_redirect_proxy_with_receiver(
     Ok(())
 }
 
+#[cfg(test)]
+#[path = "udp_redirect_room_tests.rs"]
+mod room_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

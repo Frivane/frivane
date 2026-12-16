@@ -5,6 +5,8 @@ Windows is deferred until after the first release. This tree has source for the 
 ## Local documents
 
 - [AEGIS для Windows: инструкция для приглашённых](friends-guide-ru.md)
+- [Frivane for Windows: a short guide](friends-guide-en.md)
+- [Frivane para Windows: guía breve](friends-guide-es.md)
 - [Шифрование Windows-клиента](windows-encryption.md)
 - [Windows client developer kit](windows-install-runbook.md)
 - [Windows system tunnel](windows-system-tunnel.md)

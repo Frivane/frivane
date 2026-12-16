@@ -169,3 +169,23 @@ fn relay_refusal_lookalikes_remain_block_signals() {
     );
     assert_eq!(lost.learning_signal(), Some(&FailSignal::LocalIoError));
 }
+
+/// Review r3, N2: a send that stalled (no window, no answer to PING) is not a
+/// sample against the carrier family, so it cannot add to an R1 series.
+#[test]
+fn a_stalled_send_teaches_the_brain_nothing() {
+    let stalled: anyhow::Result<()> = Err(anyhow::Error::new(
+        crate::relay::secure::send_stall::stalled("carrier connection could not send"),
+    )
+    .context("relay session"));
+    let outcome = RelayOutcome::from_attempt(
+        aegis_core::TunnelTransportFamily::HttpsWs,
+        &stalled,
+        4096,
+        512,
+        std::time::Duration::from_secs(16),
+        std::time::Duration::from_secs(5),
+    );
+    assert_eq!(outcome.learning, RelayLearningDisposition::SendStalled);
+    assert!(outcome.learning_signal().is_none());
+}

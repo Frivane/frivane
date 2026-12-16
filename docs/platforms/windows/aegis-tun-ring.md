@@ -178,6 +178,13 @@ For `AEGIS` the GUID is `686fa4ce-d968-5961-926a-aa15901ee2d0`. The driver
 derives the same GUID from the create name and binds the adapter whose PnP
 instance ID ends in `\AEGIS\<guid>`.
 
+The control device is shared by every aegis-tun adapter, so it can open before
+this adapter has started. The driver then answers the create request with "not
+found", and userspace repeats it on a fresh handle for up to 5 seconds. Right
+after a restart Windows also reports the tunnel addresses as invalid or
+deprecated until the adapter is up; userspace waits up to 5 seconds and treats
+only a duplicate address as final.
+
 The adapter is identified by the NET_LUID in the create response, which the
 driver takes from the adapter it bound by instance ID. Userspace waits up to
 5 seconds for `ConvertInterfaceLuidToIndex(luid)` to succeed and never looks

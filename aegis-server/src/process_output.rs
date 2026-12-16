@@ -46,6 +46,7 @@ const REVIEWED_LIBRARY_EVENT_CODES: &[&str] = &[
     "brain_state_persist_failed",
     "state_latency_semantics_migrated",
     "state_orphaned_key_quarantined",
+    "windows_bridge_wake_refused",
 ];
 
 static SENSITIVE_CONTEXT: AtomicBool = AtomicBool::new(false);

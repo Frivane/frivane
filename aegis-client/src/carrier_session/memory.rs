@@ -2,6 +2,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime};
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::load_memory_inner;
+#[cfg(windows)]
+pub use windows::{private_directory, store_memory};
 
 static INSTALLED_MEMORY_DIR: OnceLock<PathBuf> = OnceLock::new();
 
@@ -10,7 +16,11 @@ static INSTALLED_MEMORY_DIR: OnceLock<PathBuf> = OnceLock::new();
 /// relay module; another process, such as the macOS extension, passes its own
 /// directory to [`load_memory`] and [`store_memory`]. A second call is refused.
 pub fn install_carrier_memory_directory(path: &Path) -> bool {
-    std::fs::create_dir_all(path).is_ok() && INSTALLED_MEMORY_DIR.set(path.to_path_buf()).is_ok()
+    #[cfg(windows)]
+    let prepared = windows::private_directory(path);
+    #[cfg(not(windows))]
+    let prepared = std::fs::create_dir_all(path).is_ok();
+    prepared && INSTALLED_MEMORY_DIR.set(path.to_path_buf()).is_ok()
 }
 
 pub fn installed_memory_directory() -> Option<PathBuf> {
@@ -68,6 +78,7 @@ pub fn load_memory(
     result
 }
 
+#[cfg(not(windows))]
 fn load_memory_inner(
     dir: &Path,
     identity: &[u8; 32],
@@ -119,6 +130,7 @@ fn load_memory_inner(
     Ok(true)
 }
 
+#[cfg(not(windows))]
 fn private_memory_file(meta: &std::fs::Metadata) -> bool {
     #[cfg(unix)]
     {
@@ -136,6 +148,7 @@ fn private_memory_file(meta: &std::fs::Metadata) -> bool {
     }
 }
 
+#[cfg(not(windows))]
 fn reset(path: &Path) -> MemoryRefused {
     let _ = std::fs::remove_file(path);
     MemoryRefused
@@ -146,6 +159,7 @@ fn reset(path: &Path) -> MemoryRefused {
 /// written whole and renamed over the memory file, so a reader sees the old
 /// file or the new one. At most [`MAX_MEMORY_FILES`] memory files are kept;
 /// the oldest go first.
+#[cfg(not(windows))]
 pub fn store_memory(
     dir: &Path,
     identity: &[u8; 32],
@@ -218,7 +232,7 @@ fn trim_memory_files(dir: &Path, keep: &Path) {
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 const NETWORK_SALT_NAME: &str = "network-salt";
 #[cfg(unix)]
 const NETWORK_SALT_LEN: usize = 40;
@@ -239,9 +253,13 @@ enum SaltRead {
 /// dated ahead of the clock, is replaced and every memory record in the
 /// directory is removed. A symlink, extra link, other owner, wrong mode or
 /// wrong length refuses the memory; the caller still opens the session. Only
-/// Unix stores a salt: elsewhere the memory is always refused.
+/// Unix and Windows store a protected salt; other platforms refuse it.
 pub fn network_salt(dir: &Path, now: SystemTime) -> Result<[u8; 32], MemoryRefused> {
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        windows::network_salt(dir, now)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (dir, now);
         Err(MemoryRefused)
@@ -318,7 +336,11 @@ fn read_stored_salt(path: &Path) -> Result<([u8; 32], u64), SaltRead> {
 /// on. [`network_salt`] is the wrong call for that comparison: a stale or
 /// future-dated file would be rotated as a side effect of the read.
 pub fn stored_network_salt(dir: &Path) -> Result<[u8; 32], MemoryRefused> {
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        windows::stored_network_salt(dir)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = dir;
         Err(MemoryRefused)
@@ -376,7 +398,7 @@ fn write_network_salt(path: &Path, now: SystemTime) -> Result<[u8; 32], MemoryRe
 }
 
 /// Только имена, которые создают писатели памяти и соли.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn is_memory_artifact(name: &std::ffi::OsStr) -> bool {
     if is_memory_file_name(name) {
         return true;
@@ -400,7 +422,7 @@ fn is_memory_artifact(name: &std::ffi::OsStr) -> bool {
     hex(nonce, 16) && (owner == NETWORK_SALT_NAME || hex(owner, 64))
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn wipe_memory_records(dir: &Path) -> Result<(), MemoryRefused> {
     let entries = std::fs::read_dir(dir).map_err(|_| MemoryRefused)?;
     for entry in entries {
@@ -415,7 +437,11 @@ fn wipe_memory_records(dir: &Path) -> Result<(), MemoryRefused> {
 /// Сброс после остановки клиента: новая соль, удаление памяти и временных записей.
 /// Чужие имена и цели ссылок не затрагиваются. Ошибка удаления возвращается.
 pub fn reset_memory(dir: &Path, now: SystemTime) -> Result<(), MemoryRefused> {
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        windows::reset_memory(dir, now)
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = (dir, now);
         Err(MemoryRefused)

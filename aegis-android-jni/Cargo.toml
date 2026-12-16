@@ -10,8 +10,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 serde_json.workspace = true
-aegis-client = { path = "../aegis-client", version = "0.3.53" }
-aegis-provision = { path = "../aegis-provision", version = "0.3.53" }
+aegis-client = { path = "../aegis-client", version = "0.3.54" }
+aegis-provision = { path = "../aegis-provision", version = "0.3.54" }
 
 [dev-dependencies]
 rcgen.workspace = true

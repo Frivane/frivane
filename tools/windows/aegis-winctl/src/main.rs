@@ -9,6 +9,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
+mod dll_search;
 #[cfg(windows)]
 mod install;
 #[cfg(any(windows, test))]
@@ -17,10 +18,21 @@ mod own_server;
 mod package;
 #[cfg(windows)]
 mod service;
+#[cfg(all(test, not(windows)))]
+#[path = "service/halt.rs"]
+mod service_halt;
 #[cfg(windows)]
 mod tunnel;
 
 fn main() {
+    #[cfg(windows)]
+    if let Err(error) = dll_search::restrict() {
+        eprintln!(
+            "{}",
+            json!({"ok": false, "error": format!("limit DLL search: {error}")})
+        );
+        std::process::exit(1);
+    }
     if aegis_provision::inline_secret_args::refuse(std::env::args_os().skip(1)) {
         eprintln!("Inline secrets are refused. Use private --password-file/--passphrase-file or --password-stdin; invitation and bundle options take file paths.");
         std::process::exit(2);
@@ -37,7 +49,11 @@ fn main() {
                 "error": err.to_string(),
             });
             eprintln!("{}", serde_json::to_string_pretty(&payload).unwrap());
-            std::process::exit(1);
+            let code = match err {
+                WinctlError::TestModeRequired => TEST_MODE_EXIT,
+                _ => 1,
+            };
+            std::process::exit(code);
         }
     }
 }
@@ -56,7 +72,15 @@ enum WinctlError {
     },
     #[error("artifact validation failed: {0}")]
     ArtifactValidation(String),
+    /// Exit code [`TEST_MODE_EXIT`]: the tray says this in the person's language.
+    #[error("this kit's own tunnel driver loads only in Windows test mode, which is off here (Secure Boot on or test signing off); nothing was changed; see the Windows guide, section \"Own driver (test mode)\"")]
+    // Built only by the Windows installer; the variant stays so the exit-code mapping is one place.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    TestModeRequired,
 }
+
+/// Exit code of a refusal because Windows test mode is off.
+const TEST_MODE_EXIT: i32 = 4;
 
 #[derive(Parser)]
 #[command(name = "aegis-winctl")]

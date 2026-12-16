@@ -1,6 +1,6 @@
 [package]
 name = "aegis-capture-privsep"
-version = "0.3.53"
+version = "0.3.54"
 edition.workspace = true
 license.workspace = true
 description = "AEGIS F20 Linux full-wide TUN capture owner and unprivileged worker handoff"

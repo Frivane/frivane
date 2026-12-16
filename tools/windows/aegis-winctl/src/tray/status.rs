@@ -1,14 +1,16 @@
 //! What the icon says, from the same Service Control Manager fields that
 //! `aegis-winctl service status` and `client doctor` report
 //! (`service::query`): `exists`, `state_code`, `win32_exit_code`,
-//! `service_exit_code`. SCM RUNNING means the capture engine is up; it is not
-//! a relay health check (`relay_health: not_probed`), and the words below do
-//! not claim one.
+//! `service_exit_code`, and from the link state the service itself publishes
+//! (`aegis_core::link_state`). SCM RUNNING means that the capture engine is
+//! up and nothing about the server, so only the service's own word makes the
+//! icon say "connected".
 
 #[cfg(test)]
 use serde_json::Value;
 
 use super::l10n::tr;
+use aegis_core::link_state::{Link, Record};
 
 /// `dwCurrentState` values (winsvc.h).
 pub(crate) const STOPPED: u32 = 1;
@@ -33,6 +35,8 @@ pub(crate) struct ServiceSnapshot {
     pub(crate) state_code: u32,
     pub(crate) win32_exit_code: u32,
     pub(crate) service_exit_code: u32,
+    /// Zero while no service process runs.
+    pub(crate) pid: u32,
 }
 
 impl ServiceSnapshot {
@@ -55,6 +59,7 @@ impl ServiceSnapshot {
             state_code: number("state_code")?,
             win32_exit_code: number("win32_exit_code").unwrap_or(0),
             service_exit_code: number("service_exit_code").unwrap_or(0),
+            pid: number("process_id").unwrap_or(0),
         })
     }
 }
@@ -91,8 +96,21 @@ pub(crate) enum Reason {
     /// The service is down and the persistent kill switch still blocks the
     /// network: only Connect or Disconnect restores it.
     NetworkBlocked,
+    /// The service is down, nobody disconnected, and this user may not read
+    /// the firewall: the leak protection may still hold the network.
+    Held,
     Paused,
     QueryFailed,
+    /// The menu's own update is running.
+    Updating,
+    /// The service runs and has not said anything about the server.
+    Unchecked,
+    /// The service knows why there is no link. `running`: it is up and tries
+    /// again by itself.
+    Link {
+        link: Link,
+        running: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,9 +119,26 @@ pub(crate) struct View {
     pub(crate) reason: Reason,
 }
 
+/// How SCM starts the service. `client disconnect` disables it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Start {
+    Itself,
+    Disabled,
+    /// By hand, or SCM did not say.
+    Other,
+}
+
 /// SCM reading plus, when the service is down, how many persistent AEGIS
-/// block filters remain (`firewall::inspect`; `None` when unknown).
-pub(crate) fn classify(probe: &Probe, persistent_blocks: Option<usize>) -> View {
+/// block filters remain (`firewall::inspect`). `None` is the ordinary case:
+/// Windows shows the filters to administrators only. Then the start type
+/// decides: `client disconnect` lifts the block and disables the service, so
+/// a stopped service that still starts by itself was not disconnected.
+pub(crate) fn classify(
+    probe: &Probe,
+    persistent_blocks: Option<usize>,
+    start: Start,
+    record: Option<(Record, u64)>,
+) -> View {
     let view = |status, reason| View { status, reason };
     let snapshot = match probe {
         Probe::Failed => return view(Status::Error, Reason::QueryFailed),
@@ -112,16 +147,40 @@ pub(crate) fn classify(probe: &Probe, persistent_blocks: Option<usize>) -> View 
     if !snapshot.exists {
         return view(Status::Off, Reason::NotInstalled);
     }
+    let link = record.and_then(|(record, now_ms)| record.current(snapshot.pid, now_ms));
+    let no_link = |link, running| view(Status::Error, Reason::Link { link, running });
     match snapshot.state_code {
-        RUNNING => view(Status::Protected, Reason::None),
-        START_PENDING | CONTINUE_PENDING => view(Status::Connecting, Reason::None),
+        RUNNING => match link {
+            Some(Link::Confirmed) => view(Status::Protected, Reason::None),
+            Some(link) if link.is_reason() => no_link(link, true),
+            Some(_) => view(Status::Connecting, Reason::None),
+            None => view(Status::Connecting, Reason::Unchecked),
+        },
+        // Windows restarts the service while the reason lasts. Its last word
+        // stands until the new process writes its own.
+        START_PENDING => match link.or(record.map(|(record, _)| record.link)) {
+            Some(link) if link.is_reason() => no_link(link, true),
+            _ => view(Status::Connecting, Reason::None),
+        },
+        CONTINUE_PENDING => view(Status::Connecting, Reason::None),
         STOP_PENDING => view(Status::Disconnecting, Reason::None),
         PAUSED | PAUSE_PENDING => view(Status::Error, Reason::Paused),
         STOPPED => {
+            let reason = Link::from_exit_stage(snapshot.service_exit_code)
+                .filter(|_| snapshot.win32_exit_code == ERROR_SERVICE_SPECIFIC_ERROR);
+            if let Some(link) = reason.filter(|_| start == Start::Itself) {
+                return no_link(link, false);
+            }
             if persistent_blocks.unwrap_or(0) > 0 {
                 return view(Status::Error, Reason::NetworkBlocked);
             }
+            if persistent_blocks.is_none() && start == Start::Itself {
+                return view(Status::Error, Reason::Held);
+            }
+            // Disconnected while Windows kept restarting it: the exit code
+            // of the last attempt is not news, and nothing runs any more.
             let clean = match snapshot.win32_exit_code {
+                _ if start == Start::Disabled => true,
                 0 | ERROR_SERVICE_NEVER_STARTED => true,
                 ERROR_SERVICE_SPECIFIC_ERROR => snapshot.service_exit_code == 0,
                 _ => false,
@@ -142,12 +201,34 @@ pub(crate) fn classify(probe: &Probe, persistent_blocks: Option<usize>) -> View 
     }
 }
 
+/// What to show for a new reading, and whether it is still only suspected.
+/// The service restarts by itself after it renewed its certificate and then is
+/// "stopped" for a second: a stop counts when two readings in a row see it.
+pub(crate) fn settle(shown: View, read: View, suspected: bool) -> (View, bool) {
+    let stopped = matches!(read.reason, Reason::Held | Reason::Crashed { .. });
+    if stopped && shown.status != Status::Error && shown.installed() && !suspected {
+        let status = Status::Connecting;
+        return (
+            View {
+                status,
+                reason: Reason::None,
+            },
+            true,
+        );
+    }
+    (read, false)
+}
+
 impl View {
     /// Stable code for the shared report.
     pub(crate) fn code(&self) -> &'static str {
         match self.status {
             Status::Protected => "protected",
-            Status::Connecting => "connecting",
+            Status::Connecting => match self.reason {
+                Reason::Unchecked => "link_not_checked",
+                Reason::Updating => "updating",
+                _ => "connecting",
+            },
             Status::Disconnecting => "disconnecting",
             Status::Off => match self.reason {
                 Reason::NotInstalled => "not_installed",
@@ -155,8 +236,10 @@ impl View {
             },
             Status::Error => match self.reason {
                 Reason::NetworkBlocked => "network_blocked",
+                Reason::Held => "service_stopped_not_disconnected",
                 Reason::Crashed { .. } => "service_failed",
                 Reason::Paused => "service_paused",
+                Reason::Link { link, .. } => link.code(),
                 _ => "status_unknown",
             },
         }
@@ -165,22 +248,29 @@ impl View {
     /// The first, disabled line of the menu.
     pub(crate) fn title(&self) -> &'static str {
         match (self.status, self.reason) {
-            (Status::Protected, _) => tr("AEGIS: Protected", "AEGIS: защищено"),
-            (Status::Connecting, _) => tr("AEGIS: Connecting…", "AEGIS: подключается…"),
-            (Status::Disconnecting, _) => tr("AEGIS: Disconnecting…", "AEGIS: отключается…"),
-            (Status::Off, Reason::NotInstalled) => {
-                tr("AEGIS: Not installed", "AEGIS: не установлен")
+            (Status::Protected, _) => tr("Frivane: Connected", "Frivane: подключено"),
+            (Status::Connecting, Reason::Unchecked) => {
+                tr("Frivane: Service running", "Frivane: служба работает")
             }
-            (Status::Off, _) => tr("AEGIS: Off", "AEGIS: отключено"),
+            (Status::Connecting, Reason::Updating) => {
+                tr("Frivane: Updating…", "Frivane: обновляется…")
+            }
+            (Status::Connecting, _) => tr("Frivane: Connecting…", "Frivane: подключается…"),
+            (Status::Disconnecting, _) => tr("Frivane: Disconnecting…", "Frivane: отключается…"),
+            (Status::Off, Reason::NotInstalled) => {
+                tr("Frivane: Not installed", "Frivane: не установлен")
+            }
+            (Status::Off, _) => tr("Frivane: Off", "Frivane: отключено"),
             (Status::Error, Reason::NetworkBlocked) => tr(
-                "AEGIS: Error — network blocked",
-                "AEGIS: ошибка — сеть заблокирована",
+                "Frivane: Error — network blocked",
+                "Frivane: ошибка — сеть заблокирована",
             ),
-            (Status::Error, Reason::Crashed { .. }) => tr(
-                "AEGIS: Error — service stopped",
-                "AEGIS: ошибка — служба остановилась",
+            (Status::Error, Reason::Link { link, .. }) => link_title(link),
+            (Status::Error, Reason::Crashed { .. } | Reason::Held) => tr(
+                "Frivane: Error — service stopped",
+                "Frivane: ошибка — служба остановилась",
             ),
-            (Status::Error, _) => tr("AEGIS: Error", "AEGIS: ошибка"),
+            (Status::Error, _) => tr("Frivane: Error", "Frivane: ошибка"),
         }
     }
 
@@ -188,8 +278,13 @@ impl View {
     pub(crate) fn hint(&self) -> &'static str {
         match (self.status, self.reason) {
             (Status::Protected, _) => tr(
-                "The AEGIS service is running. This does not test the server.",
-                "Служба AEGIS работает. Связь с сервером это не проверяет.",
+                "The server confirmed this PC.",
+                "Сервер подтвердил этот компьютер.",
+            ),
+            (Status::Error, Reason::Link { link, .. }) => link_hint(link),
+            (Status::Connecting, Reason::Unchecked) => tr(
+                "The Frivane service is running. This does not test the server.",
+                "Служба Frivane работает. Связь с сервером это не проверяет.",
             ),
             (Status::Off, Reason::NotInstalled) => tr(
                 "Join with an invitation or set up your own server.",
@@ -197,11 +292,15 @@ impl View {
             ),
             (Status::Error, Reason::NetworkBlocked) => tr(
                 "The leak protection holds the network. Connect, or Disconnect to go online directly.",
-                "Защита от утечек держит сеть. Подключите AEGIS или отключите его, чтобы выйти в сеть напрямую.",
+                "Защита от утечек держит сеть. Нажмите «Подключить» или «Отключить», чтобы выйти напрямую.",
+            ),
+            (Status::Error, Reason::Held) => tr(
+                "The leak protection may hold the network. Connect, or Disconnect to go online directly.",
+                "Защита может держать сеть закрытой. Нажмите «Подключить» или «Отключить».",
             ),
             (Status::Error, Reason::Crashed { .. }) => tr(
-                "The service stopped with an error. Connect again or share the log.",
-                "Служба остановилась с ошибкой. Подключите снова или поделитесь журналом.",
+                "The service stopped with an error. Connect again or copy the support details.",
+                "Служба остановилась с ошибкой. Подключите снова или скопируйте сведения для поддержки.",
             ),
             (Status::Error, Reason::QueryFailed) => tr(
                 "Windows did not report the service state.",
@@ -233,9 +332,51 @@ impl View {
         }
     }
 
+    /// The command ended with an error only because there is no link yet: the
+    /// service is in place and knows why. Its word replaces the exit code.
+    pub(crate) fn keeps_trying(&self, outcome: super::command::Outcome) -> bool {
+        matches!(outcome, super::command::Outcome::Failed(_))
+            && (self.status == Status::Protected || matches!(self.reason, Reason::Link { .. }))
+    }
+
     /// The service exists, so Connect and Disconnect have a target.
     pub(crate) fn installed(&self) -> bool {
         !matches!(self.reason, Reason::NotInstalled | Reason::QueryFailed)
+    }
+}
+
+fn link_title(link: Link) -> &'static str {
+    match link {
+        Link::ServerSilent => tr(
+            "Frivane: No connection to the server",
+            "Frivane: нет связи с сервером",
+        ),
+        Link::DeviceRejected => tr("Frivane: Device revoked", "Frivane: устройство отозвано"),
+        Link::CertificateExpired => tr("Frivane: Certificate expired", "Frivane: сертификат истёк"),
+        Link::NoNetwork => tr("Frivane: No network", "Frivane: нет сети"),
+        Link::Connecting | Link::Confirmed => tr("Frivane: Connecting…", "Frivane: подключается…"),
+    }
+}
+
+fn link_hint(link: Link) -> &'static str {
+    match link {
+        Link::ServerSilent => tr(
+            "The network is closed, reconnecting. If it lasts, ask whether this PC was revoked.",
+            "Сеть закрыта, переподключаюсь. Если надолго, узнайте, не отозвано ли устройство.",
+        ),
+        Link::DeviceRejected => tr(
+            "The server refuses this PC; the network is closed. Ask for a new invitation.",
+            "Сервер не принимает этот компьютер, сеть закрыта. Попросите новое приглашение.",
+        ),
+        Link::CertificateExpired => tr(
+            "The network is closed. Check the date on this PC, then ask for a new invitation.",
+            "Сеть закрыта. Проверьте дату на компьютере или попросите новое приглашение.",
+        ),
+        Link::NoNetwork => tr(
+            "Check Wi-Fi or the cable. Frivane connects by itself.",
+            "Проверьте Wi-Fi или кабель. Frivane подключится сам.",
+        ),
+        Link::Connecting | Link::Confirmed => "",
     }
 }
 

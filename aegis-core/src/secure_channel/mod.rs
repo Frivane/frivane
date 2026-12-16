@@ -48,6 +48,11 @@ pub mod private_control;
 #[cfg(feature = "quic-segment-gate")]
 pub mod quic_datagram;
 pub mod relay_shaping;
+mod session_pool;
+#[cfg(test)]
+use session_pool::DeviceKey;
+use session_pool::SessionPool;
+pub use session_pool::{SessionPermit, Touching, QUIET};
 
 use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer, ServerName};
 use rustls::{ClientConfig, RootCertStore, ServerConfig};
@@ -290,96 +295,10 @@ fn device_quota() -> io::Error {
     )
 }
 
-/// Authenticated device identity: SHA-256 of its verified leaf certificate.
-type DeviceKey = [u8; 32];
-
-#[derive(Default)]
-struct SessionLedger {
-    total: usize,
-    peers: HashMap<Option<IpAddr>, usize>,
-    devices: HashMap<DeviceKey, usize>,
-}
-
-fn release_count<K: std::hash::Hash + Eq>(counts: &mut HashMap<K, usize>, key: &K) {
-    if let Some(count) = counts.get_mut(key) {
-        *count -= 1;
-        if *count == 0 {
-            counts.remove(key);
-        }
-    }
-}
-
-/// Global, per-peer and per-device established-session accounting under one
-/// lock, so every bound is checked and charged atomically.
-#[derive(Clone)]
-struct SessionPool {
-    ledger: Arc<std::sync::Mutex<SessionLedger>>,
-    quota: SessionQuota,
-}
-
-/// One established-session slot. Dropping it returns the global, peer and
-/// device counts together; nothing else releases or revokes it.
-pub struct SessionPermit {
-    ledger: Arc<std::sync::Mutex<SessionLedger>>,
-    peer: Option<IpAddr>,
-    device: DeviceKey,
-}
-
-impl SessionPool {
-    fn new(quota: SessionQuota) -> Self {
-        Self {
-            ledger: Arc::new(std::sync::Mutex::new(SessionLedger::default())),
-            quota,
-        }
-    }
-
-    fn acquire(
-        &self,
-        peer: Option<IpAddr>,
-        per_peer: usize,
-        device: DeviceKey,
-    ) -> io::Result<SessionPermit> {
-        let quota = self.quota;
-        let mut ledger = self.ledger.lock().unwrap_or_else(|e| e.into_inner());
-        let device_held = ledger.devices.get(&device).copied().unwrap_or(0);
-        if device_held >= quota.per_device {
-            return Err(device_quota());
-        }
-        if ledger.peers.get(&peer).copied().unwrap_or(0) >= per_peer {
-            return Err(capacity());
-        }
-        // A device below its floor may take any free slot. Every other
-        // admission leaves the reserved slots for such devices.
-        let open = if device_held < quota.reserved_per_device {
-            quota.total
-        } else {
-            quota.total - quota.reserved
-        };
-        if ledger.total >= open {
-            return Err(capacity());
-        }
-        ledger.total += 1;
-        *ledger.peers.entry(peer).or_default() += 1;
-        *ledger.devices.entry(device).or_default() += 1;
-        Ok(SessionPermit {
-            ledger: self.ledger.clone(),
-            peer,
-            device,
-        })
-    }
-
-    fn held(&self) -> usize {
-        self.ledger.lock().unwrap_or_else(|e| e.into_inner()).total
-    }
-}
-
-impl Drop for SessionPermit {
-    fn drop(&mut self) {
-        let mut ledger = self.ledger.lock().unwrap_or_else(|e| e.into_inner());
-        ledger.total -= 1;
-        release_count(&mut ledger.peers, &self.peer);
-        release_count(&mut ledger.devices, &self.device);
-    }
+/// How an established session ends after its idle period, and after it was
+/// displaced by its own device from a newer address.
+fn idle_timeout() -> io::Error {
+    io::Error::new(io::ErrorKind::TimedOut, "secure channel idle timeout")
 }
 
 fn invalid(message: &'static str) -> io::Error {
@@ -705,7 +624,7 @@ where
             _ = tokio::time::sleep_until(deadline) => {
                 deadline = *activity.lock().unwrap() + idle;
                 if deadline <= tokio::time::Instant::now() {
-                    return Err(io::Error::new(io::ErrorKind::TimedOut, "secure channel idle timeout"));
+                    return Err(idle_timeout());
                 }
             }
         }
@@ -714,6 +633,8 @@ where
 
 #[cfg(test)]
 mod admission_tests;
+#[cfg(test)]
+mod session_pool_tests;
 #[cfg(test)]
 mod tests;
 

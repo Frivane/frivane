@@ -5,6 +5,7 @@ use aegis_core::{
     secure_channel::{
         datagram,
         quic_datagram::{self, Binding, Keys},
+        SessionPermit,
     },
 };
 use std::{io, time::Duration};
@@ -16,16 +17,27 @@ pub(super) async fn forward<S>(
     keys: Keys,
     target: &tokio::net::UdpSocket,
     idle: Duration,
+    permit: &SessionPermit,
 ) -> io::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
+    // Datagrams to the client go out whether or not it is still there, so
+    // only what arrives from it keeps the session: its datagrams, and the
+    // connection's receipts, which include the acknowledgements a client
+    // sends while it only receives.
+    let receipts = binding.clone();
     let (mut data, pump) = quic_datagram::channel(binding, keys, control);
+    let mut data = permit.touching_reads(&mut data);
     tokio::select! {
         result = pump => result,
         result = super::secure_udp::copy(&mut data, target, idle) => result,
+        () = permit.touch_on_receipts(|| receipts.received_packets(), RECEIPT_LOOK) => unreachable!(),
     }
 }
+
+/// How often a datagram session looks at its connection's receipts.
+const RECEIPT_LOOK: Duration = Duration::from_secs(1);
 
 pub(super) async fn capture<S>(
     mut control: S,

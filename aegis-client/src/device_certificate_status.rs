@@ -122,6 +122,19 @@ pub fn alert_refusal(alert: rustls::AlertDescription) -> Option<DeviceRefusal> {
     }
 }
 
+/// Enrolled QUIC's answer to a device that the verified relay does not list.
+/// The outer QUIC handshake has already authenticated the relay, so this is
+/// as trustworthy as an inner TLS alert; the relay's prober page is not it.
+pub fn enrolled_quic_refusal(
+    status: http::StatusCode,
+    headers: &http::HeaderMap,
+) -> Option<DeviceRefusal> {
+    let marked = headers
+        .get(aegis_core::carrier_program::DEVICE_REFUSAL_HEADER)
+        .is_some_and(|value| value == "rejected");
+    (status == http::StatusCode::FORBIDDEN && marked).then_some(DeviceRefusal::Rejected)
+}
+
 /// First refusal wins for this attempt. Concurrent flows observe it before
 /// opening another relay; the session owner then drops the interface.
 #[derive(Default)]

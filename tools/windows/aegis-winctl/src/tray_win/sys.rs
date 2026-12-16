@@ -15,9 +15,11 @@ use windows_sys::Win32::System::Com::{
     CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
 };
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
 };
-use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows_sys::Win32::System::Memory::{
+    GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
+};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
@@ -26,27 +28,33 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::Win32::System::Services::{
     CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceConfigW, QueryServiceStatusEx,
     QUERY_SERVICE_CONFIGW, SC_HANDLE, SC_MANAGER_CONNECT, SC_STATUS_PROCESS_INFO,
-    SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS, SERVICE_STATUS_PROCESS,
+    SERVICE_AUTO_START, SERVICE_DISABLED, SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS,
+    SERVICE_STATUS_PROCESS,
 };
 use windows_sys::Win32::System::Threading::{
     CreateMutexW, GetExitCodeProcess, WaitForSingleObject,
 };
+use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR,
     OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
+use windows_sys::Win32::UI::Controls::{
+    InitCommonControlsEx, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
+};
+use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi};
 use windows_sys::Win32::UI::Shell::{
     ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, GetSystemMetrics, MessageBoxW, HICON, IDYES, LR_DEFAULTCOLOR,
-    MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_YESNO,
-    SM_CXSMICON, SW_HIDE,
+    CreateIconFromResourceEx, DestroyIcon, FindWindowW, MessageBoxW, SystemParametersInfoW, HICON,
+    IDYES, LR_DEFAULTCOLOR, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
+    MB_SETFOREGROUND, MB_YESNO, SM_CXICON, SM_CXSMICON, SPI_GETHIGHCONTRAST, SW_HIDE,
 };
 
 use crate::tray::command::{self, Outcome};
 use crate::tray::icon::{self, Tint};
-use crate::tray::status::{Probe, ServiceSnapshot};
+use crate::tray::status::{Probe, ServiceSnapshot, Start};
 
 /// NUL-terminated UTF-16.
 pub(crate) fn wide(text: &str) -> Vec<u16> {
@@ -122,11 +130,24 @@ pub(crate) fn query_service(name: &str) -> Probe {
         state_code: status.dwCurrentState,
         win32_exit_code: status.dwWin32ExitCode,
         service_exit_code: status.dwServiceSpecificExitCode,
+        pid: status.dwProcessId,
     })
 }
 
-/// The service's SCM command line (`lpBinaryPathName`).
-pub(crate) fn service_command(name: &str) -> Option<String> {
+/// The service's own word about its link, with the clock it is dated by.
+pub(crate) fn link_record() -> Option<(aegis_core::link_state::Record, u64)> {
+    use aegis_core::windows_tunnel::link_record;
+    Some((link_record::read()?, link_record::uptime_ms()))
+}
+
+/// What SCM tells every user about the registered service.
+pub(crate) struct ServiceConfig {
+    /// `lpBinaryPathName`.
+    pub(crate) command: String,
+    pub(crate) start: Start,
+}
+
+pub(crate) fn service_config(name: &str) -> Option<ServiceConfig> {
     let service = open_service(name, SERVICE_QUERY_CONFIG).ok()?;
     let mut size = 0u32;
     // SAFETY: a size query with no buffer.
@@ -143,7 +164,7 @@ pub(crate) fn service_command(name: &str) -> Option<String> {
         return None;
     }
     // SAFETY: filled by the call above.
-    let binary = unsafe { (*config).lpBinaryPathName };
+    let (binary, start_type) = unsafe { ((*config).lpBinaryPathName, (*config).dwStartType) };
     let start = storage.as_ptr() as usize;
     let end = start + storage.len() * mem::size_of::<usize>();
     if binary.is_null() || (binary as usize) < start || (binary as usize) >= end {
@@ -156,7 +177,14 @@ pub(crate) fn service_command(name: &str) -> Option<String> {
     }
     // SAFETY: `length` units inside `storage`.
     let units = unsafe { std::slice::from_raw_parts(binary, length) };
-    Some(String::from_utf16_lossy(units))
+    Some(ServiceConfig {
+        command: String::from_utf16_lossy(units),
+        start: match start_type {
+            SERVICE_AUTO_START => Start::Itself,
+            SERVICE_DISABLED => Start::Disabled,
+            _ => Start::Other,
+        },
+    })
 }
 
 /// Persistent and boot-time AEGIS block filters, as `client doctor` counts
@@ -291,6 +319,34 @@ pub(crate) fn open_file(owner: HWND, title: &str, filter: &[(&str, &str)]) -> Op
 }
 
 /// Put text on the clipboard as CF_UNICODETEXT.
+/// The clipboard's text, for a hash the person copied. It is not logged.
+pub(crate) fn paste_text(owner: HWND) -> Option<String> {
+    const LIMIT: usize = 4096;
+    // SAFETY: plain clipboard sequence; the memory stays the clipboard's and is
+    // read inside its own size while it is locked.
+    unsafe {
+        if OpenClipboard(owner) == 0 {
+            return None;
+        }
+        let memory = GetClipboardData(u32::from(CF_UNICODETEXT));
+        let source = if memory.is_null() {
+            ptr::null()
+        } else {
+            GlobalLock(memory).cast::<u16>().cast_const()
+        };
+        let text = (!source.is_null()).then(|| {
+            let length = (GlobalSize(memory) / 2).min(LIMIT);
+            let units = std::slice::from_raw_parts(source, length);
+            let end = units.iter().position(|unit| *unit == 0).unwrap_or(length);
+            let text = String::from_utf16_lossy(&units[..end]);
+            GlobalUnlock(memory);
+            text
+        });
+        CloseClipboard();
+        text
+    }
+}
+
 pub(crate) fn copy_text(owner: HWND, text: &str) -> bool {
     let units = wide(text);
     let bytes = units.len() * 2;
@@ -501,15 +557,71 @@ pub(crate) fn ask(owner: HWND, title: &str, text: &str) -> bool {
             owner,
             text.as_ptr(),
             title.as_ptr(),
-            MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND,
+            MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND | MB_DEFBUTTON2,
         ) == IDYES
     }
 }
 
-/// The AEGIS icon at the small-icon size, tinted for the state.
-pub(crate) fn make_icon(tint: Tint) -> HICON {
+/// Icon sizes at `dpi`: title bars and the tray, then the taskbar.
+pub(crate) fn small_icon(dpi: i32) -> i32 {
     // SAFETY: no preconditions.
-    let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.clamp(16, 64) as u32;
+    unsafe { GetSystemMetricsForDpi(SM_CXSMICON, dpi as u32) }
+}
+
+pub(crate) fn large_icon(dpi: i32) -> i32 {
+    // SAFETY: no preconditions.
+    unsafe { GetSystemMetricsForDpi(SM_CXICON, dpi as u32) }
+}
+
+/// The scale of the monitor with the notification area.
+pub(crate) fn taskbar_dpi() -> i32 {
+    let class = wide("Shell_TrayWnd");
+    // SAFETY: NUL-terminated class name; without Explorer the handle is null
+    // and the primary monitor's scale is used.
+    let dpi = unsafe {
+        let taskbar = FindWindowW(class.as_ptr(), ptr::null());
+        match GetDpiForWindow(taskbar) {
+            0 => GetDpiForSystem(),
+            dpi => dpi,
+        }
+    };
+    dpi as i32
+}
+
+pub(crate) fn destroy_icon(icon: HICON) {
+    if !icon.is_null() {
+        // SAFETY: an icon of `make_icon` nothing shows any more.
+        unsafe {
+            DestroyIcon(icon);
+        }
+    }
+}
+
+/// The person chose a high-contrast theme: only system colours are used.
+pub(crate) fn high_contrast() -> bool {
+    let mut info: HIGHCONTRASTW = unsafe { mem::zeroed() };
+    info.cbSize = mem::size_of::<HIGHCONTRASTW>() as u32;
+    let target = (&mut info as *mut HIGHCONTRASTW).cast();
+    // SAFETY: a writable structure with its size set.
+    let known = unsafe { SystemParametersInfoW(SPI_GETHIGHCONTRAST, info.cbSize, target, 0) } != 0;
+    known && info.dwFlags & HCF_HIGHCONTRASTON != 0
+}
+
+/// Load the controls the manifest asks for.
+pub(crate) fn init_controls() {
+    let request = INITCOMMONCONTROLSEX {
+        dwSize: mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
+        dwICC: ICC_STANDARD_CLASSES,
+    };
+    // SAFETY: a filled request; a failure leaves the plain controls.
+    unsafe {
+        InitCommonControlsEx(&request);
+    }
+}
+
+/// The Frivane icon of `size` pixels, tinted for the state.
+pub(crate) fn make_icon(tint: Tint, size: i32) -> HICON {
+    let size = size.clamp(16, 64) as u32;
     let Ok(entries) = icon::parse(icon::TRAY_ICO) else {
         return ptr::null_mut();
     };

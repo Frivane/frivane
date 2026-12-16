@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = "4fdab2ca9b9b525d746650500dfb2673b1db505c96fcacd0074dea6f685d396a"
+PIN = "f1b7e4691e9eafee11d7bd015b2c854ab819807fd122b49ae25aab0c993f2729"
 
 
 def invocation(source):

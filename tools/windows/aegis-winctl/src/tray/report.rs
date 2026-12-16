@@ -1,11 +1,11 @@
-//! «Поделиться журналом»: one JSON object of codes and numbers for the
+//! «Сведения для поддержки»: one JSON object of codes and numbers for the
 //! person who helps. It never holds an address, a host name, a path, a user
 //! name, a fingerprint, a device id, a key or an invitation: only the fields
 //! built here, each from a closed set of codes or a number.
 
 use serde_json::{json, Value};
 
-use super::status::{ServiceSnapshot, View};
+use super::status::{ServiceSnapshot, Status, View};
 
 pub(crate) const SCHEMA: &str = "aegis_windows_tray_report_v1";
 /// How many past actions the report keeps.
@@ -28,17 +28,8 @@ pub(crate) struct History {
 impl History {
     pub(crate) fn push(&mut self, at_unix: u64, action: &'static str, result: impl Into<String>) {
         let result = result.into();
-        // A result is a code: lowercase letters, digits and '_' only.
-        let result = if !result.is_empty()
-            && result.len() <= 48
-            && result
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            result
-        } else {
-            "unknown".into()
-        };
+        let result = super::report_codes::result(&result);
+        let action = super::report_codes::action(action);
         self.events.push_back(Event {
             at_unix,
             action,
@@ -106,7 +97,10 @@ pub(crate) fn build(input: &Input<'_>) -> Value {
         "winctl_present": input.winctl_present,
         "client_present": input.client_present,
         "server_packages": input.server_packages,
-        "relay_health": "not_probed",
+        "relay_health": match input.view.status {
+            Status::Protected => "confirmed_by_service",
+            _ => "not_confirmed",
+        },
         "history": history,
     })
 }

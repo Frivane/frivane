@@ -10,6 +10,7 @@ async fn pooled(liveness: Option<std::sync::Arc<ConnectionLiveness>>) -> SharedO
     }));
     SharedOuter {
         sender: std::sync::Mutex::new(client),
+        send: send_stall::ConnectionSend::new(std::sync::Arc::clone(&state), None, 0),
         state,
         ping: std::sync::Mutex::new(None),
         driver,

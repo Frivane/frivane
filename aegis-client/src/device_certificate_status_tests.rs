@@ -192,3 +192,34 @@ fn terminal_status_json_is_an_error_and_disables_automatic_rebuilds() {
         assert_eq!(status["retry_allowed"], false);
     }
 }
+
+#[test]
+fn only_a_marked_403_from_enrolled_quic_is_a_device_refusal() {
+    use aegis_core::carrier_program::DEVICE_REFUSAL_HEADER;
+    use http::{HeaderMap, HeaderValue, StatusCode};
+    let marked = |value: &'static str| {
+        let mut headers = HeaderMap::new();
+        headers.insert(DEVICE_REFUSAL_HEADER, HeaderValue::from_static(value));
+        headers
+    };
+    assert_eq!(
+        enrolled_quic_refusal(StatusCode::FORBIDDEN, &marked("rejected")),
+        Some(DeviceRefusal::Rejected)
+    );
+    // The prober page, another status or another value say nothing about the
+    // device: a relay without this route or with an unreadable list sends them.
+    assert_eq!(
+        enrolled_quic_refusal(StatusCode::FORBIDDEN, &HeaderMap::new()),
+        None
+    );
+    assert_eq!(
+        enrolled_quic_refusal(StatusCode::NOT_FOUND, &marked("rejected")),
+        None
+    );
+    assert_eq!(
+        enrolled_quic_refusal(StatusCode::FORBIDDEN, &marked("revoked")),
+        None
+    );
+    let error = anyhow::Error::new(DeviceRefusal::Rejected).context("enrolled QUIC");
+    assert_eq!(device_refusal(&error), Some(DeviceRefusal::Rejected));
+}

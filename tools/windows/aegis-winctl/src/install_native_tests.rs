@@ -132,11 +132,14 @@ fn full_package_service_crash_upgrade_and_rollback() {
         name: service_name.clone(),
     };
     let kit = path.join("kit");
-    let built = package::build(
+    // With AEGIS_TEST_DRIVER the installer adds and removes the package itself.
+    let driver = std::env::var_os("AEGIS_TEST_DRIVER").map(PathBuf::from);
+    let built = package::build_with_driver(
         &PathBuf::from(std::env::var_os("AEGIS_TEST_CLIENT").unwrap()),
         &PathBuf::from(std::env::var_os("AEGIS_TEST_WINCTL").unwrap()),
         &kit,
         "1".repeat(40),
+        driver.as_deref(),
     )
     .unwrap();
     let mut cfg = Settings {
@@ -383,7 +386,10 @@ fn full_package_service_crash_upgrade_and_rollback() {
         b"retained learned state"
     );
     run(ClientArgs {
-        command: ClientCommand::Uninstall { root: v1.clone() },
+        command: ClientCommand::Uninstall {
+            root: v1.clone(),
+            remove_driver_certificate: false,
+        },
     })
     .unwrap();
     assert_eq!(service::query(&service_name).unwrap()["exists"], false);

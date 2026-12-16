@@ -44,8 +44,11 @@ function Find-MSBuild {
     if (-not (Test-Path $vswhere)) {
         Fail "vswhere.exe not found: install Visual Studio 2022 Build Tools with C++."
     }
+    # The WDK 26100 targets load InfVerif.dll of the MSBuild process bitness and
+    # ship it for x64 and arm64 only, so the 32-bit MSBuild cannot be used.
+    $native = if ((Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture -eq 12) { 'arm64' } else { 'amd64' }
     $path = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild `
-        -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+        -find "MSBuild\**\Bin\$native\MSBuild.exe" | Select-Object -First 1
     if (-not $path) {
         Fail "MSBuild not found by vswhere."
     }
@@ -119,6 +122,8 @@ Write-Host "WDK     : $wdk"
 Write-Host "Targets : $($platforms -join ', ') $Configuration"
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+# The list is appended per platform below; never keep sums of an older build.
+Remove-Item (Join-Path $OutDir 'SHA256SUMS') -ErrorAction SilentlyContinue
 $certificate = $null
 if ($TestSign) {
     $certificate = Get-TestCertificate $CertSubject
@@ -134,6 +139,7 @@ foreach ($arch in $platforms) {
     )
     if ($CodeAnalysis) {
         $arguments += '/p:RunCodeAnalysis=true'
+        $arguments += '/p:CodeAnalysisTreatWarningsAsErrors=true'
     }
     & $msbuild @arguments
     if ($LASTEXITCODE -ne 0) {

@@ -53,6 +53,7 @@ pub(crate) const CLASSIC_NATIVE_FILES: &[&str] = &[
     "/usr/lib/aegis/initrd-policy/aegis-debian13",
     "/usr/lib/aegis/initrd-policy/aegis_initrd_policy.py",
     "/usr/lib/aegis/initrd-policy/aegis_initrd_classic.py",
+    "/usr/lib/aegis/initrd-policy/aegis_initrd_classic_editions.json",
     "/usr/lib/aegis/initrd-policy/aegis_auto_foreign_policy.py",
     "/usr/lib/aegis/initrd-policy/aegis_auto_ufw_pins.json",
     "/etc/initramfs-tools/hooks/zz-aegis-classic-network-policy",

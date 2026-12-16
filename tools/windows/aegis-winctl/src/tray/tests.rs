@@ -37,6 +37,7 @@ fn snapshot(state_code: u32, win32: u32, service: u32) -> Probe {
         state_code,
         win32_exit_code: win32,
         service_exit_code: service,
+        pid: 0,
     })
 }
 
@@ -52,8 +53,8 @@ fn status_follows_the_service_control_manager() {
         (
             snapshot(status::RUNNING, 0, 0),
             None,
-            Status::Protected,
-            Reason::None,
+            Status::Connecting,
+            Reason::Unchecked,
         ),
         (
             snapshot(status::START_PENDING, 0, 0),
@@ -128,8 +129,8 @@ fn status_follows_the_service_control_manager() {
         (
             snapshot(status::RUNNING, 0, 0),
             Some(3),
-            Status::Protected,
-            Reason::None,
+            Status::Connecting,
+            Reason::Unchecked,
         ),
         (
             Probe::Service(ServiceSnapshot::default()),
@@ -140,7 +141,7 @@ fn status_follows_the_service_control_manager() {
         (Probe::Failed, None, Status::Error, Reason::QueryFailed),
     ];
     for (probe, blocks, expected_status, expected_reason) in cases {
-        let got = status::classify(&probe, blocks);
+        let got = status::classify(&probe, blocks, status::Start::Other, None);
         assert_eq!(
             (got.status, got.reason),
             (expected_status, expected_reason),
@@ -160,7 +161,8 @@ fn status_reads_the_json_of_aegis_winctl_service_status() {
             exists: true,
             state_code: 4,
             win32_exit_code: 0,
-            service_exit_code: 0
+            service_exit_code: 0,
+            pid: 4242,
         })
     );
     let missing = json!({"name":"AegisClient","exists":false});
@@ -170,43 +172,6 @@ fn status_reads_the_json_of_aegis_winctl_service_status() {
     );
     assert_eq!(ServiceSnapshot::from_query(&json!({"exists": true})), None);
     assert_eq!(ServiceSnapshot::from_query(&json!({})), None);
-}
-
-#[test]
-fn status_words_are_bilingual_short_and_do_not_claim_relay_health() {
-    let views = [
-        view(Status::Protected, Reason::None),
-        view(Status::Connecting, Reason::None),
-        view(Status::Disconnecting, Reason::None),
-        view(Status::Off, Reason::Stopped),
-        view(Status::Off, Reason::NotInstalled),
-        view(Status::Error, Reason::NetworkBlocked),
-        view(
-            Status::Error,
-            Reason::Crashed {
-                win32: 1,
-                service: 0,
-            },
-        ),
-        view(Status::Error, Reason::QueryFailed),
-    ];
-    let mut codes = Vec::new();
-    for view in views {
-        let en = l10n::with(Lang::En, || (view.title(), view.tooltip()));
-        let ru = l10n::with(Lang::Ru, || (view.title(), view.tooltip()));
-        assert_ne!(en.0, ru.0);
-        assert!(en.0.starts_with("AEGIS: ") && ru.0.starts_with("AEGIS: "));
-        assert!(ru.0.chars().any(|ch| ('а'..='я').contains(&ch)), "{}", ru.0);
-        for tooltip in [&en.1, &ru.1] {
-            assert!(tooltip.encode_utf16().count() <= 127, "{tooltip}");
-            assert!(!tooltip.to_lowercase().contains("server is reachable"));
-        }
-        codes.push(view.code());
-    }
-    let unique: std::collections::BTreeSet<_> = codes.iter().collect();
-    assert_eq!(unique.len(), codes.len(), "{codes:?}");
-    let protected = l10n::with(Lang::Ru, || view(Status::Protected, Reason::None).tooltip());
-    assert!(protected.contains("не проверяет"), "{protected}");
 }
 
 #[test]
@@ -269,7 +234,14 @@ fn one_elevated_action_at_a_time_and_stale_clicks_do_nothing() {
     state.job = menu::job_for(Action::Connect);
     assert_eq!(state.job, Some(Job::Connect));
     assert_eq!(menu::effective(&state).status, Status::Connecting);
-    for item in [Item::Connect, Item::Disconnect, Item::Join] {
+    for item in [
+        Item::Connect,
+        Item::Disconnect,
+        Item::Join,
+        Item::Update,
+        Item::ChangeProfile,
+        Item::Remove,
+    ] {
         assert!(!enabled(&state, item), "{item:?}");
         assert_eq!(menu::on_select(&state, item), Action::Nothing);
     }
@@ -287,7 +259,7 @@ fn one_elevated_action_at_a_time_and_stale_clicks_do_nothing() {
     state.own_server_busy = true;
     assert_eq!(
         menu::on_select(&state, Item::Quit),
-        Action::Quit { confirm: true }
+        Action::Quit(menu::Farewell::InstallRunning)
     );
     assert_eq!(menu::on_select(&state, Item::Join), Action::Nothing);
 }
@@ -312,7 +284,10 @@ fn menu_ids_round_trip_and_labels_are_bilingual() {
         "Отключить",
         "Присоединиться по приглашению…",
         "Свой сервер…",
-        "Поделиться журналом",
+        "Сменить профиль…",
+        "Сведения для поддержки",
+        "Обновить…",
+        "Удалить…",
         "Выход",
     ] {
         assert!(labels.contains(&wanted), "{wanted}");
@@ -781,128 +756,6 @@ fn a_bad_argument_list_is_internal_not_a_panic() {
 
 fn ok_body(enrolled: bool, dir: &Path) -> Value {
     json!({"ok": true, "device_id": DEVICE, "dir": dir, "enrolled": enrolled})
-}
-
-#[test]
-fn screen_walks_form_key_stages_result_enroll_and_service() {
-    let program_data = PathBuf::from("/pd");
-    let mut screen = Screen::new(Lang::Ru, true, false);
-    let view = screen.view();
-    assert!(view.form_enabled && view.password_enabled && screen.closable());
-    assert_eq!(
-        view.buttons,
-        [
-            Button::Devices,
-            Button::Certificates,
-            Button::NameDevice,
-            Button::Revoke,
-            Button::Install,
-            Button::Close
-        ]
-    );
-    assert_eq!(screen.on_button(Button::Install), Command::StartInstall);
-
-    // A form error stays on the form with the provision text.
-    let refused = ProvisionError::new(ErrorCode::EmptyHost, "", PLang::Ru);
-    assert!(!screen.submit(Err(refused)));
-    assert_eq!(screen.view().status, "Укажите адрес сервера.");
-    assert_eq!(screen.view().tone, Tone::Error);
-
-    assert!(screen.submit(Ok(())));
-    let view = screen.view();
-    assert!(!view.form_enabled && !screen.closable() && view.buttons.is_empty());
-    assert_eq!(view.stages[0].1, Mark::Active);
-    // Clicking a button that is not shown does nothing: no second install,
-    // no closing while the install runs.
-    assert_eq!(screen.on_button(Button::Install), Command::None);
-    assert_eq!(screen.on_button(Button::Close), Command::None);
-    assert_eq!(screen.on_button(Button::Cancel), Command::None);
-
-    let (reply, answered) = mpsc::channel();
-    screen.on_event(Event::Ask(
-        Question::HostKey {
-            fingerprint: FP.into(),
-        },
-        reply,
-    ));
-    let view = screen.view();
-    assert_eq!(view.fingerprint.as_deref(), Some(FP));
-    assert_eq!(view.buttons, [Button::Accept, Button::Cancel]);
-    assert!(view.status.contains("ssh-keygen"));
-    assert_eq!(screen.on_button(Button::Accept), Command::None);
-    assert!(matches!(answered.try_recv(), Ok(Reply::Accept)));
-    assert_eq!(screen.phase, Phase::Working);
-
-    screen.on_event(Event::Stage(Stage::Installing));
-    let marks: Vec<Mark> = screen.view().stages.iter().map(|(_, mark)| *mark).collect();
-    assert_eq!(
-        marks,
-        [
-            Mark::Done,
-            Mark::Done,
-            Mark::Active,
-            Mark::Pending,
-            Mark::Pending
-        ]
-    );
-    assert!(screen.view().stages[2].0.contains("Устанавливаем"));
-
-    let result_dir = PathBuf::from("/local/AEGIS-OwnServer").join(DEVICE);
-    screen.finished(Ok(ok_body(false, &result_dir)), &program_data);
-    let view = screen.view();
-    assert_eq!(view.buttons, [Button::Enroll, Button::Close]);
-    assert!(screen.closable());
-    assert_eq!(
-        screen.on_button(Button::Enroll),
-        Command::StartEnroll {
-            dir: result_dir.clone()
-        }
-    );
-    screen.enroll_started();
-    assert!(!screen.closable());
-    assert_eq!(screen.view().stages[4].1, Mark::Active);
-    screen.enroll_finished(Outcome::Declined);
-    assert_eq!(screen.view().buttons, [Button::Enroll, Button::Close]);
-    assert_eq!(screen.view().tone, Tone::Error);
-    screen.on_button(Button::Enroll);
-    screen.enroll_started();
-    screen.enroll_finished(Outcome::Done);
-    let view = screen.view();
-    assert!(view.hash_visible);
-    assert_eq!(view.buttons, [Button::InstallService, Button::Close]);
-    let Phase::Enrolled(device) = &screen.phase else {
-        panic!("not enrolled: {:?}", screen.phase);
-    };
-    // Enroll adopts the result into the machine-private directory.
-    assert_eq!(
-        device.machine_dir,
-        screen::machine_dir(&program_data, DEVICE)
-    );
-    assert_eq!(
-        device.profile(),
-        program_data
-            .join("AEGIS-OwnServer")
-            .join(DEVICE)
-            .join("config")
-            .join("aegis-online.toml")
-    );
-    assert_eq!(device.result_dir, result_dir);
-    assert_eq!(
-        screen.on_button(Button::InstallService),
-        Command::StartServiceInstall
-    );
-    assert!(!screen.service_install_started(false));
-    assert_eq!(screen.view().tone, Tone::Error);
-    assert!(screen.service_install_started(true));
-    assert!(!screen.closable());
-    screen.service_install_finished(Outcome::Done);
-    assert_eq!(screen.phase, Phase::Finished);
-    assert_eq!(screen.view().buttons, [Button::Close]);
-    assert!(screen
-        .view()
-        .stages
-        .iter()
-        .all(|(_, mark)| *mark == Mark::Done));
 }
 
 #[test]
@@ -1433,6 +1286,7 @@ fn elevated_outcomes_are_codes_and_bilingual_sentences() {
         (Outcome::Failed(1), "exit_1"),
         (Outcome::TimedOut, "timed_out"),
         (Outcome::StartFailed(5), "start_failed_5"),
+        (Outcome::StartFailed(0), "start_failed_0"),
         (Outcome::Missing, "winctl_missing"),
     ] {
         assert_eq!(outcome.code(), code);
@@ -1479,13 +1333,13 @@ fn autostart_value_starts_this_executable_quoted() {
 // ------------------------------------------------------------------ icon
 
 #[test]
-fn tray_icon_is_the_owl_in_five_sizes_and_tints_without_touching_alpha() {
+fn tray_icon_is_the_frivane_mark_in_every_size_and_tints_without_touching_alpha() {
     let entries = icon::parse(icon::TRAY_ICO).unwrap();
     let sizes: Vec<u32> = entries.iter().map(|entry| entry.size).collect();
-    assert_eq!(sizes, [16, 20, 24, 32, 48]);
+    assert_eq!(sizes, [16, 20, 24, 32, 48, 64, 256]);
     assert_eq!(icon::pick(&entries, 16).unwrap().size, 16);
     assert_eq!(icon::pick(&entries, 18).unwrap().size, 20);
-    assert_eq!(icon::pick(&entries, 64).unwrap().size, 48);
+    assert_eq!(icon::pick(&entries, 64).unwrap().size, 64);
     let image = icon::pick(&entries, 32).unwrap().bytes;
     assert_eq!(icon::tinted(image, Tint::Normal), image);
     let grey = icon::tinted(image, Tint::Grey);
@@ -1544,6 +1398,7 @@ fn shared_log_holds_codes_and_numbers_only() {
             state_code: 1,
             win32_exit_code: 1066,
             service_exit_code: 7,
+            pid: 0,
         }),
         persistent_blocks: Some(2),
         elevated: false,
@@ -1617,3 +1472,6 @@ fn language_follows_the_windows_display_language() {
     assert_eq!(l10n::provision(Lang::Ru), PLang::Ru);
     assert_eq!(l10n::code(Lang::En), "en");
 }
+
+#[path = "updated_tests.rs"]
+mod updated;

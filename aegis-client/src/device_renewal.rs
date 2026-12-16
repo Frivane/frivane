@@ -47,6 +47,16 @@ enum RenewalMode {
     InSession,
 }
 
+/// The relay gave no policy ACK at start-up. The cause is below it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RelayUnconfirmed;
+
+impl std::fmt::Display for RelayUnconfirmed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("live relay policy has not confirmed this device; ingress remains blocked")
+    }
+}
+
 struct Prepared {
     bundle: PathBuf,
     identity: PathBuf,
@@ -227,6 +237,14 @@ impl Supervisor {
             crate::boxed_startup(|| PreparedIdentity::prepare(bundle, settings, renewal_allowed))
                 .await?;
         crate::boxed_startup(|| prepared.confirm()).await
+    }
+
+    /// What a running session needs to ask its relay for one more policy ACK.
+    #[cfg(windows)]
+    pub(crate) fn relay_question(&self) -> Option<(aegis_core::RelaySettings, OnlineExpectation)> {
+        self.prepared
+            .as_ref()
+            .map(|prepared| (prepared.settings.relay.clone(), prepared.expected.clone()))
     }
 
     pub(crate) async fn confirm_before_ready(&self) -> Result<()> {
@@ -588,10 +606,11 @@ impl PreparedIdentity {
     pub(crate) async fn prepare_in_session(bundle: &Path, settings: &Settings) -> Result<Self> {
         let (profile, identity) = OnlineProfile::for_runtime(bundle, settings)?;
         if let Some(completed) = store::resume_online_response(&identity, registry::unix_now()?)? {
-            ensure!(
-                completed.certificate_valid_now,
-                "recovered device certificate expired"
-            );
+            // The closed expiry kind, so a tunnel rebuild ends on it too.
+            if !completed.certificate_valid_now {
+                report_expired();
+                return Err(session_stop_error(CERTIFICATE_EXPIRED));
+            }
         }
         let status = store::online_status(&identity, registry::unix_now()?)?;
         if status.state == "expired" && !status.pending {
@@ -1002,14 +1021,20 @@ impl Prepared {
                 Err(error) => return Err(terminal_observation_error(error)),
             }
             if attempt < 2 {
+                // During a Windows rebuild the pause ends once the relays'
+                // paths move (review i10); otherwise it is a plain timer.
+                #[cfg(windows)]
+                crate::windows_rebuild::wake::global()
+                    .pause(Duration::from_secs(attempt + 1))
+                    .await;
+                #[cfg(not(windows))]
                 tokio::time::sleep(Duration::from_secs(attempt + 1)).await;
             }
         }
         // Keep the final transport/authentication/ACK cause for the explicit
         // diagnostic mode. Default and forensic-safe log boundaries still
         // reduce this chain to closed error codes; ingress remains stopped.
-        Err(last_error
-            .context("live relay policy has not confirmed this device; ingress remains blocked"))
+        Err(last_error.context(RelayUnconfirmed))
     }
 
     /// The protected issuance read around each readiness ACK. An in-session

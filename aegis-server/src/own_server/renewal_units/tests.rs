@@ -19,6 +19,20 @@ fn ownserver_rotation_timer_is_rust_root_local_and_has_no_restart_or_trust_bypas
     assert_eq!(TIMER, "aegis-own-leaf-renewal.timer");
 }
 
+/// On a server that has been up for two minutes the first run starts within
+/// `RandomizedDelaySec` of the timer, while the installation may still hold
+/// the operation lock: it finds the lock busy and fails. Nothing may keep the
+/// later runs away.
+#[test]
+fn ownserver_a_run_lost_to_the_install_lock_is_repeated_by_the_calendar() {
+    let (service, timer) = bodies();
+    assert!(timer.contains("OnCalendar=*-*-* 0/6:00:00\n"));
+    assert!(service.contains("Type=oneshot\n"));
+    for keeps_away in ["RemainAfterExit", "StartLimit", "OnFailure", "Condition"] {
+        assert!(!service.contains(keeps_away) && !timer.contains(keeps_away));
+    }
+}
+
 /// The installed body of every server so far. A changed body would be refused
 /// as "renewal unit differs" on the next update.
 #[test]

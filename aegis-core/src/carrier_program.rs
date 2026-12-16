@@ -64,6 +64,11 @@ pub const SECURE_WS_PATH: &str = "/v2/device/ws";
 /// Separate enrolled QUIC/H3 CONNECT route. Legacy token MASQUE paths never
 /// dispatch here; the first authorization remains the inner device TLS.
 pub const SECURE_QUIC_AUTHORITY: &str = "device.aegis.invalid:443";
+/// Enrolled QUIC answers 403 with this header, value `rejected`, to a device
+/// that proved a certificate of this relay's CA but is not on its current
+/// device list (revoked or unknown). An unreadable list still gets the page
+/// every prober gets: that says nothing about the device.
+pub const DEVICE_REFUSAL_HEADER: &str = "aegis-device-refusal";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

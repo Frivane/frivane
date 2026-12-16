@@ -1,12 +1,12 @@
-//! The tray icon: the AEGIS mark from `assets/branding/aegis-mark.png`,
-//! reduced to 16, 20, 24, 32 and 48 pixels by
+//! The tray icon: the Frivane mark from `assets/branding/frivane-mark.png`,
+//! reduced to 16 to 64 and 256 pixels by
 //! `tools/windows/aegis-winctl/assets/make-tray-icon.py` (32-bit BMP entries
 //! in one `.ico`). It is compiled into the program, so no resource compiler
 //! is needed; `CreateIconFromResourceEx` takes one entry's bytes. The state
 //! is shown by tinting the pixels: grey when off, amber while connecting,
 //! red on error.
 
-/// The `.ico` file, built from the AEGIS mark.
+/// The `.ico` file, built from the Frivane mark.
 pub(crate) const TRAY_ICO: &[u8] = include_bytes!("../../assets/aegis-tray.ico");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

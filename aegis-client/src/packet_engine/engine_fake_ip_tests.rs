@@ -50,6 +50,7 @@ impl PacketIo for Wire {
 #[derive(Default)]
 struct Hosts {
     hosts: Mutex<Vec<String>>,
+    sessions: udp_slots::Sessions,
 }
 impl EventSink for Hosts {
     fn emit(&self, _: &'static str, _: EngineEvent, _: &'static str, _: serde_json::Value) {}
@@ -63,7 +64,9 @@ impl RelayServices for Hosts {
         _: u16,
     ) -> RelayWork<'a, ()> {
         self.hosts.lock().unwrap().push(host.clone());
+        let session = self.sessions.open(None);
         Box::pin(async move {
+            let _session = session?;
             let mut buf = [0u8; 256];
             loop {
                 if local.read(&mut buf).await? == 0 {
@@ -84,14 +87,15 @@ impl RelayServices for Hosts {
     fn udp_flow<'a>(
         &'a self,
         _: &'a RelaySettings,
-        _: &'a str,
-        _: u16,
+        host: &'a str,
+        port: u16,
         out: mpsc::Receiver<Vec<u8>>,
         incoming: mpsc::Sender<UdpPacket>,
     ) -> RelayWork<'a, ()> {
+        let session = self.sessions.open(Some(port));
         Box::pin(async move {
-            let _held = (out, incoming);
-            std::future::pending().await
+            let _held = (session?, out);
+            udp_slots::relay_side(host, port, incoming).await
         })
     }
 }
@@ -189,9 +193,18 @@ impl Engine {
     }
 
     fn start_budget(map: Option<Arc<FakeIpMap>>, max_flows: usize, idle: Duration) -> Self {
+        Self::start_services(map, max_flows, idle, Hosts::default())
+    }
+
+    fn start_services(
+        map: Option<Arc<FakeIpMap>>,
+        max_flows: usize,
+        idle: Duration,
+        services: Hosts,
+    ) -> Self {
         let wire = Wire::default();
         let stop = Arc::new(AtomicBool::new(false));
-        let services = Arc::new(Hosts::default());
+        let services = Arc::new(services);
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let thread = {
             let (mut wire, stop, services) = (wire.clone(), stop.clone(), services.clone());
@@ -617,3 +630,6 @@ fn a_slow_relayed_txt_still_reaches_the_app() {
         "a relayed DNS answer slower than 2 s never reached the app"
     );
 }
+
+#[path = "engine_udp_slots_tests.rs"]
+mod udp_slots;

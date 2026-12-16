@@ -117,6 +117,21 @@ pub fn reject_reparse_ancestry(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Canonical lowercase name that identifies one installed program. Ownership of
+/// a service or of a filter must stay provable after the program was deleted,
+/// so a missing last component is joined to its canonical directory.
+pub fn file_identity(path: &Path) -> io::Result<String> {
+    let canonical = match path.canonicalize() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let (Some(directory), Some(name)) = (path.parent(), path.file_name()) else {
+                return Err(error);
+            };
+            directory.canonicalize()?.join(name)
+        }
+        other => other?,
+    };
+    Ok(canonical.to_string_lossy().to_lowercase())
+}
 pub fn validate_private(file: &File, service_read: bool) -> io::Result<()> {
     let handle = file.as_raw_handle();
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
@@ -432,6 +447,24 @@ fn create_file_with_acl(path: &Path, acl: PrivateAcl) -> io::Result<File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn identity_survives_deletion_and_separates_programs() {
+        let directory = tempfile::tempdir().unwrap();
+        let program = directory.path().join("Aegis-Client.exe");
+        std::fs::write(&program, b"fixture").unwrap();
+        let present = file_identity(&program).unwrap();
+        assert_eq!(
+            file_identity(&program.canonicalize().unwrap()).unwrap(),
+            present
+        );
+        std::fs::remove_file(&program).unwrap();
+        assert_eq!(file_identity(&program).unwrap(), present);
+        assert_ne!(
+            file_identity(&directory.path().join("other.exe")).unwrap(),
+            present
+        );
+        assert!(file_identity(&directory.path().join("missing").join("a.exe")).is_err());
+    }
     #[test]
     fn world_readable_acl_is_rejected_on_open_handle() {
         let root = tempfile::tempdir().unwrap();

@@ -2,7 +2,7 @@
 //! adapters, their default routes and their DNS configuration are never edited.
 //! Which rows may be created, kept or deleted is decided in
 //! [`crate::windows_route_journal`]; this module is its native route table.
-use crate::tunnel_policy::{Prefix, ANCHOR_V4, CLIENT_V4, CLIENT_V6};
+use crate::tunnel_policy::{while_absent, Prefix, ANCHOR_V4, CLIENT_V4, CLIENT_V6};
 pub use crate::windows_route_journal::Route;
 use crate::windows_route_journal::{install_owned, release_owned, Release, RouteRows};
 use crate::windows_route_owner::{InstallOwner, Proof, RouteObservation};
@@ -15,6 +15,41 @@ use windows_sys::Win32::{
     NetworkManagement::{IpHelper::*, Ndis::*},
     Networking::WinSock::*,
 };
+
+/// How long a new adapter may take to get its IP interfaces and addresses.
+const ADAPTER_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The interface index, source address and next hop a packet to `ip`
+/// leaves by now. The source changes with the interface's address even
+/// when the gateway and its default route stay the same.
+pub fn path_to(ip: IpAddr) -> io::Result<(u32, IpAddr, IpAddr)> {
+    let mut row = MIB_IPFORWARD_ROW2::default();
+    let mut source = SOCKADDR_INET::default();
+    check(unsafe {
+        GetBestRoute2(
+            ptr::null(),
+            0,
+            ptr::null(),
+            &sockaddr(ip),
+            0,
+            &mut row,
+            &mut source,
+        )
+    })?;
+    Ok((row.InterfaceIndex, address(source), address(row.NextHop)))
+}
+
+/// The duplicate-address state of `address` on interface `index`
+/// (`NL_DAD_STATE`: 1 tentative, 2 duplicate, 3 deprecated, 4 preferred).
+pub fn address_state(index: u32, address: IpAddr) -> io::Result<i32> {
+    let mut row = MIB_UNICASTIPADDRESS_ROW {
+        InterfaceIndex: index,
+        Address: sockaddr(address),
+        ..Default::default()
+    };
+    check(unsafe { GetUnicastIpAddressEntry(&mut row) })?;
+    Ok(row.DadState)
+}
 
 fn check(code: u32) -> io::Result<()> {
     if code == 0 {
@@ -254,6 +289,21 @@ pub fn adapter_luid(name: &str) -> io::Result<u64> {
     })?;
     Ok(unsafe { luid.Value })
 }
+/// NET_LUID of the live Wintun adapter for `name`: Wintun creates it with
+/// the name-derived interface GUID the client requests. `NotFound` while no
+/// session holds it (Wintun removes the adapter when the client closes it).
+pub fn wintun_luid(name: &str) -> io::Result<u64> {
+    let guid = crate::aegis_tun_ring::stable_adapter_guid(name);
+    let guid = windows_sys::core::GUID {
+        data1: guid.data1,
+        data2: guid.data2,
+        data3: guid.data3,
+        data4: guid.data4,
+    };
+    let mut luid = NET_LUID_LH { Value: 0 };
+    check(unsafe { ConvertInterfaceGuidToLuid(&guid, &mut luid) })?;
+    Ok(unsafe { luid.Value })
+}
 pub struct NetworkGuard {
     pub routes: Vec<Route>,
     pub luid: u64,
@@ -290,7 +340,11 @@ impl NetworkGuard {
             unsafe { InitializeIpInterfaceEntry(&mut interface) };
             interface.Family = if ip.is_ipv4() { AF_INET } else { AF_INET6 };
             interface.InterfaceLuid = value;
-            check(unsafe { GetIpInterfaceEntry(&mut interface) })?;
+            // The adapter has its index before IPv4 and IPv6 are bound to it.
+            // Until then this call says "element not found".
+            while_absent(ADAPTER_WAIT, || {
+                check(unsafe { GetIpInterfaceEntry(&mut interface) })
+            })?;
             interface.NlMtu = mtu;
             interface.UseAutomaticMetric = false;
             interface.Metric = 0;
@@ -302,22 +356,28 @@ impl NetworkGuard {
             // Creation is not a readiness guarantee. Configure DAD before
             // adding addresses and query actual state before publishing routes
             // or SCM readiness and accepting the first DNS packet.
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let deadline = std::time::Instant::now() + ADAPTER_WAIT;
             loop {
                 check(unsafe { GetUnicastIpAddressEntry(&mut row) })?;
                 if row.DadState == IpDadStatePreferred {
                     break;
                 }
-                if row.DadState != IpDadStateTentative {
+                // Right after a restart the adapter is still down, and Windows
+                // reports its addresses as invalid or deprecated until it is
+                // up. Only a duplicate is final.
+                if row.DadState == IpDadStateDuplicate {
                     return Err(io::Error::new(
-                        io::ErrorKind::AddrNotAvailable,
-                        "tunnel address is not usable",
+                        io::ErrorKind::AddrInUse,
+                        "another interface already uses the tunnel address",
                     ));
                 }
                 if std::time::Instant::now() >= deadline {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
-                        "tunnel address readiness timed out",
+                        format!(
+                            "tunnel address readiness timed out in state {}",
+                            row.DadState
+                        ),
                     ));
                 }
                 std::thread::sleep(std::time::Duration::from_millis(25));
@@ -423,6 +483,21 @@ mod tests {
             assert_eq!(address(sockaddr(ip)), ip);
         }
     }
+    /// The stamp is random, so one accepted route proves nothing about the next.
+    #[test]
+    #[ignore = "requires administrator; adds and removes one TEST-NET-3 host route at a time"]
+    fn every_generated_owner_stamp_survives_the_readback() {
+        let mut route = native_route("203.0.113.203".parse().unwrap()).unwrap();
+        assert!(!route.exists().unwrap(), "TEST-NET-3 host route pre-exists");
+        for _ in 0..32 {
+            let owner = InstallOwner::generate();
+            route.owner_generation = owner.generation;
+            let mut guard = NetworkGuard::route_only(route.luid).unwrap();
+            guard.add(route.clone()).unwrap();
+            guard.cleanup().unwrap();
+        }
+        assert!(!route.exists().unwrap());
+    }
     /// Native evidence for the owner stamp, without an adapter. The production
     /// relay route shape: a host route through the current physical gateway.
     #[test]
@@ -510,9 +585,13 @@ mod tests {
         drop(tun);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
-            let mut index = 0;
-            if unsafe { ConvertInterfaceLuidToIndex(&NET_LUID_LH { Value: luid }, &mut index) } != 0
-            {
+            // Windows keeps the absent node and its interface index; the IP
+            // interface is what leaves with the adapter.
+            let mut interface = MIB_IPINTERFACE_ROW::default();
+            unsafe { InitializeIpInterfaceEntry(&mut interface) };
+            interface.Family = AF_INET;
+            interface.InterfaceLuid = NET_LUID_LH { Value: luid };
+            if unsafe { GetIpInterfaceEntry(&mut interface) } != 0 {
                 break;
             }
             assert!(

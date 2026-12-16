@@ -15,6 +15,8 @@
 use aegis_core::brain::carrier_failover::NetworkKey;
 use std::net::Ipv4Addr;
 use std::sync::{Arc, OnceLock};
+#[cfg(windows)]
+mod windows;
 
 /// What the system reports about its routes and neighbours.
 pub(super) trait Facts: Send + Sync {
@@ -68,7 +70,7 @@ impl Facts for System {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 impl Facts for System {
     fn routes(&self) -> Option<String> {
         None

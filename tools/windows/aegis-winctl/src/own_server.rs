@@ -13,6 +13,8 @@
 // answers the same questions from its window and stages invitations with
 // the same private files.
 pub(crate) mod console;
+#[cfg(test)]
+mod invitation_tests;
 mod lifecycle;
 #[cfg(test)]
 mod tests;
@@ -41,6 +43,13 @@ use super::WinctlError;
 /// and texts come from `aegis-provision/src/error.rs` and `text.rs`, the same
 /// ones the macOS window shows.
 pub(crate) const EXIT_PROVISION: i32 = 2;
+/// Exit status of an enrollment the server refused for its invitation:
+/// expired, already used or unknown. The server does not say which. An
+/// elevated run hands its stderr to nobody, so the window learns this case
+/// from the status alone.
+pub(crate) const EXIT_INVITATION_REFUSED: i32 = 3;
+/// `detail` of that refusal.
+const INVITATION_REFUSED: &str = "invitation-refused";
 
 /// Packages and the verifying key next to `aegis-winctl.exe`, the names the
 /// macOS app seals in its bundle.
@@ -205,9 +214,24 @@ pub(super) fn run(args: OwnServerArgs) -> Result<Value, WinctlError> {
         Err(error) => {
             eprintln!("{}", failure_line(&error));
             eprintln!("{}", failure_body(&error));
-            std::process::exit(EXIT_PROVISION);
+            std::process::exit(exit_status(&error));
         }
     }
+}
+
+pub(crate) fn exit_status(error: &ProvisionError) -> i32 {
+    if error.code == ErrorCode::EnrollFailed && error.detail == INVITATION_REFUSED {
+        EXIT_INVITATION_REFUSED
+    } else {
+        EXIT_PROVISION
+    }
+}
+
+/// `aegis-client device redeem` names the authority's refusal
+/// `enrollment_rejected`; its plain-text form starts with this sentence.
+fn invitation_refused(stderr: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(stderr);
+    text.contains("enrollment_rejected") || text.contains("enrollment authority rejected")
 }
 
 pub(crate) fn execute(args: OwnServerArgs, env: &mut Env) -> Result<Value, ProvisionError> {
@@ -1268,6 +1292,7 @@ pub(crate) fn enroll_device(
         lang,
     )?;
     let mut redeemed = false;
+    let mut refused = false;
     for attempt in 0..3 {
         let output = run_client(
             client,
@@ -1287,11 +1312,15 @@ pub(crate) fn enroll_device(
             redeemed = true;
             break;
         }
+        refused = invitation_refused(&output.stderr);
         let resumable = String::from_utf8_lossy(&output.stderr).contains("rerun to resume");
         if !resumable || attempt == 2 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+    if refused {
+        return Err(failed(ErrorCode::EnrollFailed, INVITATION_REFUSED, lang));
     }
     if !redeemed {
         return Err(failed(ErrorCode::EnrollFailed, "redeem", lang));

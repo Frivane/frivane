@@ -1,4 +1,4 @@
-use super::{service, ServiceCommand, ServiceNameArg, WinctlError};
+use super::{service, WinctlError};
 use aegis_core::windows_tunnel::{firewall, lifecycle};
 use clap::{Args, Subcommand};
 use serde_json::{json, Value};
@@ -11,6 +11,12 @@ pub(super) struct TunnelArgs {
 #[derive(Subcommand)]
 enum TunnelCommand {
     Status,
+    /// Restore direct networking even when installed files are missing or corrupt.
+    /// Stop foreground clients first. This deliberately removes all AEGIS protection.
+    RestoreInternet {
+        #[arg(long, default_value = "AegisClient")]
+        service_name: String,
+    },
     /// Stop the explicitly named service, restore only journaled routes, then
     /// remove AEGIS protection even if route recovery did not finish.
     /// Foreground clients must be stopped first.
@@ -31,14 +37,39 @@ pub(super) fn run(args: TunnelArgs) -> Result<Value, WinctlError> {
         TunnelCommand::Status => Ok(
             json!({"ok":true,"persistent_filter_count":firewall::status()?,"protection":firewall::inspect(None)?,"filter_presence_is_not_relay_health":true}),
         ),
+        TunnelCommand::RestoreInternet { service_name } => {
+            // The last resort: neither a service that cannot be stopped nor a
+            // busy mutex may keep the computer offline. Both are reported after
+            // the block is gone.
+            let stopped = service::disable_then_stop(&service_name);
+            let exclusive = lifecycle::Exclusive::acquire_within(lifecycle::DISCONNECT_MUTEX_WAIT);
+            firewall::disconnect()?;
+            let unfinished = [
+                stopped.err().map(|error| format!("service: {error}")),
+                exclusive
+                    .as_ref()
+                    .err()
+                    .map(|error| format!("client: {error}")),
+            ];
+            let unfinished: Vec<_> = unfinished.into_iter().flatten().collect();
+            if !unfinished.is_empty() {
+                return Err(WinctlError::ArtifactValidation(format!(
+                    "network protection was removed, but a running client can restore it; \
+                     stop it and repeat this command ({})",
+                    unfinished.join("; ")
+                )));
+            }
+            Ok(
+                json!({"ok":true,"protection_removed":true,"direct_networking":true,
+                "routes_recovered":false,"reboot_clears_remaining_volatile_routes":true}),
+            )
+        }
         TunnelCommand::Disconnect {
             config,
             service_name,
         } => {
             if let Some(service_name) = service_name {
-                if service::query(&service_name)?["exists"] == true {
-                    service::run(ServiceCommand::Stop(ServiceNameArg { service_name }))?;
-                }
+                service::disable_then_stop(&service_name)?;
             }
             let (routes, ()) =
                 release_network(&lifecycle::journal_path(&config), firewall::disconnect)?;
@@ -77,3 +108,7 @@ pub(crate) fn release_network<T>(
         ))),
     }
 }
+
+#[cfg(test)]
+#[path = "tunnel_tests.rs"]
+mod tests;

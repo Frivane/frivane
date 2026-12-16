@@ -4,8 +4,11 @@ use super::WinctlError;
 #[cfg(windows)]
 mod adapter;
 mod authenticode;
+pub(crate) mod desktop;
+pub(crate) mod driver;
 mod research;
 pub(super) mod trust;
+pub(crate) mod wintun;
 use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -37,8 +40,17 @@ const PROJECT_LICENSE_FILES: [(&str, &[u8]); 4] = [
         include_bytes!("../../../../THIRD-PARTY-NOTICES"),
     ),
 ];
-/// Kit manifest schemas without any third-party driver. 2-5 were the same
-/// layouts with wintun.dll and WINTUN-LICENSE.txt and are refused.
+/// Notices of the mingw-w64, libunwind and compiler_rt code that the GNU
+/// toolchain links into each executable; kits of schemas 21 and 22 carry it.
+const GNU_RUNTIME_NOTICE: (&str, &[u8]) = (
+    "GNU-RUNTIME-NOTICES.txt",
+    include_bytes!("../../../../packaging/notices/windows-gnu-runtime-notices.txt"),
+);
+fn gnu_runtime_schema(schema: u32) -> bool {
+    matches!(schema, wintun::SCHEMA | desktop::GNU_DRIVER_SCHEMA)
+}
+/// Kit manifest schemas. 2-5 were layouts with an unpinned-era wintun.dll and
+/// stay refused; schema 21 carries the pinned Wintun 0.14.1 release.
 // 10-13 are reserved by the separate tray/own-server kit branch. Notice-bearing
 // RC kits use fresh numbers, without stealing that branch's wire identities.
 pub(crate) const KIT_SCHEMA_UNSIGNED: u32 = 14;
@@ -61,7 +73,7 @@ fn research_kit_schema(schema: u32) -> bool {
     )
 }
 fn notices_kit_schema(schema: u32) -> bool {
-    (14..=17).contains(&schema)
+    (14..=desktop::GNU_DRIVER_SCHEMA).contains(&schema)
 }
 const README: &str = concat!(
     "AEGIS Windows developer kit\n\nFor legacy/offline profiles, use aegis-winctl client prepare-config --help,\nthen aegis-winctl client install --help. For managed online device identities\nand the private HTTPS bridge, follow the appended native preparation guide. Supply a manifest SHA-256 obtained\nthrough an authenticated channel, or a detached publisher signature.\nThis developer kit is not a signed stable release.\nThe client includes Chrome-like TLS and QUIC backends. A windows_tunnel\nconfiguration selects the aegis-tun adapter. This kit does not contain\na kernel driver. Windows loads that adapter only after Microsoft attestation\nsigning, so a normal PC cannot load it from this archive. The full tunnel\nrequires Administrator or its LocalSystem service.\nUse aegis-winctl client connect, disconnect and doctor for an installed client.\nStopping the service retains the kill switch; client disconnect removes\nthe owned tunnel routes and filters to restore ordinary networking.\nNo access configuration, CA, credentials, server or source is included.\n",
@@ -90,6 +102,8 @@ pub(super) struct PackageArgs {
 }
 #[derive(Subcommand)]
 enum PackageCommand {
+    /// Build an unsigned kit with the tray and both authenticated own-server packages.
+    BuildDesktop(desktop::BuildArgs),
     Build {
         #[arg(long)]
         client: PathBuf,
@@ -99,6 +113,9 @@ enum PackageCommand {
         output: PathBuf,
         #[arg(long)]
         source_commit: String,
+        /// Output of build-driver.ps1 with ARM64 and x64 test-signed packages.
+        #[arg(long, conflicts_with = "research_operators")]
+        driver: Option<PathBuf>,
         /// Explicit private research pair; directory has two EXEs and research-operators.json.
         #[arg(long)]
         research_operators: Option<PathBuf>,
@@ -149,7 +166,7 @@ pub(super) struct Manifest {
     platform: String,
     source_commit: String,
     signed_release: bool,
-    /// False/missing retains only old schemas' closed inventory; 14-17 require four legal files.
+    /// False/missing retains only old schemas' closed inventory; 14-20 require four legal files.
     #[serde(default)]
     project_licenses: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -296,9 +313,28 @@ fn verify_with_policy(
     let machine = PeMachine::from_platform(&manifest.platform)?;
     // Schemas 2-5 named kits that carried wintun.dll. Kits without any
     // third-party driver use 6-9. Notice-bearing kits use 14-17.
-    if ![1, 6, 7, 8, 9, 14, 15, 16, 17].contains(&manifest.schema)
+    if ![
+        1,
+        6,
+        7,
+        8,
+        9,
+        14,
+        15,
+        16,
+        17,
+        desktop::SCHEMA,
+        driver::SCHEMA,
+        desktop::DRIVER_SCHEMA,
+        wintun::SCHEMA,
+        desktop::GNU_DRIVER_SCHEMA,
+    ]
+    .contains(&manifest.schema)
         || (machine == PeMachine::Arm64
-            && (manifest.signed_release || ![1, 6, KIT_SCHEMA_UNSIGNED].contains(&manifest.schema)))
+            && (manifest.signed_release
+                || !([1, 6, KIT_SCHEMA_UNSIGNED].contains(&manifest.schema)
+                    || desktop::included(manifest.schema)
+                    || driver::included(manifest.schema))))
         || (notices_kit_schema(manifest.schema) && !manifest.project_licenses)
         || manifest.source_commit.len() != 40
         || !manifest
@@ -346,6 +382,18 @@ fn verify_with_policy(
     } else {
         vec!["README.txt", "aegis-client.exe", "aegis-winctl.exe"]
     };
+    if desktop::included(manifest.schema) {
+        expected_names.extend(desktop::EXTRAS);
+    }
+    if driver::included(manifest.schema) {
+        expected_names.extend(driver::LEAVES);
+    }
+    if wintun::included(manifest.schema) {
+        expected_names.extend(wintun::LEAVES);
+    }
+    if gnu_runtime_schema(manifest.schema) {
+        expected_names.push(GNU_RUNTIME_NOTICE.0);
+    }
     if manifest.project_licenses {
         let legal = if notices_kit_schema(manifest.schema) {
             &PROJECT_LICENSE_FILES[..]
@@ -383,8 +431,9 @@ fn verify_with_policy(
         if hash(&bytes) != *digest {
             return Err(invalid());
         }
-        if name.eq_ignore_ascii_case("wintun.dll")
-            || name.eq_ignore_ascii_case("WINTUN-LICENSE.txt")
+        if !wintun::included(manifest.schema)
+            && (name.eq_ignore_ascii_case("wintun.dll")
+                || name.eq_ignore_ascii_case("WINTUN-LICENSE.txt"))
         {
             return Err(invalid());
         }
@@ -400,6 +449,15 @@ fn verify_with_policy(
             &manifest.source_commit,
             manifest.signed_release,
         )?;
+    }
+    if desktop::included(manifest.schema) {
+        desktop::validate(&files)?;
+    }
+    if driver::included(manifest.schema) {
+        driver::validate(&files)?;
+    }
+    if wintun::included(manifest.schema) {
+        wintun::validate(&files, machine)?;
     }
     if manifest.signed_release {
         verify_signed_authenticode(
@@ -490,6 +548,47 @@ pub(super) fn build(
 ) -> Result<Value, WinctlError> {
     build_with_research(client, winctl, output, source_commit, None, None)
 }
+pub(super) fn build_with_driver(
+    client: &Path,
+    winctl: &Path,
+    output: &Path,
+    source_commit: String,
+    packages: Option<&Path>,
+) -> Result<Value, WinctlError> {
+    let Some(packages) = packages else {
+        return build(client, winctl, output, source_commit);
+    };
+    let stage = tempfile::tempdir()?;
+    let base = stage.path().join("client");
+    let built = build(client, winctl, &base, source_commit)?;
+    let pin = built["manifest_sha256"].as_str().ok_or_else(invalid)?;
+    driver::extend(verify_with_policy(&base, pin, None)?, packages, output)
+}
+/// Write a complete kit into a new directory and verify what was written.
+fn write_kit(
+    output: &Path,
+    mut files: BTreeMap<String, Vec<u8>>,
+    mut manifest: Manifest,
+) -> Result<String, WinctlError> {
+    manifest.files = files
+        .iter()
+        .map(|(name, bytes)| (name.clone(), hash(bytes)))
+        .collect();
+    let raw = serde_json::to_vec_pretty(&manifest)?;
+    let pin = hash(&raw);
+    files.insert("manifest.json".into(), raw);
+    fs::create_dir(output)?;
+    for (name, bytes) in files {
+        let mut file = fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(output.join(name))?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+    }
+    verify(output, &pin)?;
+    Ok(pin)
+}
 fn build_with_research(
     client: &Path,
     winctl: &Path,
@@ -553,35 +652,16 @@ fn build_with_research(
         signed_release: false,
         project_licenses: true,
         authenticode: None,
-        files: files
-            .iter()
-            .map(|(name, bytes)| (name.clone(), hash(bytes)))
-            .collect(),
+        files: BTreeMap::new(),
     };
-    let raw = serde_json::to_vec_pretty(&manifest)?;
-    fs::create_dir(output)?;
-    for (name, bytes) in files {
-        let mut file = fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(output.join(name))?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-    }
-    let mut file = fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(output.join("manifest.json"))?;
-    file.write_all(&raw)?;
-    file.sync_all()?;
-    drop(file);
-    verify(output, &hash(&raw))?;
+    let pin = write_kit(output, files, manifest)?;
     Ok(
-        json!({"ok":true,"package":output,"manifest_sha256":hash(&raw),"signed_release":false,"client_only":research_dir.is_none()}),
+        json!({"ok":true,"package":output,"manifest_sha256":pin,"signed_release":false,"client_only":research_dir.is_none()}),
     )
 }
 pub(super) fn run(args: PackageArgs) -> Result<Value, WinctlError> {
     match args.command {
+        PackageCommand::BuildDesktop(args) => desktop::build(args),
         PackageCommand::VerifyProvenance {
             provenance,
             signature,
@@ -645,10 +725,13 @@ pub(super) fn run(args: PackageArgs) -> Result<Value, WinctlError> {
             winctl,
             output,
             source_commit,
+            driver,
             research_operators,
             research_notices,
         } => match (&research_operators, &research_notices) {
-            (None, None) => build(&client, &winctl, &output, source_commit),
+            (None, None) => {
+                build_with_driver(&client, &winctl, &output, source_commit, driver.as_deref())
+            }
             (Some(research), Some(notices)) => build_with_research(
                 &client,
                 &winctl,

@@ -10,6 +10,7 @@ pub(crate) enum Lang {
     #[default]
     En,
     Ru,
+    Es,
 }
 
 static GLOBAL: AtomicU8 = AtomicU8::new(0);
@@ -21,18 +22,25 @@ thread_local! {
 
 /// The process's language (set once at start).
 pub(crate) fn set(lang: Lang) {
-    GLOBAL.store(u8::from(lang == Lang::Ru), Ordering::Relaxed);
+    GLOBAL.store(
+        match lang {
+            Lang::En => 0,
+            Lang::Ru => 1,
+            Lang::Es => 2,
+        },
+        Ordering::Relaxed,
+    );
 }
 
 /// The language every string is chosen in.
 pub(crate) fn lang() -> Lang {
-    OVERRIDE.with(Cell::get).unwrap_or_else(|| {
-        if GLOBAL.load(Ordering::Relaxed) == 1 {
-            Lang::Ru
-        } else {
-            Lang::En
-        }
-    })
+    OVERRIDE
+        .with(Cell::get)
+        .unwrap_or_else(|| match GLOBAL.load(Ordering::Relaxed) {
+            1 => Lang::Ru,
+            2 => Lang::Es,
+            _ => Lang::En,
+        })
 }
 
 /// `en` or `ru`, in the current language.
@@ -40,16 +48,17 @@ pub(crate) fn tr(en: &'static str, ru: &'static str) -> &'static str {
     match lang() {
         Lang::En => en,
         Lang::Ru => ru,
+        Lang::Es => super::spanish::translate(en),
     }
 }
 
 /// Russian when the primary language of a Windows LANGID is Russian
 /// (`LANG_RUSSIAN` = 0x19, any sublanguage); English otherwise.
 pub(crate) fn from_langid(langid: u16) -> Lang {
-    if langid & 0x3ff == 0x19 {
-        Lang::Ru
-    } else {
-        Lang::En
+    match langid & 0x3ff {
+        0x19 => Lang::Ru,
+        0x0a => Lang::Es,
+        _ => Lang::En,
     }
 }
 
@@ -58,6 +67,7 @@ pub(crate) fn from_arg(value: &str) -> Option<Lang> {
     match value.trim().to_ascii_lowercase().as_str() {
         "ru" => Some(Lang::Ru),
         "en" => Some(Lang::En),
+        "es" => Some(Lang::Es),
         _ => None,
     }
 }
@@ -67,6 +77,7 @@ pub(crate) fn provision(lang: Lang) -> aegis_provision::Lang {
     match lang {
         Lang::En => aegis_provision::Lang::En,
         Lang::Ru => aegis_provision::Lang::Ru,
+        Lang::Es => aegis_provision::Lang::Es,
     }
 }
 
@@ -75,6 +86,7 @@ pub(crate) fn code(lang: Lang) -> &'static str {
     match lang {
         Lang::En => "en",
         Lang::Ru => "ru",
+        Lang::Es => "es",
     }
 }
 

@@ -30,6 +30,17 @@ impl EventSink for ClientRelayServices {
     }
 }
 impl RelayServices for ClientRelayServices {
+    /// On Windows the tunnel answers AAAA questions itself (NODATA), as on
+    /// Android (`android_routes::dns_ipv4_only`). A then gets a synthetic
+    /// address and the relay resolves the name, so it picks a family it can
+    /// reach. With a relayed AAAA answer the application took IPv6 first, the
+    /// tunnel accepted the connection, and a relay without IPv6 could only
+    /// reset it: too late for the application to try IPv4. IPv6 literals
+    /// still enter the tunnel.
+    fn dns_ipv4_only(&self, _source: std::net::IpAddr) -> bool {
+        cfg!(windows)
+    }
+
     fn tcp<'a>(
         &'a self,
         local: TcpStream,
@@ -37,9 +48,27 @@ impl RelayServices for ClientRelayServices {
         host: String,
         port: u16,
     ) -> RelayWork<'a, ()> {
-        Box::pin(crate::relay::run_relay_tunnel(
-            local, settings, host, port, None, None, None,
-        ))
+        let relayed = crate::relay::run_relay_tunnel(local, settings, host, port, None, None, None);
+        #[cfg(windows)]
+        let relayed = async move {
+            // Each flow's end goes to the opt-in path record: number, port,
+            // time and outcome, never the host. Its carrier dials carry the
+            // same number. It shows what a stall after a rebuild is.
+            use crate::windows_path_events as events;
+            let flow = events::next_flow();
+            let started = std::time::Instant::now();
+            let result = events::FLOW.scope(flow, relayed).await;
+            events::note_global(format_args!(
+                "flow {flow} port={port} ms={} {}",
+                started.elapsed().as_millis(),
+                match &result {
+                    Ok(()) => "ok".to_string(),
+                    Err(error) => format!("error={:.160}", format!("{error:#}")),
+                }
+            ));
+            result
+        };
+        Box::pin(relayed)
     }
     fn udp_once<'a>(
         &'a self,
@@ -62,5 +91,20 @@ impl RelayServices for ClientRelayServices {
         Box::pin(crate::relay::run_relay_udp_flow(
             settings, host, port, outbound, incoming,
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_windows_tunnel_answers_aaaa_itself() {
+        for source in ["198.19.255.1", "fd00:ae61:5::1"] {
+            assert_eq!(
+                ClientRelayServices.dns_ipv4_only(source.parse().unwrap()),
+                cfg!(windows)
+            );
+        }
     }
 }

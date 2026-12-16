@@ -10,6 +10,7 @@ use super::services::{EngineEvent as RuntimeEventCode, RelayServices};
 use super::{
     linux_nfqueue::{decode_packet, DecodedPacket},
     tcp_stream_pump::TcpStreamPump,
+    udp_slots,
 };
 use aegis_core::{
     tunnel_policy::{ANCHOR_V4, ANCHOR_V6},
@@ -154,6 +155,22 @@ impl Drop for UdpFlow {
     fn drop(&mut self) {
         self.job.abort();
     }
+}
+/// UDP flows by the app's endpoint and the original destination.
+type UdpFlows = HashMap<(IpEndpoint, IpEndpoint), UdpFlow>;
+
+/// UDP flows that hold a relay session of their own.
+fn relayed_udp(flows: &UdpFlows) -> usize {
+    flows.values().filter(|flow| !flow.resolver).count()
+}
+
+/// Close the relayed UDP flow `udp_slots::quietest` chooses, if any.
+fn close_quiet_udp(flows: &mut UdpFlows) -> bool {
+    let silent = flows
+        .iter()
+        .filter(|(_, flow)| !flow.resolver)
+        .map(|(key, flow)| (*key, flow.last_active.elapsed()));
+    udp_slots::quietest(silent).is_some_and(|key| flows.remove(&key).is_some())
 }
 
 #[derive(Clone)]
@@ -478,13 +495,20 @@ pub(crate) fn run_ready_with_fake_ips(
             &mut sockets,
             &mut tcp_listeners,
             &mut tcp_flows,
+            &mut udp_flows,
             &rt,
             &settings,
             max_flows,
             &mut stats,
             &dns,
         );
-        pump_tcp_flows(&mut sockets, &mut tcp_flows, &mut stats);
+        let (moved, relay_full) = pump_tcp_flows(&mut sockets, &mut tcp_flows, &mut stats);
+        if moved {
+            device.bridge_moved();
+        }
+        if relay_full {
+            device.bridge_full();
+        }
         service_udp(
             &mut sockets,
             &udp_ports,
@@ -493,6 +517,7 @@ pub(crate) fn run_ready_with_fake_ips(
             &settings,
             &udp_tx,
             max_flows,
+            tcp_flows.len(),
             &mut stats,
             &dns,
         );
@@ -669,6 +694,7 @@ fn promote_tcp_flows(
     sockets: &mut SocketSet,
     tcp_listeners: &mut HashMap<u16, Vec<SocketHandle>>,
     tcp_flows: &mut HashMap<SocketHandle, TcpFlow>,
+    udp_flows: &mut UdpFlows,
     rt: &tokio::runtime::Runtime,
     settings: &Arc<RelaySettings>,
     max_flows: usize,
@@ -738,6 +764,11 @@ fn promote_tcp_flows(
             sockets.remove(handle);
             continue;
         };
+        // A new connection takes the place of a silent UDP flow. With none to
+        // close it still goes ahead: the relay decides.
+        while relayed_udp(udp_flows) > udp_slots::udp_share(tcp_flows.len() + 1)
+            && close_quiet_udp(udp_flows)
+        {}
         match open_relay_bridge(rt, settings, orig_dst, src.map(|s| s.addr.into()), dns) {
             Ok(bridge) => {
                 stats.tcp_flows_opened += 1;
@@ -792,6 +823,9 @@ fn open_relay_bridge(
     dns: &Dns,
 ) -> Result<std::net::TcpStream, String> {
     let (bridge, server) = stream_pair().map_err(|e| e.to_string())?;
+    // Windows: relay data in the bridge ends the engine's wait at once.
+    #[cfg(windows)]
+    aegis_core::windows_tunnel::bridge_wake::watch(&bridge);
     let settings = settings.clone();
     let port = orig_dst.port;
     let resolver = dns.is_resolver(orig_dst);
@@ -890,12 +924,17 @@ fn open_relay_bridge(
 }
 
 /// Pump bytes between each smoltcp TCP socket and its localhost relay bridge.
+/// Returns whether any flow moved bytes to or from its relay bridge.
+/// Returns whether bytes moved between a flow and its bridge, and whether a
+/// flow holds bytes its bridge refused (the relay has not made room yet).
 fn pump_tcp_flows(
     sockets: &mut SocketSet,
     tcp_flows: &mut HashMap<SocketHandle, TcpFlow>,
     stats: &mut TunnelStats,
-) {
+) -> (bool, bool) {
     let mut closed: Vec<SocketHandle> = Vec::new();
+    let mut moved = false;
+    let mut relay_full = false;
     for flow in tcp_flows.values_mut() {
         let s = sockets.get_mut::<tcp::Socket>(flow.handle);
         #[cfg(test)]
@@ -921,7 +960,9 @@ fn pump_tcp_flows(
                 stats.tcp_egress_bytes += progress.to_client as u64;
                 if progress.to_client > 0 || progress.to_relay > 0 {
                     flow.last_active = Instant::now();
+                    moved = true;
                 }
+                relay_full |= progress.relay_full;
                 if progress.shutdown_relay_write
                     && flow.bridge.shutdown(std::net::Shutdown::Write).is_err()
                 {
@@ -949,6 +990,7 @@ fn pump_tcp_flows(
             sockets.remove(h);
         }
     }
+    (moved, relay_full)
 }
 
 /// Capture UDP datagrams and route each into a PERSISTENT per-flow MASQUE
@@ -959,11 +1001,12 @@ fn pump_tcp_flows(
 fn service_udp(
     sockets: &mut SocketSet,
     udp_ports: &HashMap<u16, SocketHandle>,
-    udp_flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>,
+    udp_flows: &mut UdpFlows,
     rt: &tokio::runtime::Runtime,
     settings: &Arc<RelaySettings>,
     udp_tx: &std::sync::mpsc::SyncSender<UdpReply>,
     max_flows: usize,
+    tcp_open: usize,
     stats: &mut TunnelStats,
     dns: &Dns,
 ) {
@@ -1006,7 +1049,17 @@ fn service_udp(
                 }
                 continue;
             }
-            // New flow: at capacity -> drop (fail-closed), never native.
+            // New flow: past the UDP share of the relay sessions it takes the
+            // place of a silent one; a question to the built-in resolver needs
+            // no such session. At capacity -> drop (fail-closed), never native.
+            let resolver = dns.is_resolver(key.1);
+            if !resolver
+                && (udp_flows.len() >= max_flows
+                    || relayed_udp(udp_flows) >= udp_slots::udp_share(tcp_open))
+                && !close_quiet_udp(udp_flows)
+            {
+                continue;
+            }
             if udp_flows.len() >= max_flows {
                 continue;
             }
@@ -1032,10 +1085,12 @@ fn service_udp(
                     {
                         break;
                     }
+                    // Windows: the reply ends the engine's wait at once.
+                    #[cfg(windows)]
+                    aegis_core::windows_tunnel::bridge_wake::signal();
                 }
             });
             let settings = settings.clone();
-            let resolver = dns.is_resolver(key.1);
             let queued_first = out_tx.try_send(payload).is_ok();
             let (host, lease) = if resolver {
                 (String::new(), None)
@@ -1102,7 +1157,7 @@ fn inject_udp_replies(
     udp_rx: &std::sync::mpsc::Receiver<UdpReply>,
     stats: &mut TunnelStats,
     mtu: usize,
-    flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>,
+    flows: &mut UdpFlows,
     services: &dyn RelayServices,
 ) -> io::Result<()> {
     while let Ok(reply) = udp_rx.try_recv() {
@@ -1198,7 +1253,7 @@ fn replenish_listeners(
 /// Reap idle UDP flows (TCP flows reap themselves on close). Dropping a `UdpFlow`
 /// drops its `outbound_tx`, which closes the session's `outbound_rx` and ends the
 /// persistent MASQUE QUIC session cleanly.
-fn reap(udp_flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>, idle_timeout: Duration) {
+fn reap(udp_flows: &mut UdpFlows, idle_timeout: Duration) {
     let now = Instant::now();
     udp_flows.retain(|_, flow| {
         // 2 s only when nothing is waiting. `idle_timeout` is already the
@@ -1217,5 +1272,11 @@ fn reap(udp_flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>, idle_timeout
 mod fake_ip_tests;
 
 #[cfg(test)]
+#[path = "engine_bridge_moved_tests.rs"]
+mod bridge_moved_tests;
+#[cfg(test)]
 #[path = "engine_idle_wait_tests.rs"]
 mod idle_wait_tests;
+#[cfg(test)]
+#[path = "engine_tick_upload_tests.rs"]
+mod tick_upload_tests;

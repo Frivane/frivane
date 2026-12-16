@@ -14,6 +14,15 @@ pub(super) fn start(action: &'static str) {
     let Some((id, name, owner)) = selected else {
         return;
     };
+    let chosen = with_app(|app| {
+        let dialog = app.dialog.as_mut()?;
+        let chosen = dialog.screen.device_chosen(action, &id, &name);
+        dialog.render();
+        Some(chosen)
+    });
+    if chosen.flatten() != Some(true) {
+        return;
+    }
     if action == "revoke-device" && !sys::ask(owner as HWND,
         tr("Permanent revocation", "Постоянный отзыв"),
         &format!("{id}\n{}", tr("Permanently revoke this exact device, including yourself? Old invitations will not restore access.",
@@ -30,12 +39,16 @@ pub(super) fn start(action: &'static str) {
         }
         let secrets = dialog.take_secrets(input.auth);
         let mut argv = form::install_argv(&input, lang);
-        argv[2] = "manage".into();
-        for arg in ["--action", action, "--device-id", &id, "--name", &name] {
-            argv.push(arg.into());
-        }
-        if action == "revoke-device" {
-            argv.push("--confirm-revoke".into());
+        if action == "invite" {
+            argv = form::invitation_argv(&input, lang, &name);
+        } else {
+            argv[2] = "manage".into();
+            for arg in ["--action", action, "--device-id", &id, "--name", &name] {
+                argv.push(arg.into());
+            }
+            if action == "revoke-device" {
+                argv.push("--confirm-revoke".into());
+            }
         }
         dialog.render();
         let (events, received) = mpsc::channel();
@@ -54,7 +67,12 @@ pub(super) fn start(action: &'static str) {
                 exe_dir,
                 elevated,
             };
-            let result = gui_console::run_install(argv, secrets, run, l10n::provision(lang));
+            let mut result = gui_console::run_install(argv, secrets, run, l10n::provision(lang));
+            if action == "invite" {
+                if let Ok(value) = &mut result {
+                    value["invite_export"] = true.into();
+                }
+            }
             if let Ok(mut queue) = done.lock() {
                 queue.push_back(Done::Owner(result));
             }
@@ -64,21 +82,33 @@ pub(super) fn start(action: &'static str) {
 }
 
 pub(super) fn finished(result: Result<Value, ProvisionError>) {
-    let ok = result.is_ok();
-    let text = match result {
-        Ok(value) => value["text"]
-            .as_str()
-            .unwrap_or("Invalid owner reply")
-            .to_owned(),
-        Err(error) => error.to_string(),
-    };
+    if let Ok(value) = &result {
+        if value["invite_export"] == true {
+            if let Some(dir) = value["dir"].as_str() {
+                with_app(|app| {
+                    app.install_running = false;
+                    app.install_events = None;
+                    if let Some(dialog) = app.dialog.as_mut() {
+                        dialog.screen.invitation_ready(PathBuf::from(dir));
+                        dialog.render();
+                    }
+                });
+                return;
+            }
+        }
+    }
     with_app(|app| {
         app.install_running = false;
         app.install_events = None;
         if let Some(dialog) = app.dialog.as_mut() {
-            dialog.screen.owner_finished(ok);
+            match &result {
+                Ok(_) => dialog.screen.owner_finished(),
+                Err(error) => dialog.screen.owner_failed(error),
+            }
             dialog.render();
         }
     });
-    dialog::show_owner_result(app_hwnd(), &text);
+    if let Ok(value) = result {
+        result_window::show(value["text"].as_str().unwrap_or_default());
+    }
 }

@@ -38,6 +38,14 @@ pub struct StrategyStatsV2 {
     /// path migrates it once (see [`migrate_latency_semantics`]).
     #[serde(default)]
     pub latency_semantics: u32,
+    /// Outcomes since this row's last success that were not successes; 0
+    /// after a success. Rows written before the field existed load as 0.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub consecutive_failures: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 /// Rows written before relay opening latency was separated from the attempt.
@@ -105,6 +113,7 @@ impl Default for StrategyStatsV2 {
             last_signal: None,
             last_updated_unix_ms: None,
             latency_semantics: LATENCY_SEMANTICS_RELAY_OPENING_V1,
+            consecutive_failures: 0,
         }
     }
 }
@@ -136,6 +145,11 @@ impl StrategyStatsV2 {
             s if s.is_dpi_related() => self.dpi_blocks += 1,
             _ => {}
         }
+        self.consecutive_failures = if signal.is_success() {
+            0
+        } else {
+            self.consecutive_failures.saturating_add(1)
+        };
 
         // EMA латентности (только для успехов)
         if let Some(ms) = latency_ms {

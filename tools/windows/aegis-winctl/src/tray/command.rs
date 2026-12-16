@@ -27,6 +27,28 @@ pub(crate) enum Verb {
         bundle: PathBuf,
         root: PathBuf,
     },
+    /// `client upgrade --root R --new-root N --package KIT
+    /// (--manifest-sha256 H | --manifest-signature S)`
+    Upgrade {
+        root: PathBuf,
+        new_root: PathBuf,
+        kit: PathBuf,
+        trust: Trust,
+    },
+    /// `client uninstall --root R [--remove-driver-certificate]`
+    Uninstall {
+        root: PathBuf,
+        remove_certificate: bool,
+    },
+}
+
+/// What vouches for a kit: never the kit alone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Trust {
+    /// The SHA-256 the person got together with the kit.
+    Sha256(String),
+    /// The publisher's signature; the installed winctl holds the key.
+    Signature(PathBuf),
 }
 
 impl Verb {
@@ -77,6 +99,43 @@ impl Verb {
                 push(&"--service");
                 push(&"--start");
             }
+            Self::Upgrade {
+                root,
+                new_root,
+                kit,
+                trust,
+            } => {
+                push(&"client");
+                push(&"upgrade");
+                push(&"--root");
+                push(root);
+                push(&"--new-root");
+                push(new_root);
+                push(&"--package");
+                push(kit);
+                match trust {
+                    Trust::Sha256(hash) => {
+                        push(&"--manifest-sha256");
+                        push(hash);
+                    }
+                    Trust::Signature(path) => {
+                        push(&"--manifest-signature");
+                        push(path);
+                    }
+                }
+            }
+            Self::Uninstall {
+                root,
+                remove_certificate,
+            } => {
+                push(&"client");
+                push(&"uninstall");
+                push(&"--root");
+                push(root);
+                if *remove_certificate {
+                    push(&"--remove-driver-certificate");
+                }
+            }
         }
         out
     }
@@ -88,6 +147,8 @@ impl Verb {
             Self::Disconnect { .. } => "disconnect",
             Self::Enroll { .. } => "enroll",
             Self::InstallService { .. } => "install_service",
+            Self::Upgrade { .. } => "update",
+            Self::Uninstall { .. } => "uninstall",
         }
     }
 
@@ -98,7 +159,9 @@ impl Verb {
             Self::Connect { .. } | Self::Disconnect { .. } => 3 * 60 * 1000,
             // Redeem retries and bundle rendering.
             Self::Enroll { .. } => 10 * 60 * 1000,
-            Self::InstallService { .. } => 10 * 60 * 1000,
+            Self::InstallService { .. } | Self::Upgrade { .. } | Self::Uninstall { .. } => {
+                10 * 60 * 1000
+            }
         }
     }
 }
@@ -204,6 +267,9 @@ pub(crate) enum Outcome {
 /// `ERROR_CANCELLED`: the UAC prompt was declined.
 pub(crate) const ERROR_CANCELLED: u32 = 1223;
 
+/// aegis-winctl's exit code when the kit's own driver needs Windows test mode.
+pub(crate) const TEST_MODE_EXIT: u32 = 4;
+
 pub(crate) fn outcome_from_start_error(error: u32) -> Outcome {
     if error == ERROR_CANCELLED {
         Outcome::Declined
@@ -242,18 +308,29 @@ impl Outcome {
                 "Windows не получила разрешение администратора. Ничего не изменено.",
             )
             .into(),
+            Self::Failed(TEST_MODE_EXIT) => tr(
+                "This kit uses Frivane's own driver, and it works only in Windows test mode, which is off on this PC. Nothing was changed. Use the standard kit, or read the guide section \"Own driver (test mode)\".",
+                "В этом комплекте свой драйвер Frivane, а он работает только в тестовом режиме Windows. На этом компьютере режим выключен. Ничего не изменено. Возьмите обычный комплект или прочитайте раздел руководства «Свой драйвер (тестовый режим)».",
+            )
+            .into(),
             Self::Failed(code) => format!(
                 "{} ({verb}, {} {code}). {}",
                 tr("The command stopped with an error", "Команда остановилась с ошибкой"),
                 tr("exit code", "код выхода"),
                 tr(
-                    "Run aegis-winctl client doctor as administrator or share the log.",
-                    "Выполните aegis-winctl client doctor от администратора или поделитесь журналом.",
+                    "Run aegis-winctl client doctor as administrator or copy the support details.",
+                    "Выполните aegis-winctl client doctor от администратора или скопируйте сведения для поддержки.",
                 )
             ),
             Self::TimedOut => tr(
-                "The command is taking too long. AEGIS keeps checking the service.",
-                "Команда идёт слишком долго. AEGIS продолжит следить за службой.",
+                "The command is taking too long. Frivane keeps checking the service.",
+                "Команда идёт слишком долго. Frivane продолжит следить за службой.",
+            )
+            .into(),
+            // Windows has shown its own "blocked by your administrator" window.
+            Self::StartFailed(0) => tr(
+                "Windows did not let the command run with administrator rights. Nothing was changed. Ask the administrator of this PC.",
+                "Windows не дала запустить команду с правами администратора. Ничего не изменено. Обратитесь к администратору этого компьютера.",
             )
             .into(),
             Self::StartFailed(error) => format!(

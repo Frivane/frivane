@@ -144,6 +144,28 @@ class Supplements(unittest.TestCase):
                 else:
                     self.refuses(item)
 
+    def test_standard_text_may_be_the_selected_option_of_the_exact_declared_choice(self):
+        for kind, (license_id, relative) in notices.CANONICAL_TEXTS.items():
+            digest = sha((notices.ROOT / relative).read_bytes())
+            item = {'name': 'member', 'version': '1.0.0', 'source': REG, 'kind': kind, 'sha256': digest}
+            for declared in (f'MIT/{license_id}', f'MIT OR {license_id}', f'{license_id} OR MIT'):
+                (self.package / 'Cargo.toml').write_text(f'[package]\nname="member"\nlicense="{declared}"\n')
+                text = self.render({**item, 'selected_from': declared})
+                self.assertIn(f'{license_id} selected from {declared}', text)
+                self.refuses(item)                                   # not silently a single licence
+                self.refuses({**item, 'selected_from': 'MIT'})        # must repeat the exact expression
+            (self.package / 'Cargo.toml').write_text('[package]\nname="member"\nlicense="MIT OR ISC"\n')
+            self.refuses({**item, 'selected_from': 'MIT OR ISC'})     # the text must be one option
+
+    def test_standard_text_accepts_a_registry_package_without_vcs_info(self):
+        license_id, relative = notices.CANONICAL_TEXTS['canonical-apache-2.0']
+        item = {'name': 'member', 'version': '1.0.0', 'source': REG, 'kind': 'canonical-apache-2.0',
+                'sha256': sha((notices.ROOT / relative).read_bytes()), 'selected_from': 'MIT/Apache-2.0'}
+        (self.package / 'Cargo.toml').write_text('[package]\nname="member"\nlicense="MIT/Apache-2.0"\n')
+        (self.package / '.cargo_vcs_info.json').unlink()
+        self.assertIn('no .cargo_vcs_info.json in the registry package', self.render(item))
+        self.refuses(self.supplement)                                # a commit claim still needs it
+
     def test_supplement_for_a_package_that_ships_a_license_refuses(self):
         (self.package / 'LICENSE').write_bytes(b'Own license\n')
         self.refuses(self.supplement)

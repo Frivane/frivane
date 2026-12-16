@@ -35,6 +35,7 @@ use super::tcp_stream_pump::TcpStreamPump;
 use super::tun_smoltcp::TunDevice;
 use crate::runtime_events::RuntimeEventCode;
 use crate::runtime_jsonl;
+use aegis_client::packet_engine::udp_slots;
 use aegis_core::RelaySettings;
 use serde_json::json;
 use smoltcp::iface::{Config, Interface, SocketHandle, SocketSet};
@@ -82,6 +83,8 @@ pub struct TunEngineConfig {
     pub idle_timeout: Duration,
     /// Max concurrent flows before new ones are RST'd (fail-closed).
     pub max_flows: usize,
+    /// Relay sessions of every UDP capture in this process (`udp_slots`).
+    pub udp_sessions: udp_slots::UdpSessions,
     /// If the engine heartbeat does not advance for this long, the watchdog
     /// force-removes the capture (stall detector — NOT a runtime budget).
     pub watchdog_stall: Duration,
@@ -105,6 +108,7 @@ impl TunEngineConfig {
             relay_excludes: Vec::new(),
             idle_timeout: Duration::from_secs(30),
             max_flows: DEFAULT_MAX_FLOWS,
+            udp_sessions: udp_slots::UdpSessions::default(),
             watchdog_stall: Duration::from_secs(10),
             forward_gate: None,
             capture_grant_socket: None,
@@ -675,6 +679,8 @@ struct UdpFlow {
     outbound_tx: tokio::sync::mpsc::Sender<Vec<u8>>,
     last_active: Instant,
     next_open_at: Instant,
+    heard: udp_slots::LastHeard,
+    _session: Option<udp_slots::UdpSession>,
 }
 
 const UDP_FLOW_RECONNECT_COOLDOWN: Duration = Duration::from_secs(1);
@@ -685,8 +691,28 @@ impl UdpFlow {
             outbound_tx,
             last_active: opened_at,
             next_open_at: opened_at + UDP_FLOW_RECONNECT_COOLDOWN,
+            heard: udp_slots::LastHeard::new(opened_at),
+            _session: None,
         }
     }
+}
+
+/// Make room for one more relay session. Past the UDP share, or with the
+/// table full, the flow silent longest in both directions ends. False: no
+/// flow may be closed, so the new one is refused.
+fn make_udp_room(
+    flows: &mut HashMap<(IpEndpoint, IpEndpoint), UdpFlow>,
+    sessions: &udp_slots::UdpSessions,
+    max_flows: usize,
+    now: Instant,
+) -> bool {
+    if flows.len() < max_flows && !sessions.full() {
+        return true;
+    }
+    let silent = flows
+        .iter()
+        .map(|(key, flow)| (*key, flow.heard.silent(flow.last_active, now)));
+    udp_slots::quietest(silent).is_some_and(|key| flows.remove(&key).is_some())
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -1079,6 +1105,7 @@ pub fn run_tun_engine(
                     cfg.dns_upstream,
                     &udp_tx,
                     cfg.max_flows,
+                    &cfg.udp_sessions,
                     &mut stats,
                     cfg.forward_gate.as_ref(),
                     wake.1,
@@ -1681,6 +1708,7 @@ fn service_udp(
     dns_upstream: std::net::SocketAddr,
     udp_tx: &std::sync::mpsc::SyncSender<UdpReply>,
     max_flows: usize,
+    sessions: &udp_slots::UdpSessions,
     stats: &mut TunEngineStats,
     gate: Option<&super::forward_gate::ForwardGate>,
     wake_fd: i32,
@@ -1720,8 +1748,9 @@ fn service_udp(
                     ExistingUdpFlowSend::Missing(payload)
                     | ExistingUdpFlowSend::Closed(payload) => payload,
                 };
-            // New flow: at capacity -> drop (fail-closed), never native.
-            if udp_flows.len() >= max_flows {
+            // New flow: with no room -> drop (fail-closed), never native.
+            let now = Instant::now();
+            if !make_udp_room(udp_flows, sessions, max_flows, now) {
                 continue;
             }
             // Spawn ONE persistent MASQUE CONNECT-UDP session for this flow. A
@@ -1732,6 +1761,8 @@ fn service_udp(
             let reply_tx = udp_tx.clone();
             let reply_gate = gate.cloned();
             let packet_gate = reply_gate.clone();
+            let heard = udp_slots::LastHeard::new(now);
+            let reply_heard = heard.clone();
             // async move copies the i32 descriptor into each reply task.
             rt.spawn(async move {
                 let _ = super::forward_gate::run_optional(reply_gate.as_ref(), async move {
@@ -1739,6 +1770,7 @@ fn service_udp(
                         if packet_gate.as_ref().is_some_and(|gate| !gate.is_open()) {
                             break;
                         }
+                        reply_heard.heard(Instant::now());
                         match reply_tx.try_send(UdpReply {
                             port,
                             src,
@@ -1772,7 +1804,12 @@ fn service_udp(
                 .await;
             });
             let _ = out_tx.try_send(payload);
-            udp_flows.insert(key, UdpFlow::new(out_tx, Instant::now()));
+            let flow = UdpFlow {
+                heard,
+                _session: Some(sessions.open()),
+                ..UdpFlow::new(out_tx, now)
+            };
+            udp_flows.insert(key, flow);
             stats.udp_sessions_opened += 1;
             runtime_jsonl::emit(
                 "info",
@@ -3015,6 +3052,9 @@ fn exclude_proto_preflight() -> Result<(), String> {
     )
 }
 
+#[cfg(test)]
+#[path = "tun_udp_room_tests.rs"]
+mod udp_room_tests;
 #[cfg(test)]
 mod tests {
     use super::*;

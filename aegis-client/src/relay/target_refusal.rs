@@ -27,7 +27,7 @@ pub(crate) fn admit_open(relay: &'static str, status: u8) -> Result<(), TargetRe
 
 /// Whether this attempt ended in an authenticated refusal of the target. Only
 /// the typed errors count; an error that merely reads like one does not.
-pub(super) fn observed(error: &anyhow::Error) -> bool {
+pub(crate) fn observed(error: &anyhow::Error) -> bool {
     error.chain().any(|cause| {
         cause.is::<TargetRefused>()
             || cause

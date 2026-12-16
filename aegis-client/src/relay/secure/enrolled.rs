@@ -143,6 +143,13 @@ pub(super) async fn dial_enrolled_quic(
         .recv_response()
         .await
         .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
+    if let Some(refusal) = aegis_client::device_certificate_status::enrolled_quic_refusal(
+        response.status(),
+        response.headers(),
+    ) {
+        return Err(anyhow::Error::new(refusal)
+            .context("the verified relay does not list this device (enrolled QUIC)"));
+    }
     if response.status() != http::StatusCode::OK {
         // Unlike a fronted carrier's HTTP error, this response is from the
         // authenticated enrolled server after outer device mTLS, so no other

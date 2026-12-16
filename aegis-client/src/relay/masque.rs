@@ -748,8 +748,14 @@ pub async fn run_masque_tunnel(
     let (mut local_read, mut local_write) = tokio::io::split(local);
     let uplink = async {
         let mut buf = vec![0u8; policy::write_chunk_size(profile)];
+        // A bulk upload is not paused between writes (super::uplink_pace).
+        let mut uplink = super::uplink_pace::UplinkPace::new();
+        let mut queued = None;
         loop {
-            let n = local_read.read(&mut buf).await?;
+            let n = match queued.take() {
+                Some(n) => n,
+                None => local_read.read(&mut buf).await?,
+            };
             if n == 0 {
                 break;
             }
@@ -764,7 +770,9 @@ pub async fn run_masque_tunnel(
                 }
                 return Err(err);
             }
-            policy::maybe_delay(profile).await;
+            queued = uplink
+                .after_write(profile, &mut local_read, &mut buf)
+                .await?;
         }
         if let Err(err) = send_stream
             .finish()
@@ -970,7 +978,7 @@ async fn run_udp_association_observed(
                     }
                 }
                 received = udp_socket.recv_from(&mut recv_buf) => {
-                    let (n, peer) = received?;
+                    let Some((n, peer)) = super::associate_receive::datagram(received)? else { continue };
                     // Source policy runs before parsing and before the first
                     // latch; a latched peer is never replaced by another port.
                     if !source_policy.admits_datagram(client_udp_peer, peer) {

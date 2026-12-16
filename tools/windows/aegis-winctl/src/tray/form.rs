@@ -108,6 +108,28 @@ pub(crate) fn install_argv(input: &FormInput, lang: Lang) -> Vec<OsString> {
     argv
 }
 
+/// Invitation issuance never changes carriers and never redeems on this PC.
+pub(crate) fn invitation_argv(input: &FormInput, lang: Lang, name: &str) -> Vec<OsString> {
+    let mut input = input.clone();
+    input.tcp_only = false;
+    let mut argv = install_argv(&input, lang);
+    if let Some(index) = argv.iter().position(|v| v == "--existing") {
+        argv[index + 1] = "reuse".into();
+    }
+    argv.push("--no-enroll".into());
+    if !name.is_empty() {
+        argv.extend(["--device-name".into(), name.into()]);
+    }
+    argv
+}
+
+/// The shared core puts the new name into one shell word and refuses what
+/// would end it; its size limit is 128 bytes.
+pub(crate) fn new_name_ok(name: &str) -> bool {
+    let breaks = |ch: char| ch.is_whitespace() || ch.is_control() || ch == '\'';
+    !name.is_empty() && name.len() <= 128 && !name.contains(breaks)
+}
+
 /// The secrets taken from the form for one run. Wiped when dropped.
 #[derive(Default)]
 pub(crate) struct Secrets {

@@ -23,8 +23,8 @@ android {
         applicationId = "org.aegis.android"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.1.0-r9"
+        versionCode = 10
+        versionName = "0.1.0-r10"
         ndk {
             abiFilters += "arm64-v8a"
         }

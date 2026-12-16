@@ -14,6 +14,9 @@ pub(crate) struct PumpProgress {
     pub to_client: usize,
     pub to_relay: usize,
     pub shutdown_relay_write: bool,
+    /// The relay side refused bytes the flow holds for it (its socket
+    /// buffer is full). Only the relay making room can move them now.
+    pub relay_full: bool,
 }
 
 impl TcpStreamPump {
@@ -30,14 +33,19 @@ impl TcpStreamPump {
         if socket.can_recv() {
             // Leave every unaccepted byte in smoltcp's receive queue. A
             // nonblocking write_all can write a prefix and then return EAGAIN.
+            let mut full = false;
             progress.to_relay = socket
                 .recv(|bytes| match relay.write(bytes) {
                     Ok(0) => (0, Err(io::ErrorKind::WriteZero.into())),
                     Ok(n) => (n, Ok(n)),
-                    Err(e) if retry_later(&e) => (0, Ok(0)),
+                    Err(e) if retry_later(&e) => {
+                        full = e.kind() == io::ErrorKind::WouldBlock;
+                        (0, Ok(0))
+                    }
                     Err(e) => (0, Err(e)),
                 })
                 .map_err(|e| io::Error::other(format!("smoltcp receive: {e}")))??;
+            progress.relay_full = full;
         }
 
         if !self.relay_write_closed
@@ -388,6 +396,32 @@ mod tests {
             "close must preserve buffered request bytes"
         );
         assert_eq!(shutdowns, 1);
+    }
+
+    #[test]
+    fn a_relay_that_refuses_held_bytes_is_reported_full() {
+        let mut pair = Pair::new(4096);
+        let client = pair.sockets.get_mut::<tcp::Socket>(pair.client);
+        client.send_slice(&[0x33; 600]).unwrap();
+        for _ in 0..4 {
+            pair.poll();
+        }
+        let mut relay = Relay::new(vec![]);
+        relay.write_calls = 2; // the next write is refused with WouldBlock
+        let mut pump = TcpStreamPump::default();
+        let refused = pump.pump(pair.server(), &mut relay).unwrap();
+        assert_eq!(refused.to_relay, 0);
+        assert!(refused.relay_full, "held bytes met a full relay socket");
+        let accepted = pump.pump(pair.server(), &mut relay).unwrap();
+        assert!(accepted.to_relay > 0);
+        assert!(!accepted.relay_full, "the relay took bytes");
+        while pair.server().can_recv() {
+            pump.pump(pair.server(), &mut relay).unwrap();
+        }
+        assert!(
+            !pump.pump(pair.server(), &mut relay).unwrap().relay_full,
+            "a flow that holds nothing for the relay is not waiting for room"
+        );
     }
 
     #[test]

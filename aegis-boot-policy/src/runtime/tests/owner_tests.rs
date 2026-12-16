@@ -151,12 +151,28 @@ fn native_classic_helper_is_a_complete_owned_role_with_its_own_bound() {
     fixture.put(path, &bytes, 0o755);
     let mut owner: serde_json::Value = serde_json::from_slice(&fixture.owner_raw()).unwrap();
     owner["owned"][path] = digest(&bytes).into();
+    let catalog = "/usr/lib/aegis/initrd-policy/aegis_initrd_classic_editions.json";
+    let editions = include_bytes!("../../../../scripts/lib/aegis_initrd_classic_editions.json");
+    fixture.put(catalog, editions, 0o755);
+    owner["owned"][catalog] = digest(editions).into();
     fixture.put(state::MANIFEST, &serde_json::to_vec(&owner).unwrap(), 0o600);
     assert!(Owner::load(&fixture.root()).is_ok());
     assert_eq!(
         crate::profile::files(&owner).unwrap(),
         state::CLASSIC_NATIVE_FILES
     );
+    fixture.put(catalog, b"changed", 0o755);
+    assert!(Owner::load(&fixture.root()).is_err());
+    fixture.put(catalog, editions, 0o755);
+    let mut incomplete = owner.clone();
+    incomplete["owned"].as_object_mut().unwrap().remove(catalog);
+    fixture.put(
+        state::MANIFEST,
+        &serde_json::to_vec(&incomplete).unwrap(),
+        0o600,
+    );
+    assert!(Owner::load(&fixture.root()).is_err());
+    fixture.put(state::MANIFEST, &serde_json::to_vec(&owner).unwrap(), 0o600);
     fs::remove_file(fixture.path(path)).unwrap();
     assert!(Owner::load(&fixture.root()).is_err());
     fixture.put(path, b"changed", 0o755);

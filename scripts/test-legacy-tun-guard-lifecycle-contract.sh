@@ -342,9 +342,19 @@ def packets_blocked():
         assert decision(table(),p|mutation)=='drop',mutation
     for p in (dict(daddr='255.255.255.255',proto='udp',sport=68,dport=67),
               dict(saddr='fe80::1',daddr='ff02::1:2',proto='udp',sport=546,dport=547),
-              dict(daddr='ff02::1',hoplimit=255,icmp_type='nd-neighbor-advert')):
+              dict(daddr='ff02::2',hoplimit=255,icmp_type='nd-router-solicit')):
         assert decision(table(),p)=='accept',p
         assert decision(table(),p|{'daddr':'2001:db8::9'})=='drop',p
+    # An on-link neighbour may solicit from its global address: the advert
+    # and unicast probes go to it (RFC 4861). Only hop limit 255 qualifies.
+    for kind in ('nd-neighbor-solicit','nd-neighbor-advert'):
+        for destination in ('ff02::1','fe80::9','2001:db8::9'):
+            p=dict(daddr=destination,hoplimit=255,icmp_type=kind)
+            assert decision(table(),p)=='accept',p
+            assert decision(table(),p|{'hoplimit':64})=='drop',p
+    for kind in ('nd-router-advert','nd-redirect','echo-request'):
+        for destination in ('ff02::1','fe80::9','2001:db8::9'):
+            assert decision(table(),dict(daddr=destination,hoplimit=255,icmp_type=kind))=='drop'
 
 # Boot: kernel table starts empty. The generated guard runs before a dependent
 # manager/client; a failed guard dependency never authorizes their startup.

@@ -547,6 +547,15 @@ async fn run_server_with_readiness(
                     drop(sock);
                     continue;
                 }
+                // At most 16 KiB unsent in the kernel: a new flow's response
+                // headers do not wait behind another flow's bulk data.
+                if let Err(error) = aegis_core::tcp_notsent::limit_carrier_unsent(&sock) {
+                    tracing::debug!(
+                        %error,
+                        event_code = "tcp_notsent_lowat_refused",
+                        "keeping a socket that refused TCP_NOTSENT_LOWAT"
+                    );
+                }
                 phase_witness::note(witness.as_ref(), phase_witness::ServerPhase::TcpAccepted);
                 let mut admission = session::AdmissionBudget::new(std::time::Duration::from_millis(limits.read_timeout_ms));
                 if transport.https_bridge.is_none() && transport.fronted_origin.is_none() {

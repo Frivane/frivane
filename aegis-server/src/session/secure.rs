@@ -275,7 +275,15 @@ where
         }),
     };
     let (inner, authorization) = match accepted {
-        Ok(inner) => inner,
+        Ok(inner) => {
+            // Diagnostic timing of establishment phases, debug level only.
+            tracing::debug!(
+                event_code = "secure_stream_authenticated",
+                ms = origin.elapsed().as_millis() as u64,
+                "secure stream authenticated"
+            );
+            inner
+        }
         Err(error) => {
             // A stalled or interrupted transport is not evidence of bad credentials.
             // In group mode the concealed close is the failure: a stranger key,
@@ -299,7 +307,7 @@ where
     // Charged to the authenticated device as well as the peer identity. A
     // refusal releases the handshake permit on return and is not an
     // authentication failure.
-    let _session_permit = match first_hop {
+    let session_permit = match first_hop {
         Some(group) => server.try_acquire_group_session(group, &authorization)?,
         None => server.try_acquire_session(rate_limit_identity, &authorization)?,
     };
@@ -525,6 +533,11 @@ where
                     return Ok(Some(Established::Refused(error)));
                 }
             };
+            tracing::debug!(
+                event_code = "secure_target_connected",
+                ms = origin.elapsed().as_millis() as u64,
+                "secure target connected"
+            );
             establishment_deadline(deadline)?;
             inner.write_u8(0).await?;
             inner.flush().await?;
@@ -536,7 +549,10 @@ where
         let (mut inner, mut remote, unreliable) = match established {
             None => return Ok(()),
             Some(Established::PolicyRefresh(mut inner)) => {
-                serve_policy_refresh(&mut inner, &authorization).await?;
+                // A live refresh stream carries a request at least every
+                // REFRESH_REQUEST_TIMEOUT (shorter than QUIET) or ends.
+                serve_policy_refresh(&mut session_permit.touching(&mut inner), &authorization)
+                    .await?;
                 return Ok(());
             }
             Some(Established::Refused(error)) => {
@@ -546,6 +562,8 @@ where
         };
         match &mut remote {
             Remote::Tcp(remote) => {
+                // Its traffic keeps this session from being displaced.
+                let mut inner = session_permit.touching(&mut inner);
                 secure_channel::copy_with_idle_timeout(&mut inner, remote, server.idle_timeout())
                     .await?;
             }
@@ -557,11 +575,17 @@ where
                         datagram_keys.take().unwrap(),
                         remote,
                         server.idle_timeout(),
+                        &session_permit,
                     )
                     .await
                     .map_err(Into::into);
                 }
-                super::secure_udp::copy(&mut inner, remote, server.idle_timeout()).await?;
+                super::secure_udp::copy(
+                    &mut session_permit.touching(&mut inner),
+                    remote,
+                    server.idle_timeout(),
+                )
+                .await?;
                 // A clean datagram input EOF still requires the authenticated
                 // output terminator and TLS close_notify before dropping it.
                 inner.shutdown().await?;
@@ -575,6 +599,13 @@ where
         biased;
         error = crate::own_server_routes::expired(route_lease.as_ref()) => Err(error.into()),
         error = authorization.revoked() => Err(error.into()),
+        // Its device, at its quota, took this slot: the session had carried
+        // no traffic for longest. It ends with the idle timeout's error, as
+        // an idle session does.
+        error = session_permit.displaced() => {
+            tracing::debug!(event_code = "secure_session_displaced", "secure session displaced by its device");
+            Err(error.into())
+        }
         result = forwarding => result,
     };
     let cleanup = shaping_owner

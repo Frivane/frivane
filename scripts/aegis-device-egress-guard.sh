@@ -2628,7 +2628,8 @@ PY_LOCAL_DNAT
     printf 'add rule inet %s output oifname "%s" ip6 saddr fe80::/10 ip6 daddr ff02::1:2 udp sport 546 udp dport 547 counter accept\n' "$TABLE" "$uplink"
   fi
   fi
-  printf 'add rule inet %s output oifname "%s" ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } counter accept\n' "$TABLE" "$uplink"
+  printf 'add rule inet %s output oifname "%s" ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type nd-router-solicit counter accept\n' "$TABLE" "$uplink"
+  printf 'add rule inet %s output oifname "%s" ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } counter accept\n' "$TABLE" "$uplink" # on-link neighbour may use its global address (RFC 4861)
   if [[ "${lan_access:-}" == allow ]]; then
     # The LAN accepts never carry name resolution: the usual resolver is the
     # DHCP router inside those prefixes. DNS and DNS over TLS/QUIC stay denied.

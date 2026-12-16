@@ -27,7 +27,7 @@ pub(super) fn run(
             start: false,
             service_name: previous.service_name.clone(),
         },
-        false,
+        Some(&previous),
     )?;
     let access = previous.access()?;
     // Keep learned state in its existing protected location across
@@ -50,13 +50,20 @@ pub(super) fn run(
     )
     .map_err(|_| invalid("config parse"))?;
     next.direct.state_path = old_config.direct.state_path.clone();
-    socks_credentials::finish_upgrade(
+    let mut value = socks_credentials::finish_upgrade(
         &old_config,
         &next,
         &next_config,
         |notice| persist_upgrade(&root, &new_root, &previous, access, &next, notice),
-        || switch_service(&root, &new_root),
-    )
+        || switch_service(&root, &new_root, Handover::Full),
+    )?;
+    // The new version runs the service now; the old one stays for rollback.
+    value["older_versions_removed"] = json!(retire::older_versions(
+        &new_root,
+        &root,
+        &previous.service_name
+    ));
+    Ok(value)
 }
 
 fn persist_upgrade(

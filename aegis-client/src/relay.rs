@@ -1,5 +1,6 @@
 //! Relay/tunnel client transports.
 
+mod associate_receive;
 mod association_workers;
 mod byte_progress;
 mod carrier_failover;
@@ -7,11 +8,13 @@ pub(crate) mod device_authorization;
 mod endpoint_bandit;
 mod events;
 mod explain;
+pub(crate) mod family_trial;
 mod fleet;
 #[cfg(feature = "legacy-challenge-v1")]
 mod fresh_legacy;
 mod geneva_outer;
 mod grpc;
+mod grpc_uplink;
 mod identity;
 mod quic_socket;
 pub(crate) use geneva_outer::failure as outer_geneva_failure;
@@ -21,15 +24,21 @@ mod android_dial;
 mod local_session;
 pub(crate) mod masque;
 pub(crate) mod masque_crypto;
+mod pacing_timer;
 mod policy;
 mod reported_transport;
 mod request_shape;
 mod secure;
+mod uplink_pace;
+#[cfg(windows)]
+pub(crate) use carrier_failover::path_changed as carrier_path_changed;
 #[cfg(target_os = "linux")]
 pub(crate) use secure::abandon_outer_pool;
 pub(crate) use secure::fetch_floor;
 pub(crate) use secure::open_enrollment;
 pub(crate) use secure::policy_ack;
+#[cfg(windows)]
+pub(crate) use secure::retire_outer_connections;
 #[cfg(all(test, windows))]
 pub(crate) use secure::tests::configs as secure_test_configs;
 #[cfg(target_os = "android")]
@@ -219,6 +228,9 @@ pub struct RelayAttemptTiming {
 pub(crate) enum RelayLearningDisposition {
     NoApplicationTraffic,
     TargetRefused,
+    /// No HTTP/2 window and no answer from the relay (secure::send_stall):
+    /// says nothing about the carrier family (review r3, N2).
+    SendStalled,
     Recordable,
 }
 
@@ -266,6 +278,9 @@ impl RelayOutcome {
                 Err(error) if target_refusal::observed(error) => {
                     RelayLearningDisposition::TargetRefused
                 }
+                Err(error) if secure::send_stall::observed(error) => {
+                    RelayLearningDisposition::SendStalled
+                }
                 _ => RelayLearningDisposition::Recordable,
             },
             bytes_sent,
@@ -298,7 +313,8 @@ impl RelayOutcome {
     pub(crate) fn learning_signal(&self) -> Option<&aegis_core::signals::FailSignal> {
         match self.learning {
             RelayLearningDisposition::NoApplicationTraffic
-            | RelayLearningDisposition::TargetRefused => None,
+            | RelayLearningDisposition::TargetRefused
+            | RelayLearningDisposition::SendStalled => None,
             RelayLearningDisposition::Recordable => Some(&self.signal),
         }
     }
@@ -521,7 +537,10 @@ pub(crate) async fn connect_carrier_tcp(
     crate::flow_timing::mark("relay_tcp_connect_started", "", 0);
     #[cfg(target_os = "android")]
     let result = android_dial::connect_protected(address).await;
-    #[cfg(not(target_os = "android"))]
+    // The Windows tunnel pins carriers to the physical interface it built.
+    #[cfg(windows)]
+    let result = crate::carrier_interface::connect_tcp(address).await;
+    #[cfg(not(any(target_os = "android", windows)))]
     let result =
         aegis_client::vm_runtime::tcp::connect_for(aegis_client::vm_runtime::assessment(), address)
             .await;
@@ -543,6 +562,9 @@ pub(crate) async fn connect_carrier_tcp(
     let stream = result?;
     stream.set_nodelay(true)?;
     aegis_core::set_chrome_tcp_keepalive(&stream)?;
+    // New flows' requests do not wait behind another flow's upload. A
+    // system that refuses the option keeps its default.
+    let _ = aegis_core::tcp_notsent::limit_carrier_unsent(&stream);
     Ok(stream)
 }
 
@@ -555,6 +577,7 @@ use local_session::local_session_aborted;
 #[cfg(unix)]
 use local_session::local_session_aborted_fd;
 use local_session::local_session_pre_open_aborted;
+pub(crate) use policy::transport_rotation_seed;
 pub(crate) use policy::SurfaceBias;
 use request_shape::{
     apply_grpc_request_shape_headers, apply_masque_request_shape_headers,
@@ -1100,6 +1123,20 @@ async fn relay_tcp_tunnel(
                 observed_profile,
                 mimicry_context,
             );
+            // A family never tried leads one flow at most, with a short
+            // connect deadline (family_trial, review R2). After R1 took every
+            // carrying family off the lead, each family never tried gets it
+            // wherever it stands (review r3, N3).
+            let trial_settings = (transport_index == 0)
+                .then(|| family_trial::connect_ms(family))
+                .flatten()
+                .or_else(|| family_trial::unproven_lead_ms(family))
+                .map(|ms| {
+                    let mut trial = endpoint_settings.clone();
+                    trial.connect_timeout_ms = trial.connect_timeout_ms.min(ms);
+                    trial
+                });
+            let attempt_settings = trial_settings.as_ref().unwrap_or(&endpoint_settings);
             let attempt_started = Instant::now();
             let session_counters = RelaySessionCounters::for_attempt(attempt_started);
             flow_clock.mark(
@@ -1111,7 +1148,7 @@ async fn relay_tcp_tunnel(
                 TunnelTransportFamily::LegacyTls => {
                     run_legacy_tls_tunnel(
                         &mut *local,
-                        &endpoint_settings,
+                        attempt_settings,
                         &session_profile,
                         target_host.clone(),
                         target_port,
@@ -1123,7 +1160,7 @@ async fn relay_tcp_tunnel(
                 TunnelTransportFamily::HttpsWs => {
                     websocket::run_websocket_tunnel(
                         &mut *local,
-                        &endpoint_settings,
+                        attempt_settings,
                         &session_profile,
                         target_host.clone(),
                         target_port,
@@ -1136,7 +1173,7 @@ async fn relay_tcp_tunnel(
                     if endpoint_settings.inner_tls.is_some() {
                         secure::run_with_endpoint(
                             &mut *local,
-                            &endpoint_settings,
+                            attempt_settings,
                             target_host.clone(),
                             target_port,
                             initial_payload,
@@ -1149,7 +1186,7 @@ async fn relay_tcp_tunnel(
                     } else {
                         grpc::run_grpc_tunnel(
                             &mut *local,
-                            &endpoint_settings,
+                            attempt_settings,
                             &session_profile,
                             target_host.clone(),
                             target_port,
@@ -1165,7 +1202,7 @@ async fn relay_tcp_tunnel(
                 TunnelTransportFamily::MasqueDerived => {
                     masque::run_masque_tunnel(
                         &mut *local,
-                        &endpoint_settings,
+                        attempt_settings,
                         &session_profile,
                         target_host.clone(),
                         target_port,

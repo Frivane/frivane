@@ -4,10 +4,16 @@ The Windows x64 client uses the existing Linux relay transports, authenticated
 inner TLS, fake-IP allocator and lossless TCP pump. Its OS boundary is the
 aegis-tun adapter (shared user/kernel rings and a software-device lifetime),
 native IP Helper and the existing user-mode Windows Filtering Platform filters.
-The adapter driver is not in the user-mode kit. Windows 10/11 loads a kernel
-driver only with a Microsoft attestation signature. Until that signature
-exists, a normal PC cannot load the adapter. Test signing is an owner VM
-tool, not a friend configuration. This client does not load Wintun.
+Since 0.3.54 the standard kit (schema 21) uses Wintun 0.14.1, signed by
+Microsoft, through `windows_tunnel.driver = "wintun.dll"`: Secure Boot and
+test mode stay as they are. The own aegis-tun adapter driver is optional and
+comes in a separate kit (schema 22), see [the install runbook](windows-install-runbook.md#тестовый-комплект-с-драйвером).
+Microsoft has not signed aegis-tun, so Windows loads it only in test mode,
+which the user turns on with Secure Boot off, as the friends guide's section
+"Own driver (test mode)" ([EN](friends-guide-en.md), [RU](friends-guide-ru.md),
+[ES](friends-guide-es.md)) describes. The installer never changes boot
+settings. Without test mode it refuses the own-driver kit, and it never
+switches between adapters by itself.
 
 This is a developer distribution. AEGIS executables do not have a publisher
 Authenticode signature. Windows 10/11 with NTFS is the target; actual acceptance evidence
@@ -389,7 +395,16 @@ old root's block and reports the error. A crash or a plain service stop never
 takes these paths, so the kill switch still holds there.
 Physical adapter DNS and default
 routes are not changed. Uninstalling an inactive old version does not remove
-another version's WFP protection.
+another version's WFP protection and reports `active_version_kept: true`.
+
+Windows restarts a failing service after 1, 5 and 15 seconds, and a service that
+is still starting refuses a stop request with error 1052 or 1061. `client disconnect`,
+`tunnel disconnect`, `client uninstall` and `tunnel restore-internet` therefore
+disable automatic start first, wait for a start in progress, repeat the request
+for every process SCM has launched since, and report success only after that
+process has exited. A start that never finishes is ended by process handle, only
+for the service's own process. Filters are removed after that, so a late restart
+cannot put them back.
 
 ```powershell
 C:\AEGIS-kit\aegis-winctl.exe client upgrade `
@@ -401,10 +416,44 @@ C:\AEGIS-kit\aegis-winctl.exe client uninstall --root C:\ProgramData\AEGIS-v1
 
 Upgrade validates every kit member before staging. It retains the old files and
 learned state, changes SCM only after preflight, and restores the old service if
-the new service cannot become ready. Rollback checks the recorded previous
+the new service cannot become ready. While the old SOCKS service is running it
+still owns the configured listener; preflight accepts that one condition and
+refuses every other failure. A service caught between two failed starts is
+upgraded too, and the new version takes over the persistent block. Rollback checks the recorded previous
 manifest and executable hashes. Run uninstall from an external kit; it preserves
 configuration, identity, state and receipts. Do not delete those directories to
 simulate uninstall.
+
+Known limits of upgrade, rollback and the block (independent review 0354 of
+the branch for 0.3.54; accepted, not fixed):
+
+- During the hand-over window, and while an older receiving build holds the
+  block, only the layers that build knows are armed: no `OUTBOUND_ICMP_ERROR`,
+  `OUTBOUND_TRANSPORT` or `ALE_AUTH_RECV_ACCEPT`. While the service is stopped,
+  ICMP errors the stack generates itself (port unreachable) can leave outside
+  the tunnel until the receiving version arms its own policy.
+- The IP packet layer permits are by address only: the pinned relay address
+  (any protocol and port), 255.255.255.255 and `fe80::/10` / `ff02::/16` (any
+  protocol). A packet that skips the transport layer to such an address
+  passes. Link scope and the relay only.
+- A carrier stopped for a send stall (`send_stall`) records `reset` but no
+  `closed` explain event: its HTTP/2 driver is aborted. The stall's `waited`
+  counts from the last re-arm after a PING answer, not from the first wait.
+- Opening the tunnel enables the `aegis-tun` adapter even if the person
+  disabled it by hand.
+- The tray writes its autostart task XML under a predictable name in
+  `%TEMP%` (`tray_win/watch.rs`). Only the same user can change it.
+
+Fixed in the same review: a rebuild without network no longer rewrites the
+whole persistent WFP policy once a second; it keeps it while the provider
+names this executable with the same relay pins and filter count
+(`aegis-core/src/windows_tunnel_rearm.rs`). `client disconnect` lifts another
+owner's block only when the registered service runs this root's client. The
+service log opens again after a rotation that opened no file. aegis-winctl
+takes DLLs from System32 only (`SetDefaultDllDirectories` first in `main`,
+`/DEPENDENTLOADFLAG:0x800` for its static imports in MSVC builds), and the
+tray keeps a hash-checked kit winctl open, unwritable, until its elevated run
+ends.
 
 ## Check the installed service across a reboot
 
@@ -1146,6 +1195,7 @@ An independent review of `3e496102` found that the route journal could leave a P
 
 - Recovery never refuses forever. A schema 2 journal from an older beta is read with no owner. Its committed rows are deleted only in the exact unstamped shape the old client wrote, which no schema 3 row can have. Its unconfirmed pending row is never deleted. Any row that recovery cannot prove is left in place, listed in `routes_left_in_place`, and dropped from the journal.
 - `NetworkGuard::add` deletes the row it has just created when the readback does not carry the stamp, so a pending entry from a failed start clears as absent. The stamp round trip is now a native Administrator test, `stamped_physical_route_keeps_its_owner_and_releases_only_itself`, on a TEST-NET-3 host route through the runner's physical gateway. It re-reads the row after 2 s and 65 s. If Windows changes the stamp, recovery leaves and reports the rows instead of trapping the PC. A changed network was not part of that test.
+- Correction of 10 December 2026: Windows keeps a preferred lifetime only up to `0x7fffffff` and reads a larger one back as infinite (measured on Windows 11 build 26200). About half of the random stamps therefore failed the readback and the tunnel did not start. New owners are generated inside that range; `every_generated_owner_stamp_survives_the_readback` checks 32 of them.
 - `tunnel disconnect`, `client disconnect` and `client uninstall` remove the persistent block even if route recovery fails, and report the error. A refused journal is quarantined. A version switch with unrecoverable old routes restores the old service, or removes the old root's block when that service cannot run. Crashes and plain stops keep the kill switch.
 - `NetworkGuard::capture` takes an explicit `InstallOwner`. Before this, it stamped zero and refused every native caller.
 - `IpHelper` deletes by interface, prefix and next hop and has no conditional delete. The readback, decision and delete are adjacent, and a row that reappears at once is reported. A third-party replacement inside that gap is still outside the check.

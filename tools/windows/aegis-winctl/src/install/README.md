@@ -12,6 +12,8 @@ The caller is ../install.rs. Preserve ownership/readback/refusal ordering and se
 
 ### Local map
 
+- [driver.rs](driver.rs): tunnel driver package; the order and undo logic is in
+  `../install_payload/driver_package.rs` and is tested on every platform
 - [operator.rs](operator.rs)
 - [reboot.rs](reboot.rs)
 

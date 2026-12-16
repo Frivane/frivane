@@ -611,8 +611,12 @@ async fn current_host_full_tunnel() {
         let state = firewall::inspect(Some(&root.join("bin/aegis-client.exe"))).unwrap();
         assert_eq!(state.live_interface_permits, 0);
         if full {
-            assert_eq!(state.persistent_blocks, 2);
-            assert_eq!(state.boot_blocks, 2);
+            use aegis_core::windows_tunnel_filter_plan as filter_plan;
+            assert_eq!(
+                state.persistent_blocks,
+                filter_plan::persistent_block_count()
+            );
+            assert_eq!(state.boot_blocks, filter_plan::boot_block_count());
             // A hosted runner may have no physical IPv6 route after the real
             // tunnel disappears. WSAENETUNREACH is not firewall evidence.
             // Give both TEST-NET probes a valid, isolated route on a separate

@@ -110,8 +110,18 @@ fn accepts(guard_state: &[u8]) -> String {
         }
     }
     rules.push(
-        "ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept"
+        "ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type nd-router-solicit accept"
+            .to_owned(),
+    );
+    // An on-link neighbour may solicit from its global address; the answer
+    // and unicast reachability probes go to that address (RFC 4861 7.2.4).
+    rules.push(
+        "ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept"
             .to_owned(),
     );
     rules.iter().map(|rule| format!("\t\t{rule}\n")).collect()
 }
+
+#[cfg(test)]
+#[path = "rules_tests.rs"]
+mod tests;

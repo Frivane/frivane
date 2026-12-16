@@ -3,9 +3,12 @@
 mod fragments;
 #[cfg(test)]
 mod tests;
-pub use aegis_client::packet_engine_io::{PacketIo, TunnelStats};
+pub use aegis_client::packet_engine_io::PacketIo;
+#[cfg(any(target_os = "macos", test))]
+pub use aegis_client::packet_engine_io::TunnelStats;
 #[cfg(all(test, windows))]
 use aegis_core::tunnel_policy::{ANCHOR_V4, ANCHOR_V6};
+#[cfg(any(target_os = "macos", test))]
 use aegis_core::RelaySettings;
 #[cfg(test)]
 use smoltcp::{
@@ -17,6 +20,7 @@ use smoltcp::{
 };
 #[cfg(test)]
 use std::{collections::VecDeque, sync::atomic::Ordering, time::Instant};
+#[cfg(any(target_os = "macos", test))]
 use std::{
     io,
     sync::{atomic::AtomicBool, Arc},
@@ -44,6 +48,7 @@ pub fn run(
         || {},
     )
 }
+#[cfg(any(target_os = "macos", test))]
 #[allow(clippy::too_many_arguments)]
 pub fn run_ready(
     device: &mut impl PacketIo,

@@ -609,6 +609,7 @@ impl CarrierFailover {
 
 mod explain;
 mod memory;
+mod path_change;
 pub mod quic_v2;
 
 #[cfg(test)]

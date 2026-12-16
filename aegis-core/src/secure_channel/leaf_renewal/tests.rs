@@ -251,3 +251,24 @@ fn ownserver_rotation_signer_exact_due_and_ca_safety_boundaries() {
     )
     .is_err());
 }
+
+/// The renewal job refuses to wait for the operation lock, so a run that meets
+/// an install is lost. The timer runs it every six hours; a lost run costs that
+/// much of the thirty days between the due time and the leaf's end.
+#[test]
+fn ownserver_rotation_survives_runs_lost_to_a_busy_lock() {
+    const RUN: u64 = 6 * 3600 + 120;
+    let f = fixture(730);
+    // The run at install time would not have renewed a fresh leaf anyway.
+    let renewed = |now| {
+        renew(&f.ca, &f.ca_key, &f.leaf, now, [3; 20], Mode::Scheduled)
+            .unwrap()
+            .is_some()
+    };
+    assert!(!renewed(f.start));
+    let due = f.start + 60 * DAY;
+    for lost in [1, 4, 100] {
+        let next = due + lost * RUN;
+        assert!(next < f.end && renewed(next), "after {lost} lost runs");
+    }
+}

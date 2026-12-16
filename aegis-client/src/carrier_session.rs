@@ -89,6 +89,12 @@ impl OuterHandshakeInterrupted {
     }
 }
 
+/// This client's own pool of outer connections has no stream left for the
+/// flow. Nothing reached the server, so it is no signal about the carrier.
+#[derive(Debug, thiserror::Error)]
+#[error("outer http/2 pool has no stream slot")]
+pub struct PoolSaturated;
+
 pub fn dial_failure(error: std::io::Error) -> anyhow::Error {
     DialFailure::new(error).into()
 }
@@ -144,12 +150,21 @@ pub async fn open_pool<O: CarrierOpener>(
     PoolOutcome::Exhausted
 }
 
+mod local_network;
+pub use local_network::{note_path_changed, set_route_probe, PATH_CHANGE_WINDOW};
+
 pub fn switched_signal(error: &anyhow::Error) -> Option<CarrierSignal> {
     if crate::carrier_protection::refused(error) {
         return None;
     }
+    if error.chain().any(|cause| cause.is::<PoolSaturated>()) {
+        return None;
+    }
     for cause in error.chain() {
         if let Some(failure) = cause.downcast_ref::<DialFailure>() {
+            if local_network::is_local(failure.io()) {
+                return None;
+            }
             return Some(if failure.io().kind() == std::io::ErrorKind::TimedOut {
                 CarrierSignal::DialTimeout
             } else {
@@ -240,6 +255,55 @@ mod tests {
             );
             assert!(switched_signal(&error).is_none());
         }
+    }
+
+    /// The Windows guest saw 110 of 208 connects end on a full local pool;
+    /// each was taken for a refusal by the server and cooled the carrier down.
+    #[test]
+    fn a_full_local_pool_is_no_signal_about_the_carrier() {
+        let error: anyhow::Error = CarrierUnavailable::new(PoolSaturated.into()).into();
+        assert!(switched_signal(&error).is_none());
+        assert_eq!(
+            classify_carrier_failure(&error),
+            CarrierEstablishDecision::Stop
+        );
+        let error = anyhow::Error::from(PoolSaturated).context("relay tunnel");
+        assert!(switched_signal(&error).is_none());
+        // The server's own refusal before authentication stays a signal.
+        let refused: anyhow::Error =
+            CarrierUnavailable::new(anyhow::anyhow!("secure carrier rejected with HTTP 503"))
+                .into();
+        assert_eq!(switched_signal(&refused), Some(CarrierSignal::EdgeRefused));
+    }
+
+    /// Carrier A answered with ICMP host unreachable while the path is up
+    /// (no change of path recorded, no route probe): a refusal, so the pool
+    /// moves on to carrier B. Right after a change of path the same answer
+    /// is the network (`local_network` tests): no rest, no switch.
+    #[tokio::test]
+    async fn an_unreachable_answer_on_a_live_path_moves_to_the_next_carrier() {
+        let unreachable = || {
+            anyhow::Error::from(DialFailure::new(std::io::Error::from(
+                std::io::ErrorKind::HostUnreachable,
+            )))
+        };
+        assert_eq!(
+            switched_signal(&unreachable()),
+            Some(CarrierSignal::DialRefused)
+        );
+        let mut opener = Scripted {
+            results: vec![Ok("second"), Err(unreachable())],
+        };
+        let outcome = open_pool(&[0, 1], &mut opener).await;
+        assert!(matches!(outcome, PoolOutcome::Opened { index: 1, .. }));
+        let local = anyhow::Error::from(DialFailure::new(std::io::Error::from(
+            std::io::ErrorKind::AddrNotAvailable,
+        )));
+        assert!(switched_signal(&local).is_none());
+        assert_eq!(
+            classify_carrier_failure(&local),
+            CarrierEstablishDecision::Stop
+        );
     }
 
     #[tokio::test]

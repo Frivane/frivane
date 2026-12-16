@@ -2,7 +2,7 @@
 <!--
   aegis-tun kernel driver (NDIS 6.30 miniport, C). Build with build-driver.ps1,
   which needs Visual Studio Build Tools (C++ x64 + ARM64) and the WDK.
-  Not yet built on 11 November 2026: no WDK was available. See DESIGN.md.
+  See DESIGN.md.
 -->
 <Project DefaultTargets="Build" ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -38,6 +38,8 @@
     <DriverTargetPlatform>Universal</DriverTargetPlatform>
     <Driver_SpectreMitigation>false</Driver_SpectreMitigation>
     <SignMode>Off</SignMode>
+    <!-- build-driver.ps1 assembles the package and runs Inf2Cat itself. -->
+    <EnableInf2cat>false</EnableInf2cat>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
     <UseDebugLibraries>true</UseDebugLibraries>
@@ -50,11 +52,12 @@
     <OutDir>$(MSBuildProjectDirectory)\build\$(Platform)\$(Configuration)\</OutDir>
     <IntDir>$(MSBuildProjectDirectory)\build\obj\$(Platform)\$(Configuration)\</IntDir>
     <TargetName>aegis-tun</TargetName>
+    <CodeAnalysisRuleSet>$(WindowsSdkDir)CodeAnalysis\DriverRecommendedRules.ruleset</CodeAnalysisRuleSet>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
+      <TreatWarningAsError>true</TreatWarningAsError>
       <CompileAs>CompileAsC</CompileAs>
       <PreprocessorDefinitions>%(PreprocessorDefinitions);NDIS_MINIPORT_DRIVER=1;NDIS630_MINIPORT=1;AEGIS_TUN_KERNEL=1</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(MSBuildProjectDirectory)\src</AdditionalIncludeDirectories>
@@ -62,6 +65,11 @@
     <Link>
       <AdditionalDependencies>%(AdditionalDependencies);$(DDK_LIB_PATH)\ndis.lib</AdditionalDependencies>
     </Link>
+    <Inf>
+      <!-- StampInf would otherwise derive the version from the build time. -->
+      <SpecifyDriverVerDirectiveVersion>true</SpecifyDriverVerDirectiveVersion>
+      <TimeStamp>1.0.0.0</TimeStamp>
+    </Inf>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\driver.c" />

@@ -1458,8 +1458,11 @@ impl GatedUdp {
             let mut buffer = vec![0; 65_535];
             let mut client = None;
             loop {
-                let Ok((length, from)) = socket.recv_from(&mut buffer).await else {
-                    return;
+                let (length, from) = match socket.recv_from(&mut buffer).await {
+                    Ok(received) => received,
+                    // Windows: an earlier reply met a port the client closed.
+                    Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => continue,
+                    Err(_) => return,
                 };
                 if from != upstream {
                     seen.fetch_add(1, Ordering::SeqCst);
@@ -2155,6 +2158,9 @@ async fn udp_exchanges(relay: &RelaySettings, rounds: usize) -> Vec<Duration> {
 
 #[path = "carrier_loop_tests/first_exchange_tests.rs"]
 mod first_exchange;
+
+#[path = "carrier_loop_tests/handshake_slot_tests.rs"]
+mod handshake_slot;
 
 /// One carried TCP flow that stays open after its first echo, so it keeps
 /// its HTTP/2 stream and the relay's stream slot.
@@ -3188,5 +3194,8 @@ mod quic_events;
 
 #[path = "target_refusal_tests.rs"]
 mod target_refusal;
+
+#[path = "carrier_loop_tests/associate_closed_port_tests.rs"]
+mod associate_closed_port;
 
 mod quic_v2;

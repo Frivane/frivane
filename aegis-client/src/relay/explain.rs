@@ -81,3 +81,37 @@ pub(super) fn liveness(frozen: bool, elapsed: std::time::Duration, threshold: st
         },
     );
 }
+
+/// A carrier HTTP/2 connection opened (`ended: None`) or ended. `id` is the
+/// process-local connection number, not a network identity.
+pub(crate) fn carrier_connection(id: u64, ended: Option<bool>) {
+    let (decision, reason) = match ended {
+        None => (Decision::Opened, Reason::H2Attempt),
+        Some(true) => (Decision::Closed, Reason::ConnectionEnded),
+        Some(false) => (Decision::Closed, Reason::ConnectionFailed),
+    };
+    emit(
+        Module::Carrier,
+        decision,
+        reason,
+        Metrics {
+            flow: id % 1_000_000,
+            ..Metrics::default()
+        },
+    );
+}
+
+/// A carrier connection was given up because no stream on it could send for
+/// `waited` (see secure::send_stall).
+pub(crate) fn send_stall(id: u64, waited: std::time::Duration) {
+    emit(
+        Module::Carrier,
+        Decision::Reset,
+        Reason::SendStall,
+        Metrics {
+            flow: id % 1_000_000,
+            duration_ms: waited.as_millis() as u64,
+            ..Metrics::default()
+        },
+    );
+}

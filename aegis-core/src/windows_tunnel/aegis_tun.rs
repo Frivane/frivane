@@ -14,9 +14,15 @@ use std::{
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
-    Devices::Enumeration::Pnp::{
-        SWDeviceCapabilitiesDriverRequired, SWDeviceCapabilitiesSilentInstall, SwDeviceClose,
-        SwDeviceCreate, HSWDEVICE, SW_DEVICE_CREATE_INFO,
+    Devices::{
+        DeviceAndDriverInstallation::{
+            CM_Enable_DevNode, CM_Get_DevNode_Status, CM_Locate_DevNodeW, CM_LOCATE_DEVNODE_NORMAL,
+            CM_PROB_DISABLED, CR_SUCCESS,
+        },
+        Enumeration::Pnp::{
+            SWDeviceCapabilitiesDriverRequired, SWDeviceCapabilitiesSilentInstall, SwDeviceClose,
+            SwDeviceCreate, HSWDEVICE, SW_DEVICE_CREATE_INFO,
+        },
     },
     Foundation::{
         CloseHandle, FALSE, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, TRUE,
@@ -71,15 +77,8 @@ impl AegisTun {
             .map_err(|_| invalid("adapter name or tunnel MTU rejected"))?;
         let mut guard = DeviceGuard::empty();
         guard.software = create_software_device(name)?;
-        guard.file = open_control_device()?;
-        let mut created = CreateResponse {
-            abi_version: 0,
-            mtu: 0,
-            capacity: 0,
-            pad: 0,
-            luid: 0,
-        };
-        let returned = ioctl(guard.file, IOCTL_CREATE, &request, &mut created)?;
+        enable_device(name)?;
+        let (created, returned) = bind_adapter(&mut guard.file, &request)?;
         // Review L3: the driver has bound this handle to an adapter. From here
         // on, dropping the guard sends IOCTL_DELETE, even when the response is
         // rejected below.
@@ -166,20 +165,39 @@ impl AegisTun {
     /// packet. The kernel signals `recv_event` only while `recv_waiting` is
     /// set, and arming rechecks the ring, so a queued packet is never missed.
     pub fn wait_readable(&mut self, timeout: Duration) -> io::Result<()> {
+        self.wait_readable_or(timeout, None).map(drop)
+    }
+
+    /// As `wait_readable`, and also ends when `also` is signalled; returns
+    /// whether it was. The engine passes the relay bridges' event here.
+    pub fn wait_readable_or(
+        &mut self,
+        timeout: Duration,
+        also: Option<HANDLE>,
+    ) -> io::Result<bool> {
         if self.session.arm_recv_wait() {
-            return Ok(());
+            return Ok(false);
         }
-        let handles = [self.guard.recv_event, self.guard.peer_lost];
+        let mut handles = [self.guard.recv_event, self.guard.peer_lost, ptr::null_mut()];
+        let count = match also {
+            Some(handle) => {
+                handles[2] = handle;
+                3
+            }
+            None => 2,
+        };
         // u32::MAX is INFINITE; a bounded wait stays below it.
         let millis = u32::try_from(timeout.as_millis())
             .unwrap_or(u32::MAX)
             .min(u32::MAX - 1);
-        let waited = unsafe { WaitForMultipleObjects(2, handles.as_ptr(), FALSE, millis) };
+        let waited = unsafe { WaitForMultipleObjects(count, handles.as_ptr(), FALSE, millis) };
         self.session.disarm_recv_wait();
         if waited == WAIT_OBJECT_0 || waited == WAIT_TIMEOUT {
-            Ok(())
+            Ok(false)
         } else if waited == WAIT_OBJECT_0 + 1 {
             Err(stopped())
+        } else if count == 3 && waited == WAIT_OBJECT_0 + 2 {
+            Ok(true)
         } else {
             Err(io::Error::last_os_error())
         }
@@ -360,6 +378,31 @@ fn create_software_device(name: &str) -> io::Result<HSWDEVICE> {
     Ok(device)
 }
 
+/// Clears a persistent "disabled" mark left on the device node. Windows keeps
+/// it in the registry after the node is gone, and a node that is not present
+/// cannot be enabled again by Device Manager, so without this a single
+/// "Disable" in Network Connections would block every later connection.
+fn enable_device(name: &str) -> io::Result<()> {
+    let guid = aegis_tun_ring::stable_adapter_guid(name);
+    let path = wide(&format!(
+        "SWD\\AEGIS\\{}",
+        aegis_tun_ring::instance_id(&guid)
+    ))?;
+    let (mut node, mut status, mut problem) = (0u32, 0u32, 0u32);
+    let found = unsafe { CM_Locate_DevNodeW(&mut node, path.as_ptr(), CM_LOCATE_DEVNODE_NORMAL) };
+    if found != CR_SUCCESS {
+        return Err(invalid("aegis-tun device node was not found"));
+    }
+    let read = unsafe { CM_Get_DevNode_Status(&mut status, &mut problem, node, 0) };
+    if read != CR_SUCCESS {
+        return Err(invalid("aegis-tun device state was not read"));
+    }
+    if problem == CM_PROB_DISABLED && unsafe { CM_Enable_DevNode(node, 0) } != CR_SUCCESS {
+        return Err(invalid("aegis-tun device is disabled in Windows"));
+    }
+    Ok(())
+}
+
 unsafe extern "system" fn on_software_device(
     _device: HSWDEVICE,
     result: windows_sys::core::HRESULT,
@@ -394,6 +437,32 @@ fn open_control_device() -> io::Result<HANDLE> {
         }
         if Instant::now() >= deadline {
             return Err(io::Error::last_os_error());
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// The control device belongs to the driver, not to one adapter. While another
+/// adapter is up, or a previous one is still leaving, it opens before this
+/// adapter has started, and the driver answers "not found". Every attempt uses
+/// a fresh handle, because an old one would keep a leaving driver loaded.
+fn bind_adapter(file: &mut HANDLE, request: &CreateRequest) -> io::Result<(CreateResponse, u32)> {
+    let deadline = Instant::now() + DEVICE_WAIT;
+    loop {
+        *file = open_control_device()?;
+        let mut created = CreateResponse {
+            abi_version: 0,
+            mtu: 0,
+            capacity: 0,
+            pad: 0,
+            luid: 0,
+        };
+        match ioctl(*file, IOCTL_CREATE, request, &mut created) {
+            Ok(returned) => return Ok((created, returned)),
+            Err(error) if error.kind() != io::ErrorKind::NotFound || Instant::now() >= deadline => {
+                return Err(error)
+            }
+            Err(_) => close_handle(file),
         }
         thread::sleep(Duration::from_millis(100));
     }

@@ -21,6 +21,8 @@ use tokio_rustls::TlsAcceptor;
 const GATE_HEADER: &str = "x-aegis-lab-gate";
 const PAGE: &[u8] = b"<!doctype html><html lang=\"en\"><title>Local HTTPS fixture</title><p>Local research page.</p></html>\n";
 const NOT_FOUND: &[u8] = b"Not found\n";
+/// After a clean close, how long request tasks may take to report.
+const REQUEST_DRAIN: Duration = Duration::from_millis(500);
 
 fn invalid(message: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message)
@@ -179,6 +181,14 @@ impl BridgeSummary {
         self.authenticated_echoes += other.authenticated_echoes;
         self.refused_inner_channels += other.refused_inner_channels;
         self.counts_may_be_incomplete |= other.counts_may_be_incomplete;
+    }
+
+    fn record(&mut self, request: Result<io::Result<()>, tokio::task::JoinError>) {
+        match request {
+            Ok(Ok(())) => self.authenticated_echoes += 1,
+            Ok(Err(_)) => self.refused_inner_channels += 1,
+            Err(_) => self.counts_may_be_incomplete = true,
+        }
     }
 }
 
@@ -347,24 +357,23 @@ async fn serve_connection(
                     connection.graceful_shutdown();
                 }
             }
-            result = requests.join_next(), if !requests.is_empty() => {
-                match result {
-                    Some(Ok(Ok(()))) => summary.authenticated_echoes += 1,
-                    Some(Ok(Err(_))) => summary.refused_inner_channels += 1,
-                    Some(Err(_)) => summary.counts_may_be_incomplete = true,
-                    None => {},
-                }
-            }
+            Some(result) = requests.join_next(), if !requests.is_empty() => summary.record(result),
         }
+    }
+    // The peer's close ends every carrier on it, so a refused device's task
+    // (which lingers to deliver its alert) finishes promptly: let it report.
+    if connection_failure.is_none() {
+        let _ = timeout(REQUEST_DRAIN, async {
+            while let Some(result) = requests.join_next().await {
+                summary.record(result);
+            }
+        })
+        .await;
     }
     // A connection cannot leave detached authorized or unauthenticated work.
     requests.abort_all();
     while let Some(result) = requests.join_next().await {
-        match result {
-            Ok(Ok(())) => summary.authenticated_echoes += 1,
-            Ok(Err(_)) => summary.refused_inner_channels += 1,
-            Err(_) => summary.counts_may_be_incomplete = true,
-        }
+        summary.record(result);
     }
     match connection_failure {
         Some(error) => Err(error),

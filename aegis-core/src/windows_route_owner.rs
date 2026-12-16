@@ -13,10 +13,15 @@ use std::net::IpAddr;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InstallOwner {
-    /// Random value in `1..=u32::MAX - 1`. Zero and `u32::MAX` are the
+    /// Random value in `1..=MAX_GENERATION`. Zero and `u32::MAX` are the
     /// lifetimes Windows uses for routes this preparation did not stamp.
+    /// A journal from an older beta may hold a value up to `u32::MAX - 1`.
     pub generation: u64,
 }
+
+/// Windows keeps a preferred lifetime up to this value and reads anything
+/// above it back as infinite, which is not a stamp.
+const MAX_GENERATION: u32 = i32::MAX as u32;
 
 pub const JOURNAL_SCHEMA: u32 = 3;
 /// Beta journals before the owner record (`3ff3ac39` and older). Their routes
@@ -26,7 +31,7 @@ pub const LEGACY_JOURNAL_SCHEMA: u32 = 2;
 impl InstallOwner {
     pub fn generate() -> Self {
         loop {
-            let generation = rand::random::<u32>();
+            let generation = rand::random::<u32>() & MAX_GENERATION;
             let owner = Self {
                 generation: u64::from(generation),
             };
@@ -202,6 +207,16 @@ mod tests {
         assert_eq!(observed.prefix_address, recorded().prefix_address);
         assert_eq!(observed.next_hop, recorded().next_hop);
         assert!(!removal_authorized(owner(), recorded(), observed));
+    }
+
+    /// Windows keeps a preferred lifetime up to `i32::MAX` and returns
+    /// `u32::MAX` for anything above it, so a larger stamp never reads back.
+    #[test]
+    fn generated_owners_fit_the_lifetime_that_windows_keeps() {
+        for _ in 0..256 {
+            let generation = InstallOwner::generate().generation;
+            assert!((1..=0x7fff_ffff).contains(&generation), "{generation:#x}");
+        }
     }
 
     #[test]

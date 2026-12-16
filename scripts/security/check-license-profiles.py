@@ -43,6 +43,10 @@ def profiles(root):
     for arch, target in (('x64', 'x86_64-pc-windows-msvc'), ('arm64', 'aarch64-pc-windows-msvc')):
         rows.extend(((f'windows-{arch}-client', root/'Cargo.toml', target, 'chrome-like-tls,chrome-like-quic'),
                      (f'windows-{arch}-winctl', root/'Cargo.toml', target, '')))
+    # The tested x64 kit: GNU target with the WebRTC carrier (tools/windows/gnu-kit).
+    rows.extend((('windows-x64-gnu-client', root/'Cargo.toml', 'x86_64-pc-windows-gnu',
+                  'chrome-like-tls,chrome-like-quic,webrtc-carrier'),
+                 ('windows-x64-gnu-winctl', root/'Cargo.toml', 'x86_64-pc-windows-gnu', '')))
     android = root/'aegis-android-jni/Cargo.toml'
     if android.is_file() and 'chrome' in tomllib.loads(android.read_text()).get('features', {}):
         rows.append(('android-arm64-jni-chrome', root/'Cargo.toml', 'aarch64-linux-android', 'aegis-android-jni/chrome'))

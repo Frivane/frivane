@@ -88,6 +88,18 @@ guard to the per-strategy total across all keys, rather than to this target.
 An epsilon trace has no ranked candidates, so that guard preserves the configured
 relay order. With calibration present the randomized order can be applied.
 
+After either path the client puts a proven family first: a configured family
+with at least one recorded success, counted over all retained keys, goes
+before families that never carried, and a family with three failures and no
+success goes last (`aegis-client/src/relay_order_proven.rs`, from 13.12.2026).
+Exploration of an unproven family therefore happens only as the fallback of a
+flow, never ahead of it. With no recorded success at all the configured order
+is kept unchanged. The relay profile's per-epoch rotation of the transport
+order turns only the families that have carried; unproven and dead families
+stay behind them, so a rotation can never put a family that never carried
+first for a whole drift epoch, and with two or more proven families the shape
+still drifts between them.
+
 ## Independent seed corpus and review
 
 `aegis-knowledge` exposes `Knowledge::load_embedded()`,

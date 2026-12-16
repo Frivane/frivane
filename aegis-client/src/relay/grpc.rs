@@ -10,7 +10,7 @@ use bytes::Bytes;
 use http::{Request, Uri};
 #[cfg(unix)]
 use std::os::fd::AsRawFd;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 
@@ -111,7 +111,7 @@ impl Drop for AbortOnDrop {
     }
 }
 
-fn benign_h2_close(err: &anyhow::Error) -> bool {
+pub(super) fn benign_h2_close(err: &anyhow::Error) -> bool {
     if super::benign_io_close(err) {
         return true;
     }
@@ -180,11 +180,13 @@ pub async fn run_grpc_tunnel(
             #[cfg(test)]
             let tls = witness.observe_io(tls);
             establishment_stage = EstablishmentStage::H2Handshake;
-            let (mut client, connection) =
+            let (mut client, mut connection) =
                 super::surface::chrome_like_h2_builder_for_settings(settings)?
                     .handshake(tls)
                     .await
                     .context("h2 handshake")?;
+            // Asks the relay whether it is alive while its window stays shut.
+            let ping = connection.ping_pong();
             #[cfg(test)]
             let connection = witness.observe(connection);
             let driver = tokio::spawn(async move {
@@ -274,7 +276,7 @@ pub async fn run_grpc_tunnel(
                     resp.message,
                 ));
             }
-            anyhow::Ok(Some((send_stream, recv_stream, recv_buf, driver)))
+            anyhow::Ok(Some((send_stream, recv_stream, recv_buf, driver, ping)))
         },
     )
     .await
@@ -291,7 +293,7 @@ pub async fn run_grpc_tunnel(
     #[cfg(test)]
     let opened = opened.map_err(|err| err.context(witness.snapshot()));
     let opened = opened?;
-    let Some((mut send_stream, mut recv_stream, mut recv_buf, mut driver)) = opened else {
+    let Some((mut send_stream, mut recv_stream, mut recv_buf, mut driver, ping)) = opened else {
         return Ok(());
     };
     counters.mark_opened();
@@ -308,31 +310,8 @@ pub async fn run_grpc_tunnel(
     }
 
     let (mut local_read, mut local_write) = tokio::io::split(local);
-    let client_to_grpc = async {
-        let mut buf = vec![0u8; policy::write_chunk_size(profile)];
-        loop {
-            let n = local_read.read(&mut buf).await?;
-            if n == 0 {
-                if let Err(err) = send_stream.send_data(Bytes::new(), true) {
-                    let err = anyhow::Error::from(err);
-                    if !benign_h2_close(&err) {
-                        return Err(err);
-                    }
-                }
-                break;
-            }
-            counters.add_sent(n);
-            if let Err(err) = send_stream.send_data(grpc_frame(&buf[..n]), false) {
-                let err = anyhow::Error::from(err);
-                if benign_h2_close(&err) {
-                    break;
-                }
-                return Err(err);
-            }
-            policy::maybe_delay(profile).await;
-        }
-        anyhow::Ok(())
-    };
+    let client_to_grpc =
+        super::grpc_uplink::pump(&mut local_read, &mut send_stream, ping, profile, counters);
     let grpc_to_client = async {
         loop {
             let chunk = match read_grpc_message(&mut recv_stream, &mut recv_buf).await {
@@ -584,14 +563,40 @@ fn grpc_request_uri(authority_host: &str, path: &str) -> anyhow::Result<Uri> {
     uri.parse::<Uri>().context("build grpc request uri")
 }
 
+/// The request stream can no longer send: the relay ended or reset it while a
+/// message waited for window. The TCP upload treats this as a close.
+#[derive(Debug)]
+pub(super) struct SendClosed;
+
+impl std::fmt::Display for SendClosed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("grpc send stream closed while awaiting capacity")
+    }
+}
+
+impl std::error::Error for SendClosed {}
+
 /// Send one complete gRPC message without relying on h2's unbounded implicit
 /// buffering. The gRPC frame may span several HTTP/2 DATA frames; the receiver
-/// reassembles those bytes before exposing the single datagram.
-async fn send_grpc_message(
+/// reassembles those bytes before exposing the single message.
+pub(super) async fn send_grpc_message(
     send: &mut h2::SendStream<Bytes>,
     payload: &[u8],
     end_of_stream: bool,
 ) -> anyhow::Result<()> {
+    send_grpc_message_alive(send, payload, end_of_stream, None).await
+}
+
+/// [`send_grpc_message`] that asks the relay for a PING before giving up on
+/// shut window: an answer means only the target is slow, and the message
+/// keeps waiting (review r3, N2; secure::send_stall).
+pub(super) async fn send_grpc_message_alive(
+    send: &mut h2::SendStream<Bytes>,
+    payload: &[u8],
+    end_of_stream: bool,
+    mut ping: Option<&mut h2::PingPong>,
+) -> anyhow::Result<()> {
+    use super::secure::send_stall;
     let frame = grpc_frame(payload);
     send.reserve_capacity(frame.len());
     let mut offset = 0;
@@ -599,12 +604,28 @@ async fn send_grpc_message(
         // Always poll instead of sampling `capacity()`: poll_capacity registers
         // the wake-up needed after the current HTTP/2 window is exhausted.
         // Treat a zero grant as Pending while keeping the reservation intact.
-        let capacity = std::future::poll_fn(|cx| match send.poll_capacity(cx) {
-            std::task::Poll::Ready(Some(Ok(0))) => std::task::Poll::Pending,
-            other => other,
-        })
-        .await
-        .ok_or_else(|| anyhow::anyhow!("grpc send stream closed while awaiting capacity"))??;
+        // A relay that grants no window for SEND_STALL and does not answer a
+        // PING ends this flow and, with it, its connection.
+        let capacity = loop {
+            let granted = tokio::time::timeout(
+                send_stall::SEND_STALL,
+                std::future::poll_fn(|cx| match send.poll_capacity(cx) {
+                    std::task::Poll::Ready(Some(Ok(0))) => std::task::Poll::Pending,
+                    other => other,
+                }),
+            )
+            .await;
+            match granted {
+                Ok(capacity) => break capacity,
+                Err(_) if send_stall::relay_answers(ping.as_deref_mut()).await => continue,
+                Err(_) => {
+                    return Err(anyhow::Error::new(send_stall::stalled(
+                        "grpc carrier could not send: no HTTP/2 window",
+                    )))
+                }
+            }
+        }
+        .ok_or_else(|| anyhow::Error::new(SendClosed))??;
         let len = capacity.min(frame.len() - offset);
         let last = offset + len == frame.len();
         send.send_data(frame.slice(offset..offset + len), end_of_stream && last)
@@ -671,6 +692,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::Arc;
     use std::time::Duration;
+    use tokio::io::AsyncReadExt;
     use tokio::net::TcpListener;
     use tokio::sync::oneshot;
 

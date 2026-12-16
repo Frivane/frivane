@@ -740,10 +740,10 @@ async fn handle_h3_connection(
                 // The authenticated refusal is response data like any other:
                 // the owner stays until the peer has it, then the error ends
                 // the session as before. Every other error still drops at once.
-                if result
-                    .as_ref()
-                    .is_err_and(super::target_refusal::TargetRefused::ended)
-                {
+                if result.as_ref().is_err_and(|error| {
+                    super::target_refusal::TargetRefused::ended(error)
+                        || enrolled::EnrolledDeviceRefused::told(error)
+                }) {
                     let limit = Duration::from_millis(cfg.limits.write_timeout_ms);
                     let _ = drain_h3_response(&conn, limit).await;
                 }

@@ -123,7 +123,7 @@ async fn a_forged_outer_alert_moves_the_session_to_the_next_carrier() {
 }
 
 #[tokio::test]
-async fn the_verified_server_still_stops_an_unknown_device_on_every_carrier() {
+async fn the_verified_server_tells_an_unknown_device_why_on_every_carrier() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     for backend in BACKENDS {
         for channel in [
@@ -148,10 +148,12 @@ async fn the_verified_server_still_stops_an_unknown_device_on_every_carrier() {
                 _ => h2_then(&mut relay, closed_tcp().await, channel, server),
             }
             // The question every client asks before it carries traffic, then
-            // what its flows see. No carrier brings the reason: over H2 and
-            // WebSocket the relay resets the stream before its alert leaves,
-            // and enrolled QUIC ends like a ban or a restart. The device gets
-            // nothing through, and nothing is recorded against it.
+            // what its flows see. Over H2 and WebSocket the relay lets its
+            // alert about the certificate leave before it ends the stream;
+            // before, it reset the stream first and the alert was lost, so
+            // Windows (H2 only) showed a silent server instead of the refusal.
+            // Enrolled QUIC answers a 403 marked as a device refusal; before,
+            // it sent the prober page and the device learnt nothing.
             let expected = aegis_client::online_expectation::OnlineExpectation {
                 certificate_sha256: "00".repeat(32),
                 not_after_unix_secs: u64::MAX,
@@ -179,8 +181,8 @@ async fn the_verified_server_still_stops_an_unknown_device_on_every_carrier() {
             );
             assert_eq!(
                 (asked, flows),
-                (0, 0),
-                "{backend:?} {channel:?}: an answer without a reason was taken for a verdict"
+                (ATTEMPTS, ATTEMPTS),
+                "{backend:?} {channel:?}: the relay's refusal is not what the device saw"
             );
             assert!(
                 slowest < Duration::from_secs(2),

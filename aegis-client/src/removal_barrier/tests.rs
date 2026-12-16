@@ -251,8 +251,9 @@ fn every_chain_of_the_rendered_table_drops_and_only_guard_accepts_pass() {
     let text = rules::render(STATE.as_bytes());
     assert!(rules::dropping(&text));
     let accepted: Vec<_> = text.lines().filter(|l| l.ends_with("accept")).collect();
-    // lo, management replies, DHCPv4 and neighbour discovery, in both chains.
-    assert_eq!(accepted.len(), 8);
+    // lo, management replies, DHCPv4, router solicitation and neighbour
+    // solicitation/advertisement, in both chains.
+    assert_eq!(accepted.len(), 10);
     assert!(text.contains(
         "ct direction reply ct original proto-dst { 22, 2222 } tcp sport { 22, 2222 } accept"
     ));
@@ -267,7 +268,7 @@ fn every_chain_of_the_rendered_table_drops_and_only_guard_accepts_pass() {
     for broken in ["", "armed=1\nmanagement_ports=22\nuplink=wan0\n"] {
         let text = rules::render(broken.as_bytes());
         assert!(rules::dropping(&text));
-        assert_eq!(text.lines().filter(|l| l.ends_with("accept")).count(), 4);
+        assert_eq!(text.lines().filter(|l| l.ends_with("accept")).count(), 6);
     }
 }
 
@@ -586,6 +587,41 @@ fn a_busy_barrier_lock_defers_supervision() {
     assert!(machine.whole(&host));
     drop(busy);
     assert!(step(&machine.root, &mut host, &mut None).unwrap());
+}
+
+/// A child forked by another thread while the barrier holds its lock keeps a
+/// copy of the descriptor until it execs. Before the descriptor was tracked
+/// that copy kept the lock after the barrier dropped it, and the next step
+/// deferred (seen as `a_busy_barrier_lock_defers_supervision` failing in the
+/// parallel test run). The child here waits a second before its exec.
+#[test]
+fn a_child_forked_while_the_lock_is_held_does_not_keep_it() {
+    use std::os::unix::process::CommandExt;
+    let machine = Machine::new();
+    let mut host = Fake::new(&machine.path);
+    machine.arm(&mut host).unwrap();
+    let held = lock(&machine.root, Duration::ZERO).unwrap().unwrap();
+    let (forked, started) = std::sync::mpsc::channel();
+    let spawner = std::thread::spawn(move || {
+        let mut command = std::process::Command::new("true");
+        unsafe {
+            command.pre_exec(|| {
+                std::thread::sleep(Duration::from_millis(1000));
+                Ok(())
+            });
+        }
+        forked.send(()).unwrap();
+        command.status().unwrap()
+    });
+    started.recv().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    drop(held);
+    let again = lock(&machine.root, Duration::ZERO).map(|lock| lock.is_some());
+    assert!(spawner.join().unwrap().success());
+    assert!(
+        matches!(again, Ok(true)),
+        "the forked child kept the barrier lock: {again:?}"
+    );
 }
 
 #[test]

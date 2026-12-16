@@ -3,14 +3,24 @@
 #[cfg(test)]
 #[path = "install_authenticode_tests.rs"]
 mod authenticode_tests;
+mod boot_mode;
+mod desktop;
+mod driver;
+mod driver_certificate;
+#[cfg(test)]
+mod driverless_lifecycle_tests;
 #[cfg(test)]
 mod managed_socks_tests;
 #[cfg(test)]
 #[path = "install_native_tests.rs"]
 mod native_tests;
 mod operator;
+mod preflight;
 mod reboot;
+mod retire;
 mod socks_credentials;
+mod startup_protection;
+use startup_protection::Handover;
 mod upgrade;
 use super::{package, service, ServiceCommand, ServiceInstallArgs, ServiceNameArg, WinctlError};
 use aegis_core::{windows_file, IngressPrimary, Mode, Settings};
@@ -155,6 +165,10 @@ enum ClientCommand {
     Uninstall {
         #[arg(long)]
         root: PathBuf,
+        /// Also take the self-signed certificate that signed this version's own
+        /// tunnel driver out of the machine's Root and TrustedPublisher stores.
+        #[arg(long)]
+        remove_driver_certificate: bool,
     },
 }
 #[derive(Args)]
@@ -192,6 +206,9 @@ struct Receipt {
     binaries: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     license_files: BTreeMap<String, String>,
+    /// Tunnel driver package this version brings, by file name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    driver: BTreeMap<String, String>,
     #[serde(default)]
     system_tunnel: bool,
     #[serde(default)]
@@ -421,9 +438,12 @@ fn render_settings_online(
     Ok((config.into_bytes(), credentials))
 }
 fn install(args: InstallArgs) -> Result<Value, WinctlError> {
-    install_staged(args, true)
+    install_staged(args, None)
 }
-fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlError> {
+/// `replaces` is the version an upgrade stages beside. That version keeps its
+/// service and driver until the switch; a first installation registers both.
+fn install_staged(args: InstallArgs, replaces: Option<&Receipt>) -> Result<Value, WinctlError> {
+    let register = replaces.is_none();
     validate_root(&args.root)?;
     let elevated = super::is_elevated();
     if args.root.exists() {
@@ -458,6 +478,8 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
     };
     let online = args.device_online_bundle.is_some();
     let (config, mut credentials) = render_config_online(&args.config, &args.root, online)?;
+    // The kit decides the adapter; the source config cannot name another.
+    let config = render_source::with_adapter(config, files.contains_key(package::wintun::DLL))?;
     if let Some(bundle) = &args.device_online_bundle {
         validate_root(bundle)?;
         if !args.service {
@@ -486,13 +508,8 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
         ));
     }
     access.validate_parent(&args.root, elevated)?;
-    if files.keys().any(|name| {
-        name.eq_ignore_ascii_case("wintun.dll") || name.eq_ignore_ascii_case("WINTUN-LICENSE.txt")
-    }) {
-        return Err(invalid(
-            "Windows package must not contain a foreign tunnel driver",
-        ));
-    }
+    // Package verification pinned wintun.dll to the Wintun 0.14.1 release;
+    // only a schema-21 kit can carry it.
     if system_tunnel && !elevated {
         return Err(invalid(
             "system tunnel installation requires administrator privileges",
@@ -506,6 +523,18 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
         .any(|name| files[*name].len() > super::install_payload::license_size_limit(name))
     {
         return Err(invalid("installed project license exceeds its bound"));
+    }
+    let driver_files = driver::plan(system_tunnel, &files)?;
+    boot_mode::require(&driver_files)?;
+    if let Some(previous) = replaces {
+        // No silent change of adapter inside an update: leaving the own
+        // driver takes an uninstall, which removes its package and adapter.
+        if !previous.driver.is_empty() && files.contains_key(package::wintun::DLL) {
+            return Err(invalid(
+                "this PC runs Frivane with its own driver; uninstall Frivane first, then install this Wintun kit",
+            ));
+        }
+        driver::refuse_loss(previous, &driver_files)?;
     }
     // Validate all source bytes and scope before the first filesystem mutation.
     access.create_directory(&args.root, false)?;
@@ -525,6 +554,7 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
             access.write_new(&args.root.join("licenses").join(name), &files[*name])?;
         }
     }
+    driver::stage(&args.root, access, &driver_files)?;
     for (name, bytes) in credentials {
         access.write_new(&args.root.join("config").join(name), &bytes)?;
     }
@@ -543,6 +573,7 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
         managed_online: online,
         service_name: args.service_name.clone(),
         access_policy: Some(access),
+        driver: driver::digests(&driver_files),
         license_files: payload_plan
             .license_names
             .iter()
@@ -557,36 +588,40 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
         &args.root.join("install.json"),
         &serde_json::to_vec_pretty(&receipt)?,
     )?;
-    let mut preflight = Command::new(&client);
-    preflight
-        .arg("--config")
-        .arg(&config_path)
-        .args(["--ingress-preflight", "--json"]);
-    if online {
-        preflight
-            .arg("--device-online-bundle")
-            .arg(args.root.join("config/device-bundle"));
-    }
     // Re-open the protected ancestry and owned files immediately before
     // executing staged bytes; staging-time checks are not execution checks.
     verify_installed(&args.root)?;
-    let checked = preflight.output()?;
-    if !checked.status.success() {
-        return Err(invalid(
-            "installed client preflight failed; private staging retained for client uninstall, service not registered",
-        ));
-    }
+    let bundle = online.then(|| args.root.join("config/device-bundle"));
+    preflight::run(
+        &client,
+        &config_path,
+        bundle.as_deref(),
+        // An upgrade stages beside the version that is still serving.
+        !register && service::query(&args.service_name)?["state"] == "RUNNING",
+    )?;
+    // The driver comes first: a computer whose Windows refuses the package is
+    // neither blocked nor left with a service that cannot open its adapter.
+    let added_driver = (register && system_tunnel)
+        .then(|| driver::install(&args.root, &verify_installed(&args.root)?))
+        .transpose()?;
+    let undo = |error| driver::undo(added_driver.as_ref(), error);
     if args.service && register {
-        verify_installed(&args.root)?;
-        let bundle = online.then(|| args.root.join("config/device-bundle"));
-        let bin_path = service::command_line(&client, &config_path, bundle.as_deref())?;
-        service::run(ServiceCommand::Install(ServiceInstallArgs {
+        verify_installed(&args.root).map_err(undo)?;
+        let bin_path =
+            service::command_line(&client, &config_path, bundle.as_deref()).map_err(undo)?;
+        startup_protection::arm(&args.root, &rendered).map_err(undo)?;
+        if let Err(error) = service::run(ServiceCommand::Install(ServiceInstallArgs {
             service_name: args.service_name.clone(),
             display_name: "AEGIS Client".into(),
             bin_path,
             start: if system_tunnel { "auto" } else { "demand" }.into(),
             system_tunnel,
-        }))?;
+        })) {
+            // No service exists that could ever lift this block again.
+            return Err(undo(startup_protection::release_unregistered(
+                &client, &rendered, error,
+            )));
+        }
         if args.start {
             verify_installed(&args.root)?;
             service::run(ServiceCommand::Start(ServiceNameArg {
@@ -597,7 +632,7 @@ fn install_staged(args: InstallArgs, register: bool) -> Result<Value, WinctlErro
     Ok(
         json!({"ok":true,"root":args.root,"profile":if system_tunnel{"system-tunnel"}else{"socks-relay"},"service":args.service,
         "config":config_path,"client":client,"signed_release":false,
-        "custom_wfp_driver_installed":false,
+        "custom_wfp_driver_installed":false,"tunnel_driver":added_driver.as_ref().map(driver::Exchange::report),
         "kill_switch_active":args.start && rendered.windows_tunnel.as_ref().is_some_and(|t|t.kill_switch)}),
     )
 }
@@ -629,6 +664,7 @@ fn verify_installed(root: &Path) -> Result<Receipt, WinctlError> {
             return Err(invalid("installed project-license integrity rejected"));
         }
     }
+    driver::verify(root, &value)?;
     Ok(value)
 }
 #[derive(Serialize, Deserialize)]
@@ -638,31 +674,32 @@ struct Rollback {
     previous_root: PathBuf,
     previous_manifest: String,
 }
-/// The old root's routes could not be recovered, so the switch stops before
-/// touching the service binary. Restore the previous service when it was
-/// running. If it cannot run, this explicit operator command must not leave a
-/// stopped tunnel behind the persistent block: remove the old root's own
-/// block. A crash or a plain service stop never takes this path.
+/// The old root's routes were not recovered or its driver was not replaced, so
+/// the switch stops before touching the service binary. Restore the previous
+/// service when it was running. If it cannot run, this explicit operator
+/// command must not leave a stopped tunnel behind the persistent block: remove
+/// the old root's own block. A crash or a plain service stop never takes this path.
 fn abandon_switch(
     service_name: &str,
     from: &Path,
     running: bool,
+    step: &str,
     error: WinctlError,
 ) -> WinctlError {
     use aegis_core::windows_tunnel::firewall;
     let restarted = running && service::auto_start_then_start(service_name).is_ok();
     if restarted {
-        return invalid(&format!(
-            "previous tunnel routes were not recovered; previous service restored: {error}"
-        ));
+        return invalid(&format!("{step}; previous service restored: {error}"));
     }
     let unblocked = firewall::disconnect_owned(&from.join("bin/aegis-client.exe"));
     invalid(&format!(
-        "previous tunnel routes were not recovered: {error}; previous service not running; \
+        "{step}: {error}; previous service not running; \
          network protection removed: {unblocked:?}; run client disconnect to retry route recovery"
     ))
 }
-fn switch_service(from: &Path, to: &Path) -> Result<Value, WinctlError> {
+/// `handover` says what the next version may know of the block: an upgrade
+/// hands it the full plan, a rollback only the layers every build knows.
+fn switch_service(from: &Path, to: &Path, handover: Handover) -> Result<Value, WinctlError> {
     let old = verify_installed(from)?;
     let new = verify_installed(to)?;
     if !old.service
@@ -675,8 +712,13 @@ fn switch_service(from: &Path, to: &Path) -> Result<Value, WinctlError> {
     }
     service::require_binary_in(&old.service_name, &from.join("bin/aegis-client.exe"))?;
     let running = service::query(&old.service_name)?["state"] == "RUNNING";
+    // Between the restarts of a failing tunnel the state reads STOPPED. The
+    // operator still wants it connected, and an update may be its repair.
+    let retry = !running && old.system_tunnel && service::starts_automatically(&old.service_name)?;
     let mut routes = None;
+    let mut driver_exchange: Option<driver::Exchange> = None;
     if old.system_tunnel {
+        driver::can_switch((from, &old), (to, &new))?;
         service::disable_then_stop(&old.service_name)?;
         // A stopped old service can still own committed relay host routes.
         // Drain its exact journal while it is the SCM owner; never let the
@@ -690,7 +732,27 @@ fn switch_service(from: &Path, to: &Path) -> Result<Value, WinctlError> {
         })();
         match recovered {
             Ok(recovery) => routes = Some(recovery),
-            Err(error) => return Err(abandon_switch(&old.service_name, from, running, error)),
+            Err(error) => {
+                return Err(abandon_switch(
+                    &old.service_name,
+                    from,
+                    running,
+                    "previous tunnel routes were not recovered",
+                    error,
+                ))
+            }
+        }
+        match driver::switch((from, &old), (to, &new)) {
+            Ok(exchange) => driver_exchange = Some(exchange),
+            Err(error) => {
+                return Err(abandon_switch(
+                    &old.service_name,
+                    from,
+                    running,
+                    "version not switched",
+                    error,
+                ))
+            }
         }
     } else {
         service::run(ServiceCommand::Stop(ServiceNameArg {
@@ -705,11 +767,21 @@ fn switch_service(from: &Path, to: &Path) -> Result<Value, WinctlError> {
             .then(|| to.join("config/device-bundle"))
             .as_deref(),
     ) {
-        if running && old.system_tunnel {
+        let error = driver::undo(driver_exchange.as_ref(), error);
+        if (running || retry) && old.system_tunnel {
             service::auto_start_then_start(&old.service_name)?;
         }
         return Err(error);
     }
+    if old.system_tunnel {
+        // The kept block still names the old program. Without this step the new
+        // version could neither lift it on disconnect nor reach its servers.
+        startup_protection::adopt(from, to, handover)?;
+    }
+    let start_error = retry
+        .then(|| service::auto_start_then_start(&old.service_name).err())
+        .flatten()
+        .map(|error| error.to_string());
     if running {
         let start = if old.system_tunnel {
             service::auto_start_then_start(&old.service_name)
@@ -735,6 +807,12 @@ fn switch_service(from: &Path, to: &Path) -> Result<Value, WinctlError> {
                     .as_deref(),
             )?;
             if old.system_tunnel {
+                // The block now names the new program and may hold layers
+                // the previous version does not know.
+                startup_protection::adopt(to, from, Handover::Common)?;
+            }
+            let error = driver::undo(driver_exchange.as_ref(), error);
+            if old.system_tunnel {
                 service::auto_start_then_start(&old.service_name)?;
             } else {
                 service::run(ServiceCommand::Start(ServiceNameArg {
@@ -747,8 +825,55 @@ fn switch_service(from: &Path, to: &Path) -> Result<Value, WinctlError> {
         }
     }
     Ok(
-        json!({"ok":true,"active_root":to,"previous_root":from,"running":running,"previous_version_preserved":true,"previous_routes":routes}),
+        json!({"ok":true,"active_root":to,"previous_root":from,"running":running || (retry && start_error.is_none()),
+        "start_error":start_error,"previous_version_preserved":true,"previous_routes":routes,
+        "tunnel_driver":driver_exchange.as_ref().map(driver::Exchange::report)}),
     )
+}
+#[derive(Default)]
+struct Removed {
+    active: bool,
+    routes: Option<aegis_core::windows_tunnel::lifecycle::RouteRelease>,
+    driver: crate::install_payload::driver_package::Change,
+}
+/// Stop this installation for good and lift its block. An inactive version or
+/// a failed staging directory leaves the service of another version alone.
+fn remove_service(root: &Path, receipt: &Receipt) -> Result<Removed, WinctlError> {
+    use aegis_core::windows_tunnel::{firewall, lifecycle};
+    let client = root.join("bin/aegis-client.exe");
+    if receipt.service {
+        // The actual SCM executable path decides, not this shared name.
+        if service::binding(&receipt.service_name, &client)? == service::Binding::Another {
+            return Ok(Removed::default());
+        }
+        // Stopped for good, but still registered: a pending deletion held up
+        // by another program must not keep the PC offline.
+        service::disable_then_stop(&receipt.service_name)?;
+    }
+    let mut routes = None;
+    let mut driver = Default::default();
+    if receipt.system_tunnel {
+        // Unfinished route recovery must not leave the block behind.
+        let (release, _) = crate::tunnel::release_network(
+            &lifecycle::journal_path(&root.join("config/aegis.toml")),
+            || firewall::disconnect_owned(&client),
+        )?;
+        routes = Some(release);
+        // The computer is online by now. A package that Windows refuses to
+        // drop stops here with the service still registered but disabled, so
+        // the same command can be repeated.
+        driver = self::driver::remove(root, receipt)?;
+    }
+    if receipt.service {
+        service::run(ServiceCommand::Uninstall(ServiceNameArg {
+            service_name: receipt.service_name.clone(),
+        }))?;
+    }
+    Ok(Removed {
+        active: true,
+        routes,
+        driver,
+    })
 }
 fn receipt(root: &Path) -> Result<Receipt, WinctlError> {
     validate_root(root)?;
@@ -759,7 +884,12 @@ fn receipt(root: &Path) -> Result<Receipt, WinctlError> {
         .keys()
         .map(String::as_str)
         .collect::<Vec<_>>();
-    let current_binaries = binary_names == ["aegis-client.exe", "aegis-winctl.exe"];
+    let current_binaries = binary_names == ["aegis-client.exe", "aegis-winctl.exe"]
+        || binary_names == package::desktop::INSTALLED_NAMES
+        // The Wintun kit (schema 21): its DLL never comes with an own driver.
+        || (binary_names == package::desktop::WINTUN_INSTALLED_NAMES
+            && receipt.driver.is_empty()
+            && receipt.license_files.contains_key(package::wintun::LICENSE));
     // A historical system-tunnel receipt still names the removed driver so
     // uninstall can delete those owned files. New installs do not write it.
     let historical_driver = receipt.system_tunnel
@@ -774,6 +904,7 @@ fn receipt(root: &Path) -> Result<Receipt, WinctlError> {
         return Err(invalid("install receipt rejected"));
     }
     super::install_payload::validate_license_receipt(&receipt.license_files).map_err(invalid)?;
+    driver::validate_receipt(&receipt)?;
     receipt.access()?;
     Ok(receipt)
 }
@@ -805,7 +936,7 @@ pub(super) fn run(args: ClientArgs) -> Result<Value, WinctlError> {
             {
                 return Err(invalid("rollback identity rejected"));
             }
-            switch_service(&root, &value.previous_root)
+            switch_service(&root, &value.previous_root, Handover::Common)
         }
         ClientCommand::Status { root } => {
             let receipt = receipt(&root)?;
@@ -830,496 +961,11 @@ pub(super) fn run(args: ClientArgs) -> Result<Value, WinctlError> {
                 json!({"ok":true,"root":root,"binaries":binaries,"license_files":license_files,"service":if receipt.service { service::query(&receipt.service_name)? } else { Value::Null }}),
             )
         }
-        ClientCommand::Uninstall { root } => {
-            let receipt = receipt(&root)?;
-            let mut removals = Vec::new();
-            for (name, hash) in &receipt.binaries {
-                let path = root.join("bin").join(name);
-                if !path.try_exists()? {
-                    continue;
-                }
-                if path.canonicalize()? == std::env::current_exe()?.canonicalize()? {
-                    return Err(invalid("run uninstall with aegis-winctl from the original kit, outside the installed directory"));
-                }
-                if package::hash(&package::read_regular(&path, 256 * 1024 * 1024)?) != *hash {
-                    return Err(invalid("installed binary changed; refusing removal"));
-                }
-                removals.push(path);
-            }
-            for (name, hash) in &receipt.license_files {
-                let path = root.join("licenses").join(name);
-                if !path.try_exists()? {
-                    continue;
-                }
-                receipt.access()?.validate_file(&path)?;
-                if package::hash(&package::read_regular(
-                    &path,
-                    super::install_payload::license_size_limit(name) as u64,
-                )?) != *hash
-                {
-                    return Err(invalid(
-                        "installed project license changed; refusing removal",
-                    ));
-                }
-                removals.push(path);
-            }
-            if receipt.service {
-                // Verify ownership by the actual SCM executable path before
-                // stopping a service with this shared historical name.
-                service::require_binary_in(
-                    &receipt.service_name,
-                    &root.join("bin/aegis-client.exe"),
-                )?;
-                service::run(ServiceCommand::Uninstall(ServiceNameArg {
-                    service_name: receipt.service_name.clone(),
-                }))?;
-            }
-            let mut routes = None;
-            if receipt.system_tunnel {
-                use aegis_core::windows_tunnel::{firewall, lifecycle};
-                // The service is gone: unfinished route recovery must not
-                // leave its persistent block behind.
-                let client = root.join("bin/aegis-client.exe");
-                let (release, _) = crate::tunnel::release_network(
-                    &lifecycle::journal_path(&root.join("config/aegis.toml")),
-                    || firewall::disconnect_owned(&client),
-                )?;
-                routes = Some(release);
-            }
-            let removal_deadline = Instant::now() + Duration::from_secs(60);
-            for path in removals {
-                remove_verified_binary(&path, removal_deadline)?;
-            }
-            Ok(
-                json!({"ok":true,"root":root,"configuration_preserved":true,"state_preserved":true,"route_release":routes}),
-            )
-        }
+        ClientCommand::Uninstall {
+            root,
+            remove_driver_certificate,
+        } => retire::uninstall(&root, remove_driver_certificate),
     }
 }
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn install_access_matches_service_identity() {
-        assert_eq!(
-            InstallAccess::for_profile(false, false),
-            InstallAccess::User
-        );
-        assert_eq!(InstallAccess::for_profile(false, true), InstallAccess::User);
-        assert_eq!(
-            InstallAccess::for_profile(true, false),
-            InstallAccess::LocalService
-        );
-        assert_eq!(
-            InstallAccess::for_profile(true, true),
-            InstallAccess::Machine
-        );
-        assert_eq!(
-            InstallAccess::for_install(false, false, false),
-            InstallAccess::User
-        );
-        assert_eq!(
-            InstallAccess::for_install(false, false, true),
-            InstallAccess::Machine
-        );
-        assert_eq!(
-            InstallAccess::for_install(true, false, true),
-            InstallAccess::LocalService
-        );
-        assert_eq!(
-            InstallAccess::for_install(true, true, true),
-            InstallAccess::Machine
-        );
-    }
-
-    #[test]
-    fn receipt_access_is_explicit_and_legacy_user_execution_refuses_elevation() {
-        let root = Path::new(r"C:\\synthetic\\aegis");
-        let legacy_user = InstallAccess::for_receipt(false, false, None).unwrap();
-        assert_eq!(legacy_user, InstallAccess::User);
-        assert!(legacy_user.validate_execution(root, true).is_err());
-        assert_eq!(
-            InstallAccess::for_receipt(false, false, Some(InstallAccess::Machine)).unwrap(),
-            InstallAccess::Machine
-        );
-        assert_eq!(
-            InstallAccess::for_receipt(true, false, None).unwrap(),
-            InstallAccess::LocalService
-        );
-        assert_eq!(
-            InstallAccess::for_receipt(true, true, None).unwrap(),
-            InstallAccess::Machine
-        );
-        assert!(InstallAccess::for_receipt(true, false, Some(InstallAccess::Machine)).is_err());
-        assert!(InstallAccess::for_receipt(true, true, Some(InstallAccess::LocalService)).is_err());
-        assert!(
-            InstallAccess::for_receipt(false, false, Some(InstallAccess::LocalService)).is_err()
-        );
-    }
-
-    #[test]
-    fn receipt_access_policy_round_trips_and_legacy_service_receipts_remain_admissible() {
-        for (service, system_tunnel, access) in [
-            (false, false, InstallAccess::User),
-            (false, false, InstallAccess::Machine),
-            (true, false, InstallAccess::LocalService),
-            (true, true, InstallAccess::Machine),
-        ] {
-            let receipt = Receipt {
-                schema: 1,
-                manifest_sha256: "a".repeat(64),
-                publisher_signature_verified: false,
-                service,
-                binaries: BTreeMap::new(),
-                license_files: BTreeMap::new(),
-                system_tunnel,
-                managed_online: false,
-                service_name: default_service_name(),
-                access_policy: Some(access),
-            };
-            let encoded = serde_json::to_value(&receipt).unwrap();
-            let decoded: Receipt = serde_json::from_value(encoded.clone()).unwrap();
-            assert_eq!(decoded.access().unwrap(), access);
-            let mut legacy = encoded;
-            legacy.as_object_mut().unwrap().remove("access_policy");
-            let decoded: Receipt = serde_json::from_value(legacy.clone()).unwrap();
-            assert_eq!(
-                decoded.access().unwrap(),
-                InstallAccess::for_profile(service, system_tunnel)
-            );
-            legacy["access_policy"] = json!("unrecognized_policy");
-            assert!(serde_json::from_value::<Receipt>(legacy).is_err());
-        }
-    }
-
-    #[test]
-    #[ignore = "administrator; only synthetic ACL fixture files, no service or network mutation"]
-    fn service_install_rejects_user_owned_parent_before_staging() {
-        let temp = tempfile::tempdir().unwrap();
-        let parent = temp.path().join("user-owned-parent");
-        windows_file::create_private_directory(&parent, false, false).unwrap();
-        let root = parent.join("new-install");
-        for access in [InstallAccess::LocalService, InstallAccess::Machine] {
-            assert!(access.validate_parent(&root, true).is_err());
-            assert!(!root.exists());
-        }
-        // The ordinary per-user SOCKS install retains its original boundary.
-        InstallAccess::User.validate_parent(&root, false).unwrap();
-        assert!(InstallAccess::User.validate_parent(&root, true).is_err());
-    }
-
-    #[test]
-    #[ignore = "administrator; only synthetic ACL fixture files, no service or network mutation"]
-    fn tunnel_install_files_exclude_shared_localservice_grants() {
-        let temp = tempfile::tempdir().unwrap();
-        for (name, access) in [
-            ("socks", InstallAccess::LocalService),
-            ("tunnel", InstallAccess::Machine),
-        ] {
-            let root = temp.path().join(name);
-            access.create_directory(&root, false).unwrap();
-            for member in ["config", "state"] {
-                access
-                    .create_directory(&root.join(member), member == "state")
-                    .unwrap();
-            }
-            for member in [
-                "config/device-key.pem",
-                "config/aegis.toml",
-                "rollback.json",
-            ] {
-                let path = root.join(member);
-                access.write_new(&path, b"synthetic ACL fixture").unwrap();
-                access.validate_file(&path).unwrap();
-                let file = fs::File::open(&path).unwrap();
-                assert_eq!(
-                    windows_file::validate_machine_private(&file).is_ok(),
-                    access == InstallAccess::Machine
-                );
-            }
-            if access == InstallAccess::Machine {
-                let config = root.join("config/aegis.toml");
-                access
-                    .replace(&config, b"synthetic upgrade fixture")
-                    .unwrap_err();
-                // Temp ancestry is intentionally per-user. A machine rewrite
-                // must reject it rather than replace installed configuration.
-                assert_eq!(fs::read(&config).unwrap(), b"synthetic ACL fixture");
-            }
-        }
-    }
-
-    #[test]
-    #[ignore = "administrator; fresh Machine fixture directories/files only, no service or network mutation"]
-    fn protected_install_parent_leaves_and_replacement_use_real_windows_acls() {
-        let fixture = MachineFixture::new("acl-positive");
-        for (name, service, tunnel, access) in [
-            ("elevated-user", false, false, InstallAccess::Machine),
-            ("socks", true, false, InstallAccess::LocalService),
-            ("tunnel", true, true, InstallAccess::Machine),
-        ] {
-            let root = fixture.path().join(name);
-            assert_eq!(InstallAccess::for_install(service, tunnel, true), access);
-            access.validate_parent(&root, true).unwrap();
-            access.create_directory(&root, false).unwrap();
-            for member in ["bin", "config", "state"] {
-                access
-                    .create_directory(&root.join(member), member == "state")
-                    .unwrap();
-            }
-            access.validate_execution(&root, true).unwrap();
-            for member in [
-                "bin/aegis-client.exe",
-                "config/device-key.pem",
-                "config/aegis.toml",
-                "install.json",
-            ] {
-                let path = root.join(member);
-                access
-                    .write_new(&path, b"synthetic positive ACL fixture")
-                    .unwrap();
-                access.validate_file(&path).unwrap();
-                let file = fs::File::open(&path).unwrap();
-                assert_eq!(
-                    windows_file::validate_machine_private(&file).is_ok(),
-                    access == InstallAccess::Machine
-                );
-            }
-            let config = root.join("config/aegis.toml");
-            access
-                .replace(&config, b"synthetic positive replacement")
-                .unwrap();
-            assert_eq!(
-                fs::read(&config).unwrap(),
-                b"synthetic positive replacement"
-            );
-            access.validate_file(&config).unwrap();
-            access.validate_execution(&root, true).unwrap();
-            assert_eq!(
-                fs::read_dir(root.join("config")).unwrap().count(),
-                2,
-                "replacement leaves no temporary sidecar"
-            );
-        }
-    }
-
-    #[test]
-    #[ignore = "administrator; synthetic profile-selected credential files only, no service or network mutation"]
-    fn installed_inner_tls_identity_can_be_revalidated_and_upgraded() {
-        let temp = MachineFixture::new("inner-tls");
-        let identity = rcgen::generate_simple_self_signed(vec!["fixture.test".into()]).unwrap();
-        let cert = temp.path().join("identity.pem");
-        let key = temp.path().join("identity.key");
-        let private_pem = identity.key_pair.serialize_pem();
-        fs::write(&cert, identity.cert.pem()).unwrap();
-        windows_file::write_private_new(&key, private_pem.as_bytes(), false).unwrap();
-        for system_tunnel in [false, true] {
-            let access = InstallAccess::for_profile(true, system_tunnel);
-            let root = temp
-                .path()
-                .join(if system_tunnel { "tunnel" } else { "socks" });
-            access.create_directory(&root, false).unwrap();
-            access
-                .create_directory(&root.join("config"), false)
-                .unwrap();
-            let mut cfg = Settings {
-                mode: Mode::Relay,
-                ..Default::default()
-            };
-            cfg.ingress.primary = IngressPrimary::Socks5;
-            cfg.ingress.allow_fallback = false;
-            cfg.relay.server = "127.0.0.1:443".into();
-            cfg.relay.server_name = "fixture.test".into();
-            cfg.relay.ca_cert = Some(cert.clone());
-            cfg.relay.transport_priority = vec![aegis_core::TunnelTransportFamily::GrpcStream];
-            cfg.relay.tls_backend = aegis_core::RelayTlsBackend::Rustls;
-            cfg.relay.udp_transport_priority =
-                Some(vec![aegis_core::TunnelTransportFamily::GrpcDatagram]);
-            cfg.relay.inner_tls = Some(aegis_core::secure_channel::ClientSettings {
-                kx_floor: None,
-                server_name: "fixture.test".into(),
-                server_ca: cert.clone(),
-                cert: cert.clone(),
-                key: key.clone(),
-            });
-            if system_tunnel {
-                cfg.windows_tunnel = Some(Default::default());
-            }
-            let (config, credentials) = render_settings(&mut cfg, temp.path(), &root).unwrap();
-            for (name, bytes) in credentials {
-                access
-                    .write_new(&root.join("config").join(name), &bytes)
-                    .unwrap();
-            }
-            let config_path = root.join("config/aegis.toml");
-            access.write_new(&config_path, &config).unwrap();
-            let installed_key = root.join("config/device-key.pem");
-            assert_eq!(
-                aegis_core::secret_file::read(&installed_key, 1024 * 1024).is_ok(),
-                system_tunnel
-            );
-            // Connect/doctor revalidate in place; upgrade renders into a new root.
-            for destination in [&root, &root.join("next-version")] {
-                let (_, copied) = render_config(&config_path, destination).unwrap();
-                assert_eq!(copied["device-key.pem"], private_pem.as_bytes());
-            }
-        }
-        // Service-readable does not mean service-writable: inherited LS full
-        // control is rejected on the opened handle by the same read policy.
-        let writable = temp.path().join("service-writable");
-        windows_file::create_private_directory(&writable, true, true).unwrap();
-        let unsafe_key = writable.join("key");
-        fs::write(&unsafe_key, private_pem.as_bytes()).unwrap();
-        assert!(aegis_core::secret_file::read_config(&unsafe_key, 1024 * 1024).is_err());
-    }
-
-    #[test]
-    #[ignore = "requires AEGIS_TEST_WINCTL; invokes only a packaged test controller as an intentionally invalid client, without a service"]
-    fn failed_preflight_retains_owned_uninstall_path() {
-        let temp = MachineFixture::new("failed-preflight");
-        let controller = PathBuf::from(std::env::var_os("AEGIS_TEST_WINCTL").unwrap());
-        let kit = temp.path().join("kit");
-        // This real PE accepts controller commands, not client preflight.
-        // Its explicit test pin authenticates the fixture, not a release.
-        let built = package::build(&controller, &controller, &kit, "0".repeat(40)).unwrap();
-        let mut settings = Settings {
-            mode: Mode::Relay,
-            ..Default::default()
-        };
-        settings.ingress.primary = IngressPrimary::Socks5;
-        settings.ingress.allow_fallback = false;
-        settings.relay.server = "127.0.0.1:9".into();
-        settings.relay.server_name = "fixture.test".into();
-        settings.relay.tls_backend = aegis_core::RelayTlsBackend::Rustls;
-        let source = temp.path().join("input.toml");
-        windows_file::write_private_new(
-            &source,
-            toml::to_string(&settings).unwrap().as_bytes(),
-            false,
-        )
-        .unwrap();
-        let root = temp.path().join("failed-install");
-        let error = install(InstallArgs {
-            device_online_bundle: None,
-            authenticode: Default::default(),
-            package: kit,
-            trust: package::trust::TrustArgs::pinned(
-                built["manifest_sha256"].as_str().unwrap().into(),
-            ),
-            config: source,
-            root: root.clone(),
-            service: false,
-            start: false,
-            service_name: default_service_name(),
-        })
-        .unwrap_err();
-        assert!(error.to_string().contains("preflight failed"), "{error}");
-        assert!(root.join("install.json").exists());
-        let config = fs::read(root.join("config/aegis.toml")).unwrap();
-        run(ClientArgs {
-            command: ClientCommand::Uninstall { root: root.clone() },
-        })
-        .unwrap();
-        assert!(!root.join("bin/aegis-client.exe").exists());
-        assert_eq!(fs::read(root.join("config/aegis.toml")).unwrap(), config);
-    }
-
-    #[test]
-    #[ignore = "requires AEGIS_TEST_CLIENT and AEGIS_TEST_WINCTL built from this checkout"]
-    fn real_package_install_start_and_uninstall_preserve_private_material() {
-        let temp = MachineFixture::new("package-positive");
-        let kit = temp.path().join("kit");
-        let built = package::build(
-            &PathBuf::from(std::env::var_os("AEGIS_TEST_CLIENT").unwrap()),
-            &PathBuf::from(std::env::var_os("AEGIS_TEST_WINCTL").unwrap()),
-            &kit,
-            "0".repeat(40),
-        )
-        .unwrap();
-        let source = temp.path().join("input.toml");
-        let mut settings = Settings {
-            mode: Mode::Relay,
-            ..Default::default()
-        };
-        settings.ingress.primary = IngressPrimary::Socks5;
-        settings.ingress.allow_fallback = false;
-        settings.socks.listen = "127.0.0.1:0".parse().unwrap();
-        settings.relay.server = "127.0.0.1:9".into();
-        settings.relay.server_name = "fixture.test".into();
-        settings.relay.auth_token = "0123456789abcdef".repeat(4);
-        settings.relay.tls_backend = aegis_core::RelayTlsBackend::Rustls;
-        windows_file::write_private_new(
-            &source,
-            toml::to_string(&settings).unwrap().as_bytes(),
-            false,
-        )
-        .unwrap();
-        let root = temp.path().join("installed");
-        install(InstallArgs {
-            device_online_bundle: None,
-            authenticode: Default::default(),
-            package: kit.clone(),
-            trust: package::trust::TrustArgs::pinned(
-                built["manifest_sha256"].as_str().unwrap().into(),
-            ),
-            config: source,
-            root: root.clone(),
-            service: false,
-            start: false,
-            service_name: default_service_name(),
-        })
-        .unwrap();
-        let config = root.join("config/aegis.toml");
-        let before = aegis_core::secret_file::read_config(&config, 1024 * 1024).unwrap();
-        let started = Command::new(root.join("bin/aegis-client.exe"))
-            .arg("--config")
-            .arg(&config)
-            .arg("--exit-on-stdin-eof")
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap();
-        assert!(started.status.success(), "installed client did not start");
-        let state = root.join("state/preserve.bin");
-        windows_file::write_private_new(&state, b"synthetic private state", false).unwrap();
-        let observed = run(ClientArgs {
-            command: ClientCommand::Status { root: root.clone() },
-        })
-        .unwrap();
-        assert_eq!(observed["binaries"]["aegis-client.exe"], true);
-        for _ in 0..2 {
-            run(ClientArgs {
-                command: ClientCommand::Uninstall { root: root.clone() },
-            })
-            .unwrap();
-        }
-        assert!(!root.join("bin/aegis-client.exe").exists());
-        assert_eq!(
-            *aegis_core::secret_file::read_config(&config, 1024 * 1024).unwrap(),
-            *before
-        );
-        assert_eq!(
-            *aegis_core::secret_file::read(&state, 1024).unwrap(),
-            b"synthetic private state"
-        );
-        assert!(package::verify(&kit, built["manifest_sha256"].as_str().unwrap()).is_ok());
-    }
-    #[test]
-    fn refuses_linux_wide_profile_before_install_mutation() {
-        let temp = tempfile::tempdir().unwrap();
-        let source = temp.path().join("source.toml");
-        windows_file::write_private_new(
-            &source,
-            b"mode='relay'\n[ingress]\nprimary='wide'\nallow_fallback=false\n",
-            false,
-        )
-        .unwrap();
-        let root = temp.path().join("new");
-        assert!(render_config(&source, &root).is_err());
-        assert!(!root.exists());
-    }
-    #[test]
-    fn root_rejects_relative_and_parent_traversal() {
-        assert!(validate_root(Path::new("relative")).is_err());
-        assert!(validate_root(Path::new("C:\\AEGIS\\..\\Windows")).is_err());
-    }
-}
+mod tests;

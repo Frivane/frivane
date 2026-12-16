@@ -117,7 +117,7 @@ static atr_u32 record_bytes(atr_u32 length)
 
 static int ring_closed(const atr_ring *ring)
 {
-    return ring->stopped != 0u || ring->faulted != 0u;
+    return atr_load_acquire_u32(&ring->stopped) != 0u || atr_ring_faulted(ring);
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,7 +166,7 @@ atr_status atr_ring_init(atr_ring *ring, void *mapping, size_t mapping_bytes,
 /* Both are safe on a ring whose mapping was never set up (base NULL). */
 void atr_ring_stop(atr_ring *ring)
 {
-    ring->stopped = 1u;
+    atr_store_release_u32(&ring->stopped, 1u);
     if (ring->base != NULL) {
         shared_release(ring, ATR_OFF_STATE, ATR_STATE_STOPPED);
     }
@@ -174,7 +174,7 @@ void atr_ring_stop(atr_ring *ring)
 
 void atr_ring_fault(atr_ring *ring)
 {
-    ring->faulted = 1u;
+    atr_store_release_u32(&ring->faulted, 1u);
     if (ring->base != NULL) {
         shared_release(ring, ATR_OFF_STATE, ATR_STATE_STOPPED);
     }
@@ -182,7 +182,7 @@ void atr_ring_fault(atr_ring *ring)
 
 int atr_ring_faulted(const atr_ring *ring)
 {
-    return ring->faulted != 0u;
+    return atr_load_acquire_u32(&ring->faulted) != 0u;
 }
 
 /* ------------------------------------------------------------------ */

@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-browser-catalog"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-profile",
  "aegis-family-chromium",
@@ -67,7 +67,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-browser-profile"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "serde",
  "toml",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-capture-privsep"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-vm-detect",
  "libc",
@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-chrome-profile"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-catalog",
  "aegis-browser-profile",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-client"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-boot-policy",
  "aegis-browser-catalog",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-core"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-profile",
  "aegis-chrome-profile",
@@ -210,7 +210,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-desktop"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-vm-detect",
  "libc",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-family-chromium"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-profile",
  "aws-lc-sys 0.44.0",
@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-family-firefox"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-profile",
  "aws-lc-sys 0.44.0",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-family-safari"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-profile",
  "flate2",
@@ -298,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-geneva"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-explain",
  "libc",
@@ -379,7 +379,7 @@ version = "0.0.0"
 
 [[package]]
 name = "aegis-provision"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-core",
  "aegis-ech-server",
@@ -402,7 +402,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-quic-boring"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-browser-profile",
  "aegis-chrome-profile",
@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "aegis-server"
-version = "0.3.53"
+version = "0.3.54"
 dependencies = [
  "aegis-chrome-profile",
  "aegis-core",
@@ -493,6 +493,7 @@ dependencies = [
  "aegis-core",
  "anyhow",
  "bytes",
+ "futures",
  "h2",
  "hex",
  "http",

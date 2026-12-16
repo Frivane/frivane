@@ -61,6 +61,9 @@ impl WorkerReady {
 }
 
 pub(crate) struct WideWorkers {
+    /// One count for every UDP capture: they share the device's sessions.
+    #[cfg(target_os = "linux")]
+    pub(crate) udp_sessions: aegis_client::packet_engine::udp_slots::UdpSessions,
     stops: Vec<Arc<AtomicBool>>,
     // Keep a sender so an empty group waits rather than reporting a false exit.
     failure_tx: mpsc::UnboundedSender<&'static str>,
@@ -71,6 +74,8 @@ impl WideWorkers {
     pub(crate) fn new() -> Self {
         let (failure_tx, failure_rx) = mpsc::unbounded_channel();
         Self {
+            #[cfg(target_os = "linux")]
+            udp_sessions: Default::default(),
             stops: Vec::new(),
             failure_tx,
             failure_rx,

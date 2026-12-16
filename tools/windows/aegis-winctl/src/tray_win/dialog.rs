@@ -1,66 +1,47 @@
-//! The «Свой сервер…» window: plain Win32 controls (`EDIT`, `BUTTON`,
-//! `STATIC`), the password fields `ES_PASSWORD`. It draws
-//! `tray::screen::View` and reads its fields; the steps, texts and answers
-//! are `tray::screen`, and the install is `own_server::execute`.
+//! The «Свой сервер…» window: plain Win32 controls, the password fields
+//! `ES_PASSWORD`. It draws `tray::screen::View` by the plan of
+//! `tray::layout` and reads its fields; the steps, texts and answers are
+//! `tray::screen`, and the install is `own_server::execute`.
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
 use aegis_provision::SecretString;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    CreateFontIndirectW, DeleteObject, GetSysColorBrush, SetBkMode, SetTextColor, COLOR_BTNFACE,
-    HFONT, TRANSPARENT,
+    DeleteObject, GetSysColor, GetSysColorBrush, SetBkMode, SetTextColor, COLOR_BTNFACE,
+    COLOR_BTNTEXT, HFONT, TRANSPARENT,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowTextLengthW, GetWindowTextW,
-    MoveWindow, SendMessageW, SetForegroundWindow, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX,
-    BS_AUTORADIOBUTTON, BS_PUSHBUTTON, CW_USEDEFAULT, ES_AUTOHSCROLL, ES_PASSWORD, ES_READONLY,
-    HMENU, ICON_BIG, ICON_SMALL, NONCLIENTMETRICSW, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW,
-    WM_CLOSE, WM_COMMAND, WM_CTLCOLORSTATIC, WM_SETFONT, WM_SETICON, WS_BORDER, WS_CAPTION,
-    WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_CONTROLPARENT, WS_GROUP, WS_MINIMIZEBOX, WS_OVERLAPPED,
-    WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, SendMessageW, SetForegroundWindow,
+    SetWindowPos, ShowWindow, BN_CLICKED, CW_USEDEFAULT, HICON, ICON_BIG, ICON_SMALL,
+    SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_NOZORDER, SWP_SHOWWINDOW, SW_RESTORE,
+    SW_SHOW, WM_CLOSE, WM_COMMAND, WM_CTLCOLORSTATIC, WM_DPICHANGED, WM_SETICON, WS_CAPTION,
+    WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_VSCROLL,
 };
 
+use super::controls::Controls;
 use super::sys::{self, wide};
-use super::{deliver, Input};
-use crate::tray::form::{self, Auth, FormInput, Secrets};
+use super::{deliver, measure, repaint, viewport, Input};
+use crate::tray::form::{Auth, FormInput, Secrets};
 use crate::tray::icon::Tint;
 use crate::tray::l10n::tr;
-use crate::tray::screen::{self, Button, Mark, Screen, Tone, View};
-#[path = "owner_fields.rs"]
-mod owner_fields;
-
-pub(super) fn show_owner_result(parent: HWND, text: &str) {
-    owner_fields::show_result(parent, text);
-}
+use crate::tray::layout::{self, Contents, Measures, Slot};
+use crate::tray::screen::{Mark, Screen, Tone, View};
 
 pub(crate) const CLASS: &str = "AEGIS.OwnServer";
 
-const ID_HOST: u16 = 301;
-const ID_PORT: u16 = 302;
-const ID_USER: u16 = 303;
 pub(crate) const ID_AUTH_PASSWORD: u16 = 304;
 pub(crate) const ID_AUTH_KEY: u16 = 305;
-const ID_PASSWORD: u16 = 306;
-const ID_KEY_PATH: u16 = 307;
 pub(crate) const ID_KEY_BROWSE: u16 = 308;
-const ID_PASSPHRASE: u16 = 309;
-const ID_FINGERPRINT: u16 = 310;
-const ID_STATUS: u16 = 311;
-const ID_HASH: u16 = 312;
-/// «Только TCP»: an auto check box; its clicks need no handling.
-const ID_TCP_ONLY: u16 = 313;
+pub(super) const ID_STATUS: u16 = 311;
+pub(super) const ID_DEVICE_ID: u16 = 314;
+pub(super) const ID_DEVICE_NAME: u16 = 315;
 
-const WIDTH: i32 = 500;
-const HEIGHT: i32 = 690;
-const MARGIN: i32 = 16;
-const INNER: i32 = 452;
 /// `BST_CHECKED`.
-const CHECKED: usize = 1;
+pub(super) const CHECKED: usize = 1;
 
 thread_local! {
     /// The status control and its colour, read by WM_CTLCOLORSTATIC without
@@ -68,185 +49,61 @@ thread_local! {
     static STATUS: Cell<(isize, Tone)> = const { Cell::new((0, Tone::Info)) };
 }
 
-struct Controls {
-    owner: owner_fields::Fields,
-    host: HWND,
-    port: HWND,
-    user: HWND,
-    auth_password: HWND,
-    auth_key: HWND,
-    tcp_only: HWND,
-    password: HWND,
-    key_path: HWND,
-    key_browse: HWND,
-    passphrase: HWND,
-    fingerprint_label: HWND,
-    fingerprint: HWND,
-    stages: [HWND; 5],
-    status: HWND,
-    hash_label: HWND,
-    hash: HWND,
-    buttons: Vec<(Button, HWND)>,
-    labels: Vec<HWND>,
+/// The title bar's and the taskbar's icon.
+struct Icons([HICON; 2]);
+
+impl Icons {
+    fn set(hwnd: HWND, dpi: i32) -> Self {
+        let icons = [
+            sys::make_icon(Tint::Normal, sys::small_icon(dpi)),
+            sys::make_icon(Tint::Normal, sys::large_icon(dpi)),
+        ];
+        for (kind, icon) in [ICON_SMALL, ICON_BIG].into_iter().zip(icons) {
+            // SAFETY: our window; the icons live as long as it does.
+            unsafe {
+                SendMessageW(hwnd, WM_SETICON, kind as usize, icon as isize);
+            }
+        }
+        Self(icons)
+    }
+
+    fn destroy(&self) {
+        self.0.into_iter().for_each(sys::destroy_icon);
+    }
 }
 
 pub(crate) struct Dialog {
     pub(crate) hwnd: HWND,
     controls: Controls,
     pub(crate) screen: Screen,
+    dpi: i32,
     font: HFONT,
-    icon: windows_sys::Win32::UI::WindowsAndMessaging::HICON,
-}
-
-fn create(
-    parent: HWND,
-    class: &str,
-    text: &str,
-    style: u32,
-    ex_style: u32,
-    rect: (i32, i32, i32, i32),
-    id: u16,
-) -> HWND {
-    let class = wide(class);
-    let text = wide(text);
-    // SAFETY: NUL-terminated strings; a child of `parent` with id `id`.
-    unsafe {
-        CreateWindowExW(
-            ex_style,
-            class.as_ptr(),
-            text.as_ptr(),
-            style | WS_CHILD | WS_VISIBLE,
-            rect.0,
-            rect.1,
-            rect.2,
-            rect.3,
-            parent,
-            usize::from(id) as HMENU,
-            ptr::null_mut(),
-            ptr::null(),
-        )
-    }
-}
-
-fn label(parent: HWND, text: &str, x: i32, y: i32, width: i32) -> HWND {
-    // SS_NOPREFIX (0x80): an "&" in a path is text, not a mnemonic.
-    create(parent, "STATIC", text, 0x80, 0, (x, y, width, 18), 0)
-}
-
-fn edit(parent: HWND, id: u16, x: i32, y: i32, width: i32, extra: i32) -> HWND {
-    create(
-        parent,
-        "EDIT",
-        "",
-        WS_TABSTOP | WS_BORDER | (ES_AUTOHSCROLL | extra) as u32,
-        WS_EX_CLIENTEDGE,
-        (x, y, width, 24),
-        id,
-    )
-}
-
-fn set_text(hwnd: HWND, text: &str) {
-    let text = wide(text);
-    // SAFETY: a window this dialog created; NUL-terminated text.
-    unsafe {
-        SetWindowTextW(hwnd, text.as_ptr());
-    }
-}
-
-fn text_of(hwnd: HWND) -> String {
-    // SAFETY: a window this dialog created.
-    let length = unsafe { GetWindowTextLengthW(hwnd) };
-    if length <= 0 {
-        return String::new();
-    }
-    let mut units = vec![0u16; length as usize + 1];
-    // SAFETY: `units` holds `units.len()` UTF-16 units.
-    unsafe {
-        GetWindowTextW(hwnd, units.as_mut_ptr(), units.len() as i32);
-    }
-    sys::from_wide(&units)
-}
-
-/// Read a password field into a secret and clear the field. The UTF-16
-/// buffer is overwritten by `form::secret_from_utf16`.
-fn take_secret(hwnd: HWND) -> Option<SecretString> {
-    // SAFETY: a window this dialog created.
-    let length = unsafe { GetWindowTextLengthW(hwnd) };
-    let secret = if length <= 0 || length as usize > form::FIELD_LIMIT {
-        None
-    } else {
-        let mut units = vec![0u16; length as usize + 1];
-        // SAFETY: `units` holds `units.len()` UTF-16 units.
-        unsafe {
-            GetWindowTextW(hwnd, units.as_mut_ptr(), units.len() as i32);
-        }
-        form::secret_from_utf16(&mut units)
-    };
-    set_text(hwnd, "");
-    secret
-}
-
-fn enable(hwnd: HWND, on: bool) {
-    // SAFETY: a window this dialog created.
-    unsafe {
-        EnableWindow(hwnd, i32::from(on));
-    }
-}
-
-fn show(hwnd: HWND, on: bool) {
-    // SAFETY: a window this dialog created.
-    unsafe {
-        ShowWindow(hwnd, if on { SW_SHOW } else { SW_HIDE });
-    }
-}
-
-fn checked(hwnd: HWND) -> bool {
-    // SAFETY: a button this dialog created.
-    unsafe { SendMessageW(hwnd, BM_GETCHECK, 0, 0) as usize == CHECKED }
-}
-
-fn set_checked(hwnd: HWND, on: bool) {
-    // SAFETY: a button this dialog created.
-    unsafe {
-        SendMessageW(hwnd, BM_SETCHECK, usize::from(on), 0);
-    }
-}
-
-fn message_font() -> HFONT {
-    // SAFETY: a zeroed NONCLIENTMETRICSW with its size set is the documented
-    // input; the font is deleted with the window.
-    unsafe {
-        let mut metrics: NONCLIENTMETRICSW = std::mem::zeroed();
-        metrics.cbSize = std::mem::size_of::<NONCLIENTMETRICSW>() as u32;
-        if SystemParametersInfoW(
-            SPI_GETNONCLIENTMETRICS,
-            metrics.cbSize,
-            (&mut metrics as *mut NONCLIENTMETRICSW).cast(),
-            0,
-        ) == 0
-        {
-            return ptr::null_mut();
-        }
-        CreateFontIndirectW(&metrics.lfMessageFont)
-    }
+    /// The shown icons are the last; the taskbar may still be drawing the
+    /// ones of an earlier scale, so all live as long as the window.
+    icons: Vec<Icons>,
 }
 
 impl Dialog {
     /// Create and show the window for `screen`.
     pub(crate) fn open(screen: Screen) -> Option<Self> {
         let class = wide(CLASS);
-        let title = wide(&format!("AEGIS — {}", tr("Own Server", "Свой сервер")));
+        let title = wide(&format!("Frivane — {}", tr("Own Server", "Свой сервер")));
         // SAFETY: the class is registered by `tray_win::run`.
         let hwnd = unsafe {
             CreateWindowExW(
                 WS_EX_CONTROLPARENT,
                 class.as_ptr(),
                 title.as_ptr(),
-                WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                WS_OVERLAPPED
+                    | WS_CAPTION
+                    | WS_SYSMENU
+                    | WS_MINIMIZEBOX
+                    | WS_VSCROLL
+                    | WS_CLIPCHILDREN,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
-                WIDTH,
-                HEIGHT,
+                layout::CLIENT_WIDTH,
+                layout::CLIENT_WIDTH,
                 ptr::null_mut(),
                 ptr::null_mut(),
                 ptr::null_mut(),
@@ -256,279 +113,147 @@ impl Dialog {
         if hwnd.is_null() {
             return None;
         }
-        let controls = Self::build(hwnd);
-        let font = message_font();
-        let icon = sys::make_icon(Tint::Normal);
+        viewport::reset();
+        let dpi = measure::dpi(hwnd);
+        let controls = Controls::build(hwnd);
+        STATUS.with(|cell| cell.set((controls.get(Slot::Status) as isize, Tone::Info)));
         let dialog = Self {
             hwnd,
             controls,
             screen,
-            font,
-            icon,
+            dpi,
+            font: measure::message_font(dpi),
+            icons: vec![Icons::set(hwnd, dpi)],
         };
-        dialog.apply_font();
-        // SAFETY: our window and icon; the icon is destroyed with the dialog.
-        unsafe {
-            SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, icon as isize);
-            SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, icon as isize);
-        }
-        set_text(dialog.controls.port, "22");
-        set_text(dialog.controls.user, "root");
-        set_checked(dialog.controls.auth_password, true);
-        dialog.render();
+        dialog.controls.set_font(dialog.font);
+        dialog.controls.set_text(Slot::Port, "22");
+        dialog.controls.set_text(Slot::User, "root");
+        dialog.controls.set_checked(Slot::AuthPassword, true);
+        dialog.draw(true);
         // SAFETY: our window.
         unsafe {
             ShowWindow(hwnd, SW_SHOW);
             SetForegroundWindow(hwnd);
-            SetFocus(dialog.controls.host);
+            SetFocus(dialog.controls.get(Slot::Host));
         }
         Some(dialog)
     }
 
-    fn build(hwnd: HWND) -> Controls {
-        let x = MARGIN;
-        let mut labels = vec![
-            label(hwnd, tr("Server address", "Адрес сервера"), x, 12, 300),
-            label(hwnd, tr("SSH port", "Порт SSH"), x + 336, 12, 116),
-            label(hwnd, tr("Login", "Логин"), x, 66, 300),
-        ];
-        let host = edit(hwnd, ID_HOST, x, 32, 320, 0);
-        let port = edit(hwnd, ID_PORT, x + 336, 32, 116, 0);
-        let user = edit(hwnd, ID_USER, x, 86, 220, 0);
-        let auth_password = create(
-            hwnd,
-            "BUTTON",
-            tr("Password", "Пароль"),
-            WS_TABSTOP | WS_GROUP | BS_AUTORADIOBUTTON as u32,
-            0,
-            (x, 122, 120, 22),
-            ID_AUTH_PASSWORD,
-        );
-        let auth_key = create(
-            hwnd,
-            "BUTTON",
-            tr("Key", "Ключ"),
-            BS_AUTORADIOBUTTON as u32,
-            0,
-            (x + 130, 122, 120, 22),
-            ID_AUTH_KEY,
-        );
-        let tcp_only = create(
-            hwnd,
-            "BUTTON",
-            tr("TCP only (no QUIC)", "Только TCP (без QUIC)"),
-            WS_TABSTOP | WS_GROUP | BS_AUTOCHECKBOX as u32,
-            0,
-            (x + 260, 122, INNER - 260, 22),
-            ID_TCP_ONLY,
-        );
-        let password = edit(hwnd, ID_PASSWORD, x, 148, INNER, ES_PASSWORD);
-        let key_path = edit(hwnd, ID_KEY_PATH, x, 184, 300, ES_READONLY);
-        let key_browse = create(
-            hwnd,
-            "BUTTON",
-            tr("Choose key file…", "Выбрать файл ключа…"),
-            WS_TABSTOP | BS_PUSHBUTTON as u32,
-            0,
-            (x + 308, 183, 144, 26),
-            ID_KEY_BROWSE,
-        );
-        labels.push(label(
-            hwnd,
-            tr("Key passphrase", "Парольная фраза ключа"),
-            x,
-            216,
-            300,
-        ));
-        let passphrase = edit(hwnd, ID_PASSPHRASE, x, 236, INNER, ES_PASSWORD);
-        let fingerprint_label = label(
-            hwnd,
-            tr("Server key fingerprint", "Отпечаток ключа сервера"),
-            x,
-            272,
-            INNER,
-        );
-        let fingerprint = edit(hwnd, ID_FINGERPRINT, x, 292, INNER, ES_READONLY);
-        let stages = std::array::from_fn(|index| {
-            create(
-                hwnd,
-                "STATIC",
-                "",
-                0x80,
-                0,
-                (x, 328 + 22 * index as i32, INNER, 20),
-                0,
-            )
-        });
-        let status = create(hwnd, "STATIC", "", 0x80, 0, (x, 444, INNER, 92), ID_STATUS);
-        STATUS.with(|cell| cell.set((status as isize, Tone::Info)));
-        let hash_label = label(
-            hwnd,
-            tr(
-                "SHA-256 of the kit's manifest.json",
-                "SHA-256 файла manifest.json комплекта",
-            ),
-            x,
-            540,
-            INNER,
-        );
-        let hash = edit(hwnd, ID_HASH, x, 560, INNER, 0);
-        let buttons = screen::ALL_BUTTONS
-            .into_iter()
-            .map(|button| {
-                let handle = create(
-                    hwnd,
-                    "BUTTON",
-                    button.label(),
-                    WS_TABSTOP | BS_PUSHBUTTON as u32,
-                    0,
-                    (0, 0, 10, 10),
-                    button.id(),
-                );
-                (button, handle)
-            })
-            .collect();
-        Controls {
-            owner: owner_fields::Fields::new(hwnd),
-            host,
-            port,
-            user,
-            auth_password,
-            auth_key,
-            tcp_only,
-            password,
-            key_path,
-            key_browse,
-            passphrase,
-            fingerprint_label,
-            fingerprint,
-            stages,
-            status,
-            hash_label,
-            hash,
-            buttons,
-            labels,
-        }
-    }
-
-    fn apply_font(&self) {
-        if self.font.is_null() {
+    /// The window moved to a monitor with another scale.
+    pub(crate) fn rescale(&mut self) {
+        let dpi = measure::dpi(self.hwnd);
+        if dpi == self.dpi {
             return;
         }
-        let mut children = vec![
-            self.controls.host,
-            self.controls.port,
-            self.controls.user,
-            self.controls.auth_password,
-            self.controls.auth_key,
-            self.controls.tcp_only,
-            self.controls.password,
-            self.controls.key_path,
-            self.controls.key_browse,
-            self.controls.passphrase,
-            self.controls.fingerprint_label,
-            self.controls.fingerprint,
-            self.controls.status,
-            self.controls.hash_label,
-            self.controls.hash,
-        ];
-        children.extend(self.controls.stages);
-        children.extend(self.controls.labels.iter().copied());
-        children.extend(self.controls.buttons.iter().map(|(_, hwnd)| *hwnd));
-        for child in children {
-            // SAFETY: our controls and font.
-            unsafe {
-                SendMessageW(child, WM_SETFONT, self.font as usize, 1);
-            }
-        }
+        let font = measure::message_font(dpi);
+        self.icons.push(Icons::set(self.hwnd, dpi));
+        self.controls.set_font(font);
+        delete_font(self.font);
+        (self.dpi, self.font) = (dpi, font);
+        self.render();
     }
 
     fn key_mode(&self) -> bool {
-        checked(self.controls.auth_key)
+        self.controls.checked(Slot::AuthKey)
+    }
+
+    fn contents(&self, view: &View, ruler: &measure::Ruler) -> Contents {
+        let (device_buttons, buttons) = view
+            .buttons
+            .iter()
+            .map(|button| (*button, ruler.width(button.label())))
+            .partition(|(button, _)| button.for_devices());
+        Contents {
+            form: view.form_enabled,
+            key_mode: self.key_mode(),
+            sudo: view.password_enabled && !view.form_enabled,
+            fingerprint: view.fingerprint.is_some(),
+            hash: view.hash_visible,
+            buttons,
+            device_buttons,
+        }
     }
 
     /// Draw the current view.
     pub(crate) fn render(&self) {
+        self.draw(false);
+    }
+
+    fn draw(&self, first: bool) {
         let view: View = self.screen.view();
         let c = &self.controls;
-        c.owner.show(view.form_enabled);
-        let key_mode = self.key_mode();
-        for hwnd in [
-            c.host,
-            c.port,
-            c.user,
-            c.auth_password,
-            c.auth_key,
-            c.tcp_only,
-        ] {
-            enable(hwnd, view.form_enabled);
-        }
-        enable(
-            c.password,
-            view.password_enabled && (!view.form_enabled || !key_mode),
-        );
-        for hwnd in [c.key_path, c.key_browse, c.passphrase] {
-            enable(hwnd, view.form_enabled && key_mode);
-        }
-        let fingerprint = view.fingerprint.as_deref().unwrap_or("");
-        set_text(c.fingerprint, fingerprint);
-        show(c.fingerprint_label, view.fingerprint.is_some());
-        show(c.fingerprint, view.fingerprint.is_some());
-        for (hwnd, (line, mark)) in c.stages.iter().zip(&view.stages) {
-            show(*hwnd, !view.form_enabled);
-            let glyph = match mark {
-                Mark::Pending => "·",
-                Mark::Active => "→",
-                Mark::Done => "✓",
-                Mark::Failed => "✗",
+        c.set_text(Slot::Fingerprint, view.fingerprint.as_deref().unwrap_or(""));
+        for (index, (line, mark)) in view.stages.iter().enumerate() {
+            // After the text: marks differ in width and would shift it.
+            let mark = match mark {
+                Mark::Pending => "",
+                Mark::Active => "…",
+                Mark::Done => "  ✓",
+                Mark::Failed => "  ✗",
             };
-            set_text(*hwnd, &format!("{glyph}  {line}"));
+            c.set_text(Slot::Stage(index), &format!("{line}{mark}"));
         }
-        STATUS.with(|cell| cell.set((c.status as isize, view.tone)));
-        set_text(c.status, &view.status);
-        show(c.hash_label, view.hash_visible);
-        show(c.hash, view.hash_visible);
-        // Visible buttons, right-aligned, in view order.
-        let mut x = MARGIN + INNER;
-        let mut y = 604;
-        for (_, hwnd) in &c.buttons {
-            show(*hwnd, false);
-        }
-        for button in view.buttons.iter().rev() {
-            if let Some((_, hwnd)) = c.buttons.iter().find(|(b, _)| b == button) {
-                let width = (button.label().chars().count() as i32 * 7 + 28).max(96);
-                if x - width < MARGIN {
-                    x = MARGIN + INNER;
-                    y -= 52;
-                }
-                x -= width;
-                // SAFETY: our control.
-                unsafe {
-                    MoveWindow(*hwnd, x, y, width, 44, 1);
-                }
-                show(*hwnd, true);
-                enable(*hwnd, true);
-                x -= 8;
+        STATUS.with(|cell| cell.set((c.get(Slot::Status) as isize, view.tone)));
+        c.set_text(Slot::Status, &view.status);
+        let plan = {
+            let ruler = measure::Ruler::new(self.hwnd, self.font);
+            let measures = Measures {
+                dpi: self.dpi,
+                line: ruler.line(),
+                status: ruler.wrapped(&view.status, layout::inner(self.dpi)),
+                key_browse: ruler.width(&c.text(Slot::KeyBrowse)),
+                auth_password: ruler.width(&c.text(Slot::AuthPassword)),
+                auth_key: ruler.width(&c.text(Slot::AuthKey)),
+            };
+            layout::plan(&self.contents(&view, &ruler), measures)
+        };
+        viewport::fit(self.hwnd, self.dpi, &plan, first);
+        let offset = viewport::contents(self.hwnd, plan.height);
+        for (slot, hwnd) in c.iter() {
+            let rect = plan.rect(slot);
+            c.enable(slot, rect.is_some());
+            let (rect, show) = match rect {
+                Some(rect) => (rect, SWP_SHOWWINDOW),
+                None => (layout::NOWHERE, SWP_HIDEWINDOW),
+            };
+            // SAFETY: our control.
+            unsafe {
+                SetWindowPos(
+                    hwnd,
+                    ptr::null_mut(),
+                    rect.x,
+                    rect.y - offset,
+                    rect.width,
+                    rect.height,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS | show,
+                );
             }
         }
+        repaint::now(self.hwnd);
+        super::keyboard::update(&view);
+        let preferred = match view.preferred_field() {
+            Some(slot) => c.get(slot),
+            None => view
+                .default_button()
+                .map_or(ptr::null_mut(), |button| c.get(Slot::Button(button))),
+        };
+        super::keyboard::restore_focus(self.hwnd, preferred);
     }
 
     pub(crate) fn form_input(&self) -> FormInput {
-        let key_path = text_of(self.controls.key_path);
-        // SAFETY: our control.
-        let password_length = unsafe { GetWindowTextLengthW(self.controls.password) };
+        let key_path = self.controls.text(Slot::KeyPath);
         FormInput {
-            host: text_of(self.controls.host),
-            port: text_of(self.controls.port),
-            user: text_of(self.controls.user),
+            host: self.controls.text(Slot::Host),
+            port: self.controls.text(Slot::Port),
+            user: self.controls.text(Slot::User),
             auth: if self.key_mode() {
                 Auth::Key
             } else {
                 Auth::Password
             },
             key_path: (!key_path.is_empty()).then(|| PathBuf::from(key_path)),
-            has_password: password_length > 0,
-            tcp_only: checked(self.controls.tcp_only),
+            has_password: self.controls.has_text(Slot::Password),
+            tcp_only: self.controls.checked(Slot::TcpOnly),
         }
     }
 
@@ -537,12 +262,12 @@ impl Dialog {
         let mut secrets = Secrets::default();
         match auth {
             Auth::Password => {
-                secrets.password = take_secret(self.controls.password);
-                set_text(self.controls.passphrase, "");
+                secrets.password = self.controls.take_secret(Slot::Password);
+                self.controls.clear(Slot::Passphrase);
             }
             Auth::Key => {
-                secrets.passphrase = take_secret(self.controls.passphrase);
-                set_text(self.controls.password, "");
+                secrets.passphrase = self.controls.take_secret(Slot::Passphrase);
+                self.controls.clear(Slot::Password);
             }
         }
         secrets
@@ -550,47 +275,88 @@ impl Dialog {
 
     /// The sudo password typed in the password field; the field is cleared.
     pub(crate) fn take_password(&self) -> Option<SecretString> {
-        take_secret(self.controls.password)
+        self.controls.take_secret(Slot::Password)
     }
 
     pub(crate) fn hash_text(&self) -> String {
-        text_of(self.controls.hash)
+        self.controls.text(Slot::Hash)
     }
 
+    /// The device ID and the device name.
     pub(crate) fn owner_target(&self) -> (String, String) {
-        self.controls.owner.values()
+        (
+            self.controls.text(Slot::DeviceId).trim().to_owned(),
+            self.controls.text(Slot::DeviceName).trim().to_owned(),
+        )
     }
 
     pub(crate) fn set_key_path(&self, path: &Path) {
-        set_text(self.controls.key_path, &path.to_string_lossy());
-        set_checked(self.controls.auth_password, false);
-        set_checked(self.controls.auth_key, true);
+        self.controls
+            .set_text(Slot::KeyPath, &path.to_string_lossy());
+        self.controls.set_checked(Slot::AuthPassword, false);
+        self.controls.set_checked(Slot::AuthKey, true);
     }
 
     pub(crate) fn focus(&self) {
         // SAFETY: our window.
         unsafe {
-            ShowWindow(self.hwnd, SW_SHOW);
+            ShowWindow(self.hwnd, SW_RESTORE);
             SetForegroundWindow(self.hwnd);
         }
     }
 
     /// Clear the secret fields and destroy the window.
     pub(crate) fn close(self) {
-        set_text(self.controls.password, "");
-        set_text(self.controls.passphrase, "");
-        // SAFETY: our window, font and icon; nothing uses them afterwards.
+        self.controls.clear(Slot::Password);
+        self.controls.clear(Slot::Passphrase);
+        // SAFETY: our window; nothing uses it afterwards.
         unsafe {
             DestroyWindow(self.hwnd);
-            if !self.font.is_null() {
-                DeleteObject(self.font);
-            }
-            if !self.icon.is_null() {
-                windows_sys::Win32::UI::WindowsAndMessaging::DestroyIcon(self.icon);
-            }
         }
+        delete_font(self.font);
+        self.icons.iter().for_each(Icons::destroy);
         STATUS.with(|cell| cell.set((0, Tone::Info)));
+        viewport::reset();
     }
+}
+
+pub(super) fn delete_font(font: HFONT) {
+    if !font.is_null() {
+        // SAFETY: a font of `measure::message_font` no window uses any more.
+        unsafe {
+            DeleteObject(font);
+        }
+    }
+}
+
+/// The status text's colour; with high contrast, the system's own.
+fn status_colour(tone: Tone) -> u32 {
+    if sys::high_contrast() {
+        // SAFETY: no preconditions.
+        return unsafe { GetSysColor(COLOR_BTNTEXT) };
+    }
+    match tone {
+        Tone::Info => 0x0000_0000,
+        Tone::Success => 0x0000_6400,
+        Tone::Error => 0x0000_00b4,
+    }
+}
+
+/// The place Windows suggests for the new scale (WM_DPICHANGED).
+///
+/// # Safety
+/// `lparam` is the message's own, valid during the call.
+pub(super) unsafe fn accept_dpi(hwnd: HWND, lparam: LPARAM) {
+    let rect = *(lparam as *const RECT);
+    SetWindowPos(
+        hwnd,
+        ptr::null_mut(),
+        rect.left,
+        rect.top,
+        rect.right - rect.left,
+        rect.bottom - rect.top,
+        SWP_NOZORDER | SWP_NOACTIVATE,
+    );
 }
 
 /// The window procedure of the own-server window. Buttons and closing go to
@@ -601,6 +367,12 @@ pub(crate) unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if repaint::message(hwnd, message, wparam)
+        || viewport::message(hwnd, message, wparam, lparam)
+        || super::keyboard::activation(hwnd, message, wparam)
+    {
+        return 0;
+    }
     match message {
         WM_COMMAND => {
             let id = (wparam & 0xffff) as u16;
@@ -614,17 +386,18 @@ pub(crate) unsafe extern "system" fn window_proc(
             deliver(Input::DialogClose);
             0
         }
+        WM_DPICHANGED => {
+            // SAFETY: this message's `lparam`.
+            unsafe { accept_dpi(hwnd, lparam) };
+            deliver(Input::DialogScale);
+            0
+        }
         WM_CTLCOLORSTATIC => {
             let (status, tone) = STATUS.with(Cell::get);
             if status != 0 && lparam == status {
-                let colour: u32 = match tone {
-                    Tone::Info => 0x0000_0000,
-                    Tone::Success => 0x0000_6400,
-                    Tone::Error => 0x0000_00b4,
-                };
                 // SAFETY: the DC Windows passes for this paint.
                 unsafe {
-                    SetTextColor(wparam as _, colour);
+                    SetTextColor(wparam as _, status_colour(tone));
                     SetBkMode(wparam as _, TRANSPARENT as i32);
                     return GetSysColorBrush(COLOR_BTNFACE) as LRESULT;
                 }

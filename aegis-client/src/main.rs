@@ -84,6 +84,8 @@ mod profile_auto_transaction_cli {
 }
 #[cfg(test)]
 mod capture_privsep_tests;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod carrier_interface;
 mod profile_relay_geneva;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod profile_relay_geneva_manager;
@@ -97,6 +99,7 @@ mod relay_learning_latency_tests;
 #[cfg(test)]
 mod relay_learning_tests;
 mod relay_order_explain;
+mod relay_order_proven;
 mod runtime_calibration;
 #[cfg(all(test, target_os = "linux"))]
 mod tun_worker_fault_tests;
@@ -104,6 +107,7 @@ pub(crate) use aegis_client::runtime_event_stream;
 pub(crate) use aegis_client::runtime_events;
 #[cfg(target_os = "linux")]
 mod profile_auto_socks;
+mod service_log;
 mod service_ready;
 mod socks5;
 mod socks_credentials;
@@ -116,6 +120,27 @@ mod tls_probe;
 mod webrtc;
 #[cfg(any(target_os = "linux", test))]
 mod wide_workers;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_grpc_pace;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_link;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_pace;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_path_change;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_path_events;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_rebuild;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_relay_pace;
 #[cfg(windows)]
 mod windows_service;
 #[cfg(windows)]
@@ -848,7 +873,7 @@ async fn calibrated_relay_settings_for_session(
             .fold(0.0f64, f64::max);
         if max_trials < MIN_ADAPTIVE_TRIALS {
             relay_order_explain::retained(settings, true);
-            return settings.clone();
+            return relay_order_proven::settings(brain, settings).await;
         }
     }
     let mut calibrated_order = Vec::new();
@@ -925,6 +950,7 @@ async fn calibrated_relay_settings_for_session(
 
     let mut adjusted = settings.clone();
     adjusted.transport_priority = calibrated_order;
+    relay_order_proven::apply(brain, &mut adjusted).await;
     relay_order_explain::applied(&original_order, &adjusted.transport_priority);
     adjusted
 }
@@ -954,6 +980,10 @@ struct IngressLateRuntimeContext {
 #[cfg(test)]
 #[path = "auto_dns_tests.rs"]
 mod auto_dns_tests;
+
+#[cfg(test)]
+#[path = "relay_exploration_tests.rs"]
+mod relay_exploration_tests;
 
 fn session_broker_for_mode(mode: &Mode) -> DefaultSessionBroker {
     DefaultSessionBroker {
@@ -1890,10 +1920,13 @@ mod tests {
                 None,
             )
             .await;
-        let settings = aegis_core::RelaySettings {
+        // Both families carried, so the per-epoch rotation would turn them by
+        // the wall clock; the recent-route order is checked with it off.
+        let mut settings = aegis_core::RelaySettings {
             transport_priority: order.clone(),
             policy: aegis_core::RelayPolicySettings {
                 adaptive_transport: false,
+                rotate_transports_per_session: false,
                 ..Default::default()
             },
             ..Default::default()
@@ -1905,6 +1938,17 @@ mod tests {
         let adjusted =
             calibrated_relay_settings_for_session(&settings, &brain, &store, host, 443, dst).await;
         assert_eq!(adjusted.transport_priority, vec![GrpcStream, HttpsWs]);
+        settings.policy.rotate_transports_per_session = true;
+        let rotated =
+            calibrated_relay_settings_for_session(&settings, &brain, &store, host, 443, dst).await;
+        assert!(
+            rotated.transport_priority == vec![GrpcStream, HttpsWs]
+                || rotated.transport_priority == vec![HttpsWs, GrpcStream],
+            "{:?}",
+            rotated.transport_priority
+        );
+        assert!(!rotated.policy.rotate_transports_per_session);
+        settings.policy.rotate_transports_per_session = false;
         let default = Brain::new(0.0, relay_transport_order_keys(&order), store.clone());
         let unchanged =
             calibrated_relay_settings_for_session(&settings, &default, &store, host, 443, dst)
@@ -2070,7 +2114,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn documentation_reconciliation_legacy_cold_and_epsilon_guards_keep_configured_order() {
+    async fn documentation_reconciliation_legacy_cold_and_epsilon_guards_lead_with_proven() {
         use aegis_core::TunnelTransportFamily::{GrpcStream, HttpsWs};
         let host = "relay.example.invalid";
         let dst = "203.0.113.9:443".parse().unwrap();
@@ -2119,7 +2163,26 @@ mod tests {
             let adjusted =
                 calibrated_relay_settings_for_session(&settings, &brain, &store, host, 443, dst)
                     .await;
-            assert_eq!(adjusted.transport_priority, order);
+            if trials == 0 {
+                // Cold start: nothing has carried yet, so the configured order stands.
+                assert_eq!(adjusted.transport_priority, order);
+            } else {
+                // The guard keeps the configured order, then the family that carried
+                // goes before the one that never did (relay_order_proven). With the
+                // epoch rotation on, the family never tried leads one flow of the
+                // epoch with the proven one behind it (review R2); the next flow of
+                // the same epoch leads with the proven family.
+                assert_eq!(adjusted.transport_priority, vec![HttpsWs, GrpcStream]);
+                assert_eq!(
+                    crate::relay::family_trial::connect_ms(HttpsWs),
+                    Some(crate::relay::family_trial::TRIAL_CONNECT_MS)
+                );
+                let next = calibrated_relay_settings_for_session(
+                    &settings, &brain, &store, host, 443, dst,
+                )
+                .await;
+                assert_eq!(next.transport_priority, vec![GrpcStream, HttpsWs]);
+            }
         }
     }
 
@@ -5871,6 +5934,7 @@ async fn maybe_spawn_ipv6_tun_engine(
     let mut engine_cfg = TunEngineConfig::new(cfg.relay.clone());
     engine_cfg.dns_upstream = cfg.ingress.wide.dns_relay_upstream;
     engine_cfg.forward_gate = Some(forward_gate);
+    engine_cfg.udp_sessions = workers.udp_sessions.clone();
     // F20 (experimental): the privilege-separated unit sets the fixed owner
     // socket; any other value refuses the start rather than running as root.
     engine_cfg.capture_grant_socket = aegis_capture_privsep::worker::grant_socket_from_env()
@@ -5948,6 +6012,7 @@ async fn maybe_spawn_udp_redirect_proxy(
     let mut proxy_cfg = UdpRedirectProxyConfig::new(listen_addr, cfg.relay.clone());
     proxy_cfg.fake_ip_map = fake_ip_map;
     proxy_cfg.forward_gate = Some(forward_gate);
+    proxy_cfg.udp_sessions = workers.udp_sessions.clone();
     workers
         .start(
             "aegis-udp-proxy",
@@ -7738,7 +7803,23 @@ async fn run_client_inner(
             "info"
         })
     });
-    if runtime_jsonl::private_logs_enabled() {
+    // A Windows service has no console: its private diagnostics go to a
+    // rotating file beside its configuration (service_log), never in
+    // forensic-safe mode.
+    #[cfg(windows)]
+    let as_service = args.windows_service;
+    #[cfg(not(windows))]
+    let as_service = false;
+    let service_log = (as_service && !forensic_safe)
+        .then(|| service_log::open_for(&config::expand_tilde(args.config.as_path())))
+        .flatten();
+    if let (true, Some(log)) = (runtime_jsonl::private_logs_enabled(), service_log) {
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .event_format(runtime_jsonl::PrivateEventFormat)
+            .with_writer(log)
+            .init();
+    } else if runtime_jsonl::private_logs_enabled() {
         tracing_subscriber::fmt()
             .with_env_filter(filter)
             .event_format(runtime_jsonl::PrivateEventFormat)

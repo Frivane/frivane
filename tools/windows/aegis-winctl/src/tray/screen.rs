@@ -7,14 +7,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
-use aegis_provision::{stage_title, ProvisionError, SecretString, Stage};
+use aegis_provision::{stage_title, ErrorCode, ProvisionError, SecretString, Stage};
 use serde_json::Value;
 
 use super::command::Outcome;
+use super::failure;
+use super::form;
 use super::gui_console::{Event, Question, Reply};
 use super::l10n::{self, tr, Lang};
+use super::layout::Slot;
+use super::status;
+use crate::own_server::device_id_ok;
 
-/// The window's buttons; the first one in `View::buttons` is the default.
+/// The window's buttons; `View::default_button` selects a safe default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Button {
     Install,
@@ -30,11 +35,15 @@ pub(crate) enum Button {
     Certificates,
     Revoke,
     NameDevice,
+    Invite,
+    SaveInvitation,
 }
 
 impl Button {
     pub(crate) fn label(self) -> &'static str {
         match self {
+            Self::Invite => tr("Invite a device…", "Пригласить устройство…"),
+            Self::SaveInvitation => tr("Save invitation", "Сохранить приглашение"),
             Self::Install => tr("Install", "Установить"),
             Self::Devices => tr("Devices", "Устройства"),
             Self::Certificates => tr("Certificates", "Сертификаты"),
@@ -56,16 +65,21 @@ impl Button {
         200 + self as u16
     }
 
+    /// The buttons for the devices of a server that is already installed.
+    pub(crate) fn for_devices(self) -> bool {
+        matches!(
+            self,
+            Self::Invite | Self::Devices | Self::Certificates | Self::NameDevice | Self::Revoke
+        )
+    }
+
     pub(crate) fn from_id(id: u16) -> Option<Self> {
         ALL_BUTTONS.into_iter().find(|button| button.id() == id)
     }
 }
 
-pub(crate) const ALL_BUTTONS: [Button; 13] = [
-    Button::Devices,
-    Button::Certificates,
-    Button::Revoke,
-    Button::NameDevice,
+/// In the order Tab visits them.
+pub(crate) const ALL_BUTTONS: [Button; 15] = [
     Button::Install,
     Button::Accept,
     Button::Update,
@@ -73,8 +87,14 @@ pub(crate) const ALL_BUTTONS: [Button; 13] = [
     Button::Continue,
     Button::Enroll,
     Button::InstallService,
+    Button::SaveInvitation,
     Button::Cancel,
     Button::Close,
+    Button::Invite,
+    Button::Devices,
+    Button::Certificates,
+    Button::NameDevice,
+    Button::Revoke,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,12 +157,14 @@ pub(crate) enum Phase {
     InstallingService(Device),
     /// The service is installed and started.
     Finished,
+    InvitationReady(PathBuf),
 }
 
 /// What the window does after a button.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Command {
     StartOwner(&'static str),
+    SaveInvitation(PathBuf),
     None,
     /// Check the form, take the secrets, start the worker.
     StartInstall,
@@ -170,6 +192,35 @@ pub(crate) struct View {
     pub(crate) buttons: Vec<Button>,
 }
 
+impl View {
+    /// What Enter presses. Never trust in a server key, never an update; the
+    /// sudo password goes to a server whose key is already confirmed.
+    pub(crate) fn default_button(&self) -> Option<Button> {
+        if self.buttons.contains(&Button::Continue) {
+            Some(Button::Continue)
+        } else if self.buttons.contains(&Button::Cancel) {
+            Some(Button::Cancel)
+        } else if self.buttons.contains(&Button::Install) {
+            Some(Button::Install)
+        } else {
+            self.buttons.first().copied()
+        }
+    }
+
+    /// The field this step waits for.
+    pub(crate) fn preferred_field(&self) -> Option<Slot> {
+        if self.form_enabled {
+            Some(Slot::Host)
+        } else if self.password_enabled {
+            Some(Slot::Password)
+        } else if self.hash_visible {
+            Some(Slot::Hash)
+        } else {
+            None
+        }
+    }
+}
+
 pub(crate) struct Screen {
     pub(crate) phase: Phase,
     lang: Lang,
@@ -181,6 +232,9 @@ pub(crate) struct Screen {
     service_installed: bool,
     /// aegis-client.exe is next to the app (enrollment needs it).
     client_present: bool,
+    /// Frivane runs or holds the network here: this PC cannot open SSH to the
+    /// server it tunnels through.
+    network_held: bool,
 }
 
 const STAGES: [Stage; 5] = [
@@ -202,6 +256,7 @@ impl Screen {
             pending: None,
             service_installed,
             client_present,
+            network_held: false,
         }
     }
 
@@ -209,19 +264,48 @@ impl Screen {
     pub(crate) fn joined(lang: Lang, device: Device, service_installed: bool) -> Self {
         let mut screen = Self::new(lang, true, service_installed);
         screen.phase = Phase::Enrolled(device);
-        screen.status = Some((
-            Tone::Success,
-            tr(
-                "You joined AEGIS. This PC is enrolled.",
-                "Вы присоединились к AEGIS. Этот ПК подключён.",
-            )
-            .into(),
-        ));
+        // With a service already here the view's own text names the next step.
+        screen.status = (!service_installed).then(|| {
+            let text = tr(
+                "You joined Frivane. The tunnel is not on yet: paste the SHA-256 of the kit's manifest.json and install the service.",
+                "Вы присоединились к Frivane. Туннель ещё не включён: вставьте SHA-256 файла manifest.json комплекта и установите службу.",
+            );
+            (Tone::Success, text.into())
+        });
         screen
     }
 
     pub(crate) fn set_service_installed(&mut self, installed: bool) {
         self.service_installed = installed;
+    }
+
+    /// Enrolled is not connected: without the service there is no tunnel. With
+    /// a service already here the view's own text names the next step.
+    fn next_step(&self) -> Option<(Tone, String)> {
+        (!self.service_installed).then(|| {
+            let text = tr(
+                "This PC is enrolled. The tunnel is not on yet: paste the SHA-256 of the kit's manifest.json and install the service.",
+                "Этот ПК зарегистрирован на сервере. Туннель ещё не включён: вставьте SHA-256 файла manifest.json комплекта и установите службу.",
+            );
+            (Tone::Success, text.into())
+        })
+    }
+
+    pub(crate) fn set_network_held(&mut self, held: bool) {
+        self.network_held = held;
+    }
+
+    fn core_failed(&mut self, error: &ProvisionError) {
+        let text = failure::text(error);
+        if self.network_held && error.code == ErrorCode::ConnectFailed {
+            let advice = tr(
+                "Frivane is on: this PC cannot reach its own server over SSH through it. Choose Disconnect in the menu and try again.",
+                "Frivane включён: через него этот ПК не достучится по SSH до своего же сервера. Выберите «Отключить» в меню и повторите.",
+            );
+            self.info(Tone::Error, format!("{text} {advice}"));
+        } else {
+            self.info(Tone::Error, text);
+        }
     }
 
     fn info(&mut self, tone: Tone, text: impl Into<String>) {
@@ -235,7 +319,7 @@ impl Screen {
         }
         match checked {
             Err(error) => {
-                self.info(Tone::Error, error.to_string());
+                self.info(Tone::Error, failure::sentence(&error));
                 false
             }
             Ok(()) => {
@@ -294,6 +378,10 @@ impl Screen {
             return Command::None;
         }
         match (&self.phase, button) {
+            (Phase::Form, Button::Invite) => Command::StartOwner("invite"),
+            (Phase::InvitationReady(dir), Button::SaveInvitation) => {
+                Command::SaveInvitation(dir.clone())
+            }
             (Phase::Form, Button::Devices) => Command::StartOwner("devices"),
             (Phase::Form, Button::Certificates) => Command::StartOwner("status"),
             (Phase::Form, Button::Revoke) => Command::StartOwner("revoke-device"),
@@ -343,7 +431,7 @@ impl Screen {
             Err(error) => {
                 self.failed_stage = self.stage;
                 self.phase = Phase::Form;
-                self.info(Tone::Error, format!("{} ({})", error, error.code.as_str()));
+                self.core_failed(&error);
             }
             Ok(body) => {
                 let device_id = body
@@ -366,7 +454,10 @@ impl Screen {
                     result_dir,
                 };
                 self.stage = Some(Stage::Enrolling);
-                if enrolled {
+                if enrolled && !self.service_installed {
+                    self.phase = Phase::Enrolled(device);
+                    self.status = self.next_step();
+                } else if enrolled {
                     self.phase = Phase::Enrolled(device);
                     self.info(
                         Tone::Success,
@@ -398,12 +489,60 @@ impl Screen {
         }
     }
 
-    pub(crate) fn owner_finished(&mut self, ok: bool) {
+    pub(crate) fn invitation_ready(&mut self, dir: PathBuf) {
+        self.pending = None;
+        self.phase = Phase::InvitationReady(dir);
+        self.status = None;
+    }
+
+    /// The server answered; its text is in the window of its own.
+    pub(crate) fn owner_finished(&mut self) {
         self.pending = None;
         self.phase = Phase::Form;
-        self.info(if ok { Tone::Success } else { Tone::Error }, tr(
-            "Owner action finished. Re-enter SSH credentials for another action; see the result window.",
-            "Действие владельца завершено. Результат — в отдельном окне; для следующего действия введите SSH-доступ снова."));
+        self.info(
+            Tone::Success,
+            tr(
+                "Done. The server's answer is in a separate window. Enter the password again for the next action.",
+                "Готово. Ответ сервера — в отдельном окне. Для следующего действия введите пароль снова.",
+            ),
+        );
+    }
+
+    pub(crate) fn owner_failed(&mut self, error: &ProvisionError) {
+        self.pending = None;
+        self.phase = Phase::Form;
+        self.core_failed(error);
+    }
+
+    /// The invitation is in the file the person chose.
+    pub(crate) fn invitation_saved(&mut self) {
+        self.phase = Phase::Form;
+        self.info(
+            Tone::Success,
+            tr("The invitation is saved.", "Приглашение сохранено."),
+        );
+    }
+
+    /// Renaming and revoking need a device, renaming a name the server
+    /// accepts too: otherwise nothing is asked and nothing is sent.
+    pub(crate) fn device_chosen(&mut self, action: &str, id: &str, name: &str) -> bool {
+        let wrong = if !matches!(action, "revoke-device" | "name-device") {
+            return true;
+        } else if !device_id_ok(id) {
+            tr(
+                "Enter the exact device ID. Devices shows the list.",
+                "Введите точный ID устройства. Список показывает кнопка «Устройства».",
+            )
+        } else if action == "name-device" && !form::new_name_ok(name) {
+            tr(
+                "Enter a device name without spaces and apostrophes, for example laptop-2.",
+                "Введите имя устройства без пробелов и апострофов, например ноутбук-2.",
+            )
+        } else {
+            return true;
+        };
+        self.info(Tone::Error, wrong);
+        false
     }
 
     pub(crate) fn enroll_started(&mut self) {
@@ -420,16 +559,10 @@ impl Screen {
         let device = device.clone();
         if outcome == Outcome::Done {
             self.phase = Phase::Enrolled(device);
-            self.info(
-                Tone::Success,
-                tr(
-                    "This PC is enrolled with the server.",
-                    "Этот ПК подключён к серверу.",
-                ),
-            );
+            self.status = self.next_step();
         } else {
             self.phase = Phase::Installed(device);
-            self.info(Tone::Error, outcome.text("own-server enroll"));
+            self.info(Tone::Error, super::invite::enroll_failure(&outcome));
         }
     }
 
@@ -452,14 +585,21 @@ impl Screen {
         self.info(
             Tone::Info,
             tr(
-                "Installing the AEGIS service…",
-                "Устанавливаем службу AEGIS…",
+                "Installing the Frivane service…",
+                "Устанавливаем службу Frivane…",
             ),
         );
         true
     }
 
-    pub(crate) fn service_install_finished(&mut self, outcome: Outcome) {
+    /// `service`: what the tray reads about the service after the command.
+    /// `own_driver`: the installed version brought Frivane's own tunnel driver.
+    pub(crate) fn service_install_finished(
+        &mut self,
+        outcome: Outcome,
+        service: &status::View,
+        own_driver: bool,
+    ) {
         let Phase::InstallingService(device) = &self.phase else {
             return;
         };
@@ -467,13 +607,20 @@ impl Screen {
         if outcome == Outcome::Done {
             self.phase = Phase::Finished;
             self.service_installed = true;
-            self.info(
-                Tone::Success,
-                tr(
-                    "The AEGIS service is installed and started. The tray icon shows its state.",
-                    "Служба AEGIS установлена и запущена. Её состояние показывает значок в трее.",
-                ),
+            let installed = tr(
+                "The Frivane service is installed and started. The tray icon shows its state.",
+                "Служба Frivane установлена и запущена. Её состояние показывает значок в трее.",
             );
+            self.info(Tone::Success, with_reminder(installed, own_driver));
+        } else if service.keeps_trying(outcome) {
+            self.phase = Phase::Finished;
+            self.service_installed = true;
+            let installed = tr(
+                "The Frivane service is installed.",
+                "Служба Frivane установлена.",
+            );
+            let text = format!("{installed} {}", service.hint());
+            self.info(Tone::Info, with_reminder(&text, own_driver));
         } else {
             self.phase = Phase::Enrolled(device);
             self.info(Tone::Error, outcome.text("client install"));
@@ -532,13 +679,15 @@ impl Screen {
         };
         let buttons = match &self.phase {
             Phase::Form => vec![
+                Button::Install,
+                Button::Close,
+                Button::Invite,
                 Button::Devices,
                 Button::Certificates,
                 Button::NameDevice,
                 Button::Revoke,
-                Button::Install,
-                Button::Close,
             ],
+            Phase::InvitationReady(_) => vec![Button::SaveInvitation, Button::Close],
             Phase::Working => vec![],
             Phase::HostKey { .. } => vec![Button::Accept, Button::Cancel],
             Phase::Existing => vec![Button::Update, Button::Reuse, Button::Cancel],
@@ -568,20 +717,25 @@ impl Screen {
 
     fn phase_text(&self) -> String {
         match &self.phase {
-            Phase::Form => tr(
-                "AEGIS is installed on your own VPS over SSH, with a password or a key. Nothing is sent before you confirm the server key.",
-                "AEGIS ставится на ваш VPS по SSH, по паролю или ключу. Ключ сервера нужно подтвердить до установки.",
+            Phase::InvitationReady(_) => tr(
+                "The invitation is ready. Save it to a file and give the file only to the invited person.",
+                "Приглашение готово. Сохраните его в файл и передайте файл только приглашённому человеку.",
             )
             .into(),
-            Phase::Working => tr("Working…", "Идёт установка…").into(),
+            Phase::Form => tr(
+                "Frivane is installed on your own VPS over SSH, with a password or a key. Nothing is sent before you confirm the server key.",
+                "Frivane ставится на ваш VPS по SSH, по паролю или ключу. Ключ сервера нужно подтвердить до установки.",
+            )
+            .into(),
+            Phase::Working => tr("Working…", "Выполняется…").into(),
             Phase::HostKey { .. } => tr(
                 "First connection to this server. Compare the key with the VPS console (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). Continue only if it matches.",
                 "Первое подключение к этому серверу. Сверьте ключ с консолью VPS (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub). Продолжайте, только если он совпал.",
             )
             .into(),
             Phase::Existing => tr(
-                "AEGIS is already installed. Update the program and keep the authority, or use it as it is and only issue an invitation.",
-                "На сервере уже стоит AEGIS. Обновить программу и оставить удостоверяющий центр или использовать как есть и только выпустить приглашение.",
+                "Frivane is already installed. Update the program and keep the authority, or use it as it is and only issue an invitation.",
+                "На сервере уже стоит Frivane. Обновить программу и оставить удостоверяющий центр или использовать как есть и только выпустить приглашение.",
             )
             .into(),
             Phase::Sudo => tr(
@@ -590,13 +744,13 @@ impl Screen {
             )
             .into(),
             Phase::Enrolled(_) if self.service_installed => tr(
-                "The AEGIS service is already installed on this PC. A new profile is applied with client upgrade from PowerShell for now.",
-                "Служба AEGIS на этом ПК уже установлена. Новый профиль пока ставится командой client upgrade из PowerShell.",
+                "The Frivane service on this PC still uses its old profile. To apply the new one, choose Uninstall in the menu: the Install button then appears here.",
+                "Служба Frivane на этом ПК работает со старым профилем. Чтобы поставить новый, выберите в меню «Удалить…»: здесь появится кнопка установки.",
             )
             .into(),
             Phase::Enrolled(_) => tr(
-                "Last step: install the AEGIS service from this kit. Paste the SHA-256 of manifest.json.",
-                "Последний шаг: установить службу AEGIS из этого комплекта. Вставьте SHA-256 файла manifest.json.",
+                "Last step: install the Frivane service from this kit. Paste the SHA-256 of manifest.json.",
+                "Последний шаг: установить службу Frivane из этого комплекта. Вставьте SHA-256 файла manifest.json.",
             )
             .into(),
             Phase::Installed(_) | Phase::Enrolling(_) | Phase::InstallingService(_) | Phase::Finished => {
@@ -610,5 +764,14 @@ impl Drop for Screen {
     fn drop(&mut self) {
         // A waiting worker gets "no" when the window goes away.
         self.pending = None;
+    }
+}
+
+/// The certificate reminder follows a successful install with the own driver.
+fn with_reminder(text: &str, own_driver: bool) -> String {
+    if own_driver {
+        format!("{text} {}", super::maintenance::certificate_reminder())
+    } else {
+        text.to_owned()
     }
 }

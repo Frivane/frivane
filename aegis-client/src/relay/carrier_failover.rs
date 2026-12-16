@@ -8,6 +8,10 @@
 //! native-egress branch here.
 mod network;
 mod quic_v2;
+#[cfg(windows)]
+mod windows_memory;
+#[cfg(windows)]
+use windows_memory::directory as fallback_memory_dir;
 
 use super::EffectiveRelayEndpoint;
 use aegis_client::carrier_session::{
@@ -117,6 +121,27 @@ fn controller(
     }
     registry.push((identity, shared.clone(), now, epoch));
     Ok(shared)
+}
+
+/// The local path changed (address, interface or gateway): lift the rests
+/// that dials on the old or a half-built path started, in every profile.
+/// Returns how many were lifted.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn path_changed() -> usize {
+    let Some(registry) = REGISTRY.get() else {
+        return 0;
+    };
+    let Ok(registry) = registry.lock() else {
+        return 0;
+    };
+    let now = monotonic_now();
+    registry
+        .iter()
+        .filter_map(|(_, shared, ..)| shared.lock().ok())
+        .map(|mut controller| {
+            controller.path_changed(now, aegis_client::carrier_session::PATH_CHANGE_WINDOW)
+        })
+        .sum()
 }
 
 #[cfg(test)]
@@ -396,6 +421,8 @@ impl Drop for Session {
 
 impl SessionShared {
     fn record(&self, carrier: usize, started: Instant, outcome: CarrierOutcome) {
+        #[cfg(windows)]
+        crate::windows_path_events::note_global(format_args!("carrier {carrier} {outcome:?}"));
         let reserved = self.pending_trial.as_ref().is_some_and(|(index, pending)| {
             *index == carrier && pending.swap(false, Ordering::AcqRel)
         });
@@ -594,6 +621,7 @@ fn memory_dir() -> Option<std::path::PathBuf> {
     FALLBACK.get_or_init(fallback_memory_dir).clone()
 }
 
+#[cfg(not(windows))]
 fn fallback_memory_dir() -> Option<std::path::PathBuf> {
     if let Ok(dir) = std::env::var("AEGIS_CARRIER_MEMORY_DIR") {
         if !dir.is_empty() {
@@ -622,6 +650,7 @@ fn fallback_memory_dir() -> Option<std::path::PathBuf> {
 
 /// Create `path` (0700 on Unix) and accept it only as a real directory, not
 /// a link to one.
+#[cfg(not(windows))]
 fn private_dir(path: &std::path::Path) -> bool {
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);

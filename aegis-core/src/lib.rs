@@ -31,6 +31,7 @@ pub mod group_devices;
 pub mod h2_stream;
 pub mod https_bridge;
 pub mod hybrid_route;
+pub mod link_state;
 pub mod local_socks_auth;
 pub mod local_socks_endpoint;
 pub mod lua_engine;
@@ -64,6 +65,7 @@ pub mod state_v2;
 pub mod stealth_rotation;
 pub mod strategies;
 pub mod tcp_keepalive;
+pub mod tcp_notsent;
 pub mod tls_provider;
 pub mod traffic_privacy;
 pub mod tunnel;
@@ -75,6 +77,9 @@ pub mod windows_route_journal;
 pub mod windows_route_owner;
 #[cfg(windows)]
 pub mod windows_tunnel;
+pub mod windows_tunnel_filter_plan;
+pub mod windows_tunnel_filter_timing;
+pub mod windows_tunnel_rearm;
 pub mod ws_io;
 
 pub use brain::{

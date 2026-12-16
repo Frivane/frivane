@@ -68,6 +68,13 @@ pub struct Binding {
 }
 
 impl Binding {
+    /// UDP datagrams the connection has received from the client so far:
+    /// its own datagrams and the acknowledgements it sends while it only
+    /// receives. It stops growing when the client's address is gone.
+    pub fn received_packets(&self) -> u64 {
+        self.connection.stats().udp_rx.datagrams
+    }
+
     pub fn new(connection: quinn::Connection, stream_id: u64) -> io::Result<Self> {
         if stream_id > quinn::VarInt::MAX.into_inner() || !stream_id.is_multiple_of(4) {
             return Err(io::Error::new(

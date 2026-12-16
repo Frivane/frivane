@@ -29,7 +29,9 @@ impl TrustArgs {
     }
     pub(crate) fn resolve(&self, package: &Path) -> Result<(String, bool), WinctlError> {
         match (&self.manifest_sha256, &self.manifest_signature) {
-            (Some(hash), None) => Ok((hash.clone(), false)),
+            // PowerShell's Get-FileHash prints capitals; every later check
+            // compares with the lowercase digest.
+            (Some(hash), None) => Ok((hash.to_ascii_lowercase(), false)),
             (None, Some(signature)) => Ok((verify_signature(package, signature)?, true)),
             _ => Err(invalid()),
         }
@@ -69,6 +71,17 @@ mod tests {
         rand::SystemRandom,
         signature::{Ed25519KeyPair, KeyPair},
     };
+    #[cfg(windows)]
+    #[test]
+    fn a_digest_copied_from_powershell_is_the_same_digest() {
+        let args = TrustArgs {
+            manifest_sha256: Some("E8CE2403".repeat(8)),
+            manifest_signature: None,
+        };
+        let (hash, signed) = args.resolve(Path::new("unused")).unwrap();
+        assert_eq!((hash, signed), ("e8ce2403".repeat(8), false));
+    }
+
     #[test]
     fn signature_rejects_mutation_wrong_key_truncation_and_signature_substitution() {
         let key = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();

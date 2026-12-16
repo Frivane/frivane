@@ -15,18 +15,34 @@
 
 pub(crate) mod autostart;
 pub(crate) mod command;
+pub(crate) mod export;
+pub(crate) mod failure;
 pub(crate) mod form;
 pub(crate) mod gui_console;
 pub(crate) mod icon;
 pub(crate) mod invite;
 pub(crate) mod l10n;
+pub(crate) mod layout;
+#[cfg(test)]
+mod link_tests;
+pub(crate) mod maintenance;
 pub(crate) mod menu;
 pub(crate) mod report;
+mod report_codes;
+#[cfg(test)]
+mod safety_tests;
 pub(crate) mod screen;
+mod spanish;
 pub(crate) mod status;
+pub(crate) mod watch;
+#[cfg(test)]
+mod window_tests;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod joined_tests;
 
 #[cfg(test)]
 mod lifecycle_tests;

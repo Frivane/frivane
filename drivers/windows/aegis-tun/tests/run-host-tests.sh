@@ -54,6 +54,11 @@ if "${cc}" -Werror -Wno-tsan -E -x c /dev/null >/dev/null 2>&1; then
 fi
 build_and_run threads -O1 -g "${tsan[@]}"
 
+# Both data paths can publish a fault while the worker reads private flags.
+"${cc}" "${warnings[@]}" -O1 -g "${tsan[@]}" -pthread -I"${src}" \
+  -o "${out}/lifecycle" "${src}/ring_core.c" "${here}/ring_lifecycle_test.c"
+run lifecycle
+
 # What the driver ships: no hooks. Every test that does not need a hook runs.
 "${cc}" "${warnings[@]}" -O2 -pthread "-DRACE_PACKETS=${race_packets}u" \
   -o "${out}/shipped" "${src}/ring_core.c" "${here}/ring_core_test.c"

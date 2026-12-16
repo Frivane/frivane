@@ -37,6 +37,7 @@
 #define AEGIS_TUN_RX_BATCH 64               /* records per indication */
 #define AEGIS_TUN_WORKER_POLL_100NS (-10LL * 1000 * 1000) /* 1 s safety poll */
 #define AEGIS_TUN_INSTANCE_ID_CHARS 256
+#define AEGIS_TUN_CLOSE_WAIT_100NS (-20LL * 1000 * 1000) /* 2 s, see AegisWaitControlFiles */
 
 #define AEGIS_ETHERTYPE_IPV4 0x0800
 #define AEGIS_ETHERTYPE_IPV6 0x86DD
@@ -126,14 +127,19 @@ typedef struct _AEGIS_GLOBALS {
     ULONG AdapterCount;
     NDIS_HANDLE ControlHandle;
     PDEVICE_OBJECT ControlDevice;
+    ULONG ControlFiles; /* open file objects, guarded by Lock */
+    KEVENT NoControlFiles; /* set while ControlFiles is zero */
 } AEGIS_GLOBALS;
 
 extern AEGIS_GLOBALS g_Aegis;
 
 /* driver.c */
 DRIVER_INITIALIZE DriverEntry;
+_IRQL_requires_max_(APC_LEVEL)
 VOID AegisLockGlobal(VOID);
+_IRQL_requires_max_(APC_LEVEL)
 VOID AegisUnlockGlobal(VOID);
+_IRQL_requires_max_(APC_LEVEL)
 VOID AegisLinkSet(_In_ AEGIS_ADAPTER *Adapter, _In_ BOOLEAN SessionActive,
                   _In_opt_ const atr_ring *Ring);
 

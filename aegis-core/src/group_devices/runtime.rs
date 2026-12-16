@@ -455,7 +455,8 @@ impl GroupRuntime {
     }
 }
 
-#[cfg(test)]
+// Unix permission modes throughout; a Windows test build has no such API.
+#[cfg(all(test, unix))]
 #[path = "runtime_tests.rs"]
 mod tests;
 

@@ -1494,11 +1494,13 @@ fn held_relay_services_an_auth_refused_flow_backs_off_and_never_loops() {
 }
 
 #[test]
-fn held_relay_services_a_device_refused_after_its_handshake_backs_off_its_flows() {
+fn held_relay_services_a_device_refused_after_its_handshake_is_an_auth_failure() {
     // TLS 1.3: the client's inner handshake completes and the relay refuses
-    // its certificate after it; the client sees the channel end before the
-    // Open status, as with aegis-server, whose session-cap refusal looks the
-    // same. An unanswered Open: flows back off, the ACK path does not.
+    // its certificate after it. aegis-server delivers that alert before the
+    // channel ends, so the refusal reaches the client as a TLS error at the
+    // Open status: authentication class, the epoch backs off, never a flow
+    // loop. An Open the relay leaves unanswered (its session cap) still
+    // backs off only flows (`StreamFault::RefuseOpen`).
     let limiter = EstablishLimiter::new(AuthBackoff::default());
     let f = fixture_on(limiter.clone(), |tree, config| {
         config.rejecting = Some(RelayIdentity::rejecting_device(tree));
@@ -1510,24 +1512,11 @@ fn held_relay_services_a_device_refused_after_its_handshake_backs_off_its_flows(
     assert!(refused.is_err());
     f.wait_count(StreamStep::Alerted, 1, Duration::from_secs(1))
         .expect("the relay never refused the device");
-    assert_eq!(limiter.flow_refusals(), 1);
-    assert_eq!(limiter.auth_failures(), 0);
-    assert!(limiter.flows_backing_off());
-    assert!(limiter.flows_probing());
-    assert!(!limiter.backing_off());
-    // The next flow waits out the backoff before it dials: never a loop.
-    let started = Instant::now();
-    let refused = f
-        .runtime
-        .block_on(echo_flow(f.services.clone(), f.settings.clone(), 2));
-    assert!(refused.is_err());
-    assert!(
-        started.elapsed() >= FLOW_BACKOFF - Duration::from_millis(100),
-        "{:?}",
-        started.elapsed()
-    );
-    assert_eq!(f.relay.streams(), 1 + 2);
-    assert_eq!(limiter.flow_refusals(), 2);
+    assert_eq!(limiter.auth_failures(), 1);
+    assert_eq!(limiter.flow_refusals(), 0);
+    assert!(limiter.backing_off());
+    assert!(limiter.probing());
+    assert!(!limiter.flows_backing_off());
 }
 
 #[test]

@@ -137,23 +137,64 @@ fn managed(root: &Path) -> Result<Receipt, WinctlError> {
 
 pub(super) fn connect(root: &Path) -> Result<Value, WinctlError> {
     let receipt = managed(root)?;
-    render_config_online(
+    let (config, _) = render_config_online(
         &root.join("config/aegis.toml"),
         root,
         receipt.managed_online,
     )?;
-    let result = if receipt.system_tunnel {
-        service::auto_start_then_start(&receipt.service_name)?
+    let config: Settings =
+        toml::from_str(std::str::from_utf8(&config).map_err(|_| invalid("config encoding"))?)
+            .map_err(|_| invalid("config parse"))?;
+    let (protected_at, result) = protect_then_start(
+        || super::startup_protection::arm(root, &config),
+        || super::startup_protection::confirm(root),
+        || {
+            // The person asked: the reason left by an earlier run is not news,
+            // and the pause after a refusal does not apply.
+            if receipt.system_tunnel {
+                aegis_core::windows_tunnel::link_record::clear()?;
+                service::auto_start_then_start(&receipt.service_name)
+            } else {
+                service::run(ServiceCommand::Start(ServiceNameArg {
+                    service_name: receipt.service_name.clone(),
+                }))
+            }
+        },
+    )?;
+    Ok(
+        json!({"ok":true,"root":root,"service":result["service"],"relay_health":"not_probed",
+        "protected_at_unix_ms":protected_at}),
+    )
+}
+
+/// «Подключить» closes the network first. The service starts only once the
+/// block is committed and seen in the engine; the returned guest-clock time
+/// lets a run compare the moment with the service start and its own probes.
+fn protect_then_start(
+    arm: impl FnOnce() -> Result<bool, WinctlError>,
+    confirm: impl FnOnce() -> Result<(), WinctlError>,
+    start: impl FnOnce() -> Result<Value, WinctlError>,
+) -> Result<(Option<u128>, Value), WinctlError> {
+    let protected_at = if arm()? {
+        confirm()?;
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .map(|since| since.as_millis())
     } else {
-        service::run(ServiceCommand::Start(ServiceNameArg {
-            service_name: receipt.service_name,
-        }))?
+        None
     };
-    Ok(json!({"ok":true,"root":root,"service":result["service"],"relay_health":"not_probed"}))
+    Ok((protected_at, start()?))
 }
 
 pub(super) fn disconnect(root: &Path) -> Result<Value, WinctlError> {
-    let receipt = managed(root)?;
+    let receipt = managed(root).map_err(damaged)?;
+    let client = root.join("bin/aegis-client.exe");
+    // Review 0354: a service of the receipt's name that merely exists may be
+    // another installation's; only one that runs this root's client vouches
+    // for a block left under another owner name.
+    let runs_this_root =
+        service::binding(&receipt.service_name, &client)? == service::Binding::Ours;
     if receipt.system_tunnel {
         service::disable_then_stop(&receipt.service_name)?;
     } else {
@@ -162,19 +203,48 @@ pub(super) fn disconnect(root: &Path) -> Result<Value, WinctlError> {
         }))?;
     }
     let mut routes = None;
+    let mut remaining = 0;
     if receipt.system_tunnel {
         // Unfinished route recovery must not keep the persistent block.
-        let client = root.join("bin/aegis-client.exe");
         let (release, _) = crate::tunnel::release_network(
             &lifecycle::journal_path(&root.join("config/aegis.toml")),
-            || firewall::disconnect_owned(&client),
+            || {
+                lift_block(runs_this_root, firewall::disconnect, || {
+                    firewall::disconnect_owned(&client)
+                })
+            },
         )?;
         routes = Some(release);
+        remaining = firewall::status()?;
     }
     let recovered = routes.as_ref().map_or(0, |routes| routes.recovered_routes);
     Ok(
-        json!({"ok":true,"root":root,"disconnected":true,"recovered_routes":recovered,"route_release":routes}),
+        json!({"ok":true,"root":root,"disconnected":true,"recovered_routes":recovered,
+        "route_release":routes,"remaining_filter_count":remaining}),
     )
+}
+
+/// When this root runs the registered service the block is its own, even
+/// when an interrupted update left another owner name on it, and any owner's
+/// block is lifted. Otherwise only a block this root's client owns is lifted.
+fn lift_block(
+    runs_this_root: bool,
+    any_owner: impl FnOnce() -> std::io::Result<()>,
+    owned: impl FnOnce() -> std::io::Result<bool>,
+) -> std::io::Result<bool> {
+    if runs_this_root {
+        any_owner().map(|()| true)
+    } else {
+        owned()
+    }
+}
+
+/// A damaged installation cannot vouch for itself; name the way back online.
+fn damaged(error: WinctlError) -> WinctlError {
+    invalid(&format!(
+        "{error}; to restore direct networking run from a separately kept kit: \
+         aegis-winctl tunnel restore-internet --service-name <service>"
+    ))
 }
 
 pub(super) fn doctor(root: &Path) -> Result<Value, WinctlError> {
@@ -197,15 +267,24 @@ pub(super) fn doctor(root: &Path) -> Result<Value, WinctlError> {
         let pins = policy.relay_pins(&cfg.relay).map_err(|e| invalid(&e))?;
         // The live adapter is the software device the service created for
         // this name, never an interface that merely carries the same alias.
-        let adapter = network::adapter_luid(&policy.adapter_name);
+        // The receipt says which adapter this kit brought; the re-rendered
+        // config never does.
+        let wintun = receipt.binaries.contains_key(crate::package::wintun::DLL);
+        let adapter = if wintun {
+            network::wintun_luid(&policy.adapter_name)
+        } else {
+            network::adapter_luid(&policy.adapter_name)
+        };
         let adapter_lookup_error = adapter
             .as_ref()
             .err()
             .map(|error| json!({"os_code": error.raw_os_error(), "message": error.to_string()}));
         json!({"adapter_name":policy.adapter_name,"adapter_present":adapter.is_ok(),
+            "adapter_backend":if wintun { "wintun" } else { "aegis_tun" },
             "adapter_instance":aegis_core::tunnel_policy::adapter_instance_path(&policy.adapter_name),
             "adapter_luid":adapter.as_ref().ok(),
             "adapter_lookup_error":adapter_lookup_error,
+            "driver_package":super::driver::doctor(&receipt)?,
             "relay_pins":pins,"full_capture":policy.include_routes.is_empty(),
             "kill_switch_configured":policy.kill_switch,"system_dns_configured":policy.configure_dns,
             "persistent_filter_count":firewall::status()?,
@@ -269,6 +348,94 @@ mod tests {
         assert_eq!(std::fs::read_to_string(source).unwrap(), original);
         assert!(!copied.ingress.allow_fallback);
         assert!(copied.windows_tunnel.unwrap().kill_switch);
+    }
+    #[test]
+    fn another_installations_service_cannot_lift_a_foreign_block() {
+        // Review 0354: a service of the same name that runs another root's
+        // client must not lift a block this root does not own.
+        let mut lifted_any = false;
+        let lifted = lift_block(
+            false,
+            || {
+                lifted_any = true;
+                Ok(())
+            },
+            || Ok(false),
+        )
+        .unwrap();
+        assert!(!lifted && !lifted_any);
+        let mut asked_owned = false;
+        let lifted = lift_block(
+            true,
+            || Ok(()),
+            || {
+                asked_owned = true;
+                Ok(false)
+            },
+        )
+        .unwrap();
+        assert!(lifted && !asked_owned);
+        assert!(lift_block(false, || unreachable!(), || Ok(true)).unwrap());
+    }
+    #[test]
+    fn the_service_starts_only_after_the_block_is_confirmed() {
+        let order = std::cell::RefCell::new(vec![]);
+        let step = |name: &'static str| order.borrow_mut().push(name);
+        let (at, _) = protect_then_start(
+            || {
+                step("arm");
+                Ok(true)
+            },
+            || {
+                step("confirm");
+                Ok(())
+            },
+            || {
+                step("start");
+                Ok(json!({}))
+            },
+        )
+        .unwrap();
+        assert!(at.is_some());
+        assert_eq!(*order.borrow(), ["arm", "confirm", "start"]);
+        order.borrow_mut().clear();
+        let refused = protect_then_start(
+            || {
+                step("arm");
+                Ok(true)
+            },
+            || {
+                step("confirm");
+                Err(invalid("not in place"))
+            },
+            || {
+                step("start");
+                Ok(json!({}))
+            },
+        );
+        assert!(refused.is_err());
+        assert_eq!(*order.borrow(), ["arm", "confirm"]);
+        order.borrow_mut().clear();
+        let failed = protect_then_start(
+            || {
+                step("arm");
+                Err(invalid("engine"))
+            },
+            || {
+                step("confirm");
+                Ok(())
+            },
+            || {
+                step("start");
+                Ok(json!({}))
+            },
+        );
+        assert!(failed.is_err());
+        assert_eq!(*order.borrow(), ["arm"]);
+        order.borrow_mut().clear();
+        let (at, _) =
+            protect_then_start(|| Ok(false), || unreachable!(), || Ok(json!({}))).unwrap();
+        assert_eq!(at, None);
     }
     #[test]
     fn hostname_never_resolves_without_explicit_import_option() {

@@ -55,12 +55,15 @@ C_ASSERT(ATR_IOCTL_EXCHANGE ==
 C_ASSERT(sizeof(atr_u32) == sizeof(ULONG));
 C_ASSERT(sizeof(atr_u64) == sizeof(ULONG64));
 
+_Use_decl_annotations_
 VOID AegisLockGlobal(VOID)
 {
-    PAGED_CODE();
+    /* Resident code that waits: the IRQL check of PAGED_CODE, no more. */
+    NT_ASSERT(KeGetCurrentIrql() <= APC_LEVEL);
     (VOID)KeWaitForSingleObject(&g_Aegis.Lock, Executive, KernelMode, FALSE, NULL);
 }
 
+_Use_decl_annotations_
 VOID AegisUnlockGlobal(VOID)
 {
     (VOID)KeReleaseMutex(&g_Aegis.Lock, FALSE);
@@ -74,6 +77,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 
     KeInitializeMutex(&g_Aegis.Lock, 0);
     InitializeListHead(&g_Aegis.Adapters);
+    KeInitializeEvent(&g_Aegis.NoControlFiles, NotificationEvent, TRUE);
 
     NdisZeroMemory(&chars, sizeof(chars));
     chars.Header.Type = NDIS_OBJECT_TYPE_MINIPORT_DRIVER_CHARACTERISTICS;
@@ -341,10 +345,10 @@ static VOID AegisLinkApplyLocked(_In_ AEGIS_ADAPTER *Adapter)
  * under LinkLock, and a worker that faults always calls this afterwards with
  * FALSE, so a link-up decision can never land after the worker's link-down.
  */
-VOID AegisLinkSet(_In_ AEGIS_ADAPTER *Adapter, _In_ BOOLEAN SessionActive,
-                  _In_opt_ const atr_ring *Ring)
+_Use_decl_annotations_
+VOID AegisLinkSet(AEGIS_ADAPTER *Adapter, BOOLEAN SessionActive, const atr_ring *Ring)
 {
-    PAGED_CODE();
+    NT_ASSERT(KeGetCurrentIrql() <= APC_LEVEL);
     (VOID)KeWaitForSingleObject(&Adapter->LinkLock, Executive, KernelMode, FALSE, NULL);
     Adapter->LinkSessionActive =
         (BOOLEAN)(SessionActive && (Ring == NULL || !atr_ring_faulted(Ring)));

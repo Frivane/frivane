@@ -628,7 +628,15 @@ pub(crate) fn peer_ended(error: &(dyn StdError + 'static)) -> bool {
 /// refusal. A timeout, a transport drop (at TLS or inside H2), an H2 reset
 /// or GOAWAY, a local network error and an unrecognised error are not.
 pub(crate) fn handshake_auth_class(error: &(dyn StdError + 'static)) -> bool {
-    tls_failure(error) || carrier_refusal(error)
+    tls_failure(error) || carrier_refusal(error) || device_refused(error)
+}
+
+/// The verified relay said it does not list this device (enrolled QUIC's
+/// marked 403, see `aegis_client::device_certificate_status`).
+fn device_refused(error: &(dyn StdError + 'static)) -> bool {
+    any_in_chain(error, &mut |current| {
+        current.is::<aegis_client::device_certificate_status::DeviceRefusal>()
+    })
 }
 
 /// A flow's failed Open exchange after the inner handshake that is

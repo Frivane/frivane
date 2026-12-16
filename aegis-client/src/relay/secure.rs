@@ -31,6 +31,8 @@ impl Drop for Driver {
 }
 
 const CONNECTION_RUNNING: u8 = 0;
+/// The HTTP/2 driver ended without an error.
+const CONNECTION_ENDED: u8 = 1;
 const CONNECTION_FAILED: u8 = 2;
 const CONNECTION_RETIRED: u8 = 3;
 
@@ -82,7 +84,13 @@ struct SharedOuter {
     /// One failover liveness loop for this connection. Each session
     /// subscribes; the loop sends a single PING per interval.
     liveness: std::sync::Mutex<Option<std::sync::Arc<ConnectionLiveness>>>,
+    /// Send progress of every stream; a stream that cannot send for
+    /// [`send_stall::SEND_STALL`] while none sends ends this connection.
+    send: std::sync::Arc<send_stall::ConnectionSend>,
 }
+
+/// Process-local number of a carrier connection, for the private log.
+static CARRIER_CONNECTIONS: AtomicU64 = AtomicU64::new(0);
 
 /// Decrements [`SharedOuter::active`] when the stream is dropped.
 struct StreamPermit {
@@ -667,6 +675,31 @@ fn restore_shared_ping(shared: &SharedOuter, ping: h2::PingPong) {
     }
 }
 
+/// One PING for a stream whose send window stays shut (send_stall). The
+/// answer arrives as received bytes; the handle goes back afterwards.
+fn ping_for_stalled_send(shared: &std::sync::Weak<SharedOuter>) -> send_stall::Probe {
+    let Some(shared) = shared.upgrade() else {
+        return send_stall::Probe::Busy;
+    };
+    let Some(ping) = take_shared_ping(&shared) else {
+        return send_stall::Probe::Busy;
+    };
+    let mut loan = PingLoan {
+        shared,
+        ping: Some(ping),
+    };
+    tokio::spawn(async move {
+        if let Some(ping) = loan.ping.as_mut() {
+            let pong =
+                tokio::time::timeout(send_stall::SEND_STALL, ping.ping(h2::Ping::opaque())).await;
+            if matches!(pong, Ok(Ok(_))) {
+                loan.shared.send.answered();
+            }
+        }
+    });
+    send_stall::Probe::Sent
+}
+
 /// Puts the PING handle back if the round trip is cancelled.
 struct PingLoan {
     shared: std::sync::Arc<SharedOuter>,
@@ -1152,39 +1185,6 @@ fn direct_carrier_idle(settings: &RelaySettings) -> bool {
     direct && !fronted
 }
 
-/// The relay admits this many concurrent device handshakes per client
-/// address (`AdmissionLimits::max_handshakes_per_peer`, 16 by default) and
-/// resets the stream of every one past it. A page opens about twenty
-/// connections at once, and on a 250-400 ms mobile path all of them are in
-/// their handshake together: the excess flows were lost and the browser saw
-/// resets. Each flow now takes a slot for its relay before the outer dial and
-/// keeps it until the Open ACK. The relay sends that ACK only after it has
-/// released its own handshake permit, so this client never has more
-/// handshakes in flight at the relay than it holds here. Four slots stay free
-/// for another device behind the same address.
-fn handshakes_in_flight() -> usize {
-    aegis_core::secure_channel::AdmissionLimits::default()
-        .max_handshakes_per_peer
-        .saturating_sub(4)
-        .max(1)
-}
-
-fn handshake_slots(server: &str) -> std::sync::Arc<tokio::sync::Semaphore> {
-    type Slots = std::collections::HashMap<String, std::sync::Arc<tokio::sync::Semaphore>>;
-    static SLOTS: std::sync::LazyLock<std::sync::Mutex<Slots>> =
-        std::sync::LazyLock::new(Default::default);
-    let limit = handshakes_in_flight();
-    let mut slots = SLOTS.lock().unwrap_or_else(|error| error.into_inner());
-    if slots.len() >= 64 {
-        // Keep only relays with a handshake in flight.
-        slots.retain(|_, slot| slot.available_permits() < limit);
-    }
-    slots
-        .entry(server.to_owned())
-        .or_insert_with(|| std::sync::Arc::new(tokio::sync::Semaphore::new(limit)))
-        .clone()
-}
-
 #[derive(Default)]
 struct OuterSet {
     live: Vec<std::sync::Arc<SharedOuter>>,
@@ -1228,6 +1228,8 @@ impl InflightDial {
 struct DialSlot {
     key: OuterPoolKey,
     inflight: std::sync::Arc<InflightDial>,
+    /// The path generation the dial began in.
+    generation: u64,
 }
 
 impl Drop for DialSlot {
@@ -1395,7 +1397,11 @@ async fn claim_dial(settings: &RelaySettings) -> DialClaim {
     }
     let inflight = std::sync::Arc::new(InflightDial::new());
     set.inflight = Some(std::sync::Arc::clone(&inflight));
-    DialClaim::Mine(DialSlot { key, inflight })
+    DialClaim::Mine(DialSlot {
+        key,
+        inflight,
+        generation: network_change::path_generation(),
+    })
 }
 
 enum PooledStream {
@@ -1424,6 +1430,8 @@ pub(crate) struct OuterH2 {
     headers_seen: std::sync::Arc<AtomicBool>,
     /// Set for a reused POST, whose headers arrive on the first read.
     rtt: Option<(std::sync::Arc<SharedOuter>, tokio::time::Instant)>,
+    /// Bounds a wait for send window (send_stall).
+    watch: Option<send_stall::SendWatch>,
 }
 
 impl OuterH2 {
@@ -1431,6 +1439,7 @@ impl OuterH2 {
         stream: H2Stream,
         state: std::sync::Arc<std::sync::atomic::AtomicU8>,
         headers_seen: std::sync::Arc<AtomicBool>,
+        send: Option<std::sync::Arc<send_stall::ConnectionSend>>,
     ) -> Self {
         Self {
             send: None,
@@ -1440,6 +1449,7 @@ impl OuterH2 {
             state,
             headers_seen,
             rtt: None,
+            watch: send.map(send_stall::SendWatch::new),
         }
     }
 
@@ -1450,6 +1460,9 @@ impl OuterH2 {
         headers_seen: std::sync::Arc<AtomicBool>,
         rtt: Option<(std::sync::Arc<SharedOuter>, tokio::time::Instant)>,
     ) -> Self {
+        let watch = rtt
+            .as_ref()
+            .map(|(shared, _)| send_stall::SendWatch::new(std::sync::Arc::clone(&shared.send)));
         Self {
             send: Some(send),
             pending: Some(Box::pin(response)),
@@ -1458,6 +1471,7 @@ impl OuterH2 {
             state,
             headers_seen,
             rtt,
+            watch,
         }
     }
 
@@ -1482,6 +1496,11 @@ impl OuterH2 {
                 // Includes non-200. That refusal is the server's answer, not a
                 // missed POST, so the caller must not redial it.
                 self.headers_seen.store(true, Ordering::Release);
+                #[cfg(windows)]
+                crate::windows_path_events::mark(
+                    "headers",
+                    crate::windows_path_events::connection_id(&self.state),
+                );
                 if let Some((shared, started)) = self.rtt.take() {
                     note_traffic_rtt(&shared, started);
                 }
@@ -1619,10 +1638,12 @@ impl AsyncWrite for OuterH2 {
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
         let this = self.get_mut();
-        if let Some(ready) = this.ready.as_mut() {
-            return Pin::new(ready).poll_write(cx, buf);
-        }
-        this.poll_write_early(cx, buf)
+        let written = if let Some(ready) = this.ready.as_mut() {
+            Pin::new(ready).poll_write(cx, buf)
+        } else {
+            this.poll_write_early(cx, buf)
+        };
+        send_stall::observe(this.watch.as_mut(), written, cx)
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> Poll<io::Result<()>> {
@@ -1688,7 +1709,14 @@ async fn open_h2_stream(
     // the connection cannot accept is a miss, and the caller dials.
     let started = tokio::time::Instant::now();
     let (response, body) = match send.send_request(request, false) {
-        Ok(opened) => opened,
+        Ok(opened) => {
+            #[cfg(windows)]
+            crate::windows_path_events::mark(
+                "stream",
+                crate::windows_path_events::connection_id(&shared.state),
+            );
+            opened
+        }
         Err(error) if h2_at_stream_cap(&error) => {
             drop(permit);
             shared.saturated.store(true, Ordering::Release);
@@ -1725,6 +1753,11 @@ async fn open_h2_stream(
         Ok(response) => {
             admission.headers_seen.store(true, Ordering::Release);
             note_traffic_rtt(shared, started);
+            #[cfg(windows)]
+            crate::windows_path_events::mark(
+                "headers",
+                crate::windows_path_events::connection_id(&shared.state),
+            );
             response
         }
         Err(_) => {
@@ -1753,6 +1786,7 @@ async fn open_h2_stream(
             H2Stream::new(body, response.into_body()),
             shared.state.clone(),
             headers_seen,
+            Some(std::sync::Arc::clone(&shared.send)),
         )),
         driver,
     )))
@@ -1817,14 +1851,35 @@ async fn reuse_outer(
     }
 }
 
-async fn remember_outer(settings: &RelaySettings, shared: std::sync::Arc<SharedOuter>) {
+/// Keep a connection dialled in path generation `dialled` for reuse.
+async fn remember_outer(
+    settings: &RelaySettings,
+    shared: std::sync::Arc<SharedOuter>,
+    dialled: u64,
+) {
     // Callers already decided reuse is on. A warm dial runs in `tokio::spawn`,
     // which does not inherit the test task-local, so this must not consult it.
+    let key = outer_pool_key(settings);
+    let mut pool = outer_pool().lock().await;
+    let now = network_change::path_generation();
+    remember_in(&mut pool, key, shared, dialled, now);
+}
+
+/// As `remember_outer`, on a given pool table: a connection from a path
+/// generation before `now` is retired, never kept.
+fn remember_in(
+    pool: &mut std::collections::HashMap<OuterPoolKey, OuterSet>,
+    key: OuterPoolKey,
+    shared: std::sync::Arc<SharedOuter>,
+    dialled: u64,
+    now: u64,
+) {
     if shared.state.load(Ordering::Acquire) != CONNECTION_RUNNING {
         return;
     }
-    let key = outer_pool_key(settings);
-    let mut pool = outer_pool().lock().await;
+    if network_change::left_behind(&shared, dialled, now) {
+        return;
+    }
     let set = pool.entry(key).or_default();
     sweep(set);
     if set
@@ -1853,7 +1908,7 @@ async fn schedule_warm(settings: &RelaySettings, connector: OuterConnector) {
     tokio::spawn(pool_partition::inherit(async move {
         let marker = AtomicBool::new(false);
         if let Ok(shared) = establish_shared(&settings, connector, &marker).await {
-            remember_outer(&settings, shared).await;
+            remember_outer(&settings, shared, slot.generation).await;
         }
         drop(slot);
     }));
@@ -2011,15 +2066,35 @@ async fn establish_shared(
         let ping = connection.ping_pong();
         let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(CONNECTION_RUNNING));
         let observed = state.clone();
+        let number = CARRIER_CONNECTIONS.fetch_add(1, Ordering::Relaxed) + 1;
+        let send = send_stall::ConnectionSend::new(state.clone(), Some(last_recv.clone()), number);
+        super::explain::carrier_connection(number, None);
+        // Opt-in path record: which flow's dial made this connection, and
+        // when and how its HTTP/2 driver ended.
+        #[cfg(windows)]
+        let id = crate::windows_path_events::connection_id(&state);
+        #[cfg(windows)]
+        crate::windows_path_events::mark("connection", id);
         let driver = Driver(tokio::spawn(async move {
-            let outcome = if connection.await.is_ok() {
-                1
+            let ended = connection.await;
+            #[cfg(windows)]
+            crate::windows_path_events::note_global(format_args!(
+                "carrier conn={id:06x} ended {}",
+                match &ended {
+                    Ok(()) => "ok".to_string(),
+                    Err(error) => format!("error={:.120}", error.to_string()),
+                }
+            ));
+            super::explain::carrier_connection(number, Some(ended.is_ok()));
+            let outcome = if ended.is_ok() {
+                CONNECTION_ENDED
             } else {
                 CONNECTION_FAILED
             };
             observed.store(outcome, Ordering::Release);
         }));
-        Ok(std::sync::Arc::new(SharedOuter {
+        send.set_abort(driver.0.abort_handle());
+        let shared = std::sync::Arc::new(SharedOuter {
             sender: std::sync::Mutex::new(client),
             state,
             ping: std::sync::Mutex::new(ping),
@@ -2032,7 +2107,13 @@ async fn establish_shared(
             })),
             traffic_rtt: std::sync::Mutex::new(None),
             liveness: std::sync::Mutex::new(None),
-        }))
+            send,
+        });
+        let weak = std::sync::Arc::downgrade(&shared);
+        shared
+            .send
+            .set_pinger(Box::new(move || ping_for_stalled_send(&weak)));
+        Ok(shared)
     }
     .await
     .map_err(|error: anyhow::Error| CarrierUnavailable::new(error).into())
@@ -2082,9 +2163,9 @@ async fn outer_grpc(
             match claim_dial(settings).await {
                 DialClaim::Wait(inflight) => inflight.wait().await,
                 DialClaim::Full => {
-                    return Err(CarrierUnavailable::new(anyhow::anyhow!(
-                        "outer http/2 pool has no stream slot"
-                    ))
+                    return Err(CarrierUnavailable::new(
+                        aegis_client::carrier_session::PoolSaturated.into(),
+                    )
                     .into());
                 }
                 DialClaim::Mine(slot) => {
@@ -2108,7 +2189,7 @@ async fn outer_grpc(
                             return Err(CarrierUnavailable::new(error).into());
                         }
                     };
-                    remember_outer(settings, std::sync::Arc::clone(&shared)).await;
+                    remember_outer(settings, std::sync::Arc::clone(&shared), slot.generation).await;
                     drop(slot);
                     if at_advertised_limit(&shared) {
                         schedule_warm(settings, connector).await;
@@ -2482,6 +2563,14 @@ async fn liu_cold_preparation_delay() {
 }
 
 mod establishment;
+mod handshake_slot;
+#[cfg(test)]
+pub(crate) fn handshake_estimate_on(server: &str) -> bool {
+    handshake_slot::HandshakeSlot::estimating(server)
+}
+mod network_change;
+#[cfg_attr(not(windows), allow(unused_imports))]
+pub(crate) use network_change::retire_outer_connections;
 mod pool_establishment;
 mod pool_liveness;
 #[cfg(target_os = "linux")]
@@ -2489,6 +2578,7 @@ mod pool_reset;
 #[cfg(target_os = "linux")]
 pub(crate) use pool_reset::abandon_outer_pool;
 mod quic_v2;
+pub(super) mod send_stall;
 use establishment::open_with_endpoint;
 
 type EnrollmentStream = secure_channel::enrollment_tls::Session<SecureStream>;
@@ -2579,14 +2669,30 @@ pub(super) async fn run_with_endpoint(
     let mut inner = super::byte_progress::ByteProgress::with_endpoint(inner, counters, endpoint);
     #[cfg(test)]
     phase_marks::stamp("ready");
+    // Opt-in path record: the relay connected the target and the local
+    // connection was admitted.
+    #[cfg(windows)]
+    crate::windows_path_events::mark("ready", 0);
     let session = async {
         if let Some(payload) = initial_payload.filter(|p| !p.is_empty()) {
             inner.write_all(payload).await?;
             inner.flush().await?;
         }
+        // Opt-in path record: where the relay side of the flow waits (the
+        // bridge's data, room in the carrier, the carrier write itself).
+        #[cfg(windows)]
+        let (mut local, mut inner) = {
+            crate::windows_relay_pace::note_bridge_buffers(local);
+            let pace = crate::windows_relay_pace::FlowPace::new();
+            (pace.bridge(&mut *local), pace.carrier(&mut inner))
+        };
+        #[cfg(windows)]
+        let (local, inner) = (&mut local, &mut inner);
+        #[cfg(not(windows))]
+        let inner = &mut inner;
         tokio::io::copy_bidirectional_with_sizes(
             local,
-            &mut inner,
+            inner,
             secure_channel::CARRIER_COPY_CHUNK,
             secure_channel::CARRIER_COPY_CHUNK,
         )
@@ -2787,6 +2893,10 @@ mod wire_evidence_tests;
 #[cfg(test)]
 #[path = "secure/outer_key_tests.rs"]
 pub(super) mod outer_key_tests;
+
+#[cfg(test)]
+#[path = "secure/probe_answer_tests.rs"]
+mod probe_answer_tests;
 
 // The enrolled Chrome-class QUIC client exists only with this feature.
 #[cfg(all(test, feature = "chrome-like-quic"))]

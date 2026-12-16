@@ -3,9 +3,9 @@
 use crate::{ingress::wide::ip_tunnel, Args};
 use aegis_core::{
     aegis_tun_ring,
-    tunnel_policy::{Prefix, ANCHOR_V4},
+    tunnel_policy::{Prefix, TunnelAdapter, ANCHOR_V4},
     windows_tunnel::{
-        aegis_tun::AegisTun,
+        device::TunDevice,
         firewall, lifecycle,
         network::{self, NetworkGuard},
     },
@@ -33,6 +33,8 @@ struct WatchedDevice<'a, D: ip_tunnel::PacketIo> {
     routable_pins: Vec<std::net::SocketAddr>,
     signature: Vec<(u64, String, u32)>,
     checked: std::time::Instant,
+    events: crate::windows_path_events::PathEvents,
+    pace: crate::windows_pace::EnginePace,
 }
 impl<D: ip_tunnel::PacketIo> WatchedDevice<'_, D> {
     fn ensure_certificate_live(&self) -> std::io::Result<()> {
@@ -48,9 +50,38 @@ impl<D: ip_tunnel::PacketIo> WatchedDevice<'_, D> {
 impl<D: ip_tunnel::PacketIo> ip_tunnel::PacketIo for WatchedDevice<'_, D> {
     fn receive(&mut self) -> std::io::Result<Option<Vec<u8>>> {
         self.ensure_certificate_live()?;
-        if self.checked.elapsed() >= Duration::from_secs(2) {
+        if self.checked.elapsed() >= PATH_CHECK {
             self.checked = std::time::Instant::now();
-            if network::default_route_signature(self.luid)? != self.signature {
+            // A failed read of the routes is a network in change too.
+            let now = crate::windows_path_change::path_signature(self.luid, &self.routable_pins)
+                .map_err(|_| {
+                    std::io::Error::new(
+                        std::io::ErrorKind::Interrupted,
+                        "network routes unreadable",
+                    )
+                })?;
+            if now != self.signature
+                && crate::windows_path_change::carrier_already_on(
+                    &self.signature,
+                    &now,
+                    crate::carrier_interface::live_source(),
+                )
+            {
+                // A relay route caught up with the carrier already dialled
+                // from it: nothing moved.
+                self.events.note(format_args!(
+                    "caught up old={:?} new={:?}",
+                    self.signature, now
+                ));
+                self.signature = now;
+            } else if now != self.signature {
+                aegis_client::carrier_session::note_path_changed();
+                self.events.note(format_args!(
+                    "change old={:?} new={:?} states={}",
+                    self.signature,
+                    now,
+                    crate::windows_path_change::source_states(&self.routable_pins)
+                ));
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::Interrupted,
                     "physical gateway changed",
@@ -63,6 +94,9 @@ impl<D: ip_tunnel::PacketIo> ip_tunnel::PacketIo for WatchedDevice<'_, D> {
             Some(expiry) => expiry.admit(|| self.tun.receive())?,
             None => self.tun.receive()?,
         };
+        if packet.is_some() {
+            self.pace.received();
+        }
         if let Some(destination) = packet
             .as_ref()
             .and_then(|p| crate::ingress::wide::linux_nfqueue::decode_packet(p).ok())
@@ -84,12 +118,34 @@ impl<D: ip_tunnel::PacketIo> ip_tunnel::PacketIo for WatchedDevice<'_, D> {
     }
     fn send(&mut self, p: &[u8]) -> std::io::Result<()> {
         self.ensure_certificate_live()?;
-        self.tun.send(p)
+        let sent = self.tun.send(p);
+        self.pace.sent(sent.is_ok());
+        sent
     }
-    /// The engine's one idle wait per iteration. aegis-tun returns as soon as
-    /// the host queues a packet; without this the default 1 ms sleep applies.
+    /// The engine's one wait per iteration. aegis-tun returns as soon as the
+    /// host queues a packet or a relay bridge has data, room or an end.
     fn wait_readable(&mut self, timeout: Duration) -> std::io::Result<()> {
-        self.tun.wait_readable(timeout)
+        // After a pass that moved packets the next follows at once.
+        let timeout = if self.pace.pass_moved() {
+            Duration::ZERO
+        } else {
+            timeout
+        };
+        let bridges = self
+            .pace
+            .waits_on_bridges()
+            .then(aegis_core::windows_tunnel::bridge_wake::event)
+            .flatten();
+        let began = self.pace.wait_begins();
+        let waited = self.tun.wait_readable_or(timeout, bridges);
+        self.pace.wait_ended(began, matches!(waited, Ok(true)));
+        waited.map(drop)
+    }
+    fn bridge_moved(&mut self) {
+        self.pace.bridged();
+    }
+    fn bridge_full(&mut self) {
+        self.pace.bridge_full();
     }
 }
 
@@ -113,6 +169,9 @@ fn relay_routes(
     }
     Ok(available)
 }
+
+/// How often the engine compares the physical path with the one it built.
+const PATH_CHECK: Duration = Duration::from_millis(500);
 
 async fn wait_stopped(stop: &AtomicBool) {
     while !stop.load(Ordering::Acquire) {
@@ -151,13 +210,32 @@ pub(crate) async fn run(
         anyhow::bail!("UDP relay configuration is not executable");
     }
     let journal = lifecycle::journal_path(config);
+    let events = crate::windows_path_events::PathEvents::beside(journal.parent());
+    crate::windows_path_events::install(&events);
+    let exe_dir = std::env::current_exe()?
+        .parent()
+        .context("executable directory")?
+        .to_path_buf();
+    let adapter = tunnel.adapter().map_err(anyhow::Error::msg)?;
     if args.ingress_preflight {
-        // Report the ring ABI without opening the device or changing networking.
+        // Check the adapter the kit brings without loading a driver or
+        // changing networking: Wintun's pinned DLL, or aegis-tun's ring ABI.
+        let backend = match adapter {
+            TunnelAdapter::Wintun => {
+                aegis_core::windows_tunnel::wintun::verify(
+                    &exe_dir.join(aegis_core::tunnel_policy::WINTUN_DRIVER),
+                )
+                .context("Wintun DLL integrity")?;
+                "wintun"
+            }
+            TunnelAdapter::AegisTun => "aegis_tun",
+        };
         println!(
             "{}",
             serde_json::json!({
                 "ok": true,
-                "backend": "aegis_tun",
+                "backend": backend,
+                "driver_integrity": adapter == TunnelAdapter::Wintun,
                 "abi_version": aegis_tun_ring::ABI_VERSION,
                 "scope": if tunnel.include_routes.is_empty() { "full" } else { "split" },
                 "tcp": true,
@@ -186,52 +264,97 @@ pub(crate) async fn run(
     let mut worker = tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
         let _exclusive = lifecycle::Exclusive::acquire()?;
         let mut ready_tx = Some(ready_tx);
-        loop {
+        let reason_pins = pins.clone();
+        let wake_pins = pins.clone();
+        let explain = move |error: anyhow::Error| {
+            let routed = relay_routes(&reason_pins, network::native_route).is_ok();
+            if let Some(link) = crate::windows_link::startup_reason(&error, routed) {
+                crate::windows_link::record::failed(link);
+                crate::windows_service::stage(link.exit_stage());
+            }
+            error
+        };
+        // A network change rebuilds the tunnel in this process: see
+        // `windows_rebuild` for what is retried and what ends the session.
+        use crate::windows_rebuild::Next;
+        // What this process armed last: a rebuild keeps an unchanged policy
+        // (`aegis_core::windows_tunnel_rearm`, review 0354).
+        let mut armed_last = None;
+        let attempt = || -> anyhow::Result<Next> {
             if thread_stop.load(Ordering::Acquire) {
-                return Ok(());
+                return Ok(Next::Done);
+            }
+            // Arm before recovery and adapter setup, including offline profiles.
+            // A missing driver or refused journal must leave the network blocked.
+            // Startup probes deliberately never change machine-wide protection.
+            if tunnel.kill_switch && !probe {
+                let armed = firewall::protect_control_unless_armed(
+                    &std::env::current_exe()?,
+                    &pins,
+                    &mut armed_last,
+                );
+                events.note_wfp_transactions(&aegis_core::windows_tunnel_filter_timing::LOG);
+                armed.context("protect tunnel startup and certificate recovery")?;
             }
             lifecycle::recover_routes(&journal)
                 .context("recover previous owned routes")?
                 .log_left_in_place("previous session");
-            // Hold the thread-owned machine mutex throughout issuance and
-            // capture. Arm only the executable's exact relay/authority tuples
-            // before opening an online control connection; no adapter permit.
-            if online_bundle.is_some() && !probe {
-                firewall::protect_control(&std::env::current_exe()?, &pins)
-                    .context("protect certificate recovery control path")?;
-            }
             let supervisor = if probe {
                 None
             } else {
-                let initialized = runtime.block_on(async {
-                    tokio::select! {
-                        result = crate::device_renewal::Supervisor::start_in_session(online_bundle.as_deref(), &cfg) => result.map(Some),
-                        _ = wait_stopped(&thread_stop) => Ok(None),
-                    }
-                })?;
+                let initialized = runtime
+                    .block_on(async {
+                        let start = async {
+                            // The network is closed already; only the question waits.
+                            let pause = crate::windows_link::record::pause_left();
+                            if !pause.is_zero() {
+                                tokio::time::sleep(pause).await;
+                            }
+                            crate::device_renewal::Supervisor::start_in_session(
+                                online_bundle.as_deref(),
+                                &cfg,
+                            )
+                            .await
+                        };
+                        tokio::select! {
+                            result = start => result.map(Some),
+                            _ = wait_stopped(&thread_stop) => Ok(None),
+                        }
+                    })
+                    .map_err(&explain)?;
                 let Some(supervisor) = initialized else {
-                    return Ok(());
+                    return Ok(Next::Done);
                 };
                 Some(supervisor)
             };
             // A probe deliberately exercises only adapter creation and interface
             // configuration, never default routes or machine-wide firewall policy.
-            let mut tun = AegisTun::open(&tunnel.adapter_name, tunnel.mtu)
-                .context("open aegis-tun adapter")?;
+            let mut tun = TunDevice::open(&tunnel, &exe_dir).with_context(|| match adapter {
+                TunnelAdapter::Wintun => "open the Wintun adapter",
+                TunnelAdapter::AegisTun => {
+                    "open the aegis-tun adapter (the own driver loads only in Windows test mode)"
+                }
+            })?;
             let mut network =
-                NetworkGuard::configure(tun.luid, tunnel.mtu, !probe && tunnel.configure_dns)
+                NetworkGuard::configure(tun.luid(), tunnel.mtu, !probe && tunnel.configure_dns)
                     .context("configure tunnel interface")?;
             if probe {
                 println!(
                     "{}",
-                    serde_json::json!({"ok":true,"backend":"aegis_tun","adapter_created":true,"default_routes_changed":false})
+                    serde_json::json!({"ok":true,"backend":tun.backend(),"adapter_created":true,"default_routes_changed":false})
                 );
-                return Ok(());
+                return Ok(Next::Done);
             }
             let mut intended = vec![];
             let available = relay_routes(&pins, network::native_route)
-                .context("snapshot relay native routes")?;
-            let routable_pins = available.iter().map(|(pin, _)| *pin).collect();
+                .context("snapshot relay native routes")
+                .map_err(&explain)?;
+            let routable_pins: Vec<std::net::SocketAddr> =
+                available.iter().map(|(pin, _)| *pin).collect();
+            crate::carrier_interface::set(crate::carrier_interface::from_routes(
+                available.iter().map(|(pin, route)| (*pin, route.index)),
+            ));
+            crate::carrier_interface::watch_relays(&pins);
             for (_, route) in available {
                 if !route.exists()?
                     && !intended
@@ -261,7 +384,7 @@ pub(crate) async fn run(
                 }
                 .parse()?;
                 let route = network::Route {
-                    luid: tun.luid,
+                    luid: tun.luid(),
                     index: network.index,
                     prefix,
                     next_hop,
@@ -278,10 +401,15 @@ pub(crate) async fn run(
             network.handoff_cleanup_to_journal();
             // Protection persists on setup failure, normal service stop and crash.
             // Explicit winctl tunnel disconnect restores unprotected networking.
+            // This attempt armed or kept the persistent filters for these pins
+            // above (protect_control_unless_armed; a probe has returned already):
+            // only the live interface permit is added here.
             let protection = if tunnel.kill_switch {
+                let installed = firewall::permit_armed(tun.luid());
+                events.note_wfp_transactions(&aegis_core::windows_tunnel_filter_timing::LOG);
                 Some(
-                    firewall::install(tun.luid, &std::env::current_exe()?, &pins, None)
-                        .context("install persistent kill switch and live interface permit")?,
+                    installed
+                        .context("add the live interface permit over the armed kill switch")?,
                 )
             } else {
                 None
@@ -294,16 +422,18 @@ pub(crate) async fn run(
                 network.add(owned).context("install owned tunnel route")?;
                 lifecycle::commit_route(&journal).context("commit owned tunnel route")?;
             }
-            let signature = network::default_route_signature(tun.luid)?;
+            let signature = crate::windows_path_change::path_signature(tun.luid(), &routable_pins)?;
             if let Some(supervisor) = &supervisor {
-                let confirmed = runtime.block_on(async {
-                    tokio::select! {
-                        result = supervisor.confirm_before_ready() => result.map(|()| true),
-                        _ = wait_stopped(&thread_stop) => Ok(false),
-                    }
-                })?;
+                let confirmed = runtime
+                    .block_on(async {
+                        tokio::select! {
+                            result = supervisor.confirm_before_ready() => result.map(|()| true),
+                            _ = wait_stopped(&thread_stop) => Ok(false),
+                        }
+                    })
+                    .map_err(&explain)?;
                 if !confirmed {
-                    return Ok(());
+                    return Ok(Next::Done);
                 }
             }
             // The supervisor renews inside the session through the protected
@@ -323,6 +453,25 @@ pub(crate) async fn run(
             let expiry = supervisor
                 .as_ref()
                 .and_then(|supervisor| supervisor.expiry());
+            let watch = crate::windows_link::Watch::confirmed();
+            let question = supervisor
+                .as_ref()
+                .and_then(|supervisor| supervisor.relay_question());
+            // Without an enrolled profile nobody can ask the relay; then the
+            // service publishes no state and the window claims none.
+            let _watcher = Monitor(question.map(|(relay, expected)| {
+                let watch = watch.clone();
+                runtime.spawn(async move {
+                    watch
+                        .run(
+                            || async {
+                                crate::relay::policy_ack(&relay, &expected).await.map(drop)
+                            },
+                            crate::windows_link::record::publish,
+                        )
+                        .await;
+                })
+            }));
             let _monitor = Monitor(supervisor.map(|mut supervisor| {
                 let reason = renewal_failure.clone();
                 let stopped = thread_stop.clone();
@@ -334,17 +483,25 @@ pub(crate) async fn run(
                     stopped.store(true, Ordering::Release);
                 })
             }));
-            let result = ip_tunnel::run_ready(
+            crate::windows_rebuild::wake::global().disarm();
+            events.note(format_args!(
+                "ready signature={signature:?} states={}",
+                crate::windows_path_change::source_states(&routable_pins)
+            ));
+            let result = aegis_client::packet_engine::run_ready_with_services(
                 &mut WatchedDevice {
-                    luid: tun.luid,
+                    luid: tun.luid(),
                     tun: &mut tun,
                     expiry,
                     pins: pins.clone(),
                     routable_pins,
                     signature,
                     checked: std::time::Instant::now(),
+                    events: events.clone(),
+                    pace: Default::default(),
                 },
                 cfg.relay.clone(),
+                Arc::new(crate::windows_link::WatchedRelay(watch)),
                 thread_stop.clone(),
                 tunnel.max_flows,
                 Duration::from_secs(tunnel.idle_timeout_secs),
@@ -367,13 +524,17 @@ pub(crate) async fn run(
                 .lock()
                 .map_err(|_| anyhow::anyhow!("renewal monitor lock failed"))?
             {
-                return Err(crate::device_renewal::session_stop_error(reason));
+                return Ok(Next::Fatal(explain(
+                    crate::device_renewal::session_stop_error(reason),
+                )));
             }
             // The packet engine itself stopped at the certificate's end.
             if expiry.is_some_and(|expiry| !expiry.live()) {
-                return Err(crate::device_renewal::session_stop_error(
-                    crate::device_renewal::CERTIFICATE_EXPIRED,
-                ));
+                return Ok(Next::Fatal(explain(
+                    crate::device_renewal::session_stop_error(
+                        crate::device_renewal::CERTIFICATE_EXPIRED,
+                    ),
+                )));
             }
             if result
                 .as_ref()
@@ -381,8 +542,7 @@ pub(crate) async fn run(
             {
                 drop(network);
                 drop(tun);
-                std::thread::sleep(Duration::from_millis(500));
-                continue;
+                return Ok(Next::Rebuild);
             }
             let stats = result.context("system tunnel packet engine")?;
             tracing::info!(
@@ -391,8 +551,45 @@ pub(crate) async fn run(
                 packets_dropped = stats.packets_dropped,
                 "Windows system tunnel stopped"
             );
-            return Ok(());
-        }
+            Ok(Next::Done)
+        };
+        let wake = crate::windows_rebuild::wake::global();
+        crate::windows_rebuild::run(
+            attempt,
+            || {
+                // Old carriers hold sockets of the old path: end them now.
+                let retired = runtime.block_on(crate::relay::retire_outer_connections());
+                tracing::info!(retired, "network changed; rebuilding the tunnel");
+                // Rests that the failed dials of the old path started say
+                // nothing about the carriers on this network.
+                let lifted = crate::relay::carrier_path_changed();
+                events.note(format_args!("rebuild retired={retired} lifted={lifted}"));
+                // Until the tunnel is up again a wait ends once a relay's
+                // path moves (review i10).
+                crate::windows_rebuild::wake::watch_changes();
+                let pins = wake_pins.clone();
+                wake.arm(Arc::new(move || {
+                    crate::windows_path_change::relay_paths(&pins)
+                }));
+            },
+            // The error may name a destination: the tracing line says only
+            // that it waits; the opt-in path record keeps the reason.
+            |error, retry| {
+                events.note(format_args!(
+                    "wait retry_ms={} error={error:#}",
+                    retry.as_millis()
+                ));
+                tracing::warn!(
+                    retry_ms = retry.as_millis() as u64,
+                    "tunnel rebuild waits for the network"
+                );
+            },
+            |pause| {
+                if wake.pause_blocking(pause, &thread_stop) {
+                    events.note(format_args!("woken pause_ms={}", pause.as_millis()));
+                }
+            },
+        )
     });
     if probe {
         return worker.await?;
@@ -436,148 +633,5 @@ pub(crate) async fn run(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use ip_tunnel::PacketIo;
-
-    #[derive(Default)]
-    struct IdleDevice {
-        waits: Vec<Duration>,
-    }
-    impl PacketIo for IdleDevice {
-        fn receive(&mut self) -> std::io::Result<Option<Vec<u8>>> {
-            Ok(None)
-        }
-        fn send(&mut self, _: &[u8]) -> std::io::Result<()> {
-            Ok(())
-        }
-        fn wait_readable(&mut self, timeout: Duration) -> std::io::Result<()> {
-            self.waits.push(timeout);
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn watched_device_forwards_the_idle_wait_to_the_adapter() {
-        let mut device = IdleDevice::default();
-        let mut watched = WatchedDevice {
-            luid: 7,
-            tun: &mut device,
-            expiry: None,
-            pins: vec![],
-            routable_pins: vec![],
-            signature: vec![],
-            checked: std::time::Instant::now(),
-        };
-        watched.wait_readable(Duration::from_millis(1)).unwrap();
-        assert_eq!(device.waits, vec![Duration::from_millis(1)]);
-    }
-
-    static CROSSING_WALL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    fn crossing_wall() -> std::time::SystemTime {
-        std::time::UNIX_EPOCH
-            + Duration::from_secs(CROSSING_WALL.load(std::sync::atomic::Ordering::SeqCst))
-    }
-
-    /// A device whose packet read returns after the certificate's end.
-    struct CrossingDevice;
-    impl PacketIo for CrossingDevice {
-        fn receive(&mut self) -> std::io::Result<Option<Vec<u8>>> {
-            CROSSING_WALL.store(1_900_000_002, std::sync::atomic::Ordering::SeqCst);
-            Ok(Some(vec![0x45; 20]))
-        }
-        fn send(&mut self, _: &[u8]) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    /// Audit 32 round 3 (executor): a read that crosses the certificate's end
-    /// hands the engine zero packets.
-    #[test]
-    fn a_packet_read_across_the_certificate_end_never_reaches_the_engine() {
-        CROSSING_WALL.store(1_900_000_000, std::sync::atomic::Ordering::SeqCst);
-        let expiry = aegis_client::session_expiry::SessionExpiry::with_wall_clock(
-            1_900_000_001,
-            crossing_wall,
-        );
-        let mut device = CrossingDevice;
-        let mut watched = WatchedDevice {
-            luid: 7,
-            tun: &mut device,
-            expiry: Some(expiry),
-            pins: vec![],
-            routable_pins: vec![],
-            signature: vec![],
-            checked: std::time::Instant::now(),
-        };
-        assert_eq!(
-            watched.receive().unwrap_err().kind(),
-            std::io::ErrorKind::TimedOut
-        );
-    }
-
-    /// Audit 32 review: the packet engine's device moves no packet at or
-    /// after the device certificate's end.
-    #[test]
-    fn watched_device_moves_no_packet_after_the_certificate_end() {
-        let mut device = IdleDevice::default();
-        let ended =
-            aegis_client::session_expiry::SessionExpiry::at(5, std::time::SystemTime::now());
-        let mut watched = WatchedDevice {
-            luid: 7,
-            tun: &mut device,
-            expiry: Some(ended),
-            pins: vec![],
-            routable_pins: vec![],
-            signature: vec![],
-            checked: std::time::Instant::now(),
-        };
-        assert_eq!(
-            watched.receive().unwrap_err().kind(),
-            std::io::ErrorKind::TimedOut
-        );
-        assert_eq!(
-            watched.send(&[0u8; 20]).unwrap_err().kind(),
-            std::io::ErrorKind::TimedOut
-        );
-    }
-
-    #[test]
-    fn relay_pool_keeps_routable_family_and_rejects_unexpected_os_errors() {
-        let pins = [
-            "192.0.2.7:443".parse().unwrap(),
-            "[2001:db8::7]:443".parse().unwrap(),
-        ];
-        let route = network::Route {
-            luid: 7,
-            index: 7,
-            prefix: Prefix::parse("192.0.2.7/32").unwrap(),
-            next_hop: "192.0.2.1".parse().unwrap(),
-            scope_id: 0,
-            metric: 0,
-            owner_generation: 0,
-        };
-        let available = relay_routes(&pins, |ip| {
-            if ip.is_ipv4() {
-                Ok(route.clone())
-            } else {
-                Err(std::io::Error::from_raw_os_error(1168))
-            }
-        })
-        .unwrap();
-        assert_eq!(available.len(), 1);
-        assert_eq!(available[0].0, pins[0]);
-        assert_eq!(
-            relay_routes(&pins, |_| Err(std::io::Error::from_raw_os_error(1231)))
-                .unwrap_err()
-                .kind(),
-            std::io::ErrorKind::NetworkUnreachable
-        );
-        assert_eq!(
-            relay_routes(&pins, |_| Err(std::io::Error::from_raw_os_error(5)))
-                .unwrap_err()
-                .raw_os_error(),
-            Some(5)
-        );
-    }
-}
+#[path = "windows_tunnel_tests.rs"]
+mod tests;

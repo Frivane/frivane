@@ -5,10 +5,24 @@ use std::{
     path::PathBuf,
 };
 
+/// The tunnel adapter a Windows kit brings. The kit decides; the client never
+/// falls back from one to the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TunnelAdapter {
+    /// Wintun, signed by WireGuard LLC and Microsoft: `tunnel.driver` is
+    /// exactly `wintun.dll`, the file next to aegis-client.exe.
+    Wintun,
+    /// The kit's own test-signed aegis-tun driver: `tunnel.driver` is empty.
+    AegisTun,
+}
+/// `tunnel.driver` of a kit that brings Wintun.
+pub const WINTUN_DRIVER: &str = "wintun.dll";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WindowsTunnelSettings {
     pub adapter_name: String,
+    /// Empty for aegis-tun, `wintun.dll` for Wintun; nothing else.
     pub driver: PathBuf,
     /// Empty means both complete address families. A nonempty list is an
     /// explicit split tunnel and must never be reported as full protection.
@@ -170,12 +184,17 @@ impl WindowsTunnelSettings {
         }
         Ok(result)
     }
-    pub fn validate(&self) -> Result<(), String> {
-        if !self.driver.as_os_str().is_empty() {
-            return Err(
-                "Windows tunnel.driver must be empty; aegis-tun is the only backend".into(),
-            );
+    pub fn adapter(&self) -> Result<TunnelAdapter, String> {
+        match self.driver.to_str() {
+            Some("") => Ok(TunnelAdapter::AegisTun),
+            Some(WINTUN_DRIVER) => Ok(TunnelAdapter::Wintun),
+            _ => Err(format!(
+                "Windows tunnel.driver must be empty (aegis-tun) or exactly {WINTUN_DRIVER} (Wintun)"
+            )),
         }
+    }
+    pub fn validate(&self) -> Result<(), String> {
+        self.adapter()?;
         if self.adapter_name.is_empty()
             || self.adapter_name.len() > 64
             || !self
@@ -227,9 +246,55 @@ pub fn parse_interface_guid(text: &str) -> Option<u128> {
     u128::from_str_radix(&groups.concat(), 16).ok()
 }
 
+/// Repeat `query` while Windows answers ERROR_NOT_FOUND (1168), at most for
+/// `limit`. Any other answer, and the last "not found", go to the caller.
+pub fn while_absent<T>(
+    limit: std::time::Duration,
+    mut query: impl FnMut() -> std::io::Result<T>,
+) -> std::io::Result<T> {
+    let deadline = std::time::Instant::now() + limit;
+    loop {
+        match query() {
+            Err(error)
+                if error.raw_os_error() == Some(1168) && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            answer => return answer,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_missing_interface_is_waited_for_and_not_forever() {
+        use std::{io::Error, time::Duration};
+        let mut calls = 0;
+        let found = while_absent(Duration::from_secs(5), || {
+            calls += 1;
+            if calls < 3 {
+                return Err(Error::from_raw_os_error(1168));
+            }
+            Ok(calls)
+        });
+        assert_eq!(found.unwrap(), 3);
+
+        let mut calls = 0;
+        let refused: std::io::Result<()> = while_absent(Duration::from_secs(5), || {
+            calls += 1;
+            Err(Error::from_raw_os_error(5))
+        });
+        assert_eq!(refused.unwrap_err().raw_os_error(), Some(5));
+        assert_eq!(calls, 1);
+
+        let absent: std::io::Result<()> =
+            while_absent(Duration::ZERO, || Err(Error::from_raw_os_error(1168)));
+        assert_eq!(absent.unwrap_err().raw_os_error(), Some(1168));
+    }
+
     #[test]
     fn full_profile_accepts_masque_tcp_with_large_datagram_transport() {
         let settings = WindowsTunnelSettings::default();
@@ -271,12 +336,27 @@ mod tests {
         assert!(cfg.validate().is_err());
     }
     #[test]
-    fn named_driver_file_is_rejected() {
+    fn driver_names_exactly_one_adapter_and_nothing_else() {
         let mut cfg = WindowsTunnelSettings::default();
         assert!(cfg.driver.as_os_str().is_empty());
+        assert_eq!(cfg.adapter(), Ok(TunnelAdapter::AegisTun));
         assert!(cfg.validate().is_ok());
         cfg.driver = "wintun.dll".into();
-        assert!(cfg.validate().is_err());
+        assert_eq!(cfg.adapter(), Ok(TunnelAdapter::Wintun));
+        assert!(cfg.validate().is_ok());
+        // No other file, no path, no other spelling: the DLL is the one
+        // next to aegis-client.exe that the kit pinned.
+        for other in [
+            "WINTUN.DLL",
+            "bin\\wintun.dll",
+            "C:\\x\\wintun.dll",
+            "aegis-tun.sys",
+            " wintun.dll",
+        ] {
+            cfg.driver = other.into();
+            assert!(cfg.adapter().is_err(), "{other}");
+            assert!(cfg.validate().is_err(), "{other}");
+        }
     }
     #[test]
     fn adapter_identity_is_the_software_device_instance_not_the_alias() {

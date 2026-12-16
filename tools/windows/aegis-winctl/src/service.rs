@@ -1,16 +1,13 @@
 //! Native SCM operations: numeric status, bounded waits, least-privilege service.
+mod halt;
+mod native_halt;
 use super::{ServiceCommand, ServiceNameArg, WinctlError};
 use serde_json::{json, Value};
 use std::{
-    io, mem,
-    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
-    ptr, thread,
+    io, mem, ptr, thread,
     time::{Duration, Instant},
 };
 use windows_sys::Win32::Storage::FileSystem::DELETE;
-use windows_sys::Win32::System::Threading::{
-    OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
-};
 use windows_sys::Win32::{Foundation::*, System::Services::*};
 
 struct Handle(SC_HANDLE);
@@ -117,13 +114,52 @@ fn set_start_type(name: &str, start_type: u32) -> Result<(), WinctlError> {
     Ok(())
 }
 
-/// A queued SCM failure restart is not cancelable; disabling the service
-/// before StopService prevents it from re-arming after an explicit disconnect.
+/// Explicit operator decision: the service stays stopped. A queued SCM restart
+/// cannot be cancelled, so the service is disabled before it is stopped, and a
+/// start that is already running is followed until it has ended. A service that
+/// no longer exists, or that is being deleted, cannot start again either.
 pub(super) fn disable_then_stop(name: &str) -> Result<Value, WinctlError> {
-    set_start_type(name, SERVICE_DISABLED)?;
-    run(ServiceCommand::Stop(ServiceNameArg {
-        service_name: name.to_owned(),
-    }))
+    let handle = match open(name, SERVICE_STOP | SERVICE_QUERY_STATUS) {
+        Ok(handle) => handle,
+        Err(error) if error.raw_os_error() == Some(ERROR_SERVICE_DOES_NOT_EXIST as i32) => {
+            return Ok(
+                json!({"ok":true,"service_name":name,"action":"stop","forced":false,
+                "service":query(name)?}),
+            );
+        }
+        Err(error) => return Err(error.into()),
+    };
+    disable(name)?;
+    let forced = halt::halt(
+        &mut native_halt::Service::new(&handle),
+        halt::Patience::RETIRE,
+    )?;
+    // A service that was ended while starting could not clear its own word.
+    if let Err(error) = aegis_core::windows_tunnel::link_record::clear() {
+        eprintln!("link state not cleared: {error}");
+    }
+    Ok(
+        json!({"ok":true,"service_name":name,"action":"stop","forced":forced,
+        "service":query(name)?}),
+    )
+}
+
+/// SCM holds its database lock while a starting process connects to it.
+fn disable(name: &str) -> Result<(), WinctlError> {
+    let deadline = Instant::now() + Duration::from_secs(45);
+    loop {
+        let error = match set_start_type(name, SERVICE_DISABLED) {
+            Err(WinctlError::Io(error)) => error,
+            other => return other,
+        };
+        match error.raw_os_error().map(|code| code as u32) {
+            Some(ERROR_SERVICE_MARKED_FOR_DELETE) => return Ok(()),
+            Some(ERROR_SERVICE_DATABASE_LOCKED) if Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(100));
+            }
+            _ => return Err(error.into()),
+        }
+    }
 }
 
 pub(super) fn auto_start_then_start(name: &str) -> Result<Value, WinctlError> {
@@ -155,57 +191,6 @@ fn wait(service: &Handle, expected: u32) -> io::Result<()> {
         thread::sleep(Duration::from_millis(100));
     }
 }
-fn stop(handle: &Handle) -> io::Result<()> {
-    let snapshot = status(handle)?;
-    let current = snapshot.dwCurrentState;
-    if current == SERVICE_STOPPED {
-        return Ok(());
-    }
-    // SERVICE_STOPPED acknowledges the control request before ServiceMain and
-    // the process necessarily return. Keep a handle to this process before
-    // stopping it; otherwise uninstall can race its still-mapped executable.
-    // Shared-process services must not wait for unrelated services to exit.
-    let process =
-        if snapshot.dwServiceType & SERVICE_WIN32_OWN_PROCESS != 0 && snapshot.dwProcessId != 0 {
-            let raw = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, snapshot.dwProcessId) };
-            if raw.is_null() {
-                let error = io::Error::last_os_error();
-                if error.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32)
-                    && status(handle)?.dwCurrentState == SERVICE_STOPPED
-                {
-                    return Ok(());
-                }
-                return Err(error);
-            }
-            Some(unsafe { OwnedHandle::from_raw_handle(raw) })
-        } else {
-            None
-        };
-    if current != SERVICE_STOP_PENDING {
-        let mut s = SERVICE_STATUS::default();
-        if unsafe { ControlService(handle.0, SERVICE_CONTROL_STOP, &mut s) } == 0 {
-            let error = io::Error::last_os_error();
-            if error.raw_os_error() != Some(ERROR_SERVICE_NOT_ACTIVE as i32) {
-                return Err(error);
-            }
-        }
-    }
-    wait(handle, SERVICE_STOPPED)?;
-    if let Some(process) = process {
-        match unsafe { WaitForSingleObject(process.as_raw_handle(), 45_000) } {
-            WAIT_OBJECT_0 => {}
-            WAIT_TIMEOUT => {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    "service reported stopped but its process has not exited",
-                ));
-            }
-            _ => return Err(io::Error::last_os_error()),
-        }
-    }
-    Ok(())
-}
-
 fn wait_removed(name: &str) -> io::Result<()> {
     let deadline = Instant::now() + Duration::from_secs(45);
     loop {
@@ -227,27 +212,64 @@ fn wait_removed(name: &str) -> io::Result<()> {
     }
 }
 
+/// SCM configuration in aligned storage that keeps its strings alive.
+struct Configuration(Vec<usize>);
+impl Configuration {
+    fn read(handle: &Handle) -> io::Result<Self> {
+        let mut size = 0;
+        unsafe {
+            QueryServiceConfigW(handle.0, ptr::null_mut(), 0, &mut size);
+        }
+        if size == 0 || size > 65536 {
+            return Err(io::Error::other("service configuration size rejected"));
+        }
+        let mut storage = vec![0usize; (size as usize).div_ceil(mem::size_of::<usize>())];
+        let config = storage.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
+        if unsafe { QueryServiceConfigW(handle.0, config, size, &mut size) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self(storage))
+    }
+    fn get(&self) -> &QUERY_SERVICE_CONFIGW {
+        unsafe { &*self.0.as_ptr().cast() }
+    }
+}
+
+/// Whether the operator left this service connected. It is true between the
+/// restarts of a failing service, where its state alone reads STOPPED.
+pub(super) fn starts_automatically(name: &str) -> Result<bool, WinctlError> {
+    let handle = open(name, SERVICE_QUERY_CONFIG)?;
+    Ok(Configuration::read(&handle)?.get().dwStartType == SERVICE_AUTO_START)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Binding {
+    Absent,
+    Ours,
+    Another,
+}
+
 pub(super) fn require_binary_in(name: &str, expected: &std::path::Path) -> Result<(), WinctlError> {
+    if binding(name, expected)? == Binding::Another {
+        return Err(WinctlError::ArtifactValidation(
+            "service belongs to another installation; refusing to stop it".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Which installation the registered service runs, by its executable path.
+pub(super) fn binding(name: &str, expected: &std::path::Path) -> Result<Binding, WinctlError> {
     let handle = match open(name, SERVICE_QUERY_CONFIG) {
         Ok(handle) => handle,
         Err(error) if error.raw_os_error() == Some(ERROR_SERVICE_DOES_NOT_EXIST as i32) => {
-            return Ok(())
+            return Ok(Binding::Absent)
         }
         Err(error) => return Err(error.into()),
     };
-    let mut size = 0;
-    unsafe {
-        QueryServiceConfigW(handle.0, ptr::null_mut(), 0, &mut size);
-    }
-    if size == 0 || size > 65536 {
-        return Err(io::Error::other("service configuration size rejected").into());
-    }
-    let mut storage = vec![0usize; (size as usize).div_ceil(mem::size_of::<usize>())];
-    let config = storage.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
-    if unsafe { QueryServiceConfigW(handle.0, config, size, &mut size) } == 0 {
-        return Err(io::Error::last_os_error().into());
-    }
-    let binary = unsafe { (*config).lpBinaryPathName };
+    let configuration = Configuration::read(&handle)?;
+    let storage = &configuration.0;
+    let binary = configuration.get().lpBinaryPathName;
     if binary.is_null() || (binary as usize) < storage.as_ptr() as usize {
         return Err(io::Error::other("service binary path missing").into());
     }
@@ -260,12 +282,11 @@ pub(super) fn require_binary_in(name: &str, expected: &std::path::Path) -> Resul
         length += 1;
     }
     let command = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(binary, length) });
-    if !command_owns_binary(&command, expected)? {
-        return Err(WinctlError::ArtifactValidation(
-            "service belongs to another installation; refusing to stop it".into(),
-        ));
-    }
-    Ok(())
+    Ok(if command_owns_binary(&command, expected)? {
+        Binding::Ours
+    } else {
+        Binding::Another
+    })
 }
 
 fn command_owns_binary(command: &str, expected: &std::path::Path) -> io::Result<bool> {
@@ -286,10 +307,8 @@ fn command_owns_binary(command: &str, expected: &std::path::Path) -> io::Result<
     // never follow a mutable junction/symlink in an SCM executable path.
     aegis_core::windows_file::reject_reparse_ancestry(binary)?;
     aegis_core::windows_file::reject_reparse_ancestry(expected)?;
-    Ok(binary
-        .canonicalize()?
-        .to_string_lossy()
-        .eq_ignore_ascii_case(&expected.canonicalize()?.to_string_lossy()))
+    Ok(aegis_core::windows_file::file_identity(binary)?
+        == aegis_core::windows_file::file_identity(expected)?)
 }
 
 pub(super) fn run(command: ServiceCommand) -> Result<Value, WinctlError> {
@@ -408,18 +427,22 @@ pub(super) fn run(command: ServiceCommand) -> Result<Value, WinctlError> {
         }
         ServiceCommand::Stop(arg) => {
             let handle = open(&arg.service_name, SERVICE_STOP | SERVICE_QUERY_STATUS)?;
-            stop(&handle)?;
+            halt::halt(
+                &mut native_halt::Service::new(&handle),
+                halt::Patience::REPORT,
+            )?;
             (arg.service_name, "stop")
         }
         ServiceCommand::Uninstall(arg) => {
-            match open(
-                &arg.service_name,
-                SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE,
-            ) {
+            // Deleting a service does not cancel a restart that SCM has begun.
+            disable_then_stop(&arg.service_name)?;
+            match open(&arg.service_name, DELETE) {
                 Ok(handle) => {
-                    stop(&handle)?;
                     if unsafe { DeleteService(handle.0) } == 0 {
-                        return Err(io::Error::last_os_error().into());
+                        let error = io::Error::last_os_error();
+                        if error.raw_os_error() != Some(ERROR_SERVICE_MARKED_FOR_DELETE as i32) {
+                            return Err(error.into());
+                        }
                     }
                 }
                 Err(error) if error.raw_os_error() == Some(ERROR_SERVICE_DOES_NOT_EXIST as i32) => {
@@ -492,6 +515,8 @@ pub(super) fn replace_binary(
     Ok(())
 }
 
+#[cfg(test)]
+mod halt_native_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -571,6 +596,7 @@ mod tests {
         settings.ingress.allow_fallback = false;
         settings.ingress.wide.enabled = false;
         settings.socks.listen = "127.0.0.1:0".parse().unwrap();
+        settings.socks.auth_token = Some("synthetic-local-password".into());
         settings.direct.state_path = root.join("state/brain.json");
         settings.relay.server = "127.0.0.1:9".into();
         settings.relay.server_name = "fixture.test".into();

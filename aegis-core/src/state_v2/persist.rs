@@ -464,6 +464,7 @@ fn migrate_legacy_stats(stats: StrategyStats) -> StrategyStatsV2 {
         last_signal: None,
         last_updated_unix_ms: None,
         latency_semantics: LATENCY_SEMANTICS_LEGACY,
+        consecutive_failures: 0,
     }
 }
 

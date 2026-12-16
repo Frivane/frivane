@@ -278,14 +278,31 @@ impl Server {
         check_deadline()?;
         let accepted = tokio::time::timeout_at(
             deadline,
-            TlsAcceptor::from(self.config.clone()).accept(carrier),
+            TlsAcceptor::from(self.config.clone())
+                .accept(carrier)
+                .into_fallible(),
         )
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, AuthenticationFailure::Timeout))?;
         // Tokio polls ready I/O before its timer. A buffered proof completing
         // on a late poll must not become an authorized device channel.
         check_deadline()?;
-        let stream = accepted.map_err(classify_certificate_failure)?;
+        let stream = match accepted {
+            Ok(stream) => stream,
+            Err((error, carrier)) => {
+                let error = classify_certificate_failure(error);
+                if matches!(
+                    AuthenticationFailure::from_io(&error),
+                    Some(
+                        AuthenticationFailure::DeviceNotAllowed
+                            | AuthenticationFailure::CertificateRejected(_)
+                    )
+                ) {
+                    deliver_refusal(carrier, deadline).await;
+                }
+                return Err(error);
+            }
+        };
         self.kx_floor.check(stream.get_ref().1)?;
         let leaf = stream
             .get_ref()
@@ -315,4 +332,27 @@ impl Server {
         check_deadline()?;
         Ok((stream, AuthorizationLease::static_allowlist(fingerprint)))
     }
+}
+
+/// How long a refused device may take to read the alert about its
+/// certificate. It closes the stream as soon as it has.
+const REFUSAL_LINGER: Duration = Duration::from_secs(2);
+
+/// Let the alert rustls wrote about the client's certificate leave before the
+/// carrier closes. A carrier that is only dropped is reset on HTTP/2 and
+/// WebSocket, and the reset discards the queued alert: the device then saw
+/// a lost connection instead of its refusal. Bounded by the handshake
+/// deadline and [`REFUSAL_LINGER`].
+async fn deliver_refusal<S>(mut carrier: S, deadline: tokio::time::Instant)
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let until = deadline.min(tokio::time::Instant::now() + REFUSAL_LINGER);
+    let _ = tokio::time::timeout_at(until, async {
+        carrier.shutdown().await?;
+        let mut rest = [0u8; 512];
+        while carrier.read(&mut rest).await? > 0 {}
+        io::Result::Ok(())
+    })
+    .await;
 }

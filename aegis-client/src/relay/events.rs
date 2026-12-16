@@ -561,6 +561,10 @@ pub(super) fn emit_relay_soft_wire_applied(
     );
 }
 
+/// This module's tracing target, as the service log filter names it.
+#[cfg(test)]
+const MODULE: &str = module_path!();
+
 #[cfg(test)]
 mod privacy_tests {
     use super::*;
@@ -621,5 +625,17 @@ mod privacy_tests {
         let record: serde_json::Value = serde_json::from_str(output.trim()).unwrap();
         assert_eq!(record["event_code"], "relay_transport_failed");
         assert_eq!(record["relay_error_kind"], "connection_refused");
+    }
+
+    #[test]
+    fn the_service_log_keeps_the_session_events_of_this_module() {
+        let wanted = format!("{}=info", super::MODULE);
+        assert!(
+            crate::service_log::DEFAULT_FILTER
+                .split(',')
+                .any(|directive| directive == wanted),
+            "{wanted} missing from {}",
+            crate::service_log::DEFAULT_FILTER
+        );
     }
 }

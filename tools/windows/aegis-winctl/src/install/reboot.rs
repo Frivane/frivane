@@ -1,6 +1,7 @@
 //! Read-only service checkpoints. Never reboot, restart a service, or turn a
 //! post-boot snapshot into a claim about unobserved early-boot packets.
 use super::*;
+use aegis_core::windows_tunnel_filter_plan as filter_plan;
 
 const FILETIME_TICKS_PER_MILLISECOND: u64 = 10_000;
 const SAME_BOOT_TOLERANCE_TICKS: u64 = 5_000 * FILETIME_TICKS_PER_MILLISECOND;
@@ -185,9 +186,9 @@ pub(super) fn verify(root: &Path, checkpoint: &Path) -> Result<Value, WinctlErro
         && tunnel["kill_switch_configured"] == true
         && tunnel["system_dns_configured"] == true
         && protection["owned_by_installation"] == true
-        && protection["persistent_blocks"] == 4
-        && protection["boot_blocks"] == 2
-        && protection["live_interface_permits"] == 6
+        && protection["persistent_blocks"] == filter_plan::persistent_block_count()
+        && protection["boot_blocks"] == filter_plan::boot_block_count()
+        && protection["live_interface_permits"] == filter_plan::live_interface_permit_count()
         && protection["disabled_filters"] == 0;
     if !restored {
         return Err(invalid(

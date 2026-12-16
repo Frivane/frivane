@@ -114,8 +114,12 @@ C:\AEGIS-kit\aegis-winctl.exe client uninstall --root C:\ProgramData\AEGIS-Windo
 
 Invoke uninstall using winctl from the external kit, not the installed directory.
 It preserves `config`, `state`, and the install receipt. Deletion can wait for
-external SCM handles to close. It refuses binaries that changed or a service
-belonging to another installation.
+external SCM handles to close. It refuses binaries that changed. Automatic start
+is disabled first, then the process is stopped and its exit awaited, then the
+network is released and the service record deleted. An installation that is not
+the active version loses only its own programs: the output says
+`active_version_kept: true`, and the active service keeps running. A damaged
+installation whose client program is missing can be removed the same way.
 
 SCM states use numeric Win32 APIs, independently of Windows display language.
 The service reports Running only after ingress initialization. Failure uses Win32
@@ -148,3 +152,96 @@ cargo test --locked -p aegis-winctl -- --include-ignored
 See Windows WFP development (archived: `docs/archive/design-baselines/windows-wide-capture-plan.md`) for the separate
 controlled IPv4 TCP lab. Historical reboot/browser receipts do not establish a
 current-build system-wide or reboot acceptance result.
+
+## Аварийное восстановление интернета
+
+Остановка службы и перезагрузка сохраняют блокировку AEGIS. Если установка
+повреждена и `client disconnect` не работает, откройте PowerShell от имени
+администратора и запустите программу из отдельного сохранённого комплекта:
+
+```powershell
+C:\AEGIS-Recovery\aegis-winctl.exe tunnel restore-internet --service-name AegisClient
+```
+
+Команда намеренно возвращает прямую сеть. Она отключает автозапуск указанной
+службы, останавливает её и удаляет фильтры только провайдера AEGIS, включая
+загрузочные. Конфигурация, квитанция установки и установленный EXE ей не нужны.
+Фильтры команда снимает и тогда, когда остановить службу не удалось: в этом случае
+сеть уже открыта, но команда завершается ошибкой и называет причину. Клиент,
+запущенный вручную, остановите и повторите команду, иначе он поставит блокировку
+снова. Ошибку WFP нельзя считать успехом. Повторный запуск безопасен.
+
+Если `client disconnect` находит повреждённую установку, он сам называет эту команду.
+
+Маршруты без журнала команда не удаляет. После успешного снятия фильтров
+перезагрузите Windows, если сеть не вернулась: оставшиеся непостоянные маршруты
+будут очищены. Защита после этого выключена; подключайте AEGIS только после
+восстановления установки. Не сбрасывайте весь Windows Firewall и не отключайте BFE.
+
+Храните проверенную копию комплекта отдельно от установки, например на USB.
+Если повреждена и эта копия, получите чистый комплект на другом устройстве.
+Эта процедура требует нативной проверки на конкретном Windows-кандидате;
+наличие команды в исходнике само по себе её не подтверждает.
+
+Родные проверки без драйвера, только в одноразовой тестовой Windows:
+`tools/windows/Test-ClientWithoutDriver.ps1` запускают от администратора, не от
+SYSTEM. Проверки, которые к Windows не относятся, названы в нём поимённо.
+
+Блокировка сети без драйвера, тоже только в одноразовой Windows: сценарий
+`tools/windows/Test-TunnelWithoutDriver.ps1` закрывает всю сеть гостя, поэтому
+его запускают от SYSTEM. Он ведёт журнал на диск, а отдельная задача снимает
+защиту не позже чем через 10 минут, в том числе после перезагрузки. Утечку
+подтверждает приёмник вне гостя: проб с именем `LEAK` у него быть не должно.
+
+## Тестовый комплект с драйвером
+
+Обычный комплект драйвера не содержит. Комплект схемы 19 собирают отдельно, из
+готовых пакетов `build-driver.ps1` для ARM64 и x64:
+
+```powershell
+aegis-winctl.exe package build --client <aegis-client.exe> --winctl <aegis-winctl.exe> `
+  --driver <каталог с ARM64 и x64> --output C:\AEGIS-test-kit --source-commit <SHA>
+```
+
+Комплект с приложением `aegis-tray.exe`, пакетами своего сервера и драйвером имеет
+схему 20: `package build-desktop … --desktop <каталог> --driver <каталог>`.
+
+Драйвер в нём подписан только тестовым сертификатом «Frivane test-mode driver».
+Windows примет его лишь там, где пользователь сам включил testsigning (Secure
+Boot выключен) и на время установки доверяет этому сертификату. Как это сделать,
+чего это стоит и как всё вернуть, написано в разделе руководства «Свой драйвер
+(тестовый режим)» ([RU](friends-guide-ru.md), [EN](friends-guide-en.md),
+[ES](friends-guide-es.md)). Установщик загрузку Windows не меняет и сертификат не
+добавляет. Убрать сертификат он может только по просьбе пользователя:
+`client uninstall --remove-driver-certificate`, а значок спрашивает об этом при
+«Удалить…». Обычный комплект для друзей — с Wintun (схема 21).
+
+Что делает установщик. Архитектуру он берёт у самой Windows: программа x86_64 под
+эмуляцией на ARM64 ставит драйвер ARM64.
+
+- **Установка.** Сначала пакет драйвера, потом блокировка и служба. Если Windows
+  отвергла пакет, прямая сеть не закрывается и служба не создаётся. Если служба не
+  зарегистрировалась, добавленный пакет снимается.
+- **Обновление и откат.** Доверие Windows к новому пакету и чужой пакет
+  проверяются, пока прежняя служба ещё работает: такой отказ ничего не меняет.
+  Затем служба останавливается, блокировка остаётся. Узел
+  адаптера удаляется, новый пакет добавляется, потом снимается прежний. Отказ
+  возвращает прежний пакет и прежнюю службу. Одинаковый драйвер не переставляется.
+  Комплект без драйвера не заменит версию, которая свой драйвер принесла.
+- **Удаление.** Служба, маршруты и блокировка, затем `pnputil /remove-device` для
+  узла, затем `pnputil /delete-driver`. Если узел не удалился, пакет остаётся на
+  месте, прямая сеть уже открыта, а команду можно повторить. Удаление неактивной
+  версии драйвер не трогает.
+- Чужой пакет aegis-tun, который поставили вручную, установщик не заменяет и не
+  удаляет: он называет его имя и останавливается.
+
+После удаления запись службы `AegisTun` остаётся с `DeleteFlag=1` и исчезает
+после перезагрузки: так Windows заканчивает снятие драйвера. Пакеты узнаются по
+INF, поэтому каждому выпуску драйвера нужен новый `DriverVer`.
+
+`client doctor` показывает это в `tunnel.driver_package`. Поле `reboot_required`
+означает, что Windows закончит замену после перезагрузки.
+
+Приёмка: `tools/windows/Test-TunnelWithDriver.ps1`, только в одноразовом госте с
+testsigning и со своим тестовым сервером. Он закрывает прямую сеть, поэтому его
+запускают задачей от SYSTEM.

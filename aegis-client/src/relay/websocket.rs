@@ -366,8 +366,14 @@ pub async fn run_websocket_tunnel(
     let (mut local_read, mut local_write) = tokio::io::split(local);
     let client_to_ws = async {
         let mut buf = vec![0u8; policy::write_chunk_size(profile)];
+        // A bulk upload is not paused between writes (super::uplink_pace).
+        let mut uplink = super::uplink_pace::UplinkPace::new();
+        let mut queued = None;
         loop {
-            let n = local_read.read(&mut buf).await?;
+            let n = match queued.take() {
+                Some(n) => n,
+                None => local_read.read(&mut buf).await?,
+            };
             if n == 0 {
                 break;
             }
@@ -378,7 +384,9 @@ pub async fn run_websocket_tunnel(
                 }
                 return Err(err.into());
             }
-            policy::maybe_delay(profile).await;
+            queued = uplink
+                .after_write(profile, &mut local_read, &mut buf)
+                .await?;
         }
         if half_close {
             ws_tx.send(Message::Binary(Vec::new())).await?;

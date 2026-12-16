@@ -1,35 +1,37 @@
 {
   "schema": "aegis-notice-scope-inventory-v1",
   "description": "Live Cargo normal/build scopes plus the retained audited superset. Not a shipping SBOM.",
-  "source_commit": "08cd0e4a7a8159a9e0c7dd0297ef32567322e5d9",
+  "source_commit": "9a9a2c6a59c61e5fde7eb62b16932ca407df1e1d",
   "source_bindings": {
-    "Cargo.lock": "d4e2c0ba312daf9c957a716b91222c77f14ba080028000ced1bbb685f6eaa508",
+    "Cargo.lock": "7634af1d14ae4b25f178827a61ad6b6abd00dd9f644673f496f9d701e8afe23c",
     "Cargo.toml": "25b901c2f1d7f97ac4763c8849961ca1475cfe6f3c19d68f0454cdf8420f0178",
-    "aegis-android-jni/Cargo.toml": "0b06458419babbcc8d6866b8eff8d8ebd41a96f9c33038dd375854229f9984ad",
+    "aegis-android-jni/Cargo.toml": "a9791cddf361d99983edd81c132a0e3cc3194a95fd6842e2dff56ac8428b478a",
     "aegis-boot-policy/Cargo.toml": "96bb21b560a3fc07d1ecf0363d427fefe5381246cf273a7c6b21611356f875b9",
-    "aegis-browser-catalog/Cargo.toml": "668b04d52c2bb14aacb6e02f03a6d2d04d3be0b186ce445aabf441969909232d",
-    "aegis-browser-profile/Cargo.toml": "151c1d159806ae98c2fd178e9f6795dd0b334e9af419f0d686f5875a0611ca04",
-    "aegis-capture-privsep/Cargo.toml": "94f73b10b4f9819ed4c72c8dd3c58857f994bdfb700f1499f87a3f866423acbb",
-    "aegis-chrome-profile/Cargo.toml": "36aa82d93dbe382ea25142d2cc6f073022779bb4c87ad4191703dee3cf6e3625",
-    "aegis-client/Cargo.toml": "bfd3063c71ed8307dd2decca360a23ea49ef7be6f8d25a45d03c092f9b267e3c",
-    "aegis-core/Cargo.toml": "7bff2c3528d653b85bb75807841af5c09f2c0f1e5d90684fb230965caa0cf3aa",
-    "aegis-desktop/Cargo.toml": "f03a1a435eb76cc9578b4d765e4a31a7596105398b664818a88c5b9b8b97b7a4",
-    "aegis-ech-server/Cargo.toml": "b3582003db334d8e0067a4fc18b500be22584ad68092350c0bdbd822c9abe6a3",
+    "aegis-browser-catalog/Cargo.toml": "a267efeef1abadeec4aec156f7d2b6ce4360c2897c0779a848f05ff21e4244b8",
+    "aegis-browser-profile/Cargo.toml": "b082af26b1ca8a3f4c7fb4fee0ec86f97777a6518263422845b2ea5b7f727f72",
+    "aegis-capture-privsep/Cargo.toml": "5767493f23bfad636deea79c23ed905360a0d0b00f634c5ec9c7216724852a8e",
+    "aegis-chrome-profile/Cargo.toml": "704a22afe53a90bab52964d009735d32a0c0b737de62a8bd131a8d381980862b",
+    "aegis-client/Cargo.toml": "cbdcdfec5dc22ac0c070abe826997097b01afe71b3aaba14621a92ef5823c4b7",
+    "aegis-core/Cargo.toml": "2fc9335c40358b639efb46e1e95a4fa4718e7ba7b286d6801449d543525d4756",
+    "aegis-desktop/Cargo.toml": "97afd533e39b239ca5f47c16e7e3d2f78a82f1eb10374b5e8d082bfe051d06ca",
+    "aegis-ech-server/Cargo.toml": "71b1292ebd810fb592a8cf5ae55a4ad329e374db80c221af18c86f13e185a885",
     "aegis-explain/Cargo.toml": "1456961b0856329019603bdb11357394098a463d2f0957f398cfe0fdb811b1a6",
-    "aegis-family-chromium/Cargo.toml": "2ecec4134909179825cb9a6ad028336b930b3eac08ed71c1f8ac46117887cae8",
-    "aegis-family-firefox/Cargo.toml": "3262a4f55d8411208cf263e4f6985c159b2009327808935b6071b2431c6ad54e",
-    "aegis-family-safari/Cargo.toml": "71a64724962a58a4e27c161e5b4f44545b53bad189248f34a496a009404c9976",
-    "aegis-fingerprint/Cargo.toml": "1d1f03bac1e50d42049c32be7851e6dbc2497693576ca326d00b4b36d70ffc5f",
-    "aegis-geneva/Cargo.toml": "a3cdd51f04d379a4e50f9b8287d90e8345964b72fc62f6b3b2c0f9a11b959b28",
+    "aegis-family-chromium/Cargo.toml": "4079c7d2a747f111c74a25a093d89ab1e4ae3465a13b706b4556ab37e066ba20",
+    "aegis-family-firefox/Cargo.toml": "23a3419b69643de4626e764d4b3fd39eb257d57d86549a9323ede3db3de2998e",
+    "aegis-family-safari/Cargo.toml": "0356190d51e8c86cabf5e4428c5327ffc69ab3a6f6255bfc00fb665cd56f898b",
+    "aegis-fingerprint/Cargo.toml": "7dd40a31135eb1cf09754691bafdee20854cb7ee24c678a0de14c352ed31b44b",
+    "aegis-geneva/Cargo.toml": "21c504e21bc306172b1762580d25b039bab4757a85b2c7cfca346571cfb4c506",
     "aegis-knowledge/Cargo.toml": "fc80de8230e2b3af91ce283ae5a99a0fcae1aa4c8455f8211d81d21942870dcd",
     "aegis-openwrt-gateway/Cargo.toml": "a123d9cd3f49b551f48418c6c5cfd67ac99be781fb59f3ba30d5e9e97311f18e",
     "aegis-own-server-policy/Cargo.toml": "fbf61848f4fdf6fa155200621222ffaa07ddd9af749ac9bd545ce696cf9f756d",
-    "aegis-provision/Cargo.toml": "8537ad20697d7bb4180395559a3cd1524d858e42f21598a37f5436c3f6312b30",
-    "aegis-quic-boring/Cargo.toml": "d325e2b9fd94b8b9bc822e0c1d5b6d57a5f375d8031e673bd75775ac45825c6a",
-    "aegis-server/Cargo.toml": "e40087c75896e881e20f0bb21e797660f2a6fac3321795dab59c596d1b315485",
+    "aegis-provision/Cargo.toml": "422653212da7ceefba56b13db6a20d9c57e902fc959105279b78d67c8a350e53",
+    "aegis-quic-boring/Cargo.toml": "3c177e7e35446d35971058af02a283051e79839ebaff2615a4b3a3903137adad",
+    "aegis-server/Cargo.toml": "f01c73cb8ba4c971931b35176884c754cb9d099b9ae42df6d71823d3594cbd49",
     "aegis-vm-detect/Cargo.toml": "8271b5054c02f664bb793e959ea448e3a94b75cb74043f965cc374ce02ca2142",
-    "aegis-web-carrier/Cargo.toml": "13b990b1c77047cd0d33d85789151ab0ae72be37d3aa36d743ac6ab31bc535ef",
-    "aegis-webrtc/Cargo.toml": "873458e4a0b3687c5b15c61848bc8200da3d42ba36388d4e564e007efa23a79e",
+    "aegis-web-carrier/Cargo.toml": "7195c2179ef6df1beaf91c55aee750752767e8c5816f82abef2dfd8c20d3d94e",
+    "aegis-webrtc/Cargo.toml": "25968afe576f0097c578bfae5c9853047dec25ad7f9c91eac8755272008f7e4c",
+    "drivers/windows/aegis-tun/tests/packet-probe/Cargo.lock": "5ca7dcabe4161d13b38a493bdb8ba637848b111b95f34b8027879b448867524f",
+    "drivers/windows/aegis-tun/tests/packet-probe/Cargo.toml": "1a5169abccff4776a52f916c33fe40b59eaaa191523af59abde977d1b8b75360",
     "packaging/openwrt/control/Cargo.lock": "07062e46d50878ad03922a0fa9304b590f7cb1465a169bf82484b7f2a4bcec50",
     "packaging/openwrt/control/Cargo.toml": "34f697ef05c79f0ba5b52ba831829fbfd14943606ddfddcdec443c7305f4f050",
     "third_party/aws-lc-sys/Cargo.lock": "43dec6c7017810d82f03e6461b046c96002561903c7ce52e75bf84f88318f4a6",
@@ -48,13 +50,13 @@
     "third_party/twox-hash/Cargo.toml": "4328ba632874f6bdea89bc93ddfd432f635361578c76cdd4e1820818cd32cc3e",
     "third_party/webrtc-util/Cargo.toml": "7cb2632f18f7d33b302a2440c897b6afdc07f9bc6d6b5bd093f88acbaed19b57",
     "tools/macos-utun-lab/Cargo.toml": "fac37882a55a774339084f007ea9651362af4c3e22df405d3dc89bbf4c914f06",
-    "tools/macos/aegis-network-extension/Cargo.lock": "86f79f2a6339d1c9cf05437cf59c5b639c814f7a798e788c2a4e84b18d31f241",
-    "tools/macos/aegis-network-extension/Cargo.toml": "96e1d19bfe5c9a411b31d6aa1d3e54fffeed1cadcdbc08351d22667f80ccd672",
-    "tools/measure/Cargo.toml": "929226e1d31e418b2eec7dc785868e55950e63fd31ca0bf921c81e1231f391c5",
+    "tools/macos/aegis-network-extension/Cargo.lock": "e6300097a021bc5f66d6eb729aab311c0485681f40d78ff514797d851a851df7",
+    "tools/macos/aegis-network-extension/Cargo.toml": "abe1c286142bd9c3681c61e0fb4400ad69813609c945b416dc0aac5827c3287f",
+    "tools/measure/Cargo.toml": "91a136a01de1bcc5e553002a23a507829d1e7332acbf1e8e7cb2fd45ae1c02c7",
     "tools/panic-release-proof/Cargo.toml": "c5128214a2ed82c5c44b7001f8512a2129d3ef2848216cedb0e88ecc45622dee",
     "tools/rpm-policy/Cargo.toml": "fe8e00cd39a769d74b5e76ca1b2d714e7f54addc404f88f7bc5e40bd2df88b4e",
-    "tools/transport-lab/Cargo.toml": "d7c4f57615a25381122d95d8fb8f53f7bd8aaa426ae9c5ca333eac5b850f7974",
-    "tools/windows/aegis-winctl/Cargo.toml": "4e22b1b262599e91acb01a5cdfa7d969c3e81fd1ca1cd9b0737af1b2fcbfa563",
+    "tools/transport-lab/Cargo.toml": "2224998a277537e37019fb5c1184314ab079f5692444dee7c845711a49c61439",
+    "tools/windows/aegis-winctl/Cargo.toml": "e84bd6fa58d88b33efc60f620f504de74f02fda269042b7bf813af193ddedb44",
     "tools/witness/Cargo.toml": "8cef0996c6fae4336e4b478616fd1067ace09e8e56ffece0f9ad1d9d72a391f4"
   },
   "external_android": {
@@ -1301,6 +1303,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1333,6 +1337,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1347,6 +1353,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1369,7 +1376,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1383,6 +1391,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1397,6 +1406,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1430,7 +1440,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1452,7 +1463,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1482,6 +1494,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1512,6 +1526,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1542,6 +1558,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1572,6 +1590,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1583,6 +1603,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1605,7 +1627,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1637,6 +1660,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1665,6 +1690,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1704,6 +1731,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1743,6 +1772,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1754,7 +1785,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1765,7 +1797,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1797,6 +1830,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1829,6 +1864,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1857,6 +1894,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1889,6 +1928,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1919,7 +1960,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -1951,6 +1993,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1965,6 +2009,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -1995,6 +2040,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2027,6 +2074,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2041,6 +2090,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2074,7 +2124,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2105,7 +2156,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2132,6 +2184,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2177,6 +2231,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2214,6 +2270,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2246,6 +2304,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2260,6 +2320,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2287,6 +2348,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2309,7 +2371,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2331,7 +2394,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2342,7 +2406,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2353,7 +2418,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2385,6 +2451,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2417,6 +2485,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2431,6 +2501,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2457,6 +2528,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2481,7 +2554,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2503,7 +2577,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2542,6 +2617,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2568,7 +2645,8 @@
         "macos-x64-extension-vp8-quic",
         "macos-x64-provision",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2598,6 +2676,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2630,6 +2710,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2662,6 +2744,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2694,6 +2778,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2708,6 +2794,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2730,7 +2817,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2754,6 +2842,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2797,6 +2887,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2821,6 +2913,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2864,6 +2958,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2896,6 +2992,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2928,6 +3026,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2958,6 +3058,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -2969,7 +3071,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -2997,6 +3100,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3045,6 +3150,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3082,6 +3188,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3112,6 +3220,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3123,7 +3233,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3134,7 +3245,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3145,7 +3257,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3177,6 +3290,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3188,7 +3303,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3202,6 +3318,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3239,6 +3356,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3271,6 +3390,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3285,6 +3406,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3299,6 +3421,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3310,7 +3433,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3349,6 +3473,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3363,6 +3489,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3373,6 +3500,7 @@
       "scopes": [
         "linux-x64-provision",
         "macos-x64-provision",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3405,6 +3533,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3463,6 +3593,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3477,6 +3608,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3516,6 +3648,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3544,6 +3678,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3581,6 +3717,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3613,6 +3751,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3645,6 +3785,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3677,6 +3819,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3718,6 +3862,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3750,6 +3896,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3778,6 +3926,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3792,6 +3941,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3806,6 +3956,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3822,7 +3973,8 @@
         "macos-arm64-client",
         "macos-x64-client",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3849,6 +4001,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3863,6 +4016,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3906,6 +4060,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -3945,7 +4101,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3956,7 +4113,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -3978,7 +4136,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4005,6 +4164,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4032,6 +4193,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4073,6 +4235,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4105,6 +4269,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4137,6 +4303,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4150,7 +4318,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4182,6 +4351,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4214,6 +4385,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4246,6 +4419,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4278,6 +4453,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4310,6 +4487,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4342,6 +4521,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4374,6 +4555,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4406,6 +4589,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4438,6 +4623,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4470,6 +4657,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4507,6 +4696,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4521,6 +4712,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4555,6 +4747,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4588,6 +4782,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4602,6 +4798,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4618,7 +4815,8 @@
         "macos-arm64-client",
         "macos-x64-client",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4645,6 +4843,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4677,6 +4876,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4699,7 +4900,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4721,7 +4923,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4743,7 +4946,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4763,7 +4967,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4789,6 +4994,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4802,7 +5009,8 @@
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4830,7 +5038,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -4860,6 +5069,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4892,6 +5103,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4906,6 +5119,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4938,6 +5152,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4952,6 +5168,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -4984,6 +5201,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5012,6 +5231,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5055,6 +5276,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5087,6 +5310,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5126,6 +5351,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5139,7 +5366,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5152,7 +5380,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5165,7 +5394,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5178,7 +5408,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5191,7 +5422,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5204,7 +5436,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5217,7 +5450,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5230,7 +5464,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5243,7 +5478,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5269,6 +5505,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5314,6 +5552,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5328,6 +5568,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5358,6 +5599,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5380,7 +5623,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5428,6 +5672,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5460,6 +5706,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5474,6 +5722,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5488,6 +5737,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5509,6 +5759,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5537,6 +5789,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5587,6 +5841,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5609,7 +5865,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5641,7 +5898,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5663,7 +5921,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5695,6 +5954,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5719,7 +5980,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5739,7 +6001,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5761,7 +6024,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5772,7 +6036,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5794,7 +6059,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -5826,6 +6092,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5840,6 +6108,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5877,6 +6146,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5916,6 +6187,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5948,6 +6221,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5980,6 +6255,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -5994,6 +6271,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6008,6 +6286,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6019,7 +6298,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6030,7 +6310,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6074,6 +6355,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6096,7 +6379,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6124,6 +6408,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6138,6 +6424,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6166,6 +6453,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6194,6 +6483,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6222,6 +6513,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6358,6 +6651,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6404,6 +6699,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6415,6 +6712,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6447,6 +6746,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6489,6 +6790,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6503,6 +6806,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6517,6 +6821,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6545,6 +6850,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6554,6 +6860,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6565,7 +6872,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6587,7 +6895,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6609,7 +6918,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6634,6 +6944,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6675,6 +6986,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6689,6 +7002,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6711,7 +7025,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6744,7 +7059,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6766,7 +7082,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6808,6 +7125,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6822,6 +7141,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6836,6 +7156,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6850,6 +7171,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6921,6 +7243,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6935,6 +7259,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6949,6 +7274,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -6971,7 +7297,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -6993,7 +7320,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7006,7 +7334,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7034,6 +7363,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7068,6 +7399,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7090,7 +7423,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7104,6 +7438,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7118,6 +7453,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7173,6 +7509,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7223,7 +7561,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7234,7 +7573,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7256,7 +7596,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7288,7 +7629,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7318,7 +7660,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7329,7 +7672,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7362,6 +7706,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7386,7 +7732,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7416,6 +7763,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7450,6 +7799,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7484,6 +7835,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7514,6 +7867,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7548,6 +7903,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7572,7 +7929,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7600,6 +7958,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7611,7 +7971,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7633,7 +7994,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7655,7 +8017,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7677,7 +8040,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7688,7 +8052,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7702,6 +8067,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7734,6 +8100,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7745,7 +8113,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7756,7 +8125,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7770,6 +8140,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7781,7 +8152,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7792,7 +8164,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7803,7 +8176,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7814,7 +8188,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7825,7 +8200,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7836,7 +8212,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7847,7 +8224,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7858,7 +8236,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7869,7 +8248,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7880,7 +8260,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7891,7 +8272,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7902,7 +8284,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7913,7 +8296,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7924,7 +8308,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7935,7 +8320,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7946,7 +8332,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -7960,6 +8347,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7974,6 +8362,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -7988,6 +8377,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8023,7 +8413,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8041,6 +8432,8 @@
         "macos-x64-extension-vp8-quic",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8069,6 +8462,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8149,6 +8544,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8169,7 +8566,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8195,6 +8593,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8240,6 +8640,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8254,6 +8656,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8268,6 +8671,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8279,7 +8683,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8288,7 +8693,8 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8310,7 +8716,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8324,6 +8731,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8338,6 +8746,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8390,6 +8799,8 @@
         "macos-x64-extension-vp8-quic",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8427,6 +8838,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8464,6 +8877,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8501,6 +8916,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8575,6 +8992,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8601,6 +9020,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8633,6 +9054,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8647,6 +9070,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8684,6 +9108,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8712,6 +9138,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8738,6 +9166,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8752,6 +9181,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8774,7 +9204,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8806,6 +9237,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8848,6 +9281,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8880,6 +9314,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8891,7 +9327,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8913,7 +9350,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8945,6 +9383,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -8967,7 +9407,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -8995,7 +9436,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9027,6 +9469,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9041,6 +9485,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9055,6 +9500,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9069,6 +9515,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9083,6 +9530,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9097,6 +9545,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9119,7 +9568,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9141,7 +9591,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9171,6 +9622,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9182,7 +9635,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9214,6 +9668,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9247,6 +9703,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9288,6 +9746,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9316,6 +9776,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9329,7 +9791,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9371,6 +9834,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9403,6 +9868,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9437,6 +9904,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9469,6 +9938,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9503,6 +9974,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9525,7 +9998,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9553,6 +10027,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9581,6 +10057,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9609,6 +10087,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9622,7 +10102,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9654,6 +10135,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9686,6 +10169,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9718,6 +10203,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9750,6 +10237,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9772,7 +10261,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -9804,6 +10294,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9836,6 +10328,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9868,6 +10362,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9894,6 +10390,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9920,6 +10418,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9946,6 +10446,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -9972,6 +10474,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10006,6 +10510,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10040,6 +10546,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10074,6 +10582,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10096,7 +10606,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10118,7 +10629,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10150,6 +10662,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10194,6 +10708,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10205,7 +10721,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10227,7 +10744,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10260,6 +10778,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10305,6 +10825,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10327,7 +10849,8 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10359,6 +10882,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10373,6 +10898,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10405,6 +10931,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10418,7 +10946,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10450,6 +10979,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10463,7 +10994,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10493,7 +11025,17 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
+      ]
+    },
+    {
+      "name": "uuid",
+      "version": "1.27.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10541,6 +11083,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10563,7 +11107,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10596,7 +11141,24 @@
         "macos-x64-extension-vp8",
         "macos-x64-extension-vp8-quic",
         "windows-arm64-client",
-        "windows-x64-client"
+        "windows-x64-client",
+        "windows-x64-gnu-client"
+      ]
+    },
+    {
+      "name": "winapi",
+      "version": "0.3.9",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "windows-x64-gnu-client"
+      ]
+    },
+    {
+      "name": "winapi-x86_64-pc-windows-gnu",
+      "version": "0.4.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10605,6 +11167,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10614,6 +11177,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10623,6 +11187,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10632,6 +11197,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10641,6 +11207,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10650,6 +11217,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10659,6 +11227,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10668,6 +11237,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10677,6 +11247,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10686,6 +11257,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10697,6 +11269,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10706,6 +11280,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10715,6 +11290,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10724,6 +11300,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10733,6 +11310,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10742,6 +11320,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10753,6 +11332,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10773,6 +11354,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10784,6 +11367,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10795,6 +11380,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10805,6 +11392,7 @@
       "scopes": [
         "windows-arm64-client",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10816,6 +11404,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10825,6 +11415,7 @@
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "scopes": [
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10853,6 +11444,32 @@
       "scopes": [
         "windows-arm64-client",
         "windows-arm64-winctl"
+      ]
+    },
+    {
+      "name": "windows_x86_64_gnu",
+      "version": "0.48.5",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl"
+      ]
+    },
+    {
+      "name": "windows_x86_64_gnu",
+      "version": "0.52.6",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "windows-x64-gnu-winctl"
+      ]
+    },
+    {
+      "name": "windows_x86_64_gnu",
+      "version": "0.53.1",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "scopes": [
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl"
       ]
     },
     {
@@ -10904,6 +11521,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10918,6 +11537,7 @@
         "macos-arm64-provision",
         "macos-x64-provision",
         "windows-arm64-winctl",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10931,7 +11551,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -10959,6 +11580,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -10998,6 +11621,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -11009,7 +11634,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11022,7 +11648,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11035,7 +11662,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11069,6 +11697,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -11082,7 +11712,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11095,7 +11726,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11136,6 +11768,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -11177,6 +11811,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     },
@@ -11190,7 +11826,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11203,7 +11840,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11216,7 +11854,8 @@
         "macos-arm64-extension-vp8",
         "macos-arm64-extension-vp8-quic",
         "macos-x64-extension-vp8",
-        "macos-x64-extension-vp8-quic"
+        "macos-x64-extension-vp8-quic",
+        "windows-x64-gnu-client"
       ]
     },
     {
@@ -11264,6 +11903,8 @@
         "windows-arm64-client",
         "windows-arm64-winctl",
         "windows-x64-client",
+        "windows-x64-gnu-client",
+        "windows-x64-gnu-winctl",
         "windows-x64-winctl"
       ]
     }

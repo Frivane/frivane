@@ -30,6 +30,7 @@ SUPPLEMENT_SCHEMA = "aegis-third-party-notice-supplements-v1"
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 CLIENT_FEATURES = "raw-socket,chrome-like-tls,chrome-like-quic"
 MAC_FEATURES = "chrome-like-tls,chrome-like-quic"
+WINDOWS_GNU_FEATURES = "chrome-like-tls,chrome-like-quic,webrtc-carrier"
 LICENSE_NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE")
 # Root directories that hold license texts, e.g. REUSE `LICENSES/` or
 # `LICENSE-THIRD-PARTY/`. Other directories whose names merely contain a
@@ -315,10 +316,16 @@ def supplement_texts(key: tuple[str, str, str], directory: Path, item: dict,
         package = tomllib.loads(package_sources(directory, ("Cargo.toml",))["Cargo.toml"].decode())["package"]
         data = (ROOT / relative).read_bytes()
         sha = hashlib.sha256(data).hexdigest()
-        if (package.get("license") != license_id or item.get("sha256") != sha
-                or set(item) - {"name", "version", "source", "kind", "note", "sha256"}):
+        # A dual-licensed package may select this text, repeating the exact declared expression.
+        declared, selected_from = package.get("license"), item.get("selected_from")
+        chosen = (declared == license_id if selected_from is None else
+                  declared == selected_from and isinstance(declared, str) and
+                  license_id in re.split(r"\s*/\s*|\s+OR\s+", declared))
+        if (not chosen or item.get("sha256") != sha
+                or set(item) - {"name", "version", "source", "kind", "note", "sha256", "selected_from"}):
             raise RuntimeError(f"canonical {license_id} supplement does not match its declared license")
-        return f"no license file in package; standard {license_id} text supplied alongside", [
+        chose = "" if selected_from is None else f"{license_id} selected from {declared}; "
+        return f"no license file in package; {chose}standard {license_id} text supplied alongside", [
             (sha, data, f"{license_id} standard text ({relative})")]
     if kind == "vcs-root-crate":
         root, sha1, files = item.get("root_crate"), item.get("vcs_sha1"), item.get("files")
@@ -570,6 +577,11 @@ def collect_scope_entries(*, private_linux_sfu: bool = False) -> dict:
                   "aegis-client", MAC_FEATURES, host_cache=host_cache)
         add_scope(entries, f"windows-{arch}-winctl", ROOT / "Cargo.toml", target,
                   "aegis-winctl", "", host_cache=host_cache)
+    # The shipped x64 kit: GNU target with the WebRTC carrier (tools/windows/gnu-kit).
+    add_scope(entries, "windows-x64-gnu-client", ROOT / "Cargo.toml", "x86_64-pc-windows-gnu",
+              "aegis-client", WINDOWS_GNU_FEATURES, host_cache=host_cache)
+    add_scope(entries, "windows-x64-gnu-winctl", ROOT / "Cargo.toml", "x86_64-pc-windows-gnu",
+              "aegis-winctl", "", host_cache=host_cache)
     # No fictional chrome feature on the RC's JNI stub. The pinned ledger
     # separately retains the real mobile branch's Android chrome graph.
     android = ROOT / "aegis-android-jni/Cargo.toml"
@@ -583,7 +595,7 @@ def collect_scope_entries(*, private_linux_sfu: bool = False) -> dict:
 def _desktop_scope_lines(entries, private_linux_sfu, live_scopes) -> list[str]:
     return [
         "Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;",
-        ("macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl"
+        ("macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl; Windows x64 GNU client(webrtc)+winctl"
          + ("; Android arm64 JNI chrome." if any('android-arm64-jni-chrome' in e['scopes'] for e in entries.values()) else ".")),
         (("Android chrome scope is the current mobile JNI normal/build graph; identities are pinned in packaging/notices/scope-inventory.json."
           if "chrome" in tomllib.loads((ROOT / "aegis-android-jni/Cargo.toml").read_text()).get("features", {}) else
@@ -643,7 +655,9 @@ def render(*, private_linux_sfu: bool = False, live_scopes: bool = False, androi
             column, texts = supplement_texts(key, directory, item, identities)
             for sha, data, description in texts:
                 license_texts.setdefault(sha, (data, description))
-            vcs = vcs_identity(directory) if key[2] == REGISTRY else None
+            # A standard-text supplement claims no commit: a registry package may lack .cargo_vcs_info.json.
+            vcs = (vcs_identity(directory) if key[2] == REGISTRY and not (item["kind"] in CANONICAL_TEXTS
+                   and not os.path.lexists(directory / ".cargo_vcs_info.json")) else None)
             repository = package.get("repository") or "none"
             if re.search(r"[|\r\n]", repository):
                 raise RuntimeError(f"unsafe repository metadata: {key}")
@@ -695,7 +709,8 @@ def render(*, private_linux_sfu: bool = False, live_scopes: bool = False, androi
     ]
     for (name, version, source), expression, repository, vcs, item in without:
         if vcs is None:
-            commit = "no .cargo_vcs_info.json (vendor path)"
+            commit = ("no .cargo_vcs_info.json in the registry package" if source == REGISTRY
+                      else "no .cargo_vcs_info.json (vendor path)")
         else:
             commit = f"{vcs[0]}:{vcs[1] or '.'}" + (" (dirty)" if vcs[2] else "")
         detail = item["kind"]

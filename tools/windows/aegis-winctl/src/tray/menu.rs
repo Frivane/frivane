@@ -3,7 +3,7 @@
 //! on an item that a newer state has turned off does nothing.
 
 use super::l10n::tr;
-use super::status::{Status, View};
+use super::status::{Reason, Status, View};
 
 /// The one elevated action that may run at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,6 +11,8 @@ pub(crate) enum Job {
     Connect,
     Disconnect,
     Join,
+    Update,
+    Remove,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,9 +25,12 @@ pub(crate) enum Item {
     ShareLog,
     Autostart,
     Quit,
+    Update,
+    ChangeProfile,
+    Remove,
 }
 
-const ITEMS: [Item; 8] = [
+const ITEMS: [Item; 11] = [
     Item::Status,
     Item::Connect,
     Item::Disconnect,
@@ -34,6 +39,9 @@ const ITEMS: [Item; 8] = [
     Item::ShareLog,
     Item::Autostart,
     Item::Quit,
+    Item::Update,
+    Item::ChangeProfile,
+    Item::Remove,
 ];
 
 impl Item {
@@ -78,10 +86,36 @@ pub(crate) enum Action {
     OpenOwnServer,
     ShareLog,
     ToggleAutostart,
-    /// Quit; `confirm`: an own-server install would be cut off.
-    Quit {
-        confirm: bool,
-    },
+    PickUpdate,
+    ChangeProfile,
+    Remove,
+    Quit(Farewell),
+}
+
+/// What Quit asks first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Farewell {
+    Nothing,
+    /// An own-server install would be cut off.
+    InstallRunning,
+    /// Quit closes the icon only: the service keeps the network.
+    StaysOn,
+}
+
+impl Farewell {
+    pub(crate) fn question(self) -> Option<&'static str> {
+        match self {
+            Self::Nothing => None,
+            Self::InstallRunning => Some(tr(
+                "Your server is still being installed. Quit anyway? The install stops where it is.",
+                "Сервер ещё устанавливается. Всё равно выйти? Установка остановится на текущем шаге.",
+            )),
+            Self::StaysOn => Some(tr(
+                "Close the icon? The VPN stays on, and only this icon can turn it off. To turn the VPN off, answer No and choose Disconnect. To see the icon again, open Frivane.",
+                "Закрыть значок? VPN останется включён, а выключить его можно только отсюда. Чтобы выключить VPN, ответьте «Нет» и выберите «Отключить». Чтобы вернуть значок, снова откройте Frivane.",
+            )),
+        }
+    }
 }
 
 /// The view with the action in flight laid over it: SCM has not caught up
@@ -92,8 +126,14 @@ pub(crate) fn effective(state: &State) -> View {
         Some(Job::Connect) if view.status != Status::Protected => {
             view.status = Status::Connecting;
         }
-        Some(Job::Disconnect) if view.status != Status::Off => {
+        Some(Job::Disconnect | Job::Remove) if view.status != Status::Off => {
             view.status = Status::Disconnecting;
+        }
+        Some(Job::Update) => {
+            view = View {
+                status: Status::Connecting,
+                reason: Reason::Updating,
+            };
         }
         _ => {}
     }
@@ -106,6 +146,8 @@ fn can_connect(state: &State) -> bool {
         && state.root_known
         && view.installed()
         && matches!(view.status, Status::Off | Status::Error)
+        // A running service already tries again by itself.
+        && !matches!(view.reason, Reason::Link { running: true, .. })
 }
 
 fn can_disconnect(state: &State) -> bool {
@@ -117,6 +159,11 @@ fn can_disconnect(state: &State) -> bool {
             view.status,
             Status::Protected | Status::Connecting | Status::Error
         )
+}
+
+/// The installed program can be replaced or taken away.
+fn can_maintain(state: &State) -> bool {
+    state.job.is_none() && state.root_known && state.view.installed() && !state.own_server_busy
 }
 
 pub(crate) fn entries(state: &State) -> Vec<Entry> {
@@ -151,7 +198,13 @@ pub(crate) fn entries(state: &State) -> Vec<Entry> {
         row(
             Item::Join,
             tr("Join with Invitation…", "Присоединиться по приглашению…"),
-            state.job.is_none() && !state.own_server_busy,
+            state.job.is_none() && !state.own_server_busy && !state.view.installed(),
+            false,
+        ),
+        row(
+            Item::ChangeProfile,
+            tr("Change Profile…", "Сменить профиль…"),
+            can_maintain(state),
             false,
         ),
         row(
@@ -163,8 +216,20 @@ pub(crate) fn entries(state: &State) -> Vec<Entry> {
         separator(),
         row(
             Item::ShareLog,
-            tr("Share Log", "Поделиться журналом"),
+            tr("Support Information", "Сведения для поддержки"),
             true,
+            false,
+        ),
+        row(
+            Item::Update,
+            tr("Update…", "Обновить…"),
+            can_maintain(state),
+            false,
+        ),
+        row(
+            Item::Remove,
+            tr("Uninstall…", "Удалить…"),
+            can_maintain(state),
             false,
         ),
         row(
@@ -174,7 +239,7 @@ pub(crate) fn entries(state: &State) -> Vec<Entry> {
             state.autostart,
         ),
         separator(),
-        row(Item::Quit, tr("Quit AEGIS", "Выход"), true, false),
+        row(Item::Quit, tr("Quit Frivane", "Выход"), true, false),
     ]
 }
 
@@ -194,9 +259,16 @@ pub(crate) fn on_select(state: &State, item: Item) -> Action {
         Item::OwnServer => Action::OpenOwnServer,
         Item::ShareLog => Action::ShareLog,
         Item::Autostart => Action::ToggleAutostart,
-        Item::Quit => Action::Quit {
-            confirm: state.own_server_busy,
-        },
+        Item::Update => Action::PickUpdate,
+        Item::ChangeProfile => Action::ChangeProfile,
+        Item::Remove => Action::Remove,
+        Item::Quit => Action::Quit(if state.own_server_busy {
+            Farewell::InstallRunning
+        } else if state.view.installed() && state.view.status != Status::Off {
+            Farewell::StaysOn
+        } else {
+            Farewell::Nothing
+        }),
     }
 }
 
@@ -206,6 +278,8 @@ pub(crate) fn job_for(action: Action) -> Option<Job> {
         Action::Connect => Some(Job::Connect),
         Action::Disconnect => Some(Job::Disconnect),
         Action::PickInvitation => Some(Job::Join),
+        Action::PickUpdate => Some(Job::Update),
+        Action::Remove | Action::ChangeProfile => Some(Job::Remove),
         _ => None,
     }
 }

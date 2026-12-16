@@ -20,6 +20,7 @@ static LIFECYCLE: Mutex<ServiceLifecycle> = Mutex::new(ServiceLifecycle::new());
 static FAILURE_STAGE: AtomicU32 = AtomicU32::new(1);
 
 /// Stable, non-sensitive SCM diagnostics: 10=config, 20=ingress selection,
+/// 21..24=why the relay link failed (`aegis_core::link_state`),
 /// 30=listener/runtime initialization, 50=running.
 pub(crate) fn stage(code: u32) {
     FAILURE_STAGE.store(code, Ordering::Relaxed);
@@ -80,6 +81,12 @@ pub(crate) fn ready() {
 }
 
 pub fn run(args: Args) -> anyhow::Result<()> {
+    // The service log (service_log) records warnings and the private
+    // explanations; set here, before any other thread exists, so the explain
+    // channel, which reads RUST_LOG on every event, sees it too.
+    if std::env::var_os("RUST_LOG").is_none() {
+        std::env::set_var("RUST_LOG", crate::service_log::DEFAULT_FILTER);
+    }
     SERVICE_ARGS
         .set(Mutex::new(Some(args)))
         .map_err(|_| anyhow::anyhow!("windows service args already initialized"))?;
@@ -138,6 +145,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
         }
     }
 
+    crate::windows_link::record::begin();
     let result = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -157,6 +165,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
                                 publish_status(state.status());
                             }
                         }
+                        crate::windows_link::record::beat();
                     }
                 }
             }
@@ -167,6 +176,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
     // stable failure code; do not bypass the client's private-log policy with
     // an unprotected ProgramData file.
     let exit_code = if result.is_ok() {
+        crate::windows_link::record::end();
         0
     } else {
         FAILURE_STAGE.load(Ordering::Relaxed)

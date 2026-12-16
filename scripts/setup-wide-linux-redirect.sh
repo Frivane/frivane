@@ -98,7 +98,9 @@ legacy_tun_guard() {
     # native acceptance gate; this guard begins at network-pre in the root OS.
     printf 'add rule inet %s output ip daddr 255.255.255.255 udp sport 68 udp dport 67 counter accept\n' "$table"
     printf 'add rule inet %s output ip6 saddr fe80::/10 ip6 daddr ff02::1:2 udp sport 546 udp dport 547 counter accept\n' "$table"
-    printf 'add rule inet %s output ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } counter accept\n' "$table"
+    printf 'add rule inet %s output ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type nd-router-solicit counter accept\n' "$table"
+    # A neighbour on the same /64 may solicit from its global address.
+    printf 'add rule inet %s output ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } counter accept\n' "$table"
     printf 'add rule inet %s output counter drop\nadd rule inet %s forward counter drop\n' "$table" "$table"
   }
   legacy_guard_apply() {

@@ -21,6 +21,11 @@ pub(super) fn enrolled_client_socket(
     if addr.is_ipv6() {
         let _ = socket.set_only_v6(false);
     }
+    #[cfg(windows)]
+    crate::carrier_interface::pin(
+        std::os::windows::io::AsRawSocket::as_raw_socket(&socket),
+        addr,
+    )?;
     socket.set_nonblocking(true)?;
     socket.bind(&addr.into())?;
     Ok(socket.into())
@@ -40,6 +45,11 @@ pub(super) fn bind_quic_client_socket(addr: SocketAddr) -> std::io::Result<std::
     if addr.is_ipv6() {
         let _ = socket.set_only_v6(false);
     }
+    #[cfg(windows)]
+    crate::carrier_interface::pin(
+        std::os::windows::io::AsRawSocket::as_raw_socket(&socket),
+        addr,
+    )?;
     socket.bind(&addr.into())?;
     Ok(socket.into())
 }

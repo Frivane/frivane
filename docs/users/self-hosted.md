@@ -154,7 +154,7 @@ carrier behavior on your network.
 
 For a system-wide client use the **platform-specific** approved profile and
 installation procedure, not this foreground SOCKS example:
-[Linux](linux/install.md) or [macOS](../platforms/macos/install-and-enable.md). Windows is not included in this release. Do not reuse user-owned
+[Linux](linux/install.md), [macOS](../platforms/macos/install-and-enable.md) or [Windows 11 x64](../platforms/windows/friends-guide-en.md). Do not reuse user-owned
 CLI identity paths as root/service credentials, and do not bypass the bootstrap,
 guard, signing or DNS checks to make a refused installation proceed.
 

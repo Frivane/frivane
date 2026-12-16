@@ -559,6 +559,15 @@
       "note": "package Cargo.toml declares Apache-2.0 and was published from a dirty tree, so no commit is claimed; the recorded commit has its own LICENSE-2.0.txt with a different layout of the same license; this is not a reconstructed upstream NOTICE"
     },
     {
+      "name": "winapi-x86_64-pc-windows-gnu",
+      "version": "0.4.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "kind": "canonical-apache-2.0",
+      "selected_from": "MIT/Apache-2.0",
+      "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+      "note": "import libraries for the Windows GNU target; package has no license file and no .cargo_vcs_info.json (published 2018), so no commit is claimed; Apache-2.0 option selected from the declared MIT/Apache-2.0 and its unmodified text supplied"
+    },
+    {
       "name": "yasna",
       "version": "0.5.2",
       "source": "registry+https://github.com/rust-lang/crates.io-index",

@@ -4,7 +4,7 @@ Programs and packages are currently named `aegis`. You need a server you control
 
 ## Get and verify the software
 
-Choose your platform's files from [Releases](https://github.com/Frivane/frivane/releases). Linux packages target Ubuntu 24.04/26.04, Debian 13 and AlmaLinux 9.8 on x86_64 or arm64. Client releases also cover macOS and Android 10+ (arm64). Windows is not included.
+Choose your platform's files from [Releases](https://github.com/Frivane/frivane/releases). Linux packages target Ubuntu 24.04/26.04, Debian 13 and AlmaLinux 9.8 on x86_64 or arm64. Client releases also cover macOS, Android 10+ (arm64) and Windows 11 x64 ([Windows guide](docs/platforms/windows/friends-guide-en.md)).
 
 Before executing an installer, follow [download verification](README.md#verify-what-you-downloaded). Check the signed Linux manifest and the package hashes it contains. Keep the platform's signature checks enabled on macOS and Android.
 

@@ -60,14 +60,14 @@
     },
     {
       "path": "scripts/aegis-device-egress-guard.sh",
-      "sha256": "f435162e2937b04aef9bfeb35f29b62af3da951c695d860658b4f97721b38d1d",
+      "sha256": "7a9acdd1866b2a7a681961f3a88d3c737482820efa0d82e0ef44ff938b3b30c0",
       "class": "disclosure_private_ipv6",
       "count": 2,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/aegis-device-egress-guard.sh",
-      "sha256": "f435162e2937b04aef9bfeb35f29b62af3da951c695d860658b4f97721b38d1d",
+      "sha256": "7a9acdd1866b2a7a681961f3a88d3c737482820efa0d82e0ef44ff938b3b30c0",
       "class": "firewall",
       "count": 9,
       "owner_decision": "2026-11-25"
@@ -144,14 +144,14 @@
     },
     {
       "path": "scripts/setup-wide-linux-redirect.sh",
-      "sha256": "b64871d1ed0e68ac043df97b1f43bbcd09c3c573bcd92891e4c501b935539676",
+      "sha256": "22ddde34d53c80c543162942acea16870440b6e8a6359af8e8ab81f14b6e4d8d",
       "class": "disclosure_private_ipv6",
       "count": 2,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/setup-wide-linux-redirect.sh",
-      "sha256": "b64871d1ed0e68ac043df97b1f43bbcd09c3c573bcd92891e4c501b935539676",
+      "sha256": "22ddde34d53c80c543162942acea16870440b6e8a6359af8e8ab81f14b6e4d8d",
       "class": "firewall",
       "count": 26,
       "owner_decision": "2026-11-25"
@@ -750,7 +750,7 @@
     {
       "path": "bin/aegis-client",
       "class": "disclosure_private_ipv6",
-      "text": "  printf 'add rule inet %s output oifname \"%s\" ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } counter accept\\n' \"$TABLE\" \"$uplink\"",
+      "text": "  printf 'add rule inet %s output oifname \"%s\" ip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type nd-router-solicit counter accept\\n' \"$TABLE\" \"$uplink\"",
       "count": 1,
       "owner_decision": "2026-11-25"
     },
@@ -798,7 +798,7 @@
     {
       "path": "bin/aegis-client",
       "class": "disclosure_private_ipv6",
-      "text": "ip daddr 255.255.255.255 udp sport 68 udp dport 67 acceptip6 daddr ff02::1:2 udp sport 546 udp dport 547 acceptip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept/etc/systemd/system/.entries[Unit]",
+      "text": "ip daddr 255.255.255.255 udp sport 68 udp dport 67 acceptip6 daddr ff02::1:2 udp sport 546 udp dport 547 acceptip6 hoplimit 255 ip6 daddr { fe80::/10, ff02::/16 } icmpv6 type nd-router-solicit acceptip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept/etc/systemd/system/.entries[Unit]",
       "count": 1,
       "owner_decision": "2026-11-25"
     },

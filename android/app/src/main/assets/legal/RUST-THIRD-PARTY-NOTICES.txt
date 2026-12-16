@@ -1,5 +1,5 @@
 AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory
-Cargo.lock SHA-256: d4e2c0ba312daf9c957a716b91222c77f14ba080028000ced1bbb685f6eaa508
+Cargo.lock SHA-256: 7634af1d14ae4b25f178827a61ad6b6abd00dd9f644673f496f9d701e8afe23c
 Target: aarch64-linux-android, aegis-android-jni feature chrome. Pinned normal/build graph receipt.
 Graph provenance and source bindings: android/rust-notice-graph.json; no Cargo invocation during this generation.
 Includes normal and build dependencies under the release feature sets;

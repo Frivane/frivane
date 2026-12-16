@@ -13,6 +13,7 @@ The parent ../package.rs validates complete kits. Preserve legacy schema compati
 ### Local map
 
 - [adapter.rs](adapter.rs)
+- [driver.rs](driver.rs): schema 19, an unsigned kit with the test-signed aegis-tun packages; schema 20 is the same together with the desktop app
 - [research.rs](research.rs)
 - [trust.rs](trust.rs)
 

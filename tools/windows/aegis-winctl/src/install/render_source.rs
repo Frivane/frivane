@@ -50,3 +50,21 @@ pub(super) fn render_config_online(
         online,
     )
 }
+
+/// Names the kit's tunnel adapter in rendered settings: `wintun.dll` when the
+/// kit brings Wintun, empty (aegis-tun) otherwise. `validate_scope` cleared
+/// whatever the source named, so only the kit decides.
+pub(super) fn with_adapter(config: Vec<u8>, wintun: bool) -> Result<Vec<u8>, WinctlError> {
+    if !wintun {
+        return Ok(config);
+    }
+    let text = std::str::from_utf8(&config).map_err(|_| invalid("config encoding"))?;
+    let mut cfg: Settings = toml::from_str(text).map_err(|_| invalid("rendered config"))?;
+    let Some(tunnel) = cfg.windows_tunnel.as_mut() else {
+        return Ok(config);
+    };
+    tunnel.driver = aegis_core::tunnel_policy::WINTUN_DRIVER.into();
+    tunnel.validate().map_err(|e| invalid(&e))?;
+    let rendered = toml::to_string_pretty(&cfg).map_err(|_| invalid("config rendering failed"))?;
+    Ok(rendered.into_bytes())
+}

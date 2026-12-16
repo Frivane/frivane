@@ -126,6 +126,43 @@ The fixture holds the second run of each version. Raw sha256:
 - 1.0.6 run2 `86c72eba87545a4f4f4bdf291113ae26233c7882b481efcef6f46542022e720f`;
 - 1.0.6 run1 (cold) `0c2b6bbab550f9cc3ebd498584284f6065891ab70a615fb36e10b011625b6bc5`.
 
+Refreshed on 15 Dec 2026 (source `2f516e29`) after the neighbour discovery
+split in `render()` (hash `7399bf84…`): router solicitation keeps the
+link-local/multicast destination set, while neighbour solicitation and
+advertisement now have their own rule without a destination match (output and
+postroute). Every readback equals the previous one except the per-run cgroup
+ids, the rule handles after the added rule, and that one rule now read back
+as two. Collector unchanged; only the `scripts/` tree of `2f516e29` was
+used. A first capture of `51c5ae95` (render `a6218c8c…`, same readbacks) was
+superseded the same day when the rule comment moved onto the rule line; its
+receipts are kept.
+
+- nft 1.0.9: the arm64 Ubuntu 24.04.5 test VM on mac-builder, kernel
+  6.8.0-151-generic, nftables 1.0.9-1ubuntu0.2 and netbase 6.4 as installed in
+  the VM. No container: the collector ran as root inside
+  `unshare --net --cgroup --mount` with a fresh cgroup2 mount, chrooted into a
+  tmpfs-backed overlay of `/`, so `/.dockerenv` existed only in that private
+  view and nothing persistent was written to the VM.
+- nft 1.0.6: a disposable privileged `--cgroupns=private` `debian:12` (12.15)
+  container (arm64, kernel 6.8.0-117-generic), with nftables and
+  libnftables1 1.0.6-2+deb12u2, libjansson4 2.14-2 and netbase 6.4 installed
+  from the Debian archive inside the container only. Its network was
+  disconnected before the capture (only `lo`); it was removed afterwards.
+
+Both 1.0.9 runs are equal except the per-run cgroup ids. The first 1.0.6 run
+in the fresh container is cold and again differs only in the `fwt-deny-mgr`
+handles. The fixture holds the second run of each version. Raw sha256:
+
+- 1.0.9 run2 `9c768e7f97a0e21cd53deea51bae1fdf5b7b33217d41bcdd7158da527ff443ab`;
+- 1.0.9 run1 `a761ca95c86a797b1be30d0866895b40f757b50c6a7993739226f73bc00bbb9a`;
+- 1.0.6 run2 `9bb822502c08950cfb60d9f447f8818e7146ac131513d551a685f738340133e0`;
+- 1.0.6 run1 (cold) `dfe78914df186b00c176bd3d68461fbe82980039f2ae402fc9e5881419479954`.
+
+The gzip is `d2c0826c6fa11e0daacb33dde24b3935d0f8c6c31ea39667da937a2e30ac6636`.
+The public-export reviewed exception still names the 15 Nov digest; it was
+already stale and marked not to be renewed automatically (owner review), and
+this file stays excluded from the public tree.
+
 `auto_shutdown_pid1_readbacks.json.gz` holds `classifications`: every distinct
 `systemctl` readback sequence (argv and stdout) that the B+ monitor read in the
 r20 systemd 252/255 container rows, with the verdict derived from the strings

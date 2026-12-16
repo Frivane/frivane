@@ -12,7 +12,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, RngCore, SeedableRng};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::time::{sleep, Duration};
+use tokio::time::Duration;
 
 /// Brain-supplied bias hints that nudge per-session surface profile selection
 /// without collapsing the catalog. All three axes are 0..=1 weights that
@@ -915,6 +915,18 @@ pub fn planned_udp_transport_order_with_seed(
     })
 }
 
+/// The seed the profile's per-epoch rotation of the transport order uses now
+/// (`rotate_transports_per_session`); the same value `build_session_profile`
+/// turns the order by.
+pub fn transport_rotation_seed(policy: &RelayPolicySettings) -> u64 {
+    seed_without_target(
+        policy,
+        "relay-order",
+        DriftSurface::RelayTransportOrder,
+        current_unix_secs(),
+    )
+}
+
 pub fn planned_transport_order_with_seed(
     priority: &[TunnelTransportFamily],
     policy: &RelayPolicySettings,
@@ -1021,7 +1033,7 @@ pub async fn maybe_delay(profile: &RelaySessionProfile) {
         sample_chunk_delay_ms(profile, &mut rng)
     };
     if total > 0 {
-        sleep(Duration::from_millis(total)).await;
+        super::pacing_timer::pause(Duration::from_millis(total)).await;
     }
 }
 
@@ -1051,9 +1063,24 @@ where
     let mut current_delay = profile.inter_chunk_delay_ms;
     let mut chunks_until_resample = next_resample_countdown(profile, &mut rng);
     let mut total = 0u64;
+    // A bulk copy is not paused between writes (super::uplink_pace). The
+    // rule holds in both directions on purpose (review R4, 13 Dec 2026).
+    // Uploading, this loop writes to the relay, and the rule is decision (b).
+    // Downloading (legacy TLS: relay to program), it writes to the program
+    // over loopback: a pause there is never on the relay link itself. It only
+    // delays reading the relay, and so the ACKs the relay sees. With a full
+    // queue a browser reads back to back too, and the relay's own pacing
+    // shapes what it sends. Keeping the per-chunk pause here would throttle a
+    // download to one chunk per pause and make the two directions follow
+    // different rules.
+    let mut pace = super::uplink_pace::UplinkPace::new();
+    let mut queued = None;
     loop {
         let read_window = current_chunk.max(1).min(max_buf);
-        let n = reader.read(&mut buf[..read_window]).await?;
+        let n = match queued.take() {
+            Some(n) => n,
+            None => reader.read(&mut buf[..read_window]).await?,
+        };
         if n == 0 {
             writer.flush().await?;
             return Ok(total);
@@ -1097,9 +1124,6 @@ where
             0
         };
         let delay_ms = current_delay.saturating_add(jitter);
-        if delay_ms > 0 {
-            sleep(Duration::from_millis(delay_ms)).await;
-        }
         // Mid-session dynamics resample: redraw (chunk_size, base_delay)
         // from the surface ranges so the packet train geometry changes
         // shape part-way through long sessions, with a per-resample-cadence
@@ -1112,6 +1136,19 @@ where
                 current_chunk = resampled_chunk.max(1).min(max_buf);
                 current_delay = resampled_delay;
                 chunks_until_resample = next_resample_countdown(profile, &mut rng);
+            }
+        }
+        let next_window = current_chunk.max(1).min(max_buf);
+        match pace.queued(reader, &mut buf[..next_window]) {
+            Some(read) => queued = Some(read?),
+            None => {
+                // Nothing queued: what was written goes out before the wait. A TLS
+                // writer keeps records it could not send when the socket was full,
+                // and the program may wait for them before it writes again.
+                writer.flush().await?;
+                if delay_ms > 0 {
+                    super::pacing_timer::pause(Duration::from_millis(delay_ms)).await;
+                }
             }
         }
     }
@@ -1137,7 +1174,7 @@ where
         sample_chunk_delay_ms(profile, &mut rng)
     };
     if delay_ms > 0 {
-        sleep(Duration::from_millis(delay_ms)).await;
+        super::pacing_timer::pause(Duration::from_millis(delay_ms)).await;
     }
     Ok(())
 }
@@ -2473,25 +2510,46 @@ mod tests {
         // run to be at least the base delay × chunks (jitter only ever adds
         // time, never subtracts). This catches a regression where jitter
         // sampling silently returns 0.
-        let payload = vec![0u8; 8 * 1024];
-        let (mut writer, mut reader) = tokio::io::duplex(64 * 1024);
+        // Interactive writes: the reader has nothing queued right after each
+        // 1 KiB chunk (it answers Pending once, then the next chunk), so every
+        // write keeps its pause; a bulk copy is not paused (super::uplink_pace).
+        struct Trickle {
+            left: usize,
+            ready: bool,
+        }
+        impl tokio::io::AsyncRead for Trickle {
+            fn poll_read(
+                mut self: std::pin::Pin<&mut Self>,
+                cx: &mut std::task::Context<'_>,
+                buf: &mut tokio::io::ReadBuf<'_>,
+            ) -> std::task::Poll<std::io::Result<()>> {
+                if !std::mem::replace(&mut self.ready, false) {
+                    self.ready = true;
+                    cx.waker().wake_by_ref();
+                    return std::task::Poll::Pending;
+                }
+                let n = self.left.min(1024).min(buf.remaining());
+                buf.put_slice(&[0u8; 1024][..n]);
+                self.left -= n;
+                std::task::Poll::Ready(Ok(()))
+            }
+        }
+        let mut reader = Trickle {
+            left: 8 * 1024,
+            ready: false,
+        };
         let profile = RelaySessionProfile {
             write_chunk_size: 1024,
             inter_chunk_delay_ms: 1,
             inter_chunk_jitter_ms_window: 2,
             ..RelaySessionProfile::default()
         };
-        let task = tokio::spawn(async move {
-            let _ = writer.write_all(&payload).await;
-            drop(writer);
-        });
         let mut sink = tokio::io::sink();
         let start = std::time::Instant::now();
         let bytes = copy_with_policy(&mut reader, &mut sink, &profile)
             .await
             .expect("copy");
         let elapsed = start.elapsed();
-        task.await.unwrap();
         assert_eq!(bytes, 8 * 1024);
         // 8 chunks × 1 ms base = 8 ms floor; jitter can only add. Allow a
         // generous floor so we don't flake on tokio scheduling slack.

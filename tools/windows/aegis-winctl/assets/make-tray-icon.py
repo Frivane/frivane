@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build aegis-tray.ico from the AEGIS mark, standard library only.
+"""Build aegis-tray.ico from the Frivane mark, standard library only.
 
-Input: assets/branding/aegis-mark.png (512x512, 8-bit RGB). The mark is
-reduced by area averaging to 16, 20, 24,
-32 and 48 pixels, masked to a circle and written as 32-bit BMP entries, the
-format CreateIconFromResourceEx and aegis-tray's tint code read.
+Input: assets/branding/frivane-mark.png (512x512, 8-bit RGB). The mark is
+reduced by area averaging to 16 to 64 and 256 pixels, masked to a circle and
+written as 32-bit BMP entries, the format CreateIconFromResourceEx and
+aegis-tray's tint code read; the 256-pixel entry, for Explorer only, is a PNG.
 
     python3 tools/windows/aegis-winctl/assets/make-tray-icon.py [--preview DIR]
 """
@@ -16,9 +16,9 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-SOURCE = ROOT / "assets/branding/aegis-mark.png"
+SOURCE = ROOT / "assets/branding/frivane-mark.png"
 OUTPUT = Path(__file__).resolve().parent / "aegis-tray.ico"
-SIZES = (16, 20, 24, 32, 48)
+SIZES = (16, 20, 24, 32, 48, 64, 256)
 # The whole mark (source pixels).
 CROP = (0, 0, 512, 512)
 
@@ -130,14 +130,16 @@ def main() -> int:
     images = []
     for size in SIZES:
         pixels = reduce(src, width, channels, CROP, size)
-        images.append((size, bmp_entry(pixels, size)))
+        # Explorer's largest size is a PNG entry, as Windows expects.
+        body = png_preview(pixels, size) if size == 256 else bmp_entry(pixels, size)
+        images.append((size, body))
         if args.preview:
             args.preview.mkdir(parents=True, exist_ok=True)
             (args.preview / f"tray-{size}.png").write_bytes(png_preview(pixels, size))
     out = bytearray(struct.pack("<HHH", 0, 1, len(images)))
     offset = 6 + 16 * len(images)
     for size, body in images:
-        out += struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(body), offset)
+        out += struct.pack("<BBBBHHII", size & 255, size & 255, 0, 0, 1, 32, len(body), offset)
         offset += len(body)
     for _, body in images:
         out += body

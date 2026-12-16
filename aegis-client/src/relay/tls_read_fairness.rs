@@ -10,6 +10,10 @@ pub(super) trait ReadinessSource: AsyncWrite + Unpin {
     fn check_worker(&self) -> io::Result<()>;
     fn poll_read_ready(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>>;
     fn try_read(&self, buf: &mut [u8]) -> io::Result<usize>;
+    /// The local port, for the opt-in path record; zero if unknown.
+    fn local_port(&self) -> u16 {
+        0
+    }
 }
 
 impl ReadinessSource for RelayProtectedTcp {
@@ -24,15 +28,21 @@ impl ReadinessSource for RelayProtectedTcp {
     fn try_read(&self, buf: &mut [u8]) -> io::Result<usize> {
         (**self).try_read(buf)
     }
+
+    fn local_port(&self) -> u16 {
+        (**self).local_addr().map_or(0, |local| local.port())
+    }
 }
 
 pub(super) struct WindowsRustlsTcp<S = RelayProtectedTcp> {
     source: S,
+    pace: crate::windows_pace::ReadPace,
 }
 
-impl<S> WindowsRustlsTcp<S> {
+impl<S: ReadinessSource> WindowsRustlsTcp<S> {
     pub(super) fn new(source: S) -> Self {
-        Self { source }
+        let pace = crate::windows_pace::ReadPace::new(source.local_port());
+        Self { source, pace }
     }
 }
 
@@ -47,10 +57,15 @@ impl<S: ReadinessSource> AsyncRead for WindowsRustlsTcp<S> {
         if buf.remaining() == 0 {
             return Poll::Ready(Ok(()));
         }
-        std::task::ready!(this.source.poll_read_ready(cx))?;
+        this.pace.enter();
+        if this.source.poll_read_ready(cx)?.is_pending() {
+            this.pace.empty();
+            return Poll::Pending;
+        }
         match this.source.try_read(buf.initialize_unfilled()) {
             Ok(read) => {
                 buf.advance(read);
+                this.pace.read(read);
                 Poll::Ready(Ok(()))
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
@@ -59,6 +74,7 @@ impl<S: ReadinessSource> AsyncRead for WindowsRustlsTcp<S> {
                 // schedule exactly one fresh poll and let the next readiness
                 // observation participate in Tokio's cooperative budget.
                 cx.waker().wake_by_ref();
+                this.pace.empty();
                 Poll::Pending
             }
             Err(error) => Poll::Ready(Err(error)),

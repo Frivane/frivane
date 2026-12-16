@@ -218,8 +218,8 @@ pub(crate) enum StreamFault {
     /// bad_certificate alert: a refusal of the device, one strike.
     AlertInner,
     /// Run the inner handshake on `PoolConfig::rejecting`, which refuses the
-    /// device certificate after the client's handshake completed: the
-    /// client sees its channel end before the Open status. One strike.
+    /// device certificate after the client's handshake completed and, as
+    /// aegis-server, delivers that alert before the channel ends. One strike.
     RejectDevice,
     /// After the 200, read the ClientHello and never answer it, as a path
     /// that froze for this stream: a strike at the stream's own deadline,

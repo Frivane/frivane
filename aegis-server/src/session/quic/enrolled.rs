@@ -27,19 +27,38 @@ pub(super) async fn handle_enrolled_quic_request(
         .inner_tls
         .clone()
         .context("enrolled QUIC identity absent")?;
-    let current = outer_leaf.as_ref().is_some_and(|leaf| {
-        server
-            .check_current_device_certificate(leaf.as_ref())
-            .is_ok()
-    });
-    if !current {
+    let checked = outer_leaf
+        .as_ref()
+        .map(|leaf| server.check_current_device_certificate(leaf.as_ref()));
+    if !matches!(checked, Some(Ok(()))) {
         // The handshake proved a certificate from our CA and its key. That is
         // a device we issued, revoked or unknown now, or a device list we
         // cannot read: nobody is guessing credentials. It keeps asking, so a
-        // ban would lock out the good devices behind the same address. It
-        // still gets nothing, under the same per-address admission limits.
+        // ban would lock out the good devices behind the same address.
         if outer_leaf.is_none() {
             rate_limiter.record_failure(peer.ip()).await;
+        }
+        // Not on the current list: tell the device, as inner TLS does with
+        // its alert over H2 and WebSocket. Anything else gets the prober page.
+        let refused = matches!(
+            checked.as_ref().and_then(|result| result.as_ref().err()),
+            Some(error) if matches!(
+                aegis_core::secure_channel::AuthenticationFailure::from_io(error),
+                Some(aegis_core::secure_channel::AuthenticationFailure::DeviceNotAllowed)
+            )
+        );
+        if refused {
+            let response = http::Response::builder()
+                .status(http::StatusCode::FORBIDDEN)
+                .header(
+                    aegis_core::carrier_program::DEVICE_REFUSAL_HEADER,
+                    "rejected",
+                )
+                .body(())?;
+            if stream.send_response(response).await.is_ok() {
+                let _ = stream.finish().await;
+            }
+            return Err(EnrolledDeviceRefused.into());
         }
         send_h3_decoy(stream, decoy_seed).await;
         anyhow::bail!("enrolled QUIC outer device authorization refused");
@@ -137,4 +156,16 @@ pub(super) async fn handle_enrolled_quic_request(
     let write_timeout = Duration::from_millis(cfg.limits.write_timeout_ms);
     tokio::try_join!(pump, delivery.serve(write_timeout, serve))?;
     Ok(())
+}
+
+/// The device was told it is not on the current list; the caller lets that
+/// answer leave before the connection closes.
+#[derive(Debug, thiserror::Error)]
+#[error("enrolled QUIC device is not on the current device list")]
+pub(super) struct EnrolledDeviceRefused;
+
+impl EnrolledDeviceRefused {
+    pub(super) fn told(error: &anyhow::Error) -> bool {
+        error.is::<Self>()
+    }
 }

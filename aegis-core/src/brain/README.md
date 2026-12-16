@@ -100,3 +100,29 @@ Update of 04.12.2026: a successful carrier read from the file gets one
 starting preference; after that the earlier recovery probe applies. The memory
 lifetime accounts for idle time. The contents and the limits of the check are
 described in the [network memory document](../../../docs/architecture/brain-network-memory.md).
+
+## Relay transport order: a proven family first
+
+The adaptive relay transport order ranks families by UCB, which scores a
+family that was never tried at reward + 1.0, and the product's epsilon
+shuffles the order for a tenth of flows. Where a network drops QUIC, that
+put MasqueDerived first and each new flow waited for its connect deadline
+(5 s) before falling back (x64-live-20, 12.12.2026; reproduced on Linux and
+macOS by `aegis-client/src/relay_exploration_tests.rs`).
+
+[proven.rs](proven.rs) gives the trials and successes of each preferred
+strategy over all retained destinations. The client
+(`aegis-client/src/relay_order_proven.rs`) starts every flow on a family
+that has carried at least once and moves a family with three failures and no
+success to the end. **An unproven family is tried only as the fallback of a
+flow whose proven families failed; exploration never delays a user's flow.**
+With no proven family (a cold start) the configured order is kept; with
+`adaptive_transport = false` the order is never changed. The relay profile's
+per-epoch rotation of the order (`rotate_transports_per_session`, 15 min)
+turns only the families that carried, and unproven families stay behind them:
+rotating the whole `[proven, unproven]` order put the dropped family first for
+a whole epoch (found in the full parallel test run, 13.12.2026). With one
+proven family there is nothing to turn; with two or more the traffic shape
+still drifts between them. There is no background
+probe. Re-exploring deferred families after a network change or
+once their failures age is planned after the release (roadmap, B-08 POST-1).

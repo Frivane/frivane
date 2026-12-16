@@ -10,8 +10,12 @@
 #[path = "../../../aegis-client/src/relay"]
 mod relay {
     mod identity;
+    // policy.rs pauses through pacing_timer and paces bulk uploads with
+    // uplink_pace, both its siblings in relay.rs.
+    mod pacing_timer;
     mod policy;
     mod request_shape;
+    mod uplink_pace;
 
     use aegis_client::relay_endpoint_policy::{format_authority_host, relay_transport_authority};
     use request_shape::{

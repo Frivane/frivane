@@ -327,6 +327,22 @@ def _accept(expr: list[dict]) -> list[dict]:
     return expr + [{"counter": {"packets": 0, "bytes": 0}}, {"accept": None}]
 
 
+def _neighbour_discovery(uplink: str) -> list[dict]:
+    """Router solicitation stays link-scoped. Neighbour solicitation and
+    advertisement may address an on-link neighbour's global address."""
+    def accept(*expr: dict) -> dict:
+        return _rule("output", _accept([_cmp(_meta("oifname"), uplink),
+                                        _cmp(_payload("ip6", "hoplimit"), 255), *expr]))
+    return [
+        accept(_cmp(_payload("ip6", "daddr"), {"set": [
+            {"prefix": {"addr": "fe80::", "len": 10}},
+            {"prefix": {"addr": "ff02::", "len": 16}}]}),
+            _cmp(_payload("icmpv6", "type"), "nd-router-solicit")),
+        accept(_cmp(_payload("icmpv6", "type"), {"set": [
+            "nd-neighbor-solicit", "nd-neighbor-advert"]})),
+    ]
+
+
 def _expected(state: dict[str, str], client: dict | None,
               manager: dict | None, scoped_reply: dict | None = None,
               local_dnat_ports: tuple[tuple[str, int], ...] = (),
@@ -463,16 +479,7 @@ def _expected(state: dict[str, str], client: dict | None,
                     _cmp(_payload("udp", "dport"), dport),
                     _cmp({"socket": {"key": "cgroupv2", "level": level}}, path),
                 ]), marker))
-    rules["output"].append(_rule("output", _accept([
-        _cmp(_meta("oifname"), uplink),
-        _cmp(_payload("ip6", "hoplimit"), 255),
-        _cmp(_payload("ip6", "daddr"), {"set": [
-            {"prefix": {"addr": "fe80::", "len": 10}},
-            {"prefix": {"addr": "ff02::", "len": 16}},
-        ]}),
-        _cmp(_payload("icmpv6", "type"), {"set": [
-            "nd-router-solicit", "nd-neighbor-solicit", "nd-neighbor-advert"]}),
-    ])))
+    rules["output"].extend(_neighbour_discovery(uplink))
     rules["output"].extend(_lan_output_rules(state))
     rules["output"].append(_rule("output", [{"counter": {"packets": 0, "bytes": 0}},
                                            {"drop": None}]))
@@ -1291,14 +1298,7 @@ def _legacy_expected(state: dict[str, str], cgroup: str | None,
             _cmp(_payload("ip6", "daddr"), "ff02::1:2"),
             _cmp(_payload("udp", "sport"), 546),
             _cmp(_payload("udp", "dport"), 547)])))
-    out.append(_rule("output", _accept([
-        _cmp(_meta("oifname"), uplink),
-        _cmp(_payload("ip6", "hoplimit"), 255),
-        _cmp(_payload("ip6", "daddr"), {"set": [
-            {"prefix": {"addr": "fe80::", "len": 10}},
-            {"prefix": {"addr": "ff02::", "len": 16}}]}),
-        _cmp(_payload("icmpv6", "type"), {"set": [
-            "nd-router-solicit", "nd-neighbor-solicit", "nd-neighbor-advert"]})])))
+    out.extend(_neighbour_discovery(uplink))
     out.append(_rule("output", [{"counter": {"packets": 0, "bytes": 0}},
                                 {"drop": None}]))
     rules["forward"].append(_rule("forward", [

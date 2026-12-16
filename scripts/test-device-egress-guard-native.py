@@ -68,7 +68,7 @@ import signal, socket, stat, subprocess, sys, threading, time, types
 # helper pin 645c10b9.
 # Guard settle extraction: unchanged render and bounded wait; module bytes pinned below.
 SETTLE_SHA = '61b551300abe3595581e19d435ef0de52d683627341761e8d645188b2d7fee8b'
-HELPER_SHA = 'f435162e2937b04aef9bfeb35f29b62af3da951c695d860658b4f97721b38d1d'
+HELPER_SHA = '7a9acdd1866b2a7a681961f3a88d3c737482820efa0d82e0ef44ff938b3b30c0'
 CONTRACT_SHA = '1e7a33455e10ee5dfd7d027a6d97f14b365f7b273befbb84a531e278ea09086b'
 STAGE_SHA = '5c5053fc84543a8ad1e144d254c58d2cb5c9b850dc80abe1ec86e6bfbf1ad4ae'
 NS = ('user', 'net', 'pid', 'mnt')

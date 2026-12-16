@@ -1,0 +1,4 @@
+# zig 0.14.1 for macOS arm64, the cross linker of build-gnu-kit.sh.
+# Official PyPI wheel ziglang-0.14.1-py3-none-macosx_12_0_arm64.whl
+# (uploaded 2025-05-26, 82418439 bytes); install with --require-hashes.
+ziglang==0.14.1 --hash=sha256:eae7d46746b8e80a4d1a8369b09f7a6aace973ee39207b1b63cfb6bb086e84dc

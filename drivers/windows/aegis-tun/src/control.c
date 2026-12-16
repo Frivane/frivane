@@ -79,6 +79,24 @@ static VOID AegisControlDeregisterLocked(VOID)
     }
 }
 
+/*
+ * PnP tries to unload the driver once, when the last adapter is removed, and
+ * skips it while any device object is left. An open handle keeps the
+ * deregistered control device alive, and nobody retries later: the old image
+ * would stay loaded until the next adapter comes and goes, also across a
+ * package update. So the last halt gives the handles time to close. A dying
+ * service may close its device handle before this one, and a live one closes
+ * after peer_lost. The wait is bounded: a foreign handle must not block PnP.
+ */
+static VOID AegisWaitControlFiles(VOID)
+{
+    LARGE_INTEGER timeout;
+
+    timeout.QuadPart = AEGIS_TUN_CLOSE_WAIT_100NS;
+    (VOID)KeWaitForSingleObject(&g_Aegis.NoControlFiles, Executive, KernelMode, FALSE,
+                                &timeout);
+}
+
 _Use_decl_annotations_
 NDIS_STATUS AegisControlAdapterArrived(AEGIS_ADAPTER *Adapter)
 {
@@ -101,6 +119,7 @@ _Use_decl_annotations_
 VOID AegisControlAdapterHalting(AEGIS_ADAPTER *Adapter)
 {
     AEGIS_SESSION *session;
+    BOOLEAN last;
 
     AegisLockGlobal();
     if (Adapter->Listed) {
@@ -121,10 +140,14 @@ VOID AegisControlAdapterHalting(AEGIS_ADAPTER *Adapter)
     AegisLockGlobal();
     NT_ASSERT(g_Aegis.AdapterCount != 0);
     g_Aegis.AdapterCount--;
-    if (g_Aegis.AdapterCount == 0) {
-        AegisControlDeregisterLocked();
+    last = g_Aegis.AdapterCount == 0 ? TRUE : FALSE;
+    if (last) {
+        AegisControlDeregisterLocked(); /* no new opens from here on */
     }
     AegisUnlockGlobal();
+    if (last) {
+        AegisWaitControlFiles(); /* without Lock: IRP_MJ_CLEANUP takes it */
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -196,7 +219,7 @@ static NTSTATUS AegisIoctlCreate(_In_ PFILE_OBJECT File, _Inout_opt_ PVOID Buffe
     atr_create_request request;
     char guid[ATR_GUID_TEXT_CHARS + 1];
     atr_candidate candidates[AEGIS_TUN_MAX_ADAPTERS];
-    AEGIS_ADAPTER *listed[AEGIS_TUN_MAX_ADAPTERS];
+    AEGIS_ADAPTER *listed[AEGIS_TUN_MAX_ADAPTERS] = {NULL};
     AEGIS_ADAPTER *adapter = NULL;
     AEGIS_SESSION *session = NULL;
     UCHAR response[ATR_CREATE_RESPONSE_BYTES];
@@ -245,6 +268,10 @@ static NTSTATUS AegisIoctlCreate(_In_ PFILE_OBJECT File, _Inout_opt_ PVOID Buffe
         goto unlock;
     }
     adapter = listed[selected];
+    if (adapter == NULL) { /* an index outside the collected candidates */
+        status = STATUS_OBJECT_NAME_NOT_FOUND;
+        goto unlock;
+    }
     /* This reference becomes the session's on success. */
     if (!ExAcquireRundownProtection(&adapter->IoRundown)) {
         status = STATUS_DEVICE_REMOVED;
@@ -421,6 +448,11 @@ static NTSTATUS AegisDispatchCreate(PDEVICE_OBJECT DeviceObject, PIRP Irp)
     if (file == NULL || file->FileName.Length != 0 || file->RelatedFileObject != NULL) {
         return AegisCompleteIrp(Irp, STATUS_ACCESS_DENIED, 0);
     }
+    AegisLockGlobal();
+    if (g_Aegis.ControlFiles++ == 0) {
+        KeClearEvent(&g_Aegis.NoControlFiles);
+    }
+    AegisUnlockGlobal();
     return AegisCompleteIrp(Irp, STATUS_SUCCESS, 0);
 }
 
@@ -451,6 +483,12 @@ static NTSTATUS AegisDispatchClose(PDEVICE_OBJECT DeviceObject, PIRP Irp)
     if (file != NULL) {
         (VOID)AegisReleaseOwnedAdapter(file);
     }
+    AegisLockGlobal();
+    NT_ASSERT(g_Aegis.ControlFiles != 0);
+    if (--g_Aegis.ControlFiles == 0) {
+        (VOID)KeSetEvent(&g_Aegis.NoControlFiles, IO_NO_INCREMENT, FALSE);
+    }
+    AegisUnlockGlobal();
     return AegisCompleteIrp(Irp, STATUS_SUCCESS, 0);
 }
 

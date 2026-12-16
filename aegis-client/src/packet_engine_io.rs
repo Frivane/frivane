@@ -27,6 +27,29 @@ pub trait PacketIo {
         std::thread::sleep(timeout);
         Ok(())
     }
+
+    /// As `wait_readable`, and also ends when `also` (the relay bridges'
+    /// event) is signalled; returns whether it was. The default ignores it.
+    #[cfg(windows)]
+    fn wait_readable_or(
+        &mut self,
+        timeout: Duration,
+        _also: Option<windows_sys::Win32::Foundation::HANDLE>,
+    ) -> io::Result<bool> {
+        self.wait_readable(timeout).map(|()| false)
+    }
+
+    /// The pass now ending moved TCP bytes between a flow and its relay
+    /// bridge. Called at most once per pass. The default does nothing, so
+    /// the engine's passes and waits stay as they are; the Windows device
+    /// counts it as work and skips the next wait.
+    fn bridge_moved(&mut self) {}
+
+    /// The pass now ending left a flow holding bytes that its relay bridge
+    /// refused: only the relay making room moves them. Called at most once
+    /// per pass. The default does nothing; the Windows device then keeps
+    /// the bridges' event in its next wait.
+    fn bridge_full(&mut self) {}
 }
 #[cfg(windows)]
 impl PacketIo for aegis_core::windows_tunnel::aegis_tun::AegisTun {
@@ -38,6 +61,32 @@ impl PacketIo for aegis_core::windows_tunnel::aegis_tun::AegisTun {
     }
     fn wait_readable(&mut self, timeout: Duration) -> io::Result<()> {
         self.wait_readable(timeout)
+    }
+    fn wait_readable_or(
+        &mut self,
+        timeout: Duration,
+        also: Option<windows_sys::Win32::Foundation::HANDLE>,
+    ) -> io::Result<bool> {
+        self.wait_readable_or(timeout, also)
+    }
+}
+#[cfg(windows)]
+impl PacketIo for aegis_core::windows_tunnel::device::TunDevice {
+    fn receive(&mut self) -> io::Result<Option<Vec<u8>>> {
+        self.receive()
+    }
+    fn send(&mut self, packet: &[u8]) -> io::Result<()> {
+        self.send(packet)
+    }
+    fn wait_readable(&mut self, timeout: Duration) -> io::Result<()> {
+        self.wait_readable_or(timeout, None).map(drop)
+    }
+    fn wait_readable_or(
+        &mut self,
+        timeout: Duration,
+        also: Option<windows_sys::Win32::Foundation::HANDLE>,
+    ) -> io::Result<bool> {
+        self.wait_readable_or(timeout, also)
     }
 }
 #[derive(Default, Debug, serde::Serialize)]

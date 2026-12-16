@@ -7,4 +7,5 @@ pub mod linux_nfqueue;
 pub mod services;
 #[path = "../ingress/wide/tcp_stream_pump.rs"]
 mod tcp_stream_pump;
+pub mod udp_slots;
 pub use engine::run_ready_with_services;
