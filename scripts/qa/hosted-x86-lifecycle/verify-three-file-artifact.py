@@ -144,7 +144,7 @@ def main(directory, source_sha, repo):
     require(root.is_dir() and not root.is_symlink(), 'artifact directory missing or symlink')
     files = list(root.iterdir())
     names = {path.name for path in files}
-    debs = sorted(name for name in names if re.fullmatch(r'aegis-client_[A-Za-z0-9.+~:-]+_amd64\.deb', name))
+    debs = sorted(name for name in names if re.fullmatch(r'frivane-client_[A-Za-z0-9.+~:-]+_amd64\.deb', name))
     require(len(debs) == 1, 'expected exactly one x86_64 client DEB')
     name = debs[0]
     require(names == {name, name + '.sha256', 'receipt.json'}, 'artifact must have exact DEB, sidecar, receipt')
@@ -173,7 +173,7 @@ def main(directory, source_sha, repo):
     require(control_names[0] == 'control.tar.xz', 'unsupported control compression')
     control_raw = bounded_xz(members[control_names[0]])
     text = bounded_control_tar(control_raw).decode('utf-8')
-    require(re.search(r'^Package: aegis-client$', text, re.M), 'DEB package name mismatch')
+    require(re.search(r'^Package: frivane-client$', text, re.M), 'DEB package name mismatch')
     require(re.search(r'^Architecture: amd64$', text, re.M), 'DEB architecture mismatch')
     print(json.dumps({'source_sha': source_sha, 'package': name, 'package_sha256': digest,
                       'cargo_lock_sha256': lock_hash,

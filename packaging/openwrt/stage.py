@@ -67,7 +67,7 @@ def describe(args, out):
     users = 'aegis-gateway:aegis-gateway'
     if args.format == 'ipk':
         hooks = ROOT / 'packaging/openwrt/hooks'
-        text = ipk.control('aegis', args.version, args.package_arch, ipk.DEPENDS,
+        text = ipk.control('frivane', args.version, args.package_arch, ipk.DEPENDS,
                            'Frivane client and protected LAN gateway', users)
         ipk.write(out, text, {'postinst': hooks / 'post-install', 'prerm': hooks / 'prerm-opkg'},
                   conffiles)
@@ -75,8 +75,8 @@ def describe(args, out):
     # Формат conffiles OpenWrt apk; /etc/aegis заполняется только после установки.
     folder = out / 'lib/apk/packages'
     folder.mkdir(parents=True, exist_ok=True)
-    for name, text in (('aegis.conffiles', ''.join(f'{path}\n' for path in conffiles)),
-                       ('aegis.rusers', f'{users}\n')):
+    for name, text in (('frivane.conffiles', ''.join(f'{path}\n' for path in conffiles)),
+                       ('frivane.rusers', f'{users}\n')):
         (folder / name).write_text(text)
         (folder / name).chmod(0o644)
 
@@ -106,6 +106,7 @@ def stage(args):
     for source, name in ((args.client, 'aegis-client'), (args.gateway, 'aegis-openwrt-gateway'),
                          (args.control, 'aegis-openwrt-control')):
         copy(source, out / 'usr/sbin' / name, 0o755)
+        (out / 'usr/sbin' / name.replace('aegis-', 'frivane-')).symlink_to(name)
     files = {
         'aegis.firewall': ('usr/share/aegis/aegis.firewall', 0o755),
         'aegis.config': ('etc/config/aegis', 0o600),

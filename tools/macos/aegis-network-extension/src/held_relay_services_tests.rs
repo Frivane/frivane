@@ -1340,7 +1340,9 @@ fn held_relay_services_flow_burst_queues_within_the_flow_cap_and_completes() {
     // in the pool (no permit held) rather than at the limiter, whose queue
     // log the limiter's own tests cover.
     let cap = ESTABLISH_PERMITS - ACK_RESERVE;
-    assert_eq!(limiter.high_water(), cap);
+    // Never more than the share. Reaching it exactly depends on runner
+    // speed (a slower runner peaks below it); queueing is asserted below.
+    assert!(limiter.high_water() <= cap, "{}", limiter.high_water());
     assert!(f.relay.handshakes().high_water() <= cap);
     let stats = f.services.pool().stats();
     assert!(stats.max_waiting > cap, "{stats:?}");

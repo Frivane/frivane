@@ -28,8 +28,8 @@ VERSION="$(
   sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT}/aegis-server/Cargo.toml" | head -n 1
 )"
 
-SERVER_RPM="$(printf '%s\n' "${TMP_DIR}"/aegis-server-"${VERSION}"-1*.${ARCH}.rpm)"
-CLIENT_RPM="$(printf '%s\n' "${TMP_DIR}"/aegis-client-"${VERSION}"-1*.${ARCH}.rpm)"
+SERVER_RPM="$(printf '%s\n' "${TMP_DIR}"/frivane-server-"${VERSION}"-1*.${ARCH}.rpm)"
+CLIENT_RPM="$(printf '%s\n' "${TMP_DIR}"/frivane-client-"${VERSION}"-1*.${ARCH}.rpm)"
 MANIFEST_PATH="${TMP_DIR}/rpm-packages.manifest.json"
 
 for path in "${SERVER_RPM}" "${CLIENT_RPM}" "${MANIFEST_PATH}"; do
@@ -41,10 +41,17 @@ done
 
 jq -e '
   (.packages | type == "object")
-  and (.packages["aegis-server"] != null)
-  and (.packages["aegis-client"] != null)
+  and (.packages["frivane-server"] != null)
+  and (.packages["frivane-client"] != null)
 ' "${MANIFEST_PATH}" >/dev/null
 
+for package in "$SERVER_RPM" "$CLIENT_RPM"; do
+  name=$(rpm -qp --qf '%{NAME}' "$package")
+  evr=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' "$package")
+  previous="aegis-${name#frivane-}"
+  rpm -qp --provides "$package" | grep -Fx "$previous = $evr"
+  rpm -qp --obsoletes "$package" | grep -Fx "$previous < $evr"
+done
 SERVER_FILES="$(rpm -qpl "${SERVER_RPM}")"
 CLIENT_FILES="$(rpm -qpl "${CLIENT_RPM}")"
 SERVER_SCRIPTS="$(rpm -qp --scripts "${SERVER_RPM}")"
@@ -65,6 +72,7 @@ for path in ('/var/lib/aegis-client', '/etc/aegis/client'):
 assert ['d', '/var/log/aegis-client', '0755', 'root', 'root', '-'] in rows
 PY_TMPFILES
 for binary_name in aegis-server aegis-client; do
+  [[ "$(readlink "$RPM_PAYLOAD/usr/local/bin/${binary_name/aegis/frivane}")" == "$binary_name" ]]
   "${RPM_PAYLOAD}/usr/local/bin/${binary_name}" --version | grep -Eq 'cargo-lock [0-9a-f]{64}'
 done
 

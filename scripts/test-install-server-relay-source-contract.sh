@@ -21,7 +21,11 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 # shellcheck source=scripts/lib/test-host-release-abi.sh
 . "${ROOT}/scripts/lib/test-host-release-abi.sh"
 aegis_test_use_host_release_abi "relay-source contract"
-"${ROOT}/scripts/build-release-bundle.sh" "${TMP_DIR}" >/dev/null
+if [[ -n "${AEGIS_CI_FIXTURE_SHA256+x}" ]]; then
+  bash "${ROOT}/scripts/lib/ci-release-fixture.sh" copy "$AEGIS_CI_FIXTURE_SHA256" "${TMP_DIR}"
+else
+  "${ROOT}/scripts/build-release-bundle.sh" "${TMP_DIR}" >/dev/null
+fi
 
 # shellcheck source=scripts/lib/host-arch.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/host-arch.sh"
@@ -29,7 +33,7 @@ ARCH="$(host_arch)"
 VERSION="$(
   sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT}/aegis-server/Cargo.toml" | head -n 1
 )"
-BUNDLE_DIR="${TMP_DIR}/aegis-${VERSION}-linux-${ARCH}"
+BUNDLE_DIR="${TMP_DIR}/frivane-${VERSION}-linux-${ARCH}"
 
 run_server_install() {
   local case_dir="$1"

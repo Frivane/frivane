@@ -2,7 +2,7 @@
 """CDX, SPDX and binding for one ready split or Desktop companion RPM file.
 
   python3 -I -B scripts/security/generate-rpm-artifact-sbom.py \\
-      --rpm /path/aegis-client-VERSION-1.ARCH.rpm \\
+      --rpm /path/frivane-client-VERSION-1.ARCH.rpm \\
       --source-root /path/clean-tree --source-commit H --output /path/new-dir
 
 The payload is read in memory and checked against scripts/build-rpm-packages.sh.
@@ -52,7 +52,7 @@ def generate(rpm_path, source_root, commit, output):
     raw = facts.read_regular(rpm_path, MAX_RPM, linked=True)
     source = facts.clean_commit(source_root, commit, ('Cargo.lock',))
     parsed = rpm.parse_rpm(raw, allow_desktop=True)
-    if parsed['name'] == 'aegis-desktop':
+    if parsed['name'] == 'frivane-desktop':
         desktop.check(parsed, source_root, source['commit'])
     else:
         script = facts.committed(source_root, commit, 'scripts/build-rpm-packages.sh', 2 << 20)
@@ -63,7 +63,7 @@ def generate(rpm_path, source_root, commit, output):
     properties = [{'name': 'aegis:rpm-release', 'value': parsed['release']},
                   {'name': 'aegis:rpm-arch', 'value': parsed['arch']},
                   {'name': 'aegis:rpm-license', 'value': parsed['license']}]
-    if parsed['name'] == 'aegis-client' and parsed['arch'] == rpm.ALMA_ARCH:
+    if parsed['name'] == 'frivane-client' and parsed['arch'] == rpm.ALMA_ARCH:
         alma_notice(source_root, source['commit'])
         for path in rpm.ALMA_PATHS:
             properties.append({'name': 'aegis:alma98-path', 'value': path})
@@ -82,7 +82,7 @@ def generate(rpm_path, source_root, commit, output):
             'The Desktop administrative release archive is inventoried as one opaque file; '
             'its published provenance and embedded contents require separate verification.',
             'Desktop build-id symlinks are hashed as link target text and never followed.',
-        ) if parsed['name'] == 'aegis-desktop' else ()),
+        ) if parsed['name'] == 'frivane-desktop' else ()),
     }
     cdx_raw, spdx_raw, binding_raw = facts.render_twice(bound)
     facts.publish(output, {stem + '.cdx.json': cdx_raw, stem + '.spdx.json': spdx_raw,

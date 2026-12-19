@@ -1,8 +1,10 @@
 # Install Frivane
 
-Programs and packages are currently named `aegis`. You need a server you control and a separate invitation for each device. There is no central account or shared project server to sign up for.
+Linux and OpenWrt packages are named `frivane` since 0.3.55; services, configuration paths and the other programs keep the `aegis` name for now. You need a server you control and a separate invitation for each device. There is no central account or shared project server to sign up for.
 
 ## Get and verify the software
+
+**Upgrading from 0.3.54.** Run the same Linux installer command again (`curl -fsSL https://github.com/Frivane/frivane/releases/latest/download/get-frivane.sh | sudo bash`). An enrolled device prints `Updated to 0.3.55` and needs no new invitation. For downloaded packages, keep `/etc/aegis` and `/var/lib/aegis` in place and follow the [upgrade steps](docs/users/linux/install.md#update-and-version-rollback).
 
 Choose your platform's files from [Releases](https://github.com/Frivane/frivane/releases). Linux packages target Ubuntu 24.04/26.04, Debian 13 and AlmaLinux 9.8 on x86_64 or arm64. Client releases also cover macOS, Android 10+ (arm64) and Windows 11 x64 ([Windows guide](docs/platforms/windows/friends-guide-en.md)).
 

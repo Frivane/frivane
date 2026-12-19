@@ -80,6 +80,7 @@ pub(super) fn run_session(
     }
     drop(tun);
     if current() {
+        crate::connection::stopped();
         set_running(false);
     }
 }
@@ -97,7 +98,7 @@ impl Drop for PanicNote {
 
 /// Settings are read under the renewal gate, so a renewal that is rewriting
 /// the certificate cannot hand the engine half a file.
-fn load_settings_gated(root: &Path) -> Result<RelaySettings, ()> {
+pub(super) fn load_settings_gated(root: &Path) -> Result<RelaySettings, ()> {
     let _gate = lock(&RENEW_GATE);
     load_settings(root)
 }
@@ -237,8 +238,24 @@ fn prepare_attempt(
     if let Some(reason) = authorization.server_refusal() {
         return Err(Attempt::Refused(reason.code()));
     }
+    use crate::connection::{record_event, wire::Code};
     if confirmed.is_err() {
+        if !unanswered {
+            record_event(Code::RouteUnavailable);
+        }
         return Err(Attempt::Unconfirmed);
+    }
+    use crate::connection::wire::Transport;
+    let transport = match actual {
+        "quic" => Some(Transport::Quic),
+        "chrome_tls" => Some(Transport::Tls),
+        _ => None,
+    };
+    if let Some(t) = transport {
+        crate::connection::selected(t);
+    }
+    if unanswered {
+        crate::connection::route_event(Code::ConnectionRestored, transport, None);
     }
     Ok(Prepared {
         settings,
@@ -368,6 +385,12 @@ pub(super) fn renew_if_due(root: &Path) -> &'static str {
             "failed"
         }
     };
+    use crate::connection::{record_event, wire::Code};
+    match renew {
+        "updated" => record_event(Code::CertificateRenewed),
+        "failed" => record_event(Code::RenewalFailed),
+        _ => {}
+    }
     certificate::renewed(root);
     diagnostic(&format!("renew {renew}"));
     renew

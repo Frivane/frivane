@@ -209,6 +209,16 @@ impl SessionShared {
 /// `carrier_failover <transition> carrier:<i> ...`: address free (pins by
 /// index only, the network by its salted four-byte label).
 fn log_transition(network: &NetworkKey, transition: &CarrierTransition) {
+    use aegis_client::connection::{record_event, route_event, wire::Code};
+    // Indices identify pins, not protocols. The authenticated channel in
+    // connection_panel::ready supplies the actual protocol, including single-pin starts.
+    match transition {
+        CarrierTransition::CooldownStarted { signal, .. } => {
+            route_event(Code::RouteUnavailable, None, Some(signal.as_str()));
+        }
+        CarrierTransition::ActiveSwitched { .. } => record_event(Code::AlternativeRouteSelected),
+        CarrierTransition::Recovered { .. } => record_event(Code::ConnectionRestored),
+    }
     {
         let net = format!("net:{}", network.label());
         match transition {

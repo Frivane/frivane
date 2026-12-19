@@ -22,6 +22,7 @@ data class Model(
     val upMs: Long = 0,
     val downBps: Long = 0,
     val upBps: Long = 0,
+    val connectionPanel: String = "",
     val rttMs: Long? = null,
 )
 
@@ -93,6 +94,7 @@ internal fun readModel(json: String): Model? {
     return try {
         val parsed = JSONObject(json)
         Model(
+            connectionPanel = parsed.optJSONObject("connection_panel")?.toString().orEmpty(),
             code = parsed.optString("code", "need_invite"),
             screen = parsed.optString("screen", "welcome"),
             phase = parsed.optString("phase", "idle"),

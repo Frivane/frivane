@@ -18,8 +18,8 @@ if [[ "${1:-}" == --delivery-dir ]]; then
   client_arch="$(python3 -I -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["arch"])' "${client_manifest}")"
   [[ "${client_arch}" == "${arch}" ]] || exit 1
   archive="$(python3 -I -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["artifacts"]["bundle"]["archive"]["path"])' "${client_manifest}")"
-  [[ "${archive}" =~ ^aegis-client-[0-9]+\.[0-9]+\.[0-9]+-linux-(x86_64|aarch64)\.tar\.gz$ ]] || exit 1
-  exec "${output}/aegis-${version}-linux-${arch}/bin/aegis-measure" \
+  [[ "${archive}" =~ ^frivane-client-[0-9]+\.[0-9]+\.[0-9]+-linux-(x86_64|aarch64)\.tar\.gz$ ]] || exit 1
+  exec "${output}/frivane-${version}-linux-${arch}/bin/aegis-measure" \
     release-opsec-gate --input "${output}/${archive}" --architecture "${arch}" \
     --output-json "${output}/client-opsec.json"
 fi

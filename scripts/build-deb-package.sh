@@ -10,8 +10,8 @@ Usage:
   scripts/build-deb-package.sh <output-dir>
 
 Builds a Debian package baseline on top of the canonical package-root layout:
-  <output-dir>/aegis_<version>_<arch>.deb
-  <output-dir>/aegis_<version>_<arch>.deb.sha256
+  <output-dir>/frivane_<version>_<arch>.deb
+  <output-dir>/frivane_<version>_<arch>.deb.sha256
 
 This is the first package-manager deliverable over the existing release bundle
 and package-root layers.
@@ -97,11 +97,11 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 
 "${ROOT}/scripts/build-package-root.sh" "${TMP_DIR}" >/dev/null
 
-PACKAGE_ROOT_DIR="${TMP_DIR}/aegis-package-root-${VERSION}-linux-${ARCH}"
+PACKAGE_ROOT_DIR="${TMP_DIR}/frivane-package-root-${VERSION}-linux-${ARCH}"
 ROOTFS_DIR="${PACKAGE_ROOT_DIR}/rootfs"
 STAGE_DIR="${TMP_DIR}/deb-stage"
 DEBIAN_DIR="${STAGE_DIR}/DEBIAN"
-DEB_NAME="aegis_${VERSION}_${DEB_ARCH}.deb"
+DEB_NAME="frivane_${VERSION}_${DEB_ARCH}.deb"
 DEB_PATH="${OUTPUT_DIR}/${DEB_NAME}"
 DEB_SHA256_PATH="${DEB_PATH}.sha256"
 
@@ -112,20 +112,26 @@ mkdir -p "${DEBIAN_DIR}"
 
 cp -R "${ROOTFS_DIR}/." "${STAGE_DIR}/"
 
+for role in client server debian13; do
+  ln -s "aegis-$role" "${STAGE_DIR}/usr/local/bin/frivane-$role"
+done
 DEPENDENCIES="$(python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" \
   --stage "${STAGE_DIR}" --arch "${DEB_ARCH}" \
   --base 'systemd, ca-certificates, bash, openssl, python3 (>= 3.10), iproute2, nftables, iptables, util-linux, coreutils, xz-utils')"
 
 cat > "${DEBIAN_DIR}/control" <<EOF
-Package: aegis
+Package: frivane
+Provides: aegis (= ${VERSION})
+Replaces: aegis (<< ${VERSION})
+Breaks: aegis (<< ${VERSION})
 Version: ${VERSION}
 Section: net
 Priority: optional
 Architecture: ${DEB_ARCH}
-Maintainer: AEGIS Packaging <packaging@aegis.invalid>
+Maintainer: degree team <degree-team@users.noreply.github.com>
 Depends: ${DEPENDENCIES}
-Description: AEGIS relay and Linux-first client runtime
- AEGIS packages both relay-server and client runtime roles together as a
+Description: Frivane relay and Linux-first client runtime
+ Frivane packages both relay-server and client runtime roles together as a
  first Debian baseline. This package installs binaries, systemd units,
  env files, helper scripts and examples on top of the canonical package-root
  layout already used by the release bundle pipeline.
@@ -158,8 +164,8 @@ if aegis_live_systemd; then
   systemctl daemon-reload
   # A package upgrade must preserve an administrator's disabled state.
   if [ "${1:-}" = configure ] && [ -z "${2:-}" ]; then
-    systemctl preset aegis-server.service
-    systemctl preset aegis-client.service
+    systemctl preset --preset-mode=enable-only aegis-server.service
+    systemctl preset --preset-mode=enable-only aegis-client.service
   fi
   # F20: an upgraded relay keeps its running sandbox until its next restart;
   # configure never restarts it. Name the new filter and the separate rollback.

@@ -99,6 +99,14 @@ impl Watch {
             }
             let link = self.with(|tracker, _| tracker.link());
             if shown != Some(link) {
+                use aegis_client::connection::{record_event, wire::Code};
+                match (shown, link) {
+                    (Some(_), Link::ServerSilent | Link::NoNetwork) => {
+                        record_event(Code::RouteUnavailable)
+                    }
+                    (Some(_), Link::Confirmed) => record_event(Code::ConnectionRestored),
+                    _ => {}
+                }
                 shown = Some(link);
                 publish(link);
             }
@@ -227,6 +235,8 @@ pub(crate) fn startup_reason(error: &anyhow::Error, routed: bool) -> Option<Link
         .map(|_| Link::ServerSilent)
 }
 
+#[cfg(windows)]
+pub(crate) mod panel;
 #[cfg(windows)]
 pub(crate) mod record;
 #[cfg(test)]

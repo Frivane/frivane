@@ -5,6 +5,8 @@ mod fragments;
 #[cfg(test)]
 #[path = "tcp_accept_tests.rs"]
 mod tcp_accept_tests;
+#[path = "tcp_capacity.rs"]
+mod tcp_capacity;
 use super::dns::{self as dns_preview, lease_target_host, FakeIpMap};
 use super::services::{EngineEvent as RuntimeEventCode, RelayServices};
 use super::{
@@ -42,7 +44,8 @@ const _: () = assert!(TCP_SOCK_BUF <= 65_535);
 const _: () = assert!(256 * 2 * TCP_SOCK_BUF == 16 * 1024 * 1024);
 /// How long the Android session keeps an idle app TCP flow.
 /// Public so the client binary's lab stand passes the same value.
-pub const ANDROID_FLOW_IDLE: Duration = Duration::from_secs(300);
+pub const ANDROID_FLOW_IDLE: Duration =
+    Duration::from_millis(aegis_core::secure_channel::default_tcp_idle_ms());
 /// UDP, including a DNS query from a fresh source port, keeps the pre-P5
 /// minute. A five-minute hold filled the 128-slot table and dropped DNS.
 pub const ANDROID_UDP_IDLE: Duration = Duration::from_secs(60);
@@ -112,7 +115,8 @@ include!("phy_body.rs");
 struct TcpFlow {
     handle: SocketHandle,
     bridge: std::net::TcpStream,
-    last_active: Instant,
+    relay: tokio::task::AbortHandle,
+    last_active: tokio::time::Instant,
     pump: TcpStreamPump,
     /// The connection this flow was promoted for: its original destination
     /// and the app's endpoint.
@@ -431,6 +435,7 @@ pub(crate) fn run_ready_with_fake_ips(
     let mut sockets = SocketSet::new(vec![]);
     let mut tcp_listeners = HashMap::new();
     let mut tcp_flows = HashMap::new();
+    let mut resets = tcp_capacity::Resets::default();
     let mut udp_ports = HashMap::new();
     let mut udp_flows = HashMap::new();
     let (udp_tx, udp_rx) = std::sync::mpsc::sync_channel(256);
@@ -477,6 +482,7 @@ pub(crate) fn run_ready_with_fake_ips(
             match decoded {
                 DecodedPacket::Tcp(_) => {
                     let room = tcp_socket_budget(max_flows)
+                        .saturating_sub(resets.len())
                         .saturating_sub(tcp_flows.len() + tcp_flows_pending(&tcp_listeners));
                     if room > 0 {
                         ensure_tcp_listeners(&mut sockets, &mut tcp_listeners, port, room);
@@ -495,6 +501,7 @@ pub(crate) fn run_ready_with_fake_ips(
             &mut sockets,
             &mut tcp_listeners,
             &mut tcp_flows,
+            &mut resets,
             &mut udp_flows,
             &rt,
             &settings,
@@ -529,7 +536,14 @@ pub(crate) fn run_ready_with_fake_ips(
             &mut udp_flows,
             &*dns.services,
         )?;
-        replenish_listeners(&mut sockets, &mut tcp_listeners, &tcp_flows, max_flows);
+        resets.reap(&mut sockets);
+        replenish_listeners(
+            &mut sockets,
+            &mut tcp_listeners,
+            &tcp_flows,
+            max_flows,
+            resets.len(),
+        );
         // Poll once more after data is queued; otherwise a quiet application
         // should not have to produce another packet to receive its response.
         flush_egress(&mut iface, &mut phy, &mut sockets);
@@ -694,6 +708,7 @@ fn promote_tcp_flows(
     sockets: &mut SocketSet,
     tcp_listeners: &mut HashMap<u16, Vec<SocketHandle>>,
     tcp_flows: &mut HashMap<SocketHandle, TcpFlow>,
+    resets: &mut tcp_capacity::Resets,
     udp_flows: &mut UdpFlows,
     rt: &tokio::runtime::Runtime,
     settings: &Arc<RelaySettings>,
@@ -750,10 +765,8 @@ fn promote_tcp_flows(
         if let Some(pool) = tcp_listeners.get_mut(&port) {
             pool.retain(|&h| h != handle);
         }
-        if tcp_flows.len() >= max_flows {
-            // At capacity: abort (RST) rather than leak. Fail-closed.
-            sockets.get_mut::<tcp::Socket>(handle).abort();
-            sockets.remove(handle);
+        if tcp_flows.len() >= max_flows && !resets.evict_idle(sockets, tcp_flows) {
+            resets.abort(sockets, handle);
             continue;
         }
         let (orig_dst, src) = {
@@ -770,7 +783,7 @@ fn promote_tcp_flows(
             && close_quiet_udp(udp_flows)
         {}
         match open_relay_bridge(rt, settings, orig_dst, src.map(|s| s.addr.into()), dns) {
-            Ok(bridge) => {
+            Ok((bridge, relay)) => {
                 stats.tcp_flows_opened += 1;
                 dns.services.emit(
                     "info",
@@ -786,7 +799,8 @@ fn promote_tcp_flows(
                     TcpFlow {
                         handle,
                         bridge,
-                        last_active: Instant::now(),
+                        relay,
+                        last_active: tokio::time::Instant::now(),
                         pump: TcpStreamPump::default(),
                         local: orig_dst,
                         remote: src,
@@ -807,8 +821,7 @@ fn promote_tcp_flows(
                     "wide tun engine tcp relay bridge failed (fail-closed)",
                     json!({ "orig_dst": orig_dst.to_string(), "error": e }),
                 );
-                sockets.get_mut::<tcp::Socket>(handle).abort();
-                sockets.remove(handle);
+                resets.abort(sockets, handle);
             }
         }
     }
@@ -821,7 +834,7 @@ fn open_relay_bridge(
     orig_dst: IpEndpoint,
     source: Option<std::net::IpAddr>,
     dns: &Dns,
-) -> Result<std::net::TcpStream, String> {
+) -> Result<(std::net::TcpStream, tokio::task::AbortHandle), String> {
     let (bridge, server) = stream_pair().map_err(|e| e.to_string())?;
     // Windows: relay data in the bridge ends the engine's wait at once.
     #[cfg(windows)]
@@ -839,7 +852,7 @@ fn open_relay_bridge(
         .map_err(|e| e.to_string())?
     };
     let dns = dns.clone();
-    rt.spawn(async move {
+    let relay = rt.spawn(async move {
         let _lease = lease;
         if let Ok(mut stream) = tokio::net::TcpStream::from_std(server) {
             if resolver {
@@ -920,7 +933,7 @@ fn open_relay_bridge(
             }
         }
     });
-    Ok(bridge)
+    Ok((bridge, relay.abort_handle()))
 }
 
 /// Pump bytes between each smoltcp TCP socket and its localhost relay bridge.
@@ -959,7 +972,7 @@ fn pump_tcp_flows(
             Ok(progress) => {
                 stats.tcp_egress_bytes += progress.to_client as u64;
                 if progress.to_client > 0 || progress.to_relay > 0 {
-                    flow.last_active = Instant::now();
+                    flow.last_active = tokio::time::Instant::now();
                     moved = true;
                 }
                 relay_full |= progress.relay_full;
@@ -1228,6 +1241,7 @@ fn replenish_listeners(
     tcp_listeners: &mut HashMap<u16, Vec<SocketHandle>>,
     tcp_flows: &HashMap<SocketHandle, TcpFlow>,
     max_flows: usize,
+    resetting: usize,
 ) {
     let ports: Vec<u16> = tcp_listeners.keys().copied().collect();
     for port in ports {
@@ -1245,7 +1259,7 @@ fn replenish_listeners(
             });
         }
         let room = tcp_socket_budget(max_flows)
-            .saturating_sub(tcp_flows.len() + tcp_flows_pending(tcp_listeners));
+            .saturating_sub(tcp_flows.len() + resetting + tcp_flows_pending(tcp_listeners));
         ensure_tcp_listeners(sockets, tcp_listeners, port, room);
     }
 }

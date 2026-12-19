@@ -100,7 +100,15 @@ impl Fixture {
     }
 
     pub fn legacy_client(&self, enrollment: bool) -> Arc<ClientConfig> {
-        let builder = ClientConfig::builder_with_provider(tests::classic_inner_provider())
+        self.client_config(enrollment, tests::classic_inner_provider())
+    }
+
+    pub fn client_config(
+        &self,
+        enrollment: bool,
+        crypto: Arc<rustls::crypto::CryptoProvider>,
+    ) -> Arc<ClientConfig> {
+        let builder = ClientConfig::builder_with_provider(crypto)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .unwrap()
             .with_root_certificates(load_trust_roots(&self.client.server_ca).unwrap());
@@ -122,7 +130,15 @@ impl Fixture {
     }
 
     pub fn legacy_server(&self, enrollment: bool) -> Arc<ServerConfig> {
-        let builder = ServerConfig::builder_with_provider(tests::classic_inner_provider())
+        self.server_config(enrollment, tests::classic_inner_provider())
+    }
+
+    pub fn server_config(
+        &self,
+        enrollment: bool,
+        crypto: Arc<rustls::crypto::CryptoProvider>,
+    ) -> Arc<ServerConfig> {
+        let builder = ServerConfig::builder_with_provider(crypto)
             .with_protocol_versions(&[&rustls::version::TLS13])
             .unwrap();
         let builder = if enrollment {

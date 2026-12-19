@@ -317,6 +317,7 @@ mod tests {
             inbound_queue: 102,
             socket_mark: 123,
             max_duration_secs: 120,
+            activation: Default::default(),
         }
     }
     fn flow(port: u16) -> RelayFlowPin {
@@ -486,6 +487,7 @@ mod tests {
             inbound_queue: 432,
             socket_mark: 23153,
             max_duration_secs: 24,
+            activation: Default::default(),
             ..request()
         }
     }

@@ -24,15 +24,9 @@ const LABELS: &[(&str, bool)] = &[
     ("/etc/aegis/client", true),
 ];
 
-/// File contexts the removed module owned. A missing path is skipped: identity,
-/// the log and carrier memory need not exist on the first policy install, and
-/// a retry after a partial removal must not fail because one of them is gone.
-const REMOVE_LABELS: &[(&str, bool)] = &[
-    ("/usr/local/bin/aegis-client", false),
-    ("/usr/local/lib/aegis", true),
-    ("/var/lib/aegis-client", true),
+// These paths may be absent on a fresh install or after a partial erase.
+const OPTIONAL_LABELS: &[(&str, bool)] = &[
     ("/var/lib/aegis-install/client/carrier-memory", true),
-    ("/etc/aegis/client", true),
     ("/var/lib/aegis-identity", true),
     ("/var/log/aegis-client", true),
 ];
@@ -83,11 +77,14 @@ fn commit(request: &PolicyRequest, verdict: Verdict) -> Result<()> {
     match (request.action, verdict) {
         (Action::Install, Verdict::Install) => {
             tool(SEMODULE, &["--priority", "400", "--install", CIL_PATH])?;
-            label_paths()?;
+            // A rename erases the predecessor's policy first. Its erase hook
+            // restores default contexts on descendants, including credentials
+            // and existing logs. Apply the new module before restarting.
+            relabel_policy_paths(Verdict::Install)?;
             require_loaded(true)
         }
         (Action::Install, Verdict::Keep) => {
-            label_paths()?;
+            relabel_policy_paths(Verdict::Keep)?;
             require_loaded(true)
         }
         (Action::Remove, Verdict::Remove) => {
@@ -181,30 +178,21 @@ fn require_loaded(present: bool) -> Result<()> {
     }
 }
 
-fn label_paths() -> Result<()> {
-    for (path, directory) in LABELS {
-        let meta = fs::symlink_metadata(path)?;
-        if meta.file_type().is_symlink() {
-            return Err(Error::Ownership);
-        }
-        let kind_ok = if *directory {
-            meta.is_dir()
-        } else {
-            meta.is_file()
-        };
-        if !kind_ok || meta.uid() != 0 {
-            return Err(Error::Ownership);
-        }
-        relabel(path, false)?;
-    }
-    Ok(())
+fn restore_removed_labels() -> Result<()> {
+    relabel_policy_paths(Verdict::Remove)
 }
 
-fn restore_removed_labels() -> Result<()> {
-    for (path, directory) in REMOVE_LABELS {
+fn relabel_policy_paths(verdict: Verdict) -> Result<()> {
+    // When keeping a loaded policy, leave live data and descendants alone.
+    let required = LABELS.iter().map(|row| (row, verdict == Verdict::Remove));
+    let optional = OPTIONAL_LABELS
+        .iter()
+        .filter(|_| verdict != Verdict::Keep)
+        .map(|row| (row, true));
+    for ((path, directory), allow_missing) in required.chain(optional) {
         let meta = match fs::symlink_metadata(path) {
             Ok(meta) => meta,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) if allow_missing && error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(_) => return Err(Error::Io),
         };
         if meta.file_type().is_symlink() {
@@ -218,9 +206,11 @@ fn restore_removed_labels() -> Result<()> {
         if !kind_ok || meta.uid() != 0 {
             return Err(Error::Ownership);
         }
-        // Directory filecons cover `.*` children. Restore those only after the
-        // module is gone, so the removed type is not left on a descendant.
-        relabel(path, *directory)?;
+        if verdict == Verdict::Keep {
+            relabel(path, false)?;
+        } else {
+            relabel(path, *directory)?;
+        }
     }
     Ok(())
 }

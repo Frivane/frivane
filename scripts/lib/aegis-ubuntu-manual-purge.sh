@@ -11,7 +11,7 @@ detect_install_method() {
     # apt-managed if dpkg knows about aegis-client. A co-located server is not
     # evidence of a client install and must never expand this script's scope.
     if [[ -z "${ROOT_PREFIX}" ]] && ! native_rpm_system && command -v dpkg >/dev/null 2>&1; then
-        if dpkg -s aegis-client >/dev/null 2>&1; then
+        if dpkg -s frivane-client >/dev/null 2>&1; then
             echo "apt"
             return 0
         fi
@@ -19,7 +19,7 @@ detect_install_method() {
     # A native RPM host never falls through to a manual/source sweep just
     # because its database is unavailable or the package was already removed.
     if native_rpm_system; then echo "rpm"; return 0; fi
-    if [[ -z "${ROOT_PREFIX}" ]] && /usr/bin/rpm -q aegis-client >/dev/null 2>&1; then echo "rpm"; return 0; fi
+    if [[ -z "${ROOT_PREFIX}" ]] && /usr/bin/rpm -q frivane-client >/dev/null 2>&1; then echo "rpm"; return 0; fi
     # bootstrap-install.sh leaves an install-manifest.json.
     # /var/lib/aegis/install-manifest.json belongs to the SERVER role.
     if [[ -f "${ROOT_PREFIX}/var/lib/aegis-install/client/install-manifest.json" ||
@@ -76,7 +76,7 @@ purge_via_apt() {
     if [[ "${EXPLICIT_DEVICE_ROLE}" == 1 ]]; then
         explicit_role_passive_uninstall || return $?
     else
-        DEBIAN_FRONTEND=noninteractive apt-get purge -y aegis-client 2>&1 \
+        DEBIAN_FRONTEND=noninteractive apt-get purge -y frivane-client 2>&1 \
             | sed 's/^/  apt: /' || return 1
     fi
     # Never autoremove unrelated packages on a co-located host. Sweep only
@@ -89,7 +89,7 @@ purge_via_apt() {
 purge_via_rpm() {
     local dropin=/etc/systemd/system/aegis-auto-gateway-identity.service.d
     echo "method=rpm action=purge"
-    if ! /usr/bin/rpm -q aegis-client >/dev/null 2>&1 && ! residue_rpm_client_absent; then
+    if ! /usr/bin/rpm -q frivane-client >/dev/null 2>&1 && ! residue_rpm_client_absent; then
         echo 'ERROR: RPM database state is unmeasured; removal refused.' >&2
         return 1
     fi
@@ -98,7 +98,7 @@ purge_via_rpm() {
     stop_client_before_log_cleanup || return 1
     cleanup_auto_runtime_logs delete || return 1
     # DNF owns dependency ordering and scriptlets; keep unrelated dependencies.
-    /usr/bin/dnf -y --setopt=clean_requirements_on_remove=False remove aegis-client 2>&1 \
+    /usr/bin/dnf -y --setopt=clean_requirements_on_remove=False remove frivane-client 2>&1 \
         | sed 's/^/  rpm: /' || return 1
     residue_rpm_client_absent || return 1
     RPM_ERASED=1
@@ -114,7 +114,7 @@ protection_state() {
     if [[ "${tables}" == *'table inet aegis_removal_barrier'* ]]; then echo held; return 0; fi
     [[ -e /var/lib/aegis-install/client/device-guard.conf || -L /var/lib/aegis-install/client/device-guard.conf ]] && record=1
     [[ -e /etc/systemd/system/aegis-device-egress-guard.service || -L /etc/systemd/system/aegis-device-egress-guard.service ]] && unit=1
-    if [[ -f /var/lib/dpkg/info/aegis-client.prerm && ! -L /var/lib/dpkg/info/aegis-client.prerm ]] ||
+    if [[ -f /var/lib/dpkg/info/frivane-client.prerm && ! -L /var/lib/dpkg/info/frivane-client.prerm ]] ||
        [[ -e /var/lib/aegis-auto-uninstall || -L /var/lib/aegis-auto-uninstall ]]; then kept=1; fi
     if [[ "${record}" == 1 || "${unit}" == 1 ]]; then echo partial; return 0; fi
     if [[ "${kept}" == 1 ]]; then echo off; return 0; fi
@@ -135,7 +135,7 @@ say_protection_state() {
 # The installed package's own boot policy step (prerm boot-policy-end: retained
 # helper, preflight, uninstall), run as dpkg runs it. A refusal changes no guard state.
 package_boot_policy_end() {
-    local prerm=/var/lib/dpkg/info/aegis-client.prerm state
+    local prerm=/var/lib/dpkg/info/frivane-client.prerm state
     [[ -z "${ROOT_PREFIX}" ]] || return 0
     if [[ ! -f "${prerm}" || -L "${prerm}" ]]; then
         [[ ! -e /var/lib/aegis-install/boot-backup/manifest.json ]] || {
@@ -318,9 +318,9 @@ residue_rpm_client_absent() {
         return
     fi
     [[ -x /usr/bin/rpm ]] || return 1
-    out="$(LC_ALL=C /usr/bin/rpm -q aegis-client 2>&1)"
+    out="$(LC_ALL=C /usr/bin/rpm -q frivane-client 2>&1)"
     rc=$?
-    [[ ${rc} -eq 1 && "${out}" == 'package aegis-client is not installed' ]]
+    [[ ${rc} -eq 1 && "${out}" == 'package frivane-client is not installed' ]]
 }
 
 # The carrier keeps its ledger at phase erasing after a complete erase: %postun

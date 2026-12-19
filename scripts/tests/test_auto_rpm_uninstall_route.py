@@ -28,8 +28,8 @@ class RpmUninstall(unittest.TestCase):
         (self.root / "etc/redhat-release").write_text("AlmaLinux release 9.8")
         self.log = self.root / "calls"
         self.tool("rpm", '''echo "rpm $*" >> "$CALLS"
-if [ -e "$FIXTURE/installed" ]; then echo aegis-client-0.3.50; exit 0; fi
-echo "package aegis-client is not installed"; exit 1''')
+if [ -e "$FIXTURE/installed" ]; then echo frivane-client-0.3.50; exit 0; fi
+echo "package frivane-client is not installed"; exit 1''')
         self.tool("dnf", '''echo "dnf $*" >> "$CALLS"
 [ ! -e "$FIXTURE/refuse" ] || exit 1
 rm -f "$FIXTURE/installed"''')
@@ -116,7 +116,7 @@ rm -f "$FIXTURE/installed"''')
         result = self.removal()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.log.read_text()
-        self.assertIn("dnf -y --setopt=clean_requirements_on_remove=False remove aegis-client", calls)
+        self.assertIn("dnf -y --setopt=clean_requirements_on_remove=False remove frivane-client", calls)
         self.assertFalse((self.root / "installed").exists())
         self.assertLess(calls.index("dnf "), calls.index("manual"))
 
@@ -150,7 +150,7 @@ rm -f "$FIXTURE/installed"''')
         (self.root / "installed").touch()
         result = self.verify()
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("verify=leftover package=aegis-client manager=rpm", result.stdout)
+        self.assertIn("verify=leftover package=frivane-client manager=rpm", result.stdout)
 
     def test_verify_accepts_proven_absence(self):
         result = self.verify()

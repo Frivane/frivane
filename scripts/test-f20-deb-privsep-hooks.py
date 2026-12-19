@@ -111,6 +111,21 @@ class SplitPackage(unittest.TestCase):
                             str(helper), str(out), package], check=True, timeout=10)
             return out.read_text()
 
+    def test_rename_restarts_only_a_running_client(self):
+        postinst = self.generated_postinst("aegis-client")
+        unit = "aegis-client.service"
+        for active, previous, expected in [(unit, (), True), ("", (), False),
+                                           (unit, ("0.3.55",), False)]:
+            with self.subTest(active=active, previous=previous):
+                tools = Tools(active=active)
+                stub(tools.bins, "dpkg-query", "exit 1\n")
+                script = postinst
+                for path in ("/var/lib/aegis", "/etc/aegis", "/usr/lib/aegis", "/usr/local/lib/aegis"):
+                    script = script.replace(path, str(tools.work) + path)
+                result, calls = tools.run(script, "configure", *previous, live=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(f"try-restart {unit}" in calls, expected)
+
     def test_server_upgrade_postinst_names_filter_and_rollback(self):
         postinst = self.generated_postinst("aegis-server")
         result, calls = Tools(active="aegis-server.service").run(postinst, "configure", "0.3.49", live=True)

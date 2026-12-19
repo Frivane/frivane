@@ -178,6 +178,7 @@ def build_with_builder(base, package, inert_hooks, ROOT, BUILDER, function, buil
               "ROOT=%s\nROOTFS_DIR=%s\nTMP_DIR=%s\nUNVERIFIED_DIR=%s\nVERSION=0.3.50-1\n"
               "DEB_ARCH=%s\n" % tuple(shlex.quote(str(value)) for value in
                                      (ROOT, rootfs, work, out, arch)) + '. "${ROOT}/scripts/lib/release-path-remap.sh"\n' +
+              '. "${ROOT}/scripts/lib/release-sfu.sh"\n' +
               arrays + scalars + helpers + hooks + "\n" + builder_region() + build_function +
               stubs + call)
     # A file, not `bash -c`: the builder region exceeds Linux's 128 KiB limit
@@ -189,7 +190,7 @@ def build_with_builder(base, package, inert_hooks, ROOT, BUILDER, function, buil
                                 "AEGIS_DEB_OWNERSHIP_BINARY": str(native)})
     if built.returncode != 0:
         raise AssertionError(built.stdout[-2000:] + built.stderr[-2000:])
-    return out / ("%s_0.3.50-1_%s.deb" % (package, arch))
+    return out / ("%s_0.3.50-1_%s.deb" % (package.replace("aegis-", "frivane-", 1), arch))
 
 
 if __name__ == '__main__':

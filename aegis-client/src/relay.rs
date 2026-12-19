@@ -12,15 +12,24 @@ pub(crate) mod family_trial;
 mod fleet;
 #[cfg(feature = "legacy-challenge-v1")]
 mod fresh_legacy;
+mod geneva_lease;
 mod geneva_outer;
+#[cfg(test)]
+mod geneva_outer_stand;
 mod grpc;
 mod grpc_uplink;
 mod identity;
 mod quic_socket;
+pub(crate) use geneva_lease::{
+    is_clean_renewal as is_outer_geneva_renewal, LeaseRenewal,
+    RENEWAL_EXIT_CODE as OUTER_GENEVA_RENEWAL_EXIT,
+};
 pub(crate) use geneva_outer::failure as outer_geneva_failure;
+pub(crate) use geneva_outer::renewal_due as outer_geneva_renewal_due;
 pub(crate) use geneva_outer::shutdown as shutdown_outer_geneva;
 #[cfg(target_os = "android")]
 mod android_dial;
+pub(crate) mod diagnose;
 mod local_session;
 pub(crate) mod masque;
 pub(crate) mod masque_crypto;
@@ -39,7 +48,7 @@ pub(crate) use secure::open_enrollment;
 pub(crate) use secure::policy_ack;
 #[cfg(windows)]
 pub(crate) use secure::retire_outer_connections;
-#[cfg(all(test, windows))]
+#[cfg(test)]
 pub(crate) use secure::tests::configs as secure_test_configs;
 #[cfg(target_os = "android")]
 pub(crate) use secure::watch_outer_ping;
@@ -81,9 +90,10 @@ mod udp_pool_tests;
 mod websocket;
 
 pub(crate) use aegis_client::relay_endpoint_policy::{
-    effective_relay_endpoints, effective_relay_udp_endpoints, endpoint_runtime_ready,
-    format_authority_host, relay_settings_for_endpoint, relay_transport_authority,
-    transport_authority_for_host, EffectiveRelayEndpoint, RelayTransportAuthority,
+    effective_relay_endpoints, effective_relay_tcp_endpoints, effective_relay_udp_endpoints,
+    endpoint_runtime_ready, format_authority_host, relay_settings_for_endpoint,
+    relay_transport_authority, transport_authority_for_host, EffectiveRelayEndpoint,
+    RelayTransportAuthority,
 };
 
 use aegis_client::relay_session_control::UdpSessionControl;
@@ -1009,7 +1019,8 @@ async fn relay_tcp_tunnel(
     }
     let endpoint_selection =
         endpoint_bandit::prepare_at(settings, &target_host, target_port, "tcp", endpoint_origin)?;
-    let pool = effective_relay_endpoints(settings);
+    // A fallback outer Geneva request adds its rung behind the ordinary pool.
+    let pool = effective_relay_tcp_endpoints(settings);
     // Carrier failover only reorders the explicit admitted pool; every
     // attempt keeps its own authentication and no-replay rules.
     let carrier_session = carrier_failover::Session::prepare(settings, &pool)?;
@@ -1103,6 +1114,10 @@ async fn relay_tcp_tunnel(
             // overridden by settings.masque_server, and (b) UDP reachability
             // is independent of TCP reachability at the firewall layer.
             if endpoint_short_circuited && !matches!(family, TunnelTransportFamily::MasqueDerived) {
+                continue;
+            }
+            // UDP/QUIC never enters the selected TCP engine.
+            if endpoint.outer_geneva && matches!(family, TunnelTransportFamily::MasqueDerived) {
                 continue;
             }
             check_browser_profile_attempt(&endpoint_settings, family)?;

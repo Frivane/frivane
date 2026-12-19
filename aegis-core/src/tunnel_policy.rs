@@ -44,7 +44,7 @@ impl Default for WindowsTunnelSettings {
             configure_dns: true,
             kill_switch: true,
             max_flows: 256,
-            idle_timeout_secs: 60,
+            idle_timeout_secs: crate::secure_channel::default_tcp_idle_ms() / 1000,
             mtu: 1280,
         }
     }
@@ -206,7 +206,8 @@ impl WindowsTunnelSettings {
         }
         if !(1280..=1500).contains(&self.mtu)
             || !(1..=512).contains(&self.max_flows)
-            || !(5..=3600).contains(&self.idle_timeout_secs)
+            || !(5..=crate::secure_channel::MAX_TCP_IDLE_MS / 1000)
+                .contains(&self.idle_timeout_secs)
         {
             return Err("tunnel resource limits rejected".into());
         }

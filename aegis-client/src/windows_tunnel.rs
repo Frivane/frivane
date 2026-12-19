@@ -453,6 +453,10 @@ pub(crate) async fn run(
             let expiry = supervisor
                 .as_ref()
                 .and_then(|supervisor| supervisor.expiry());
+            let _panel = Monitor(Some(runtime.spawn(crate::windows_link::panel::serve(
+                cfg.relay.clone(),
+                tun.luid(),
+            ))));
             let watch = crate::windows_link::Watch::confirmed();
             let question = supervisor
                 .as_ref()

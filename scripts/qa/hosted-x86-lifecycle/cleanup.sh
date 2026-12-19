@@ -20,7 +20,7 @@ fi
 
 package_state() {
   local label=$1 result code
-  result=$(LC_ALL=C timeout -k 5s 10s dpkg-query -W -f='${Status}' aegis-client \
+  result=$(LC_ALL=C timeout -k 5s 10s dpkg-query -W -f='${Status}' frivane-client \
     2> "$evidence/dpkg-query-$label.err")
   code=$?
   printf '%d %s\n' "$code" "$result" > "$evidence/dpkg-query-$label.status"
@@ -28,7 +28,7 @@ package_state() {
     return 0  # Package has an actual database record.
   fi
   if [[ $code -eq 1 && -z $result ]] && \
-     grep -Fxq 'dpkg-query: no packages found matching aegis-client' "$evidence/dpkg-query-$label.err" && \
+     grep -Fxq 'dpkg-query: no packages found matching frivane-client' "$evidence/dpkg-query-$label.err" && \
      LC_ALL=C timeout -k 5s 10s dpkg-query -W -f='${Status}' dpkg > "$evidence/dpkg-database-$label.status" 2>&1; then
     return 1  # Exact absent case with healthy package database.
   fi
@@ -50,16 +50,16 @@ for family in 4 6; do
 done
 timeout -k 5s 10s systemctl show aegis-client.service -p ActiveState -p ExecMainStartTimestampMonotonic -p NRestarts > "$evidence/cleanup-client-before.txt" 2>&1
 printf '%d\n' "$?" > "$evidence/cleanup-client-before.exit"
-timeout -k 5s 10s dpkg-query -W -f='${Package} ${Status}\n' aegis-client > "$evidence/cleanup-package-before.txt" 2>&1
+timeout -k 5s 10s dpkg-query -W -f='${Package} ${Status}\n' frivane-client > "$evidence/cleanup-package-before.txt" 2>&1
 printf '%d\n' "$?" > "$evidence/cleanup-package-before.exit"
 
 package_state before
 initial_state=$?
 if [[ $initial_state -eq 0 ]]; then
-  timeout -k 10s 90s dpkg --configure aegis-client > "$evidence/cleanup-configure.log" 2>&1
+  timeout -k 10s 90s dpkg --configure frivane-client > "$evidence/cleanup-configure.log" 2>&1
   configure_exit=$?
   printf '%s\n' "$configure_exit" > "$evidence/cleanup-configure.exit"
-  timeout -k 10s 90s dpkg -P aegis-client > "$evidence/cleanup-purge.log" 2>&1
+  timeout -k 10s 90s dpkg -P frivane-client > "$evidence/cleanup-purge.log" 2>&1
   purge_exit=$?
   printf '%s\n' "$purge_exit" > "$evidence/cleanup-purge.exit"
 fi
@@ -70,7 +70,7 @@ for family in 4 6; do
 done
 timeout -k 5s 10s systemctl show aegis-client.service -p ActiveState -p ExecMainStartTimestampMonotonic -p NRestarts > "$evidence/cleanup-client-after.txt" 2>&1
 printf '%d\n' "$?" > "$evidence/cleanup-client-after.exit"
-timeout -k 5s 10s dpkg-query -W -f='${Package} ${Status}\n' aegis-client > "$evidence/cleanup-package-after.txt" 2>&1
+timeout -k 5s 10s dpkg-query -W -f='${Package} ${Status}\n' frivane-client > "$evidence/cleanup-package-after.txt" 2>&1
 printf '%d\n' "$?" > "$evidence/cleanup-package-after.exit"
 timeout -k 5s 10s journalctl -q -b -u aegis-client.service --no-pager -o cat > "$evidence/cleanup-client-journal.log" 2>&1
 printf '%d\n' "$?" > "$evidence/cleanup-client-journal.exit"

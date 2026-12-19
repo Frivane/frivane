@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = Path(__file__).with_name('verify-three-file-artifact.py')
 SOURCE = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 LOCK = hashlib.sha256((ROOT / 'Cargo.lock').read_bytes()).hexdigest()
-NAME = 'aegis-client_0.3.50_amd64.deb'
-CONTROL = b'Package: aegis-client\nVersion: 0.3.50\nArchitecture: amd64\n'
+NAME = 'frivane-client_0.3.50_amd64.deb'
+CONTROL = b'Package: frivane-client\nVersion: 0.3.50\nArchitecture: amd64\n'
 
 
 def make(folder, extra=(), control=CONTROL, receipt_change=None):

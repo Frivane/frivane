@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-PACKAGES = ('aegis-client', 'aegis-server', 'aegis')
+PACKAGES = ('frivane-client', 'frivane-server', 'frivane', 'aegis-client', 'aegis-server', 'aegis')
 
 
 def run(command):

@@ -52,7 +52,7 @@ class Formats(unittest.TestCase):
             self.assertFalse((out / 'CONTROL').exists())
             self.assertTrue((out / 'etc/apk/commit_hooks.d/aegis').is_file())
             self.assertIn('/etc/apk/commit_hooks.d/aegis', (out / 'lib/upgrade/keep.d/aegis').read_text())
-            self.assertEqual((out / 'lib/apk/packages/aegis.rusers').read_text(),
+            self.assertEqual((out / 'lib/apk/packages/frivane.rusers').read_text(),
                              'aegis-gateway:aegis-gateway\n')
         with tempfile.TemporaryDirectory() as directory:
             out = self.staged(directory, 'ipk')
@@ -60,6 +60,11 @@ class Formats(unittest.TestCase):
             self.assertFalse((out / 'lib/apk').exists())
             self.assertNotIn('/etc/apk', (out / 'lib/upgrade/keep.d/aegis').read_text())
             control = fields(out / 'CONTROL/control')
+            self.assertEqual(control['Package'], 'frivane')
+            for field in ('Provides', 'Replaces', 'Conflicts'):
+                self.assertEqual(control[field], 'aegis')
+            for command in ('client', 'openwrt-control', 'openwrt-gateway'):
+                self.assertEqual(os.readlink(out / 'usr/sbin' / ('frivane-' + command)), 'aegis-' + command)
             self.assertEqual(control['Require-User'], 'aegis-gateway:aegis-gateway')
             self.assertEqual(control['Architecture'], 'x86_64')
             self.assertEqual(tuple(control['Depends'].split(', ')), ipk.DEPENDS)
@@ -120,7 +125,7 @@ class Page(unittest.TestCase):
                 out = Path(directory) / kind
                 stage_luci.stage(out, kind, '0.3.51-r1')
                 self.assertEqual(stat.S_IMODE((out / 'usr/libexec/rpcd/aegis').stat().st_mode), 0o755)
-                self.assertTrue((out / 'usr/share/doc/luci-app-aegis/LICENSE-MIT').is_file())
+                self.assertTrue((out / 'usr/share/doc/luci-app-frivane/LICENSE-MIT').is_file())
                 self.assertEqual((out / 'CONTROL').exists(), kind == 'ipk')
             self.assertEqual(fields(out / 'CONTROL/control')['Architecture'], 'all')
         with patch.dict(stage_luci.FILES, {'extra': 0o644}), tempfile.TemporaryDirectory() as directory, \
@@ -130,7 +135,7 @@ class Page(unittest.TestCase):
     def test_opkg_removal_leaves_no_page_directories(self):
         # 24.10.8: после opkg remove оставался пустой каталог view/aegis.
         own = {str(Path(name).parent) for name in stage_luci.FILES if 'aegis' in Path(name).parent.name}
-        own.add('usr/share/doc/luci-app-aegis')
+        own.add('usr/share/doc/luci-app-frivane')
         line = next(l for l in (PACKAGE / 'luci/reload').read_text().splitlines() if l.startswith('rmdir '))
         self.assertEqual(set(line.split()[1:-3]), {'/' + d for d in own})
 

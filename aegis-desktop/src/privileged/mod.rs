@@ -1,4 +1,5 @@
 mod connect;
+mod connection;
 mod diagnostics;
 mod disconnect;
 mod enroll;
@@ -42,6 +43,11 @@ pub fn run(action: Action) -> Result<()> {
         }
         Action::Advance => advance(&store, &mut state)?,
         Action::Status => (),
+        Action::Watch => {
+            tunnel::installed(&state)?;
+            drop(_lock);
+            return connection::watch();
+        }
         Action::Connect => connect::run(&state)?,
         Action::Disconnect => disconnect::run(&state)?,
         Action::Reboot => {
@@ -61,6 +67,7 @@ pub fn run(action: Action) -> Result<()> {
                 "{}",
                 serde_json::to_string(&crate::model::Status {
                     step: Step::Removed,
+                    connection_status_v1: None,
                     service: crate::model::Service::Disconnected,
                     invitation_consumed: consumed,
                 })?

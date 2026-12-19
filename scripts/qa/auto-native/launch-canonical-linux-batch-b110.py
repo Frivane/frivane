@@ -718,12 +718,12 @@ try:
             b'test profile_auto_transaction::installer_v2_generation::tests::later_successor_does_not_select_archived_boot_ancestry ... ok' in regression), 'selected_ancestry_regression_refused'
     call('copy-delivery',['cp',NAME+':/execution/delivery-final',str(OUT)],timeout=120)
     call('copy-metadata',['cp',NAME+':/execution/lifecycle-metadata-final',str(META)],timeout=120)
-    bundle=OUT/f'aegis-{UPSTREAM}-linux-aarch64'
-    pkgroot=OUT/f'aegis-package-root-{UPSTREAM}-linux-aarch64'/'rootfs'
+    bundle=OUT/f'frivane-{UPSTREAM}-linux-aarch64'
+    pkgroot=OUT/f'frivane-package-root-{UPSTREAM}-linux-aarch64'/'rootfs'
     bundle_meta=json.loads((bundle/'bundle.manifest.json').read_bytes())
     client_record=json.loads((bundle/'client-build-record.json').read_bytes())
     metadata_summary=json.loads((META/'summary.json').read_bytes())
-    root_meta=json.loads((OUT/f'aegis-package-root-{UPSTREAM}-linux-aarch64'/'package-root.manifest.json').read_bytes())
+    root_meta=json.loads((OUT/f'frivane-package-root-{UPSTREAM}-linux-aarch64'/'package-root.manifest.json').read_bytes())
     release_meta=json.loads((OUT/'release.manifest.json').read_bytes())
     assert root_meta['git_sha']==SHA and root_meta['version']==UPSTREAM
     assert release_meta['git_sha']==SHA and release_meta['version']==UPSTREAM
@@ -798,13 +798,13 @@ try:
                 'revisions':{}}
     assert client_record['binary_sha256']==identities['client_elf_sha256']
     assert identities['client_elf_sha256']!=ARGS.a3_client_elf_sha256, 'b110_not_distinct_from_a3'
-    assert sha(bundle/'bin/aegis-client')==sha(OUT/f'aegis-client-{UPSTREAM}-linux-aarch64/bin/aegis-client')
+    assert sha(bundle/'bin/aegis-client')==sha(OUT/f'frivane-client-{UPSTREAM}-linux-aarch64/bin/aegis-client')
     assert sha(pkgroot/'usr/local/bin/aegis-client')==identities['client_elf_sha256']
     assert sha(pkgroot/'usr/local/bin/aegis-server')==identities['server_elf_sha256']
     for revision,root in ((REV,OUT),(NEXT_REV,META/f'revision-{NEXT_REV}')):
         hashes={}
         for role in ('client','server'):
-            package=root/f'aegis-{role}_{UPSTREAM}-{revision}_arm64.deb'
+            package=root/f'frivane-{role}_{UPSTREAM}-{revision}_arm64.deb'
             hashes[role]=sha(package)
         assert metadata_summary['admission'][str(revision)]['package_sha256']==hashes['client']
         assert metadata_summary['admission'][str(revision)]['production_signed_client_package'] is True

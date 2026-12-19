@@ -870,6 +870,7 @@ mod managed_proposal_tests {
             inbound_queue: 41,
             socket_mark: 161,
             max_duration_secs: 60,
+            activation: Default::default(),
         });
         let profile = InstalledProfile {
             schema: "aegis_relay_geneva_installed_profile_v1".into(),
@@ -1147,6 +1148,7 @@ mod runtime_selection_tests {
             inbound_queue: 102,
             socket_mark: 0x400,
             max_duration_secs: 30,
+            activation: Default::default(),
         }
     }
     fn inventory() -> Vec<SocketAddrV4> {

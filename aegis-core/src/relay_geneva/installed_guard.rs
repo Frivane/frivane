@@ -542,6 +542,7 @@ mod tests {
             inbound_queue: 432,
             socket_mark: p.socket_mark,
             max_duration_secs: 24,
+            activation: Default::default(),
         };
         let b = CurrentClientBinding {
             boot_id: "00000000-0000-0000-0000-000000000000".into(),

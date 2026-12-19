@@ -13,7 +13,7 @@ half-close on either endpoint; successful write bytes start a fresh progress
 budget. Pending polls, zero bytes, EOF and a successful empty flush do not renew
 the authenticated idle clock.
 
-`limits.legacy_tcp_idle_timeout_ms` defaults to 300,000 ms. Successfully read or
+`limits.legacy_tcp_idle_timeout_ms` defaults to 7,500,000 ms. Successfully read or
 written payload bytes in either direction renew this shared clock. A quiet
 direction is permitted while the other direction progresses. Active authorized
 sessions have no absolute lifetime cap. Operators can select a finite idle budget

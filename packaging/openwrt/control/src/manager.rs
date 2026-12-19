@@ -90,7 +90,7 @@ impl Manager {
         }
     }
 
-    pub fn install(self, package: &Path, allow_untrusted: bool) -> Command {
+    pub fn install(self, package: &Path, allow_untrusted: bool, luci: bool) -> Command {
         let mut command = Command::new(self.program());
         match self {
             Self::Apk => {
@@ -101,8 +101,13 @@ impl Manager {
                     OsStr::new("add"),
                     OsStr::new("--upgrade"),
                     package.as_os_str(),
-                    OsStr::new("aegis"),
+                    OsStr::new(if luci { "luci-app-frivane" } else { "frivane" }),
                 ]);
+                if luci {
+                    // Local APK installs pin the predecessor by digest in world.
+                    // Resolve its name through the new package's versioned provide.
+                    command.arg("luci-app-aegis");
+                }
             }
             Self::Opkg => {
                 command.arg("install").arg(package);

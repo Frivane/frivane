@@ -312,6 +312,7 @@ class MainActivity : ComponentActivity() {
                     )
                     model.screen == "home" -> HomeScreen(
                         model = model,
+                        onShare = { saveDiagnostics() },
                         onToggle = { toggle() },
                         onSettings = { settings = true },
                         backgroundHint = model.enrolled && !batteryFree,

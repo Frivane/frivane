@@ -36,7 +36,9 @@ async fn probe(source: u8, node: &NeighborSettings, what: Probe<'_>) -> Result<(
     let started = tokio::time::Instant::now();
     let tcp = socket.connect(node.address.parse()?).await?;
     let device = Device::new("probe");
-    let Ok(mut stream) = dial_over(node, inner_config(&device, node)?, tcp).await else {
+    let Ok(mut stream) =
+        dial_over(node, inner_config(&device, node)?, tcp, &Default::default()).await
+    else {
         return Ok((Seen::Dropped, started.elapsed()));
     };
     let seen = match what {

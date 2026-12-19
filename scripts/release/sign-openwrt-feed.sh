@@ -36,12 +36,12 @@ if [[ "$format" == apk ]]; then
   mkdir "$keys/root" "$keys/trusted"
   install -m 0644 "$PUBLIC" "$keys/trusted/$key"
   arch=$("$bin/apk" adbdump --format json signed.adb |
-    python3 -c 'import json,sys; print(next(p["arch"] for p in json.load(sys.stdin)["packages"] if p["name"] == "aegis"))')
+    python3 -c 'import json,sys; print(next(p["arch"] for p in json.load(sys.stdin)["packages"] if p["name"] == "frivane"))')
   reader=("$bin/apk" --root "$keys/root" --keys-dir "$keys/trusted" --arch "$arch"
     --repositories-file /dev/null --repository "$FEED/signed.adb")
   "${reader[@]}" add --initdb --usermode
   "${reader[@]}" update
-  "${reader[@]}" search --exact aegis | grep -F 'aegis-' >/dev/null ||
+  "${reader[@]}" search --exact frivane | grep -F 'frivane-' >/dev/null ||
     { echo 'Подписанный список не читается открытым ключом.' >&2; exit 65; }
   mv signed.adb packages.adb
 else

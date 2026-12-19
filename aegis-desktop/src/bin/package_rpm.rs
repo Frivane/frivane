@@ -25,7 +25,7 @@ pub fn build(stage: &Path, output: &Path, arch: &str, version: &str) -> Result<(
         .replace(
             "@RELEASE@",
             version
-                .strip_prefix("0.3.54-")
+                .strip_prefix("0.3.55-")
                 .ok_or("unsupported RPM version")?,
         );
     fs::write(&spec, source)?;
@@ -38,7 +38,7 @@ pub fn build(stage: &Path, output: &Path, arch: &str, version: &str) -> Result<(
     {
         return Err("desktop rpmbuild refused".into());
     }
-    let name = format!("aegis-desktop-{version}.el9.{arch}.rpm");
+    let name = format!("frivane-desktop-{version}.el9.{arch}.rpm");
     let target = output.join(&name);
     if target.exists() {
         return Err("desktop output already exists".into());

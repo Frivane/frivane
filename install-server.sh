@@ -7,7 +7,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-AEGIS server installer
+Frivane server installer
 ======================
 
 Usage:

@@ -31,5 +31,7 @@ pub fn collect(state: &State) -> Result<String> {
             ],
         )?);
     }
+    text.push_str(&serde_json::to_string(&super::connection::diagnose())?);
+    text.push('\n');
     Ok(text)
 }

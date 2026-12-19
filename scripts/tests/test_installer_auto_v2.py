@@ -1174,7 +1174,7 @@ class CoordinatorFaults(unittest.TestCase):
         self.assertEqual((len(MODULE.FRESH_CLIENT_HELPERS),
                           len(MODULE.FRESH_CLIENT_UNITS)), (52, 26))
         root = "/var/lib/aegis-auto/releases/next-release-identity"
-        package = Path(root) / "packages/aegis-client_1.2.3-2_arm64.deb"
+        package = Path(root) / "packages/frivane-client_1.2.3-2_arm64.deb"
         def fields(argv, **_kwargs):
             if argv[:2] == ["/usr/bin/dpkg-deb", "--field"]:
                 return {"Version": b"1.2.3-2\n", "Architecture": b"arm64\n"}[argv[-1]]
@@ -1223,12 +1223,12 @@ class CoordinatorFaults(unittest.TestCase):
 
     def test_retained_client_package_is_selected_from_manifest_and_external_must_match(self):
         root = Path("/var/lib/aegis-auto/releases/next-release-identity")
-        name = "aegis-client_1.2.3_arm64.deb"
+        name = "frivane-client_1.2.3_arm64.deb"
         package = root / "packages" / name
         marker = json.dumps({"version": "1.2.3", "deb_arch": "arm64",
-                             "packages": {"aegis-client": {"deb_file": name},
-                                          "aegis-server": {"deb_file":
-                                                           "aegis-server_1.2.3_arm64.deb"}}}).encode()
+                             "packages": {"frivane-client": {"deb_file": name},
+                                          "frivane-server": {"deb_file":
+                                                           "frivane-server_1.2.3_arm64.deb"}}}).encode()
         body = b"bounded inert package body"
         package_sha = hashlib.sha256(body).hexdigest()
         sidecar = f"{package_sha}  {name}\n".encode()
@@ -1261,7 +1261,7 @@ class CoordinatorFaults(unittest.TestCase):
                 os.lseek(source.fileno(), 0, os.SEEK_SET)
                 return os.dup(source.fileno())
             def field(argv, **_kwargs):
-                return {"Package": b"aegis-client\n", "Architecture": b"arm64\n",
+                return {"Package": b"frivane-client\n", "Architecture": b"arm64\n",
                         "Version": b"1.2.3\n"}[argv[-1]]
             with mock.patch.object(MODULE, "directory",
                                    side_effect=lambda *_args: os.dup(retained.fileno())), \

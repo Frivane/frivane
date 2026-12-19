@@ -55,7 +55,7 @@ class ShippingConsumers(unittest.TestCase):
         data = {name: b"INERT_PUBLIC_DATA\n" for name in leaves}
         data["bin/aegis-client"] = b"INERT_NOT_AN_EXECUTABLE\n"
         binary_hash = hashlib.sha256(data["bin/aegis-client"]).hexdigest()
-        manifest = {"schema": schema, "distribution": "public_client", "bundle_name": "aegis-client-0.3.50-linux-x86_64",
+        manifest = {"schema": schema, "distribution": "public_client", "bundle_name": "frivane-client-0.3.50-linux-x86_64",
                     "version": "0.3.50", "arch": "x86_64", "platform": "linux", "target_triple": "x86_64-unknown-linux-gnu",
                     "git_sha": "a" * 40, "build_timestamp": "2026-10-12T00:00:00Z", "cargo_lock_sha256": "b" * 64,
                     "runtime_abi": {}, "binaries": {"aegis-client": {"path": "bin/aegis-client", "sha256": binary_hash,

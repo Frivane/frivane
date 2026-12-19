@@ -363,6 +363,8 @@ pub use fleet::query_provider_fleet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verb {
+    Connection,
+    RequestCheck,
     Fleet,
     Ping,
     Status,
@@ -392,6 +394,8 @@ pub enum Verb {
 impl Verb {
     fn name(self) -> &'static str {
         match self {
+            Self::Connection => "connection",
+            Self::RequestCheck => "request-check",
             Self::Fleet => "fleet",
             Self::Ping => "ping",
             Self::Status => "status",
@@ -408,6 +412,8 @@ impl Verb {
     }
     fn parse(name: &str) -> Option<Self> {
         match name {
+            "connection" => Some(Self::Connection),
+            "request-check" => Some(Self::RequestCheck),
             "fleet" => Some(Self::Fleet),
             "ping" => Some(Self::Ping),
             "status" => Some(Self::Status),
@@ -943,6 +949,8 @@ fn cert_state_allowed(state: &str) -> bool {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
+    Connection(Value),
+    RequestCheck(Value),
     Fleet(Value),
     Ping(PingReport),
     Status(StatusReport),
@@ -1018,6 +1026,12 @@ pub fn decode_request(bytes: &[u8]) -> Result<Verb, &'static str> {
 
 fn report_value(reply: &Reply) -> Value {
     match reply {
+        Reply::Connection(report) => {
+            json!({"schema": SCHEMA, "verb": "connection", "report": report})
+        }
+        Reply::RequestCheck(report) => {
+            json!({"schema": SCHEMA, "verb": "request-check", "report": report})
+        }
         Reply::Fleet(report) => json!({"schema": SCHEMA, "verb": "fleet", "report": report}),
         Reply::Ping(report) => json!({
             "schema": SCHEMA,
@@ -1936,6 +1950,8 @@ pub fn decode_reply(bytes: &[u8], expected: Verb) -> Result<Reply, &'static str>
     }
     let report = object.remove("report").ok_or("reply_malformed")?;
     match expected {
+        Verb::Connection => crate::connection_panel::validate(report).map(Reply::Connection),
+        Verb::RequestCheck => crate::connection_panel::validate(report).map(Reply::RequestCheck),
         Verb::Fleet => crate::own_fleet::exchange::report(report).map(Reply::Fleet),
         Verb::Ping => decode_ping(report).map(Reply::Ping),
         Verb::Status => decode_status(report).map(Reply::Status),
@@ -2042,6 +2058,8 @@ fn answer(
             .and_then(|()| observer.admit_authorization(authorization))
     };
     let result = match verb {
+        Verb::Connection => Ok(Reply::Connection(crate::connection_panel::snapshot(false))),
+        Verb::RequestCheck => Ok(Reply::RequestCheck(crate::connection_panel::snapshot(true))),
         Verb::Fleet => authorized()
             .and_then(|()| fleet::payload(message.ok_or("fleet_payload_missing")?))
             .and_then(|payload| observer.fleet(&payload).map(Reply::Fleet)),

@@ -36,9 +36,8 @@ pub struct Enrolled {
 /// list that binds it.
 pub async fn enroll(invitation: &GroupInvitation, dir: &Path, now: u64) -> Result<Enrolled> {
     ensure!(invitation.schema == SCHEMA, "unknown group invitation");
-    let code: [u8; SLOT_CODE_LEN] = hex::decode(&invitation.code)
-        .ok()
-        .and_then(|code| code.try_into().ok())
+    let mut code = zeroize::Zeroizing::new([0u8; SLOT_CODE_LEN]);
+    hex::decode_to_slice(invitation.code.as_bytes(), code.as_mut())
         .context("group invitation code")?;
     let (group, owner, _) = invitation
         .owner

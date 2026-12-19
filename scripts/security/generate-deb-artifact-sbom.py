@@ -5,7 +5,7 @@ One command per release candidate, run on Linux with the offline Cargo
 registry of the build host:
 
   python3 -I -B scripts/security/generate-deb-artifact-sbom.py \\
-      --deb dist/aegis-client_<v>_amd64.deb --deb dist/aegis-server_<v>_amd64.deb \\
+      --deb dist/frivane-client_<v>_amd64.deb --deb dist/frivane-server_<v>_amd64.deb \\
       --source-root /abs/exact-source --source-commit <40 hex> \\
       --source-tree <40 hex tree of that commit> --output /abs/new-dir
 
@@ -104,10 +104,10 @@ SONAME_PACKAGES = {
 # non-regular or non-ELF required path, any other ELF or an unknown package
 # refuses before the rest of the payload is inventoried.
 PACKAGES = {
-    'aegis-desktop': ('usr/bin/aegis-desktop', 'usr/libexec/aegis-desktop-helper'),
-    'aegis-client': ('usr/local/bin/aegis-client', 'usr/local/bin/aegis-debian13'),
-    'aegis-server': ('usr/local/bin/aegis-server',),
-    'aegis': ('usr/local/bin/aegis-client', 'usr/local/bin/aegis-debian13',
+    'frivane-desktop': ('usr/bin/aegis-desktop', 'usr/libexec/aegis-desktop-helper'),
+    'frivane-client': ('usr/local/bin/aegis-client', 'usr/local/bin/aegis-debian13'),
+    'frivane-server': ('usr/local/bin/aegis-server',),
+    'frivane': ('usr/local/bin/aegis-client', 'usr/local/bin/aegis-debian13',
               'usr/local/bin/aegis-server'),
 }
 ELF_MAGIC = b'\x7fELF'

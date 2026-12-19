@@ -8,7 +8,7 @@ root = pathlib.Path(sys.argv[1])
 module = runpy.run_path(str(root / 'scripts/verify-ci-public-client-artifacts.py'))
 verify, public = module['verify'], module['PUBLIC']
 commit = 'a' * 40
-bundle = 'aegis-client-0.3.50-linux-x86_64'
+bundle = 'frivane-client-0.3.50-linux-x86_64'
 archive_name = bundle + '.tar.gz'
 checksum_name = archive_name + '.sha256'
 

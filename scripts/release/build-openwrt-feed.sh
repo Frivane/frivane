@@ -18,15 +18,15 @@ OUT=$(cd "$3" && pwd)
 shopt -s nullglob
 packages=("$IN"/*."$format")
 # Ровно программа и страница: лишний файл не должен попасть в источник незаметно.
-[[ ${#packages[@]} == 2 && -n $(compgen -G "$IN/aegis[-_]*.$format") &&
-  -n $(compgen -G "$IN/luci-app-aegis[-_]*.$format") ]] || {
-  echo 'Нужны ровно два пакета: aegis и luci-app-aegis.' >&2; exit 65;
+[[ ${#packages[@]} == 2 && -n $(compgen -G "$IN/frivane[-_]*.$format") &&
+  -n $(compgen -G "$IN/luci-app-frivane[-_]*.$format") ]] || {
+  echo 'Нужны ровно два пакета: frivane и luci-app-frivane.' >&2; exit 65;
 }
 for package in "${packages[@]}"; do
   [[ -f "$package" && ! -L "$package" ]] || exit 65
   # apk скачивает файл строго по имени «пакет-версия.apk», без архитектуры.
   name=${package##*/}
-  if [[ "$format" == apk && "$name" =~ ^(aegis-[0-9.]+-r[0-9]+)\.[a-z0-9_-]+\.apk$ ]]; then
+  if [[ "$format" == apk && "$name" =~ ^(frivane-[0-9.]+-r[0-9]+)\.[a-z0-9_-]+\.apk$ ]]; then
     name="${BASH_REMATCH[1]}.apk"
   fi
   install -m 0644 "$package" "$OUT/$name"

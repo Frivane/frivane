@@ -9,13 +9,13 @@ router.
 
 ## What the package contains
 
-The single package `aegis` contains `aegis-client`, `aegis-openwrt-gateway`, the
-small Rust utility `aegis-openwrt-control`, the UCI configuration, the procd
+The single package `frivane` contains `frivane-client`, `frivane-openwrt-gateway`, the
+small Rust utility `frivane-openwrt-control`, the UCI configuration, the procd
 service, the interface-change handler, the guard for package operations, and the
 licenses. Python and systemd are not needed on the router. Python is used only
 on the build machine and in tests.
 
-The second, optional package `luci-app-aegis` adds a
+The second, optional package `luci-app-frivane` adds a
 [page in LuCI](#luci-page). It does not depend on the processor.
 
 | Firmware | Format | Kernel | Status |
@@ -76,19 +76,19 @@ save a backup of the OpenWrt settings and make sure you have console access.
 For a signed package with the trusted key installed:
 
 ```sh
-apk add /tmp/aegis.apk
+apk add /tmp/frivane.apk
 ```
 
 The build script creates an unsigned APK. Only for your own verified test file
-is the explicit `apk --allow-untrusted add /tmp/aegis.apk` permitted.
+is the explicit `apk --allow-untrusted add /tmp/frivane.apk` permitted.
 On firmware 24.10 the command is different:
 
 ```sh
-opkg install /tmp/aegis.ipk
+opkg install /tmp/frivane.ipk
 ```
 
 opkg verifies the signature only of the package list, and installs a standalone
-file without verification. Before installing, compare `sha256sum /tmp/aegis.ipk`
+file without verification. Before installing, compare `sha256sum /tmp/frivane.ipk`
 with the published sum.
 
 Install the package only on a running router. It must not be included in the
@@ -101,14 +101,14 @@ disabled service does nothing.
 Enter the invitation interactively:
 
 ```sh
-aegis-openwrt-control invite
+frivane-openwrt-control invite
 ```
 
 At the prompt, paste the invitation on a single line and press Enter. Terminal
 echo is turned off. The invitation is not a command argument and does not end up
 in the shell history. Do not use `echo ПРИГЛАШЕНИЕ`, command-line variables,
 `set -x` or terminal session recording. For automation you can pass a
-pre-protected file through stdin: `aegis-openwrt-control invite < /защищённый/файл`.
+pre-protected file through stdin: `frivane-openwrt-control invite < /защищённый/файл`.
 
 The same Rust invitation parser is used as in the Linux application, followed by
 the existing client commands `device prepare`, `bundle-inspect`, `redeem`,
@@ -118,7 +118,7 @@ permissions 0600 inside root:0700, and is deleted after successful setup. After
 an interruption, run:
 
 ```sh
-aegis-openwrt-control resume
+frivane-openwrt-control resume
 ```
 
 Setup does not turn protection on by itself. This version requires numeric
@@ -135,8 +135,8 @@ IPv6 tunnel profile. After checking the compatibility of the invitation and the
 gateway:
 
 ```sh
-aegis-openwrt-control enable
-aegis-openwrt-gateway status --json
+frivane-openwrt-control enable
+frivane-openwrt-gateway status --json
 ```
 
 The `enable` command first only reads the acceleration admission state. If it
@@ -151,15 +151,15 @@ Disabling returns direct egress to home devices, bypassing the tunnel, so it
 requires confirmation:
 
 ```sh
-aegis-openwrt-control disable --allow-direct
+frivane-openwrt-control disable --allow-direct
 ```
 
 The command first removes autostart, then stops the service, lifts the block and
 checks that it has been lifted. If it is interrupted, the block remains; you can
 repeat the command.
 
-While protection is on, `aegis-openwrt-gateway remove`, `apk del aegis` and
-`opkg remove aegis` refuse and name this command; the home network stays closed
+While protection is on, `frivane-openwrt-gateway remove`, `apk del frivane` and
+`opkg remove frivane` refuse and name this command; the home network stays closed
 meanwhile.
 
 The service first calls `close`, checks the configuration, prepares a closed
@@ -204,7 +204,7 @@ measured. The client's stdout/stderr are not sent to the system log.
 
 ## LuCI page
 
-After `luci-app-aegis` is installed, LuCI shows "Services → Frivane". The page
+After `luci-app-frivane` is installed, LuCI shows "Services → Frivane". The page
 is available in Russian, English and Spanish; the language is taken from LuCI.
 It shows the protection state, and lets you accept an invitation and turn
 protection on and off. Upgrade and removal stay on the command line.
@@ -224,10 +224,39 @@ fake DOM, and the program's responses in tests.
 
 ## Upgrade and removal
 
+**From 0.3.54 on x86_64.** The installed updater accepts only a package
+named `aegis`. First use the 0.3.55-r0 transition package, then 0.3.55-r1.
+Wait until both are available for your firmware. Keep the guard enabled and
+`/etc/config/aegis` in place. Use local access because the service stops
+during the upgrade. Check free space as described below, verify the published
+SHA256 of each file and copy the files to the root-owned paths below.
+For APK, use packages signed by a trusted key. If LuCI was not installed,
+omit the `luci-app-frivane` line.
+
+**25.12 (APK)**
+
+```sh
+aegis-openwrt-control upgrade /tmp/frivane-transition.apk &&
+frivane-openwrt-control upgrade /tmp/frivane.apk &&
+frivane-openwrt-control upgrade /tmp/luci-app-frivane.apk &&
+/etc/init.d/aegis start
+```
+
+**24.10 (IPK)**
+
+```sh
+aegis-openwrt-control upgrade --allow-untrusted /tmp/frivane-transition.ipk &&
+frivane-openwrt-control upgrade --allow-untrusted /tmp/frivane.ipk &&
+opkg install /tmp/luci-app-frivane.ipk &&
+/etc/init.d/aegis start
+```
+
+**Subsequent upgrades**
+
 Copy the new package to a file owned by root, not writable by other users:
 
 ```sh
-aegis-openwrt-control upgrade /tmp/aegis.apk
+frivane-openwrt-control upgrade /tmp/frivane.apk
 /etc/init.d/aegis start
 ```
 
@@ -244,10 +273,10 @@ On 24.10 the file has the extension `.ipk`. opkg needs space for the full
 unpacked size on any partition and replaces files in place. It cannot verify the
 signature of a standalone file, so the command requires an explicit flag: check
 the SHA256 and run
-`aegis-openwrt-control upgrade --allow-untrusted /tmp/aegis.ipk`.
+`frivane-openwrt-control upgrade --allow-untrusted /tmp/frivane.ipk`.
 
 For your own unsigned test package the command explicitly accepts
-`upgrade --allow-untrusted /tmp/aegis.apk`. Without this flag apk verifies the
+`upgrade --allow-untrusted /tmp/frivane.apk`. Without this flag apk verifies the
 signature. The utility checks the package name, closes egress before stopping
 the client, and starts the upgrade. The common executor limits system commands
 to 60 seconds and apk commands to 600 seconds, including pipes and child
@@ -265,7 +294,7 @@ check of the parent processes, is allowed. This also means that other packages
 cannot be changed with ordinary apk while protection is on.
 
 opkg in 24.10 works differently: a failure of the `prerm` script cancels the
-removal and upgrade of the `aegis` package itself, and protection does not touch
+removal and upgrade of the `frivane` package itself, and protection does not touch
 other packages. The refusal
 was verified on a 24.10.8 test router.
 
@@ -288,13 +317,13 @@ and 24.10.8 test routers.
 To deliberately restore ordinary egress and then remove the package:
 
 ```sh
-aegis-openwrt-control disable --allow-direct
-aegis-openwrt-gateway status --json
-apk del luci-app-aegis aegis
+frivane-openwrt-control disable --allow-direct
+frivane-openwrt-gateway status --json
+apk del luci-app-frivane frivane
 ```
 
-On 24.10, instead of the last line: `opkg remove luci-app-aegis aegis`.
-Name the `luci-app-aegis` package if it is installed.
+On 24.10, instead of the last line: `opkg remove luci-app-frivane frivane`.
+Name the `luci-app-frivane` package if it is installed.
 
 Before removal, `status=open` is expected. If the state is unknown, removal
 refuses and shows the commands. Removal itself does not call `remove`. The

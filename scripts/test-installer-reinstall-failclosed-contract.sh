@@ -163,7 +163,7 @@ if __name__ == "__main__":
     helper = package / "scripts/purge-installed-aegis.sh"
     purge_log, mutation = work / "purge.log", work / "mutation"
     preflight, download, force_result = work / "preflight", work / "download", work / "force"
-    env = {**os.environ, "DPKG_STATE": "dpkg-query: no packages found matching aegis-client", "DPKG_STATUS": "1",
+    env = {**os.environ, "DPKG_STATE": "dpkg-query: no packages found matching frivane-client", "DPKG_STATUS": "1",
            "FIXTURE_DPKG": str(dpkg), "FIXTURE_INSTALL_LOCK": str(install_lock), "RETAIN_TRACE": str(retain_trace),
            "ROOT": str(package), "TMPDIR": str(work), "PREFIX": str(work / "prefix"),
            "CONFIG_DIR": str(config), "STATE_DIR": str(work / "state"), "LOG_DIR": str(work / "logs"),

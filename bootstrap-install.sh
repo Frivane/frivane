@@ -7,7 +7,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-AEGIS bootstrap installer
+Frivane bootstrap installer
 =========================
 
 Usage:
@@ -1243,7 +1243,7 @@ PY
   )"
 
   cat <<EOF
-AEGIS bootstrap installer
+Frivane bootstrap installer
 ------------------------
 OS kind:         macos (uname -s = Darwin)
 Architecture:    ${MAC_ARCH} (uname -m = $(uname -m))
@@ -1312,7 +1312,7 @@ fi
 DOWNLOAD_DIR="$(prepare_bootstrap_directory "${DOWNLOAD_DIR}")"
 
 MANIFEST_PATH="${DOWNLOAD_DIR}/release.manifest.json"
-ARCHIVE_PATH="${DOWNLOAD_DIR}/release-bundle.tar.gz"
+ARCHIVE_PATH="${DOWNLOAD_DIR}/frivane-release-bundle.tar.gz"
 EXTRACT_ROOT="$(mktemp -d "${DOWNLOAD_DIR}/bundle.XXXXXX")"
 
 # Phase 5.0.D: build the manifest fetch list — primary URL plus any
@@ -1694,7 +1694,7 @@ PY_SHIPPING_INVENTORY
 
 
 cat <<EOF
-AEGIS bootstrap installer
+Frivane bootstrap installer
 ------------------------
 Host family: ${HOST_FAMILY}
 Release channel: ${RELEASE_CHANNEL}

@@ -846,7 +846,7 @@ if [[ "${PREFLIGHT_ONLY}" == 0 ]]; then
 if [[ "$ROLE" == client || "$ROLE" == all ]]; then
   if [[ "$PURGE_ROOT" == / && "$FORCE" == 1 && "$ROLE" == client && -x /usr/bin/dpkg-query &&
         ! -e /var/lib/aegis-auto-uninstall && ! -L /var/lib/aegis-auto-uninstall ]]; then
-    if package_state="$(/usr/bin/dpkg-query --show --showformat='${db:Status-Status}' aegis-client 2>/dev/null)"; then
+    if package_state="$(/usr/bin/dpkg-query --show --showformat='${db:Status-Status}' frivane-client 2>/dev/null)"; then
       if [[ "$package_state" != not-installed ]]; then
         run_packaged_client_uninstall
         exit $?
@@ -949,7 +949,7 @@ if [[ "$ROLE" == client || "$ROLE" == all ]]; then
           -L /var/lib/aegis-auto-uninstall/passive-payload.json ]]; then
       verify_passive_generic_handoff || exit 1
     else
-      version="$(/usr/bin/dpkg-query --show --showformat='${Version}' aegis-client)" || exit 1
+      version="$(/usr/bin/dpkg-query --show --showformat='${Version}' frivane-client)" || exit 1
       /usr/bin/python3 -I -B \
         /usr/local/lib/aegis/helpers/lib/aegis_auto_uninstall_journal.py \
         verify-generic-handoff "$version" || {

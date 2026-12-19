@@ -198,7 +198,7 @@ class RoleDocuments(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
         result = self.fixture.run_packager("build-package-root.sh")
         self.assertEqual(result.returncode, 0, result.stderr.decode())
-        candidates = list(self.fixture.output.glob("aegis-package-root-*-linux-x86_64"))
+        candidates = list(self.fixture.output.glob("frivane-package-root-*-linux-x86_64"))
         self.assertEqual(len(candidates), 1)
         self.seed = Path(self.fixture.temp.name) / "native-doc-seed"
         shutil.copytree(candidates[0], self.seed)
@@ -226,7 +226,7 @@ cp -a "$SFU_ROLE_SEED/." "$1/$SFU_ROLE_PACKAGE/"
 
     def assert_payload(self, suffix):
         for role in ("aegis-client", "aegis-server"):
-            artifacts = list(self.fixture.output.glob(role + "*" + suffix))
+            artifacts = list(self.fixture.output.glob(role.replace("aegis", "frivane") + "*" + suffix))
             self.assertEqual(len(artifacts), 1)
             with PACKAGING.open_payload(artifacts[0]) as payload:
                 members = {item.name.lstrip("./"): item for item in payload.getmembers()}
@@ -236,7 +236,7 @@ cp -a "$SFU_ROLE_SEED/." "$1/$SFU_ROLE_PACKAGE/"
                     self.assertEqual(payload.extractfile(members[path]).read(), expected)
                     self.assertEqual(members[path].mode & 0o777, 0o644)
             if suffix == ".rpm":
-                spec = (self.fixture.output / (role + ".fixture.spec")).read_text()
+                spec = (self.fixture.output / (role.replace("aegis", "frivane") + ".fixture.spec")).read_text()
                 self.assertIn(f"%dir /usr/share/doc/{role}/third-party/libvpx\n", spec)
                 for name in ("LICENSE", "PATENTS"):
                     self.assertIn(f"%license /usr/share/doc/{role}/third-party/libvpx/{name}\n", spec)

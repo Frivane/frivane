@@ -46,6 +46,13 @@ pub(crate) struct Pki {
 }
 
 impl Pki {
+    pub(crate) fn device_identity(&self) -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
+        (
+            self.device_chain[0].clone(),
+            PrivateKeyDer::Pkcs8(self.device_pkcs8.clone().into()),
+        )
+    }
+
     pub(crate) fn relay_key_der(&self) -> PrivateKeyDer<'static> {
         PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.relay_pkcs8.clone()))
     }

@@ -23,28 +23,28 @@ mod rpm_release_manifest_tests {
     #[test]
     fn the_marker_names_the_pair_of_the_build_revision() {
         let dir = output(&[
-            "aegis-server-0.3.50-1.el9.x86_64.rpm",
-            "aegis-client-0.3.50-1.el9.x86_64.rpm",
-            "aegis-server-0.3.50-16400.el9.x86_64.rpm",
-            "aegis-client-0.3.50-16400.el9.x86_64.rpm",
+            "frivane-server-0.3.50-1.el9.x86_64.rpm",
+            "frivane-client-0.3.50-1.el9.x86_64.rpm",
+            "frivane-server-0.3.50-16400.el9.x86_64.rpm",
+            "frivane-client-0.3.50-16400.el9.x86_64.rpm",
         ]);
         build_rpm_packages_manifest(dir.path(), "0.3.50", "16400", "x86_64").expect("16400");
         assert_eq!(
-            named(dir.path(), "aegis-client"),
-            "aegis-client-0.3.50-16400.el9.x86_64.rpm"
+            named(dir.path(), "frivane-client"),
+            "frivane-client-0.3.50-16400.el9.x86_64.rpm"
         );
         build_rpm_packages_manifest(dir.path(), "0.3.50", "1", "x86_64").expect("1");
         assert_eq!(
-            named(dir.path(), "aegis-server"),
-            "aegis-server-0.3.50-1.el9.x86_64.rpm"
+            named(dir.path(), "frivane-server"),
+            "frivane-server-0.3.50-1.el9.x86_64.rpm"
         );
     }
 
     #[test]
     fn release_one_does_not_take_a_later_revision() {
         let dir = output(&[
-            "aegis-server-0.3.50-16400.el9.x86_64.rpm",
-            "aegis-client-0.3.50-16400.el9.x86_64.rpm",
+            "frivane-server-0.3.50-16400.el9.x86_64.rpm",
+            "frivane-client-0.3.50-16400.el9.x86_64.rpm",
         ]);
         assert!(build_rpm_packages_manifest(dir.path(), "0.3.50", "1", "x86_64").is_err());
         assert!(build_rpm_packages_manifest(dir.path(), "0.3.50", "16", "x86_64").is_err());
@@ -52,7 +52,7 @@ mod rpm_release_manifest_tests {
 
     #[test]
     fn a_noncanonical_release_is_refused() {
-        let dir = output(&["aegis-server-0.3.50-016400.el9.x86_64.rpm"]);
+        let dir = output(&["frivane-server-0.3.50-016400.el9.x86_64.rpm"]);
         for release in ["", "016400", "1a", "1234567890123456789"] {
             assert!(
                 build_rpm_packages_manifest(dir.path(), "0.3.50", release, "x86_64").is_err(),

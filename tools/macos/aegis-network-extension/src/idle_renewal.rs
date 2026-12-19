@@ -158,6 +158,7 @@ pub(crate) fn provider_start() -> Starting {
 }
 
 pub(crate) fn provider_stop() {
+    aegis_client::connection::stopped();
     gate().stop();
 }
 

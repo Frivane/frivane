@@ -97,7 +97,11 @@ PAYLOAD = rpm.client_payload(PAYLOAD_TSV)
 def package_files(package, arch=None):
     rows = []
     for path in sorted(rpm.expected_files(package, arch, PAYLOAD)):
-        if path == rpm.ALMA_CARRIER:
+        if path == 'usr/lib/aegis/' + package + '-migration':
+            rows.append((path, elf(), 0o755))
+        elif path == 'usr/local/bin/' + package:
+            rows.append((path, package.replace('frivane-', 'aegis-').encode(), 0o120777))
+        elif path == rpm.ALMA_CARRIER:
             rows.append((path, b'\x7fELF' + b'carrier', 0o755))
         elif path == rpm.ALMA_POLICY:
             rows.append((path, b'(type fixture)\n', 0o644))
@@ -109,10 +113,10 @@ def package_files(package, arch=None):
 
 def make_rpm(base, package, arch, **kwargs):
     directories = list(rpm.REQUIRED_DIRS[package]) + ['usr', 'usr/local', 'usr/local/bin']
-    raw = rpm.fixture_rpm(package, '0.3.54', '1.el9', arch, package_files(package, arch),
+    raw = rpm.fixture_rpm(package, '0.3.55', '1.el9', arch, package_files(package, arch),
                           directories, scripts=(('pre', rpm.PREIN, 'echo pre\n'), ('post', POSTIN, 'echo fixture\n')),
                           requires=('/usr/bin/python3',), **kwargs)
-    name = f'{package}-0.3.54-1.el9.{arch}.rpm'
+    name = f'{package}-0.3.55-1.el9.{arch}.rpm'
     path = base / name
     path.write_bytes(raw)
     return path
@@ -145,10 +149,10 @@ def assert_refused(result, text, output):
 
 def test_build_script_and_counts():
     check(len(rpm.source_paths()) == 32, 'source path count')
-    check(len(rpm.expected_files('aegis-server')) == 23, 'server payload count')
-    check(len(rpm.expected_files('aegis-client')) == 18, 'client payload count')
-    check(len(rpm.expected_files('aegis-client', 'x86_64')) == 20, 'x86_64 client payload count')
-    check(len(rpm.expected_files('aegis-client', 'aarch64')) == 18, 'aarch64 client payload count')
+    check(len(rpm.expected_files('frivane-server')) == 25, 'server payload count')
+    check(len(rpm.expected_files('frivane-client')) == 20, 'client payload count')
+    check(len(rpm.expected_files('frivane-client', 'x86_64')) == 22, 'x86_64 client payload count')
+    check(len(rpm.expected_files('frivane-client', 'aarch64')) == 20, 'aarch64 client payload count')
     rpm.require_build_script((REPO / 'scripts/build-rpm-packages.sh').read_text())
     # Every scriptlet is text of these two files, so the reader must admit all of it.
     check(sum((REPO / name).stat().st_size for name in (
@@ -182,7 +186,7 @@ def test_build_script_and_counts():
 
 def scriptlet_rpm(package, arch, body):
     return rpm.fixture_rpm(
-        package, '0.3.54', '1.el9', arch, package_files(package, arch),
+        package, '0.3.55', '1.el9', arch, package_files(package, arch),
         list(rpm.REQUIRED_DIRS[package]) + ['usr', 'usr/local', 'usr/local/bin'],
         scripts=(('post', POSTIN, body),), requires=('/usr/bin/python3',))
 
@@ -191,28 +195,28 @@ def scriptlet_size_probes(base, root, head, env):
     """A client scriptlet is longer than any other header string and still bounded."""
     directory = base / 'rpm-long-scriptlet'
     directory.mkdir()
-    path = directory / 'aegis-client-0.3.54-1.el9.aarch64.rpm'
+    path = directory / 'frivane-client-0.3.55-1.el9.aarch64.rpm'
     # 8063 bytes: the installed %post of the aarch64 client package that was refused.
     body = 'echo fixture #' + 'x' * (8062 - len('echo fixture #')) + '\n'
-    path.write_bytes(scriptlet_rpm('aegis-client', 'aarch64', body))
+    path.write_bytes(scriptlet_rpm('frivane-client', 'aarch64', body))
     output = base / 'rpm-long-scriptlet-out'
     result = run(python('generate-rpm-artifact-sbom.py', '--rpm', str(path), '--source-root', str(root),
                         '--source-commit', head, '--output', str(output)), env, root)
     check(result.returncode == 0, 'long scriptlet refused: ' + result.stderr[-300:])
     digest = rpm.sha256(body.encode())
     check(digest in json.dumps(json.loads(next(output.glob('*.cdx.json')).read_text())), 'long scriptlet hash')
-    refuse_rpm(base, root, head, env, 'rpm-huge-scriptlet', 'aegis-client', 'aarch64',
-               scriptlet_rpm('aegis-client', 'aarch64', 'x' * (rpm.MAX_SCRIPTLET + 1)),
+    refuse_rpm(base, root, head, env, 'rpm-huge-scriptlet', 'frivane-client', 'aarch64',
+               scriptlet_rpm('frivane-client', 'aarch64', 'x' * (rpm.MAX_SCRIPTLET + 1)),
                'RPM string is missing or too long')
-    files = package_files('aegis-client', 'aarch64')
-    refuse_rpm(base, root, head, env, 'rpm-long-name', 'aegis-client', 'aarch64',
-               rpm_bytes('aegis-client', 'aarch64', files + [('usr/' + 'n' * 4097, b'x', 0o644)]),
+    files = package_files('frivane-client', 'aarch64')
+    refuse_rpm(base, root, head, env, 'rpm-long-name', 'frivane-client', 'aarch64',
+               rpm_bytes('frivane-client', 'aarch64', files + [('usr/' + 'n' * 4097, b'x', 0o644)]),
                'RPM string is missing or too long')
 
 
 def rpm_bytes(package, arch, files):
     return rpm.fixture_rpm(
-        package, '0.3.54', '1.el9', arch, files,
+        package, '0.3.55', '1.el9', arch, files,
         list(rpm.REQUIRED_DIRS[package]) + ['usr', 'usr/local', 'usr/local/bin'],
         scripts=(('post', POSTIN, 'echo fixture\n'),), requires=('/usr/bin/python3',))
 
@@ -220,7 +224,7 @@ def rpm_bytes(package, arch, files):
 def refuse_rpm(base, root, head, env, name, package, arch, raw, text):
     directory = base / name
     directory.mkdir()
-    path = directory / f'{package}-0.3.54-1.el9.{arch}.rpm'
+    path = directory / f'{package}-0.3.55-1.el9.{arch}.rpm'
     path.write_bytes(raw)
     assert_refused(run(python('generate-rpm-artifact-sbom.py', '--rpm', str(path),
                               '--source-root', str(root), '--source-commit', head,
@@ -230,24 +234,24 @@ def refuse_rpm(base, root, head, env, name, package, arch, raw, text):
 
 def alma_client_probes(base, root, head, env):
     """Extra, renamed, missing, and foreign-ELF members of the x86_64 client."""
-    x64 = package_files('aegis-client', 'x86_64')
-    refuse_rpm(base, root, head, env, 'rpm-foreign-arch', 'aegis-client', 'aarch64',
-               rpm_bytes('aegis-client', 'aarch64', x64), 'extra file in RPM')
+    x64 = package_files('frivane-client', 'x86_64')
+    refuse_rpm(base, root, head, env, 'rpm-foreign-arch', 'frivane-client', 'aarch64',
+               rpm_bytes('frivane-client', 'aarch64', x64), 'extra file in RPM')
     renamed = [('usr/lib/aegis/alma-carrier-renamed' if path == rpm.ALMA_CARRIER else path, data, mode)
                for path, data, mode in x64]
-    refuse_rpm(base, root, head, env, 'rpm-renamed', 'aegis-client', 'x86_64',
-               rpm_bytes('aegis-client', 'x86_64', renamed), 'extra file in RPM')
-    refuse_rpm(base, root, head, env, 'rpm-missing', 'aegis-client', 'x86_64',
-               rpm_bytes('aegis-client', 'x86_64', package_files('aegis-client')),
+    refuse_rpm(base, root, head, env, 'rpm-renamed', 'frivane-client', 'x86_64',
+               rpm_bytes('frivane-client', 'x86_64', renamed), 'extra file in RPM')
+    refuse_rpm(base, root, head, env, 'rpm-missing', 'frivane-client', 'x86_64',
+               rpm_bytes('frivane-client', 'x86_64', package_files('frivane-client')),
                'RPM is missing a required file')
     foreign = [(path, b'\x7fELF' + data, mode) if path == rpm.ALMA_POLICY else (path, data, mode)
                for path, data, mode in x64]
-    refuse_rpm(base, root, head, env, 'rpm-foreign-elf', 'aegis-client', 'x86_64',
-               rpm_bytes('aegis-client', 'x86_64', foreign), 'foreign ELF: ' + rpm.ALMA_POLICY)
+    refuse_rpm(base, root, head, env, 'rpm-foreign-elf', 'frivane-client', 'x86_64',
+               rpm_bytes('frivane-client', 'x86_64', foreign), 'foreign ELF: ' + rpm.ALMA_POLICY)
     readme = [(path, b'\x7fELF' + data, mode) if path.endswith('README.client.Debian')
               else (path, data, mode) for path, data, mode in x64]
-    refuse_rpm(base, root, head, env, 'rpm-readme-elf', 'aegis-client', 'x86_64',
-               rpm_bytes('aegis-client', 'x86_64', readme), 'foreign ELF:')
+    refuse_rpm(base, root, head, env, 'rpm-readme-elf', 'frivane-client', 'x86_64',
+               rpm_bytes('frivane-client', 'x86_64', readme), 'foreign ELF:')
 
 
 def other_arch_packages(base, root, head, env, server):
@@ -256,18 +260,18 @@ def other_arch_packages(base, root, head, env, server):
                             '--source-root', str(root), '--source-commit', head,
                             '--output', str(server_out)), env, root)
     assert_pass(server_run, server_out)
-    check((server_out / 'aegis-server.aarch64.spdx.json').is_file(), 'server SPDX')
-    server_doc = json.loads((server_out / 'aegis-server.aarch64.cdx.json').read_text())
+    check((server_out / 'frivane-server.aarch64.spdx.json').is_file(), 'server SPDX')
+    server_doc = json.loads((server_out / 'frivane-server.aarch64.cdx.json').read_text())
     check(not any(item['name'] == 'aegis:alma98-path'
                   for item in server_doc['metadata']['component']['properties']),
           'server alma path')
-    other = make_rpm(base, 'aegis-client', 'aarch64')
+    other = make_rpm(base, 'frivane-client', 'aarch64')
     other_out = base / 'rpm-aarch64'
     other_run = run(python('generate-rpm-artifact-sbom.py', '--rpm', str(other),
                            '--source-root', str(root), '--source-commit', head,
                            '--output', str(other_out)), env, root)
     assert_pass(other_run, other_out)
-    other_doc = json.loads((other_out / 'aegis-client.aarch64.cdx.json').read_text())
+    other_doc = json.loads((other_out / 'frivane-client.aarch64.cdx.json').read_text())
     check(not any(item['name'] == 'aegis:alma98-path'
                   for item in other_doc['metadata']['component']['properties']),
           'aarch64 client alma path')
@@ -275,21 +279,21 @@ def other_arch_packages(base, root, head, env, server):
 
 def real_rpm_shape_probes(base, root, head, env):
     """What rpmbuild writes: padding, directories without a digest, the client payload rows."""
-    files = package_files('aegis-client', 'x86_64')
-    raw = rpm_bytes('aegis-client', 'x86_64', files)
+    files = package_files('frivane-client', 'x86_64')
+    raw = rpm_bytes('frivane-client', 'x86_64', files)
     index, size = struct.unpack_from('>II', raw, 96 + 8)
     end = 96 + 16 + index * 16 + size
     check(end % 8 and raw[end:end + (-end % 8)] == b'\x00' * (-end % 8), 'fixture signature is unpadded')
     parsed = rpm.parse_rpm(raw)
     check(len(parsed['files']) == len(files) and 'var/log/aegis-client' in parsed['directories'], 'parsed set')
     dirty = raw[:end] + b'\x01' + raw[end + 1:]
-    refuse_rpm(base, root, head, env, 'rpm-padding', 'aegis-client', 'x86_64', dirty,
+    refuse_rpm(base, root, head, env, 'rpm-padding', 'frivane-client', 'x86_64', dirty,
                'RPM signature padding refused')
     unpadded = raw[:end] + raw[end + (-end % 8):]
-    refuse_rpm(base, root, head, env, 'rpm-unpadded', 'aegis-client', 'x86_64', unpadded, 'RPM')
+    refuse_rpm(base, root, head, env, 'rpm-unpadded', 'frivane-client', 'x86_64', unpadded, 'RPM')
     absent = [row for row in files if row[0] != PAYLOAD[0]]
-    refuse_rpm(base, root, head, env, 'rpm-no-payload-row', 'aegis-client', 'x86_64',
-               rpm_bytes('aegis-client', 'x86_64', absent), 'RPM is missing a required file: ' + PAYLOAD[0])
+    refuse_rpm(base, root, head, env, 'rpm-no-payload-row', 'frivane-client', 'x86_64',
+               rpm_bytes('frivane-client', 'x86_64', absent), 'RPM is missing a required file: ' + PAYLOAD[0])
     members = [('usr/lib/.build-id/ab/cd', 0o120777, b'../../../../usr/local/bin/aegis-client')]
     try:
         rpm.read_cpio(rpm.cpio_bytes(members))
@@ -307,8 +311,8 @@ def real_rpm_shape_probes(base, root, head, env):
 
 def hidden_source_probes(base, root, head, env):
     """A changed input the index hides from git status still refuses."""
-    extra = package_files('aegis-client', 'x86_64') + [('usr/local/bin/extra', b'extra', 0o644)]
-    raw = rpm_bytes('aegis-client', 'x86_64', extra)
+    extra = package_files('frivane-client', 'x86_64') + [('usr/local/bin/extra', b'extra', 0o644)]
+    raw = rpm_bytes('frivane-client', 'x86_64', extra)
     for number, (relative, added) in enumerate((
             ('packaging/rpm/client-payload.tsv', 'rootfs\tusr/local/bin/extra\tusr/local/bin/extra\n'),
             ('scripts/build-rpm-packages.sh', '# changed\n'))):
@@ -318,7 +322,7 @@ def hidden_source_probes(base, root, head, env):
             git(root, 'update-index', '--' + flag, relative)
             path.write_bytes(before + added.encode())
             check(git(root, 'status', '--porcelain', '--untracked-files=all') == '', 'change is visible')
-            refuse_rpm(base, root, head, env, f'rpm-hidden-{number}-{flag}', 'aegis-client', 'x86_64', raw,
+            refuse_rpm(base, root, head, env, f'rpm-hidden-{number}-{flag}', 'frivane-client', 'x86_64', raw,
                        'source checkout hides a file from git status: ' + relative)
             path.write_bytes(before)
             git(root, 'update-index', '--no-' + flag, relative)
@@ -339,7 +343,7 @@ def test_rpm(base):
     write(root / 'THIRD-PARTY-NOTICES', b'other-scope\n')
     bare = commit(root)
     env = os.environ.copy()
-    client = make_rpm(base, 'aegis-client', 'x86_64')
+    client = make_rpm(base, 'frivane-client', 'x86_64')
     assert_refused(run(python('generate-rpm-artifact-sbom.py', '--rpm', str(client),
                               '--source-root', str(root), '--source-commit', bare,
                               '--output', str(base / 'rpm-scope')), env, root),
@@ -349,7 +353,7 @@ def test_rpm(base):
     git(root, '-c', 'user.name=Aegis fixture', '-c', 'user.email=fixture@example.invalid',
         'commit', '-qm', 'notices')
     head = git(root, 'rev-parse', 'HEAD')
-    server = make_rpm(base, 'aegis-server', 'aarch64')
+    server = make_rpm(base, 'frivane-server', 'aarch64')
     one, two = base / 'rpm-one', base / 'rpm-two'
     first = run(python('generate-rpm-artifact-sbom.py', '--rpm', str(client),
                        '--source-root', str(root), '--source-commit', head, '--output', str(one)),
@@ -360,7 +364,7 @@ def test_rpm(base):
     assert_pass(first, one)
     assert_pass(second, two)
     assert_same(one, two)
-    document = json.loads((one / 'aegis-client.x86_64.cdx.json').read_text())
+    document = json.loads((one / 'frivane-client.x86_64.cdx.json').read_text())
     bound = binding_of(one)
     digest = hashlib.sha256(client.read_bytes()).hexdigest()
     check(bound['artifact']['sha256'] == digest, 'RPM binding hash')
@@ -380,17 +384,17 @@ def test_rpm(base):
     scriptlet_size_probes(base, root, head, env)
     real_rpm_shape_probes(base, root, head, env)
     hidden_source_probes(base, root, head, env)
-    extra = make_rpm(base, 'aegis-client', 'x86_64')
+    extra = make_rpm(base, 'frivane-client', 'x86_64')
     # Rebuild with one unexpected member by extending the fixture inputs.
-    files = package_files('aegis-client', 'x86_64') + [('usr/local/bin/extra', b'extra', 0o644)]
+    files = package_files('frivane-client', 'x86_64') + [('usr/local/bin/extra', b'extra', 0o644)]
     extra.write_bytes(rpm.fixture_rpm(
-        'aegis-client', '0.3.54', '1.el9', 'x86_64', files,
-        list(rpm.REQUIRED_DIRS['aegis-client']), scripts=(('post', POSTIN, 'echo fixture\n'),)))
+        'frivane-client', '0.3.55', '1.el9', 'x86_64', files,
+        list(rpm.REQUIRED_DIRS['frivane-client']), scripts=(('post', POSTIN, 'echo fixture\n'),)))
     assert_refused(run(python('generate-rpm-artifact-sbom.py', '--rpm', str(extra),
                               '--source-root', str(root), '--source-commit', head,
                               '--output', str(base / 'rpm-extra')), env, root),
                    'extra file in RPM', base / 'rpm-extra')
-    swapped = make_rpm(base, 'aegis-client', 'x86_64', bad_digest=True)
+    swapped = make_rpm(base, 'frivane-client', 'x86_64', bad_digest=True)
     assert_refused(run(python('generate-rpm-artifact-sbom.py', '--rpm', str(swapped),
                               '--source-root', str(root), '--source-commit', head,
                               '--output', str(base / 'rpm-swap')), env, root),
@@ -430,7 +434,8 @@ def test_desktop_rpm(base):
              for path, relative in assets.items()]
     files += [(path, elf(), 0o755) for path in
               ('usr/bin/aegis-desktop', 'usr/libexec/aegis-desktop-helper')]
-    files += [('usr/share/aegis-desktop/packages/aegis-client-0.3.54-16411.el9.ARCH.rpm',
+    files += [('usr/bin/frivane-desktop', b'aegis-desktop', 0o120777)]
+    files += [('usr/share/aegis-desktop/packages/frivane-client-0.3.55-16411.el9.ARCH.rpm',
                b'published-client', 0o644)]
     files += [('usr/lib/.build-id/ab/' + 'cd' * 19,
                b'../../../../usr/bin/aegis-desktop', 0o120777)]
@@ -438,11 +443,11 @@ def test_desktop_rpm(base):
     head = commit(root)
     env = os.environ.copy()
     for arch in ('x86_64', 'aarch64'):
-        package = base / ('aegis-desktop-0.3.54-16411.el9.' + arch + '.rpm')
+        package = base / ('frivane-desktop-0.3.55-16411.el9.' + arch + '.rpm')
 
         def invoke(label, members=files, scripts=()):
             package.write_bytes(rpm.fixture_rpm(
-                'aegis-desktop', '0.3.54', '16411.el9', arch,
+                'frivane-desktop', '0.3.55', '16411.el9', arch,
                 [(path.replace('ARCH', arch), data, mode) for path, data, mode in members],
                 ['usr/share/doc/aegis-desktop', 'usr/share/aegis-desktop',
                  'usr/share/aegis-desktop/packages', 'usr/lib/.build-id',
@@ -468,7 +473,9 @@ def test_desktop_rpm(base):
                            for path, data, mode in files], 'differs from committed source'),
                 ('mode', [(path, data, 0o644 if path == 'usr/bin/aegis-desktop' else mode)
                           for path, data, mode in files], 'executable mode'),
-                ('link', [(path, b'../../../../etc/passwd' if mode == 0o120777 else data, mode)
+                ('alias', [(path, b'wrong' if path == 'usr/bin/frivane-desktop' else data, mode)
+                           for path, data, mode in files], 'alias refused'),
+                ('link', [(path, b'../../../../etc/passwd' if path.startswith('usr/lib/.build-id/') else data, mode)
                           for path, data, mode in files], 'build-id link')):
             result, out = invoke(label, members)
             assert_refused(result, reason, out)
@@ -538,7 +545,7 @@ def test_binary(base, script, binary_name, body, target, locks, manifest_rel, pa
 def test_wrong_bytes(base):
     root = base / 'wrong'
     write(root / 'Cargo.lock', b'version = 4\n')
-    write(root / 'aegis-provision/Cargo.toml', '[package]\nname = "aegis-provision"\nversion = "0.3.54"\n')
+    write(root / 'aegis-provision/Cargo.toml', '[package]\nname = "aegis-provision"\nversion = "0.3.55"\n')
     write(root / 'tools/macos/aegis-network-extension/Cargo.toml',
           '[package]\nname = "aegis-network-extension"\nversion = "0.1.0"\n')
     write(root / 'tools/macos/aegis-network-extension/Cargo.lock', b'version = 4\nne\n')
@@ -571,7 +578,7 @@ def main():
         test_desktop_rpm(base)
         test_binary(base, 'generate-provision-cli-sbom.py', 'aegis-provision', elf(),
                     'x86_64-unknown-linux-gnu', ('Cargo.lock',),
-                    'aegis-provision/Cargo.toml', 'aegis-provision', '0.3.54')
+                    'aegis-provision/Cargo.toml', 'aegis-provision', '0.3.55')
         test_binary(base, 'generate-macos-gui-host-sbom.py', 'aegis-ne-host', macho(),
                     'aarch64-apple-darwin',
                     ('Cargo.lock', 'tools/macos/aegis-network-extension/Cargo.lock'),

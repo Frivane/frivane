@@ -31,6 +31,9 @@ object AegisNative {
 
     external fun nativeReconnect(): Int
 
+    external fun nativeNetwork(wifi: Boolean, mobile: Boolean, ethernet: Boolean)
+    external fun nativeRunChecks(root: String, lang: String, link: ByteArray): String
+
     external fun nativeStatus(root: String): String
 
     external fun nativeSetLan(root: String, lan: Boolean): Int

@@ -46,6 +46,8 @@ pub struct State {
 pub struct Status {
     pub step: Step,
     pub service: Service,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_status_v1: Option<crate::connection::Status>,
     pub invitation_consumed: bool,
 }
 

@@ -9,13 +9,13 @@ router principal.
 
 ## Qué incluye el paquete
 
-El único paquete `aegis` contiene `aegis-client`, `aegis-openwrt-gateway`, la
-pequeña utilidad en Rust `aegis-openwrt-control`, la configuración UCI, el
+El único paquete `frivane` contiene `frivane-client`, `frivane-openwrt-gateway`, la
+pequeña utilidad en Rust `frivane-openwrt-control`, la configuración UCI, el
 servicio procd, el manejador de cambios de interfaz, la protección de las
 operaciones con paquetes y las licencias. En el router no hacen falta Python ni
 systemd. Python se usa solo en la máquina de compilación y en las pruebas.
 
-El segundo paquete, opcional, `luci-app-aegis` añade una
+El segundo paquete, opcional, `luci-app-frivane` añade una
 [página en LuCI](#página-en-luci). No depende del procesador.
 
 | Firmware | Formato | Kernel | Estado |
@@ -79,20 +79,20 @@ de la configuración de OpenWrt y asegúrese de tener acceso a la consola.
 Para un paquete firmado con la clave de confianza instalada:
 
 ```sh
-apk add /tmp/aegis.apk
+apk add /tmp/frivane.apk
 ```
 
 El script de compilación crea un APK sin firmar. Solo para su propio archivo de
 pruebas ya verificado se permite el explícito
-`apk --allow-untrusted add /tmp/aegis.apk`.
+`apk --allow-untrusted add /tmp/frivane.apk`.
 En el firmware 24.10 el comando es otro:
 
 ```sh
-opkg install /tmp/aegis.ipk
+opkg install /tmp/frivane.ipk
 ```
 
 opkg verifica la firma solo de la lista de paquetes, y un archivo suelto lo
-instala sin verificar. Antes de instalar, compare `sha256sum /tmp/aegis.ipk` con
+instala sin verificar. Antes de instalar, compare `sha256sum /tmp/frivane.ipk` con
 la suma publicada.
 
 El paquete se instala solo en un router en funcionamiento. No se puede incluir
@@ -105,7 +105,7 @@ servicio desactivado no hace nada.
 Introduzca la invitación de forma interactiva:
 
 ```sh
-aegis-openwrt-control invite
+frivane-openwrt-control invite
 ```
 
 Tras el aviso, pegue la invitación en una sola línea y pulse Enter. El eco del
@@ -113,7 +113,7 @@ terminal está desactivado. La invitación no es un argumento del comando y no
 llega al historial del shell. No use `echo ПРИГЛАШЕНИЕ`, variables de la línea de
 comandos, `set -x` ni la grabación de la sesión del terminal. Para la
 automatización se puede pasar por stdin un archivo protegido de antemano:
-`aegis-openwrt-control invite < /защищённый/файл`.
+`frivane-openwrt-control invite < /защищённый/файл`.
 
 Se usa el mismo análisis de invitaciones en Rust que en la aplicación de Linux y
 después los comandos existentes del cliente `device prepare`, `bundle-inspect`,
@@ -123,7 +123,7 @@ permisos 0600 dentro de root:0700 y se elimina tras una configuración correcta.
 Tras una interrupción, ejecute:
 
 ```sh
-aegis-openwrt-control resume
+frivane-openwrt-control resume
 ```
 
 La configuración no activa la protección por sí sola. Esta versión necesita
@@ -140,8 +140,8 @@ Compruebe LAN/WAN en `/etc/config/aegis`; por defecto son las interfaces lógica
 túnel IPv6. Tras comprobar la compatibilidad de la invitación y de la pasarela:
 
 ```sh
-aegis-openwrt-control enable
-aegis-openwrt-gateway status --json
+frivane-openwrt-control enable
+frivane-openwrt-gateway status --json
 ```
 
 El comando `enable` primero solo lee la admisión de la aceleración. Si la
@@ -156,15 +156,15 @@ La desactivación devuelve a los dispositivos domésticos la salida directa fuer
 del túnel, por eso requiere confirmación:
 
 ```sh
-aegis-openwrt-control disable --allow-direct
+frivane-openwrt-control disable --allow-direct
 ```
 
 El comando primero quita el inicio automático, luego detiene el servicio, retira
 la prohibición y comprueba que se ha retirado. Si se interrumpe, la prohibición
 permanece; se puede repetir el comando.
 
-Mientras la protección está activada, `aegis-openwrt-gateway remove`,
-`apk del aegis` y `opkg remove aegis` se niegan y nombran este comando; la red
+Mientras la protección está activada, `frivane-openwrt-gateway remove`,
+`apk del frivane` y `opkg remove frivane` se niegan y nombran este comando; la red
 doméstica permanece cerrada entretanto.
 
 El servicio primero llama a `close`, comprueba la configuración, prepara una copia
@@ -213,7 +213,7 @@ sistema.
 
 ## Página en LuCI
 
-Tras instalar `luci-app-aegis`, en LuCI aparece «Servicios → Frivane». La página
+Tras instalar `luci-app-frivane`, en LuCI aparece «Servicios → Frivane». La página
 está en ruso, inglés y español; el idioma se toma de LuCI. En ella se ve el
 estado de la protección, se puede aceptar una invitación y activar y desactivar
 la protección. La actualización y la eliminación siguen en la línea de comandos.
@@ -235,11 +235,40 @@ con un DOM simulado y las respuestas del programa en las pruebas.
 
 ## Actualización y eliminación
 
+**Desde 0.3.54 en x86_64.** El actualizador instalado solo acepta el nombre
+`aegis`. Usa primero el paquete de transición 0.3.55-r0 y después 0.3.55-r1.
+Espera a que ambos estén disponibles para tu firmware. Mantén la protección
+activa y conserva `/etc/config/aegis`. Usa acceso local porque el servicio se
+detiene durante la actualización. Comprueba el espacio libre como se explica
+abajo, verifica el SHA256 publicado de cada archivo y cópialos a las rutas
+indicadas con root como propietario. Usa APK firmados con una clave de confianza.
+Si no tenías LuCI, omite la línea de `luci-app-frivane`.
+
+**25.12 (APK)**
+
+```sh
+aegis-openwrt-control upgrade /tmp/frivane-transition.apk &&
+frivane-openwrt-control upgrade /tmp/frivane.apk &&
+frivane-openwrt-control upgrade /tmp/luci-app-frivane.apk &&
+/etc/init.d/aegis start
+```
+
+**24.10 (IPK)**
+
+```sh
+aegis-openwrt-control upgrade --allow-untrusted /tmp/frivane-transition.ipk &&
+frivane-openwrt-control upgrade --allow-untrusted /tmp/frivane.ipk &&
+opkg install /tmp/luci-app-frivane.ipk &&
+/etc/init.d/aegis start
+```
+
+**Actualizaciones posteriores**
+
 Copie el nuevo paquete a un archivo de root sin permiso de escritura para otros
 usuarios:
 
 ```sh
-aegis-openwrt-control upgrade /tmp/aegis.apk
+frivane-openwrt-control upgrade /tmp/frivane.apk
 /etc/init.d/aegis start
 ```
 
@@ -256,10 +285,10 @@ En 24.10 el archivo tiene la extensión `.ipk`. opkg exige espacio para el tama�
 completo desempaquetado en cualquier partición y reemplaza los archivos en el
 sitio. No puede verificar la firma de un archivo suelto, por eso el comando exige
 una opción explícita: compruebe el SHA256 y ejecute
-`aegis-openwrt-control upgrade --allow-untrusted /tmp/aegis.ipk`.
+`frivane-openwrt-control upgrade --allow-untrusted /tmp/frivane.ipk`.
 
 Para su propio paquete de pruebas sin firmar, el comando acepta explícitamente
-`upgrade --allow-untrusted /tmp/aegis.apk`. Sin esta opción, apk verifica la
+`upgrade --allow-untrusted /tmp/frivane.apk`. Sin esta opción, apk verifica la
 firma. La utilidad comprueba el nombre del paquete, cierra la salida antes de
 detener el cliente e inicia la actualización. El ejecutor común limita los
 comandos del sistema a 60 segundos y los comandos de apk a 600 segundos,
@@ -280,7 +309,7 @@ significa también que, con la protección activada, no se pueden modificar otro
 paquetes con apk de forma habitual.
 
 opkg en 24.10 funciona de otro modo: el rechazo del script `prerm` cancela la
-eliminación y la actualización del propio paquete `aegis`; la protección no toca
+eliminación y la actualización del propio paquete `frivane`; la protección no toca
 los demás paquetes. El rechazo se
 comprobó en un router de prueba 24.10.8.
 
@@ -303,13 +332,13 @@ de prueba 25.12.6 y 24.10.8.
 Para restablecer deliberadamente la salida normal y luego eliminar el paquete:
 
 ```sh
-aegis-openwrt-control disable --allow-direct
-aegis-openwrt-gateway status --json
-apk del luci-app-aegis aegis
+frivane-openwrt-control disable --allow-direct
+frivane-openwrt-gateway status --json
+apk del luci-app-frivane frivane
 ```
 
-En 24.10, en lugar de la última línea: `opkg remove luci-app-aegis aegis`.
-El paquete `luci-app-aegis` se indica si está instalado.
+En 24.10, en lugar de la última línea: `opkg remove luci-app-frivane frivane`.
+El paquete `luci-app-frivane` se indica si está instalado.
 
 Antes de la eliminación se espera `status=open`. Si el estado es desconocido, la
 eliminación se niega y muestra los comandos. La eliminación en sí no llama a

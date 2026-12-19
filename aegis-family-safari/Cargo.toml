@@ -1,6 +1,6 @@
 [package]
 name = "aegis-family-safari"
-version = "0.3.54"
+version = "0.3.55"
 edition.workspace = true
 license.workspace = true
 description = "Safari browser family rules over the shared browser-profile schema: measured Safari 26.3.1 TLS, QUIC, HTTP/2 and identity plans, Apple platforms only"
@@ -19,7 +19,7 @@ default = []
 apple-native = []
 
 [dependencies]
-aegis-browser-profile = { version = "0.3.54", path = "../aegis-browser-profile" }
+aegis-browser-profile = { version = "0.3.55", path = "../aegis-browser-profile" }
 flate2 = "1.1.10"
 
 [dev-dependencies]

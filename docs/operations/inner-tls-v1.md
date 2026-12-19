@@ -182,8 +182,23 @@ key = "inner-server.key"
 client_ca = "device-ca.pem"
 allowed_client_sha256 = ["REPLACE_WITH_DEVICE_CERTIFICATE_DER_SHA256"]
 handshake_timeout_ms = 5000
-idle_timeout_ms = 60000
+# idle_timeout_ms = 7500000
 ```
+
+For TCP the server waits 125 minutes without data by default. The five extra
+minutes let an application return to the same connection after two hours.
+Values of 1–86 400 000 ms are allowed. An explicit old value stays in effect.
+After one direction closes, the other can still carry data, but its pause is
+limited to five minutes or to a smaller configured timeout. For UDP, values
+up to 3 600 000 ms work as before. With a larger value or without the key,
+UDP keeps a five-minute wait.
+
+System TCP keepalive on the egress side and on the outer TCP connection checks
+that the peer is reachable after 45 seconds of silence. Transport probes do
+not extend the data wait. An open stream keeps the H2 connection in the pool.
+QUIC uses Quinn's standard keepalive. There are no new periodic messages
+inside the tunnel. The destination server and an intermediate proxy can
+close the connection earlier.
 
 Replace `REPLACE_WITH_DEVICE_CERTIFICATE_DER_SHA256` with the real fingerprint of
 the allowed certificate: 64 hexadecimal characters. The fingerprint of the PEM

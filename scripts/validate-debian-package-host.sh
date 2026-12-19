@@ -176,8 +176,8 @@ Modes:
                       A release candidate is not ship-ready without a green --run.
   --json              Emit machine-readable JSON instead of text.
   --artifact-dir DIR  Directory for built packages and validation summary.
-  --server-deb PATH   Use a prebuilt aegis-server .deb instead of building locally.
-  --client-deb PATH   Use a prebuilt aegis-client .deb instead of building locally.
+  --server-deb PATH   Use a prebuilt frivane-server .deb instead of building locally.
+  --client-deb PATH   Use a prebuilt frivane-client .deb instead of building locally.
 
 This helper targets real Debian-family host validation for:
   scripts/build-split-deb-packages.sh
@@ -613,7 +613,7 @@ journal_read() {
 
 run_client_cli() {
   local client_bin=""
-  client_bin="$(resolve_client_bin)" || fail_helper "client_binary_missing" "Unable to locate aegis-client for Ubuntu acceptance gate." 4
+  client_bin="$(resolve_client_bin)" || fail_helper "client_binary_missing" "Unable to locate frivane-client for Ubuntu acceptance gate." 4
   "${client_bin}" "$@"
 }
 
@@ -966,15 +966,15 @@ run_lifecycle_validation() {
     # Keep the source-checkout entrypoint simple when release assets are not
     # supplied: build the split packages locally, then validate their lifecycle.
     "${BUILD_SPLIT_DEBS_SCRIPT}" "${output_dir}" >/dev/null
-    server_deb="$(printf '%s\n' "${output_dir}"/aegis-server_*.deb)"
-    client_deb="$(printf '%s\n' "${output_dir}"/aegis-client_*.deb)"
+    server_deb="$(printf '%s\n' "${output_dir}"/frivane-server_*.deb)"
+    client_deb="$(printf '%s\n' "${output_dir}"/frivane-client_*.deb)"
   fi
 
   # The split marker is the publication boundary. Select names, then take a
   # private snapshot before verification so dpkg reads the very bytes checked.
   [[ "$(dirname "${server_deb}")" == "$(dirname "${client_deb}")" ]] ||
     fail_helper "split_deb_set_refused" "Server/client DEBs must share a package directory" 1
-  [[ "${server_deb##*/}" =~ ^aegis-server_[^/]+_(amd64|arm64|armhf)\.deb$ ]] ||
+  [[ "${server_deb##*/}" =~ ^frivane-server_[^/]+_(amd64|arm64|armhf)\.deb$ ]] ||
     fail_helper "split_deb_set_refused" "Invalid server DEB filename" 1
   deb_arch="${BASH_REMATCH[1]}"
   command -v python3 >/dev/null 2>&1 ||
@@ -1020,7 +1020,7 @@ run_lifecycle_validation() {
   record_phase_result "preset_policy" "passed" "units remain disabled by default after package install"
   run_service_acceptance_checks "${summary_json}" "${runtime_artifacts_dir}"
 
-  run_dpkg_mutation --remove aegis-client aegis-server
+  run_dpkg_mutation --remove frivane-client frivane-server
   cleanup_client_network_helper_residue
   verify_remove_state
   record_phase_result "remove" "passed" "remove preserved conffiles and removed package payload"
@@ -1036,7 +1036,7 @@ run_lifecycle_validation() {
   verify_install_state "${summary_json}"
   record_phase_result "upgrade_reapply" "passed" "same-version dpkg reapply kept installed payload coherent"
 
-  run_dpkg_mutation --purge aegis-client aegis-server
+  run_dpkg_mutation --purge frivane-client frivane-server
   cleanup_client_network_helper_residue
   verify_purge_state
   record_phase_result "purge" "passed" "purge removed package state and default conffiles"

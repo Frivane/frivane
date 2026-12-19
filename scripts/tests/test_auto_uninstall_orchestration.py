@@ -112,8 +112,9 @@ class RebootCoordinatorTest(unittest.TestCase):
                     SimpleNamespace(returncode=0, stdout=status, stderr=b""))
         self.assertFalse(MODULE._uninstall_dpkg_retry_needed(SimpleNamespace(
             returncode=1, stdout=b"", stderr=
-            b"dpkg-query: no packages found matching aegis-client\n")))
-        for error in (b"dpkg database locked\n", b"permission denied\n", b""):
+            b"dpkg-query: no packages found matching frivane-client\n")))
+        for error in (b"dpkg-query: no packages found matching aegis-client\n",
+                      b"dpkg database locked\n", b"permission denied\n", b""):
             with self.subTest(error=error), self.assertRaises(MODULE.Refused):
                 MODULE._uninstall_dpkg_retry_needed(SimpleNamespace(
                     returncode=1, stdout=b"", stderr=error))

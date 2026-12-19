@@ -32,6 +32,7 @@ def verify(label, overrides, expected):
 
 
 verify('all-three-absent', {}, True)
+verify('renamed-client-installed', {'frivane-client': outcome(0, 'install ok installed')}, False)
 verify('client-installed', {'aegis-client': outcome(0, 'install ok installed')}, False)
 verify('server-half-configured', {'aegis-server': outcome(0, 'install ok half-configured')}, False)
 verify('combined-installed', {'aegis': outcome(0, 'install ok installed')}, False)

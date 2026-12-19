@@ -15,7 +15,7 @@
 mod add_servers;
 mod decision;
 #[cfg(feature = "device-enrollment")]
-mod dial;
+pub(crate) mod dial;
 mod exchange;
 #[cfg(feature = "device-enrollment")]
 mod install_plan;
@@ -28,6 +28,7 @@ mod promote;
 mod remove_servers;
 #[cfg(feature = "device-enrollment")]
 mod runtime;
+pub mod sealed_invitation;
 #[cfg(feature = "device-enrollment")]
 mod server_list;
 mod settings;
@@ -63,6 +64,8 @@ pub use signed::{sign, verify, VerifiedList, MAX_DOCUMENT_BYTES};
 pub use slots::{Binding, ClaimOutcome, Conflict, SlotBook, SLOT_CODE_LEN, SLOT_MAX_FAILURES};
 pub use state::{Accepted, GroupState, SharedState};
 pub use store::GroupStore;
+#[cfg(feature = "device-enrollment")]
+pub(crate) use tls::discard_claim;
 #[cfg(feature = "device-enrollment")]
 pub use tls::{
     conclude, conclude_saving, self_signed_identity, spki_sha256, write_claim, ClaimReply,

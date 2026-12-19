@@ -471,7 +471,7 @@ pub fn build(
         version.bytes().all(|b| b.is_ascii_digit() || b == b'.'),
         "invalid release version",
     )?;
-    let directory = format!("aegis-client-{version}-linux-{arch}");
+    let directory = format!("frivane-client-{version}-linux-{arch}");
     let destination = out.join(&directory);
     check(
         !destination.exists(),
@@ -873,7 +873,7 @@ pub fn stage(release: &Path, out: &Path, public_key: &Path, source: &str) -> Res
                 .is_some_and(|a| a.len() == 1 && a.contains_key("bundle")),
             "public manifest must not reference operator artifacts",
         )?;
-        let directory = format!("aegis-client-{}-linux-{arch}", text(&m, "version")?);
+        let directory = format!("frivane-client-{}-linux-{arch}", text(&m, "version")?);
         let archive_name = format!("{directory}.tar.gz");
         check(
             m["artifacts"]["bundle"]["status"] == "ready"
@@ -1446,7 +1446,7 @@ mod tests {
         fixture_schema(arch, CLIENT_BUNDLE_SCHEMA_V1)
     }
     fn fixture_schema(arch: &str, schema: &str) -> (Value, BTreeMap<String, Vec<u8>>) {
-        let directory = format!("aegis-client-0.0.0-linux-{arch}");
+        let directory = format!("frivane-client-0.0.0-linux-{arch}");
         let mut files: BTreeMap<String, Vec<u8>> = payload_for_schema(schema)
             .unwrap()
             .into_iter()

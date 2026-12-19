@@ -44,8 +44,8 @@ impl Server {
         if !(1..=60_000).contains(&settings.handshake_timeout_ms) {
             return Err(invalid("inner TLS handshake timeout must be 1..60000ms"));
         }
-        if !(1..=3_600_000).contains(&settings.idle_timeout_ms) {
-            return Err(invalid("inner TLS idle timeout must be 1..3600000ms"));
+        if !(1..=MAX_TCP_IDLE_MS).contains(&settings.idle_timeout_ms) {
+            return Err(invalid("inner TLS idle timeout must be 1..86400000ms"));
         }
         let limits = &settings.admission;
         if !(1..=4096).contains(&limits.max_handshakes)
@@ -142,6 +142,16 @@ impl Server {
     }
     pub fn idle_timeout(&self) -> Duration {
         self.idle_timeout
+    }
+
+    /// Preserve all previously valid UDP overrides. Longer budgets are
+    /// TCP-only so a silent association cannot hold a slot for hours.
+    pub fn udp_idle_timeout(&self) -> Duration {
+        if self.idle_timeout > Duration::from_secs(3600) {
+            Duration::from_secs(300)
+        } else {
+            self.idle_timeout
+        }
     }
 
     pub fn try_acquire(&self) -> io::Result<tokio::sync::OwnedSemaphorePermit> {
@@ -287,7 +297,7 @@ impl Server {
         // Tokio polls ready I/O before its timer. A buffered proof completing
         // on a late poll must not become an authorized device channel.
         check_deadline()?;
-        let stream = match accepted {
+        let mut stream = match accepted {
             Ok(stream) => stream,
             Err((error, carrier)) => {
                 let error = classify_certificate_failure(error);
@@ -303,7 +313,7 @@ impl Server {
                 return Err(error);
             }
         };
-        self.kx_floor.check(stream.get_ref().1)?;
+        self.kx_floor.check_inbound(&mut stream, deadline).await?;
         let leaf = stream
             .get_ref()
             .1

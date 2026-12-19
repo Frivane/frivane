@@ -1,11 +1,12 @@
 use super::*;
 
-fn fixture_admission(
+pub(super) fn fixture_admission(
     unauthenticated: &Arc<Semaphore>,
     established: &Arc<Semaphore>,
     deadline: tokio::time::Instant,
 ) -> QuicAdmission {
     QuicAdmission {
+        opening_connection: None,
         deadline,
         unauthenticated_permit: Some(unauthenticated.clone().try_acquire_owned().unwrap()),
         source_permit: None,

@@ -4029,6 +4029,37 @@ fn cold_hex(value: &serde_json::Value) -> Result<&str> {
     Ok(value)
 }
 
+// Signed recovery records from 0.3.54 continue to bind the original DEB.
+// Accept exactly one naming family and never mix a key and another filename.
+fn retained_client_deb(split: &serde_json::Value) -> Result<&str> {
+    let packages = split["packages"].as_object().ok_or_else(refuse)?;
+    let legacy = matches!(split["version"].as_str(), Some("0.3.54"))
+        || split["version"]
+            .as_str()
+            .is_some_and(|v| v.starts_with("0.3.54-"));
+    let (client, server) = if legacy {
+        ("aegis-client", "aegis-server")
+    } else {
+        ("frivane-client", "frivane-server")
+    };
+    if packages.len() != 2 || !packages.contains_key(server) {
+        return Err(refuse());
+    }
+    let name = packages
+        .get(client)
+        .and_then(|p| p["deb_file"].as_str())
+        .ok_or_else(refuse)?;
+    if !name.starts_with(&format!("{client}_")) {
+        return Err(refuse());
+    }
+    Ok(name)
+}
+
+fn retained_deb_path(path: &str) -> bool {
+    (path.starts_with("packages/frivane-client_") || path.starts_with("packages/aegis-client_"))
+        && path.ends_with(".deb")
+}
+
 fn cold_retained_package(release: i32, expected_sha: &str) -> Result<()> {
     let packages = recovery_directory(release, "packages", None)?;
     let split = recovery_open_at(
@@ -4056,14 +4087,8 @@ fn cold_retained_package(release: i32, expected_sha: &str) -> Result<()> {
         return Err(refuse());
     }
     let manifest: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| refuse())?;
-    if manifest["packages"].as_object().is_none() {
-        return Err(refuse());
-    }
-    let name = manifest["packages"]["aegis-client"]["deb_file"]
-        .as_str()
-        .ok_or_else(refuse)?;
-    if !name.starts_with("aegis-client_")
-        || !name.ends_with(".deb")
+    let name = retained_client_deb(&manifest)?;
+    if !name.ends_with(".deb")
         || name.len() > 160
         || !name.bytes().all(|b| {
             b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'+' | b'-' | b':' | b'~')
@@ -4184,10 +4209,7 @@ fn cold_anchored_client_package_sha(release: i32, expected_sums_sha: &str) -> Re
         if !exact_hex(sha) {
             return Err(refuse());
         }
-        if path.starts_with("packages/aegis-client_")
-            && path.ends_with(".deb")
-            && client.replace((sha.to_owned(), path.to_owned())).is_some()
-        {
+        if retained_deb_path(path) && client.replace((sha.to_owned(), path.to_owned())).is_some() {
             return Err(refuse());
         }
     }
@@ -4248,9 +4270,7 @@ fn cold_anchored_client_package_sha(release: i32, expected_sums_sha: &str) -> Re
     }
     let split_value: serde_json::Value =
         serde_json::from_slice(&split_raw).map_err(|_| refuse())?;
-    let split_name = split_value["packages"]["aegis-client"]["deb_file"]
-        .as_str()
-        .ok_or_else(refuse)?;
+    let split_name = retained_client_deb(&split_value)?;
     if sums_path != format!("packages/{split_name}") {
         return Err(refuse());
     }
@@ -4510,9 +4530,7 @@ fn cold_package_sources_bound(
             return Err(refuse());
         }
     }
-    let mut old_client_packages = old_sums
-        .iter()
-        .filter(|(path, _)| path.starts_with("packages/aegis-client_") && path.ends_with(".deb"));
+    let mut old_client_packages = old_sums.iter().filter(|(path, _)| retained_deb_path(path));
     let (_, old_client_sha) = old_client_packages.next().ok_or_else(refuse)?;
     if old_client_packages.next().is_some()
         || package["old_package_sha256"] != old_client_sha.as_str()

@@ -258,12 +258,8 @@ async fn active_session_holds_capacity_until_drop() {
     assert_eq!(server.sessions.available_permits(), 1);
 }
 
-/// Enrollment TLS: current device and authority use the hybrid group. A
-/// device or an authority still on the classic provider (ring, X25519 only)
-/// interoperates on X25519 in one round trip, through the same connect and
-/// accept paths (ALPN and authority pin included).
 #[tokio::test]
-async fn enrollment_tls_negotiates_x25519mlkem768_and_keeps_x25519_for_classic_peers() {
+async fn enrollment_tls_negotiates_x25519mlkem768_and_rejects_classic_peers() {
     use crate::secure_channel::tests::{classic_inner_provider, group};
     use rustls::{HandshakeKind, NamedGroup};
     let f = fixture();
@@ -291,6 +287,7 @@ async fn enrollment_tls_negotiates_x25519mlkem768_and_keeps_x25519_for_classic_p
         )
         .unwrap();
     classic.alpn_protocols = vec![ALPN.to_vec()];
+    classic.send_tls13_tickets = 0;
     let classic_authority = Authority {
         config: Arc::new(classic),
         sessions: Arc::new(Semaphore::new(MAX_SESSIONS)),
@@ -318,6 +315,14 @@ async fn enrollment_tls_negotiates_x25519mlkem768_and_keeps_x25519_for_classic_p
     ] {
         let (c, s) = tokio::io::duplex(16 * 1024);
         let (client, authority) = tokio::join!(client.connect(c), authority.accept(s));
+        if expected == NamedGroup::X25519 {
+            for error in [client.err(), authority.err()] {
+                let error = error.expect("both enrollment gates must reject X25519");
+                assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+                assert!(error.to_string().contains("X25519MLKEM768"));
+            }
+            continue;
+        }
         let (mut client, mut authority) = (client.unwrap(), authority.unwrap());
         for (side, state) in [
             ("device", &***client.stream.get_ref().1),

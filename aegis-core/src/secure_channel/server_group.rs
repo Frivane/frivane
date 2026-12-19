@@ -43,6 +43,11 @@ impl Server {
         Ok(server)
     }
 
+    /// Outbound synchronization uses the same CA and rollback state as accept.
+    pub fn start_group(&self) -> Option<crate::group_devices::GroupTasks> {
+        self.group().map(|group| group.start(self.kx_floor.clone()))
+    }
+
     pub fn group(&self) -> Option<&Arc<GroupRuntime>> {
         self.group.as_ref()
     }
@@ -79,7 +84,15 @@ impl Server {
                 return Err(classify_certificate_failure(error));
             }
         };
-        self.kx_floor.check(stream.get_ref().1)?;
+        if let Err(error) = self.kx_floor.check(stream.get_ref().1) {
+            tracing::debug!(%error, "group TLS floor refused");
+            tokio::time::timeout_at(deadline, group.wait_ready())
+                .await
+                .map_err(|_| timed_out())?;
+            let wait = group.conceal_wait(self.timeout);
+            crate::group_devices::discard_claim(stream, ConcealTiming { started, wait }).await;
+            return Err(io::Error::other(GroupConnection::Concealed));
+        }
         let leaf = stream
             .get_ref()
             .1
@@ -129,12 +142,13 @@ impl Server {
 
 /// Group mode before a distinct outer carrier response (enrolled QUIC): only a
 /// device or a server of the list goes on to the inner handshake. A listed
-/// revoked key never gets here, the outer handshake refused it already.
+/// revoked key normally fails TLS, but revocation can race the handshake.
 pub(super) fn check_outer(group: &GroupRuntime, leaf_der: &[u8]) -> io::Result<()> {
     let spki = spki_sha256(&CertificateDer::from(leaf_der)).ok();
     match group.decide(spki.as_ref()) {
         Decision::Admit { .. } | Decision::PeerServer { .. } => Ok(()),
-        _ => Err(io::Error::new(
+        Decision::Conceal => Err(io::Error::other(GroupConnection::Concealed)),
+        Decision::Revoked => Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             AuthenticationFailure::DeviceNotAllowed,
         )),

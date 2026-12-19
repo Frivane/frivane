@@ -1,6 +1,6 @@
 [package]
 name = "aegis-geneva"
-version = "0.3.54"
+version = "0.3.55"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Geneva-style evolvable packet-manipulation strategies: strategy DSL, packet-action engine, simulated censors, an offline genetic trainer, and an opt-in bounded Linux wire bridge."

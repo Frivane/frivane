@@ -42,17 +42,17 @@ make_fake_build_script() {
 set -euo pipefail
 out="$1"
 mkdir -p "${out}"
-touch "${out}/aegis-server-0.0.1-1.x86_64.rpm"
-touch "${out}/aegis-client-0.0.1-1.x86_64.rpm"
+touch "${out}/frivane-server-0.0.1-1.x86_64.rpm"
+touch "${out}/frivane-client-0.0.1-1.x86_64.rpm"
 /usr/bin/python3 - "${out}" <<'PYINNER'
 import hashlib, json, pathlib, sys
 out = pathlib.Path(sys.argv[1])
 packages = {}
 for role in ('server', 'client'):
-    name = f'aegis-{role}-0.0.1-1.x86_64.rpm'
+    name = f'frivane-{role}-0.0.1-1.x86_64.rpm'
     digest = hashlib.sha256((out / name).read_bytes()).hexdigest()
     (out / f'{name}.sha256').write_text(f'{digest}  {name}\n')
-    packages[f'aegis-{role}'] = {'rpm_file': name, 'sha256_file': f'{name}.sha256'}
+    packages[f'frivane-{role}'] = {'rpm_file': name, 'sha256_file': f'{name}.sha256'}
 (out / 'rpm-packages.manifest.json').write_text(json.dumps({'version': '0.0.1', 'arch': 'x86_64', 'packages': packages}))
 PYINNER
 EOF
@@ -205,8 +205,8 @@ printf '%s\n' "$*" >> "${log}"
 
 write_state() {
   cat > "${state}" <<'STATE'
-aegis-server
-aegis-client
+frivane-server
+frivane-client
 STATE
 }
 

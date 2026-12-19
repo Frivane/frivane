@@ -43,8 +43,8 @@ QA_GUEST_USER = qa_guest_user()
 QA_GUEST_HOME = '/home/' + QA_GUEST_USER + '.guest'
 QA_HOME = qa_operator_home()
 
-SELECTION_SHA256 = '8d1a5f7feae89531b9d197600ccd2706ec095394cdd4b1fdc3783ad7ece866cb'
-COHORT_RECEIPT_SHA256 = '5928eb2f5a3834b3ce97e41557b3a8b81f60f21c1cd14fec33a609cecde9a7f1'
+SELECTION_SHA256 = 'b6a26bb0145db3512e2dca7b6f7de13d53fcbf3683af15898b2ecf76e8bd377d'
+COHORT_RECEIPT_SHA256 = '26b5a09f6dc1d33c04bc0a4c2ad0b84b1411c59e6f0a4c09efa7657ed6cab33c'
 # Per-method bound for the 39 native methods (suite cutoff 700 s, stage 900 s).
 NATIVE_METHOD_SECONDS = 180
 LOCAL_ARM64_IMAGE_SHA256 = 'sha256:7df0201546f75b8bcc1044594c806c35749421ad3c9bc1be2a3ab806cfae39cc'

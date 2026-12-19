@@ -92,7 +92,9 @@ fn architecture_is_the_argument_not_the_archive_name() {
     let text = "x86-only firewall marker";
     let reviewed = reviewed_phrase(text, "x86_64", 1);
     let temp = tempfile::tempdir().unwrap();
-    let path = temp.path().join("aegis-client-0.0.0-linux-aarch64.tar.gz");
+    let path = temp
+        .path()
+        .join("frivane-client-0.0.0-linux-aarch64.tar.gz");
     archive(&path, text.as_bytes());
     assert_eq!(gate(&path, &reviewed, "x86_64")["status"], "PASS");
     let wrong = gate(&path, &reviewed, "aarch64");
@@ -159,7 +161,7 @@ fn bad_architecture_fields_are_refused() {
 
 #[test]
 fn unknown_archive_architecture_is_refused_without_reading_the_name() {
-    let missing = PathBuf::from("aegis-client-0.0.0-linux-aarch64.tar.gz");
+    let missing = PathBuf::from("frivane-client-0.0.0-linux-aarch64.tar.gz");
     for architecture in ["", "amd64", "arm64", "X86_64"] {
         let err = release_opsec_gate(ReleaseOpsecInputs {
             inputs: vec![missing.clone()],

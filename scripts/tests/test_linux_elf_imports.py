@@ -316,7 +316,7 @@ class LinuxElfImportsTest(unittest.TestCase):
                 binary.chmod(0o755)
                 (root / "DEBIAN").mkdir()
                 (root / "DEBIAN/control").write_text(
-                    "Package: aegis-server\nVersion: 0.0.1\nArchitecture: all\n"
+                    "Package: frivane-server\nVersion: 0.0.1\nArchitecture: all\n"
                     "Maintainer: fixture <fixture@example.invalid>\nDescription: fixture\n")
                 deb = Path(tmp) / f"{label}.deb"
                 subprocess.run(["dpkg-deb", "--root-owner-group", "-Zgzip", "--build",

@@ -170,7 +170,7 @@ impl Authority {
                 "enrollment TLS capacity exhausted",
             )
         })?;
-        let stream = tokio::time::timeout(
+        let mut stream = tokio::time::timeout(
             HANDSHAKE_TIMEOUT,
             tokio_rustls::TlsAcceptor::from(self.config.clone()).accept(carrier),
         )
@@ -179,7 +179,9 @@ impl Authority {
         if stream.get_ref().1.alpn_protocol() != Some(ALPN) {
             return Err(invalid("enrollment TLS protocol was not negotiated"));
         }
-        self.kx_floor.check(stream.get_ref().1)?;
+        self.kx_floor
+            .check_inbound(&mut stream, Instant::now() + HANDSHAKE_TIMEOUT)
+            .await?;
         Ok(Session::new(stream, Some(permit)))
     }
 }

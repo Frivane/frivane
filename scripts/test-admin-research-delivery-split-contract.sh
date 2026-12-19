@@ -120,13 +120,13 @@ def sha(path):
 def regular(path, cap):
     m=path.lstat();require(stat.S_ISREG(m.st_mode) and not path.is_symlink() and 0<m.st_size<=cap,'actual regular producer/input required')
     return path
-admin_dirs=list(base.glob('aegis-*-linux-*'))
-admin_dirs=[p for p in admin_dirs if p.is_dir() and not p.name.startswith(('aegis-client-','aegis-research-','aegis-package-root-'))]
+admin_dirs=list(base.glob('frivane-*-linux-*'))
+admin_dirs=[p for p in admin_dirs if p.is_dir() and not p.name.startswith(('frivane-client-','frivane-research-','frivane-package-root-'))]
 require(len(admin_dirs)==1,'exact original administrative builder directory required')
 admin=admin_dirs[0];manifest=json.loads(regular(admin/'bundle.manifest.json',1048576).read_bytes())
-require(admin.name==f"aegis-{manifest['version']}-linux-{manifest['arch']}",'exact original administrative directory identity required')
+require(admin.name==f"frivane-{manifest['version']}-linux-{manifest['arch']}",'exact original administrative directory identity required')
 require(manifest.get('distribution')=='private_administrative_operator','administrative role missing')
-research=base/f"aegis-research-{manifest['version']}-linux-{manifest['arch']}"
+research=base/f"frivane-research-{manifest['version']}-linux-{manifest['arch']}"
 rm=json.loads(regular(research/'research.manifest.json',65536).read_bytes())
 require(rm['distribution']=='private_research_only' and rm['signed_release'] is False,'separate research role required')
 require(not (admin/'research').exists() and not (admin/'bin/aegis-transport-lab').exists(),'administrative/research role mixture')

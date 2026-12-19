@@ -79,6 +79,9 @@ class AlmaReviewObligations(unittest.TestCase):
         self.assertIn("ErrorKind::NotFound => continue", host)
         self.assertIn('command.arg("-F")', host)
         self.assertIn('command.arg("-R")', host)
+        self.assertIn("relabel_policy_paths(Verdict::Install)?", host)
+        self.assertIn("relabel_policy_paths(Verdict::Keep)?", host)
+        self.assertIn("relabel_policy_paths(Verdict::Remove)", host)
         self.assertIn("relabel(path, *directory)", host)
         self.assertIn("relabel(path, false)", host)
         self.assertIn("/var/log/aegis-client", host)
@@ -97,7 +100,7 @@ class AlmaReviewObligations(unittest.TestCase):
         body = uninstall.split("purge_via_rpm() {", 1)[1].split("\n}", 1)[0]
         order = ["package_boot_policy_end", "teardown_wide_before_purge",
                  "stop_client_before_log_cleanup",
-                 "/usr/bin/dnf -y --setopt=clean_requirements_on_remove=False remove aegis-client",
+                 "/usr/bin/dnf -y --setopt=clean_requirements_on_remove=False remove frivane-client",
                  "residue_rpm_client_absent || return 1",
                  "RPM_ERASED=1", "purge_manual"]
         at = [body.index(step) for step in order]

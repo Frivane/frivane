@@ -41,7 +41,7 @@ fn retire(connection: &SharedOuter) {
 pub(crate) async fn retire_outer_connections() -> usize {
     let mut pool = outer_pool().lock().await;
     PATH_GENERATION.fetch_add(1, Ordering::AcqRel);
-    retire_all(&mut pool)
+    retire_all(&mut pool) + super::quic_pool::reset()
 }
 
 fn retire_all(pool: &mut HashMap<OuterPoolKey, OuterSet>) -> usize {

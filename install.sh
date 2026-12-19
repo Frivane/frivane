@@ -15,7 +15,7 @@ installed_client_package_entrypoint() {
 }
 
 refuse_installed_client_package_entrypoint() {
-  echo 'The installed aegis-client DEB is a passive runtime package; run install.sh from the authenticated administrative release bundle (which contains this exact DEB).' >&2
+  echo 'The installed frivane-client DEB is a passive runtime package; run install.sh from the authenticated administrative release bundle (which contains this exact DEB).' >&2
   if [[ "${INSTALL_FAILURE_TRAP_ARMED:-0}" != 1 ]]; then
     printf 'AEGIS_INSTALL_REFUSED phase=payload_verification rc=1\n' >&2
   fi
@@ -161,6 +161,8 @@ Client options:
   --relay-geneva-profile-sha256 <digest>
                            Explicit host-bound relay Geneva for a first full-wide
                            device install; all four options are required together
+  --relay-ipv6 <auto|none|carried>  full-wide-tun device. auto (default): IPv4 must pass; without
+                           IPv6 through the server IPv6 stays blocked. none: no IPv6 check. carried: require IPv6
   --identity-dir <path>    Protected device identity directory (default: /var/lib/aegis-identity/client)
                            Online v3 identities must remain under /var/lib outside installer state
   --masque-server <ip:port>  Preferred direct MASQUE/QUIC origin for the UDP leg; gRPC/H2 is fallback.
@@ -236,6 +238,7 @@ DEVICE_GUARD_ASSESSMENT=""
 STAGE_AUTO_DEVICE_GUARD=0
 STAGE_AUTO_OWNER_RECEIPT=""
 DEVICE_RELAY_GENEVA_REQUEST=""
+RELAY_IPV6=""          # device full-wide-tun: auto (default) | none | carried
 DEVICE_RELAY_GENEVA_REQUEST_SHA256=""
 DEVICE_RELAY_GENEVA_MANIFEST=""
 DEVICE_RELAY_GENEVA_MANIFEST_SHA256=""
@@ -498,6 +501,11 @@ while [[ $# -gt 0 ]]; do
       DEVICE_INVITATION_FILE="$2"
       shift 2
       ;;
+    --relay-ipv6)
+      [[ -z "$RELAY_IPV6" && $# -ge 2 ]] || exit 2
+      RELAY_IPV6="$2"
+      shift 2
+      ;;
     --relay-geneva-request)
       [[ -z "$DEVICE_RELAY_GENEVA_REQUEST" && $# -ge 2 ]] || exit 2
       DEVICE_RELAY_GENEVA_REQUEST="$2"
@@ -698,6 +706,14 @@ fi
 if [[ "${ROLE}" != client && -n "${DEVICE_ID}${DEVICE_CERTIFICATE}${DEVICE_IDENTITY_DIR}${DEVICE_INVITATION_FILE:-}" ]]; then
   echo "Device enrollment options apply only to the client role." >&2
   exit 2
+fi
+
+if [[ -n "$RELAY_IPV6" ]]; then
+  [[ "$RELAY_IPV6" =~ ^(auto|none|carried)$ ]] || { echo '--relay-ipv6 accepts auto, none or carried.' >&2; exit 2; }
+  [[ "$ROLE" == client && -n "$DEVICE_ID" && "$PRODUCT_MODE" == full-wide-tun ]] || {
+    echo '--relay-ipv6 applies only to a full-wide-tun device installation (--device-id, --profile full-wide-tun).' >&2
+    exit 2
+  }
 fi
 
 if [[ -n "${DEVICE_RELAY_GENEVA_REQUEST}${DEVICE_RELAY_GENEVA_REQUEST_SHA256}${DEVICE_RELAY_GENEVA_MANIFEST}${DEVICE_RELAY_GENEVA_MANIFEST_SHA256}" ]]; then
@@ -1045,8 +1061,9 @@ record_product_mode() {
   local state_dir="$1"
   state_dir="$(dirname "$(install_manifest_path_for_role client "${state_dir}")")"
   [[ -z "${PRODUCT_MODE}" || -z "${state_dir}" ]] && return 0
-  printf '{"product_mode":"%s","udp_policy":"%s","dns_policy":"%s","ipv6_policy":"%s","leak_risk":"%s","interface":"%s"}\n' \
+  printf '{"product_mode":"%s","udp_policy":"%s","dns_policy":"%s","ipv6_policy":"%s","leak_risk":"%s","interface":"%s"%s}\n' \
     "${PRODUCT_MODE}" "${RES_UDP_POLICY}" "${RES_DNS_POLICY}" "${RES_IPV6_POLICY}" "${RES_LEAK_RISK}" "${WIDE_INTERFACE}" \
+    "${DEVICE_RELAY_IPV6_STATE:+,\"relay_ipv6\":\"${DEVICE_RELAY_IPV6_STATE}\"}" \
     | install_atomic_write "${state_dir}/wide-profile.json" 0644 strict
 }
 
@@ -1553,23 +1570,35 @@ EOF
 # The device dispatcher reaches this transaction only after actual host, boot
 # and configuration checks. It never calls legacy config mutators or a native
 # fallback rollback; isolated contracts exercise the same failure boundaries.
-device_full_wide_probes() {
-  curl --noproxy '*' -4 --fail --silent --show-error --max-time 20 https://1.1.1.1/ >/dev/null || return 1
-  curl --noproxy '*' -6 --fail --silent --show-error --max-time 20 'https://[2606:4700:4700::1111]/' >/dev/null || return 1
-  # Real UDP to external recursive resolvers exercises both generic redirect
-  # and IPv6 TUN carry. The local fake-IP resolver cannot satisfy these probes.
-  python3 -I - <<'PY' || return 1
-import secrets,socket,struct
-for family,address in [(socket.AF_INET,'1.1.1.1'),(socket.AF_INET6,'2606:4700:4700::1111')]:
-    ident=secrets.token_bytes(2)
-    request=ident+b'\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00'+b'\x07example\x03com\x00\x00\x01\x00\x01'
-    with socket.socket(family,socket.SOCK_DGRAM) as sock:
-        sock.settimeout(8);sock.connect((address,53));sock.send(request);reply=sock.recv(4096)
-    assert len(reply)>=12 and reply[:2]==ident
-    flags,questions,answers=struct.unpack('!HHH',reply[2:8])
-    assert flags&0x8000 and not flags&0x020f and questions==1 and answers>0
+device_full_wide_family_probe() { # 4|6: HTTPS and real UDP DNS to an external resolver through the tunnel
+  local address=1.1.1.1; [[ "$1" == 4 ]] || address='[2606:4700:4700::1111]'
+  curl --noproxy '*' -"$1" --fail --silent --show-error --max-time 20 "https://$address/" >/dev/null || return 1
+  python3 -I - "$1" <<'PY' || return 1
+import secrets,socket,struct,sys
+family,address=(socket.AF_INET,'1.1.1.1') if sys.argv[1]=='4' else (socket.AF_INET6,'2606:4700:4700::1111')
+ident=secrets.token_bytes(2)
+request=ident+b'\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00'+b'\x07example\x03com\x00\x00\x01\x00\x01'
+with socket.socket(family,socket.SOCK_DGRAM) as sock:
+    sock.settimeout(8);sock.connect((address,53));sock.send(request);reply=sock.recv(4096)
+assert len(reply)>=12 and reply[:2]==ident
+flags,questions,answers=struct.unpack('!HHH',reply[2:8])
+assert flags&0x8000 and not flags&0x020f and questions==1 and answers>0
 PY
-  getent ahostsv4 example.com >/dev/null || return 1
+}
+
+device_full_wide_probes() {
+  # IPv4 must cross the tunnel. carried: IPv6 too, or fail closed. auto (default):
+  # a failed IPv6 leg and none (owner: no server IPv6) keep IPv6 captured and
+  # blocked by the unchanged guard, say so and record relay_ipv6.
+  local mode="${RELAY_IPV6:-auto}"
+  case "$mode" in auto|none|carried) ;; *) return 1;; esac
+  device_full_wide_family_probe 4 && getent ahostsv4 example.com >/dev/null || return 1
+  DEVICE_RELAY_IPV6_STATE=carried
+  if [[ "$mode" == none ]] || ! device_full_wide_family_probe 6; then
+    [[ "$mode" != carried ]] || return 1
+    DEVICE_RELAY_IPV6_STATE=blocked-no-server-v6
+    echo "WARNING: IPv6 is not available through the server: IPv6 is blocked (it never leaves natively), IPv4 works. Recorded relay_ipv6=blocked-no-server-v6 (--relay-ipv6 $mode)." >&2
+  fi
 }
 
 device_full_wide_arm_failure() {
@@ -5855,7 +5884,7 @@ apply_existing_install_choice() {
       # locks precede InstallLock and all three are held by this installer.
       local package_state query_rc=0
       if [[ -e /var/lib/dpkg || -e /usr/bin/dpkg || -x /usr/bin/dpkg-query ]]; then
-        package_state="$(LC_ALL=C /usr/bin/dpkg-query -W -f='${Status}' aegis-client 2>&1)" || query_rc=$?
+        package_state="$(LC_ALL=C /usr/bin/dpkg-query -W -f='${Status}' frivane-client 2>&1)" || query_rc=$?
         if [[ "$query_rc" == 0 && "$package_state" == 'install ok installed' ]]; then
           local coordinator="$ROOT/scripts/lib/aegis_installer_auto_v2.py"
           exec {SOCKS_DPKG_FRONTEND_FD}</var/lib/dpkg/lock-frontend || return 1
@@ -5869,7 +5898,7 @@ apply_existing_install_choice() {
           FORCE=1
           return 0
         fi
-        [[ "$query_rc" == 1 && "$package_state" == 'dpkg-query: no packages found matching aegis-client' || "$query_rc" == 0 && "$package_state" == 'unknown ok not-installed' ]] || {
+        [[ "$query_rc" == 1 && "$package_state" == 'dpkg-query: no packages found matching frivane-client' || "$query_rc" == 0 && "$package_state" == 'unknown ok not-installed' ]] || {
           echo 'SOCKS reinstall requires a fully installed client package or an unregistered installation.' >&2; return 1;
         }
       fi

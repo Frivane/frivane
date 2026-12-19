@@ -133,7 +133,7 @@ exit 0
                 raise AssertionError(f'{name}: first install did not preset')
             if name == 'CLIENT_POST':
                 logged = carrier_log.read_text().splitlines()
-                if logged[:8] != ['txn', '--step', 'post', '--count', '1', '--name', '%{name}', '--epoch']:
+                if logged[:8] != ['txn', '--step', 'post', '--count', '1', '--name', 'aegis-client', '--epoch']:
                     raise AssertionError(f'client carrier argv: {logged}')
                 if '--prior-deny' not in logged or logged[logged.index('--prior-deny') + 1] != 'none':
                     raise AssertionError(f'client carrier deny argv: {logged}')

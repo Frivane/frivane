@@ -94,6 +94,7 @@ if name == "cargo":
             executable.write_bytes(b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack(
                 "<HHIQQQIHHHHHH", 3, 62, 1, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0))
             executable.chmod(0o755)
+            executable.with_name("frivane-rpm-state").write_bytes(executable.read_bytes())
         raise SystemExit(0)
     assert args[0] == "run" and "--" in args
     command = args[args.index("--") + 1]
@@ -123,11 +124,11 @@ if name == "cargo":
         if suffix == ".deb":
             data = {"version": option("--version"), "deb_arch": option("--deb-arch"),
                     "packages": {name: {"deb_file": f"{name}_{option('--version')}_{option('--deb-arch')}.deb"}
-                                 for name in ("aegis-server", "aegis-client")}}
+                                 for name in ("frivane-server", "frivane-client")}}
             manifest = "split-deb-packages.manifest.json"
         else:
             packages = {}
-            for package in ("aegis-server", "aegis-client"):
+            for package in ("frivane-server", "frivane-client"):
                 file = next(directory.glob(package + "-*.rpm"))
                 (directory / (file.name + ".sha256")).write_text(digest(file) + "  " + file.name + "\n")
                 packages[package] = {"rpm_file": file.name, "sha256_file": file.name + ".sha256"}
@@ -181,6 +182,12 @@ elif name == "rpmbuild":
         (p(os.environ['LICENSE_FIXTURE_OUTPUT']) / (package + '.fixture.directories.json')).write_text(json.dumps(directories))
         found = []
         for member in src.getmembers():
+            if member.issym():
+                relative = member.name.split("/", 1)[1]
+                assert relative == "usr/local/bin/" + package
+                assert member.linkname == package.replace("frivane-", "aegis-")
+                found.append(relative)
+                continue
             if not member.isfile():
                 continue
             relative = member.name.split("/", 1)[1]
@@ -418,8 +425,8 @@ class Packaging(unittest.TestCase):
 
     def test_private_release_tar_contains_exact_project_texts(self):
         result = self.run_packager(PACKAGERS[0]); self.assertEqual(result.returncode, 0, result.stderr.decode())
-        archive = self.output / "aegis-0.0.1-fixture-linux-x86_64.tar.gz"
-        self.assert_payload(archive, "aegis-0.0.1-fixture-linux-x86_64/")
+        archive = self.output / "frivane-0.0.1-fixture-linux-x86_64.tar.gz"
+        self.assert_payload(archive, "frivane-0.0.1-fixture-linux-x86_64/")
         self.assertEqual(archive.with_suffix(archive.suffix + ".sha256").read_text().split()[0], hashlib.sha256(archive.read_bytes()).hexdigest())
 
     def test_inert_client_build_places_explicit_target_and_emits_fixture_stream(self):
@@ -464,13 +471,13 @@ class Packaging(unittest.TestCase):
                 self.assertEqual(sorted(m["reason"] for m in messages), ["build-finished", "compiler-artifact"])
                 self.assertTrue(all(m["fixture_only"] for m in messages))
         self.assertEqual(len({log.name for log in logs}), 2)
-        archive = self.output / "aegis-0.0.1-fixture-linux-x86_64.tar.gz"
-        self.assert_payload(archive, "aegis-0.0.1-fixture-linux-x86_64/")
+        archive = self.output / "frivane-0.0.1-fixture-linux-x86_64.tar.gz"
+        self.assert_payload(archive, "frivane-0.0.1-fixture-linux-x86_64/")
 
     def test_package_root_tar_contains_exact_project_texts(self):
         result = self.run_packager(PACKAGERS[1]); self.assertEqual(result.returncode, 0, result.stderr.decode())
-        self.assert_payload(self.output / "aegis-package-root-0.0.1-fixture-linux-x86_64.tar.gz",
-                            "aegis-package-root-0.0.1-fixture-linux-x86_64/rootfs/usr/share/doc/aegis/")
+        self.assert_payload(self.output / "frivane-package-root-0.0.1-fixture-linux-x86_64.tar.gz",
+                            "frivane-package-root-0.0.1-fixture-linux-x86_64/rootfs/usr/share/doc/aegis/")
 
     def check_role_packages(self, suffix):
         manifest_name = ("split-deb-packages.manifest.json" if suffix == ".deb"
@@ -479,14 +486,14 @@ class Packaging(unittest.TestCase):
         if suffix == ".deb":
             self.assertEqual(manifest["version"], "0.0.1-fixture")
             self.assertEqual(manifest["deb_arch"], "amd64")
-            self.assertEqual(set(manifest["packages"]), {"aegis-server", "aegis-client"})
+            self.assertEqual(set(manifest["packages"]), {"frivane-server", "frivane-client"})
         else:
             self.assertEqual(manifest["version"], "0.0.1-fixture")
             self.assertEqual(manifest["arch"], "x86_64")
-            self.assertEqual(set(manifest["packages"]), {"aegis-server", "aegis-client"})
+            self.assertEqual(set(manifest["packages"]), {"frivane-server", "frivane-client"})
         role_license_paths = []
         for role in ("aegis-server", "aegis-client"):
-            files = list(self.output.glob(role + "*" + suffix)); self.assertEqual(len(files), 1)
+            files = list(self.output.glob(role.replace("aegis", "frivane") + "*" + suffix)); self.assertEqual(len(files), 1)
             prefix = "usr/share/doc/" + role + "/"
             archive = files[0]; self.assert_payload(archive, prefix)
             with open_payload(archive) as tar:
@@ -506,11 +513,11 @@ class Packaging(unittest.TestCase):
                         self.assertEqual(tar.extractfile(member).read(),
                                          b"#!/bin/sh\n# inert native gate fixture\nexit 0\n")
             if suffix == ".deb":
-                self.assertEqual(manifest["packages"][role]["deb_file"], archive.name)
+                self.assertEqual(manifest["packages"][role.replace("aegis", "frivane")]["deb_file"], archive.name)
                 self.assertEqual((self.output / (archive.name + ".sha256")).read_text(),
                                  hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name + "\n")
             else:
-                self.assertEqual(manifest["packages"][role]["rpm_file"], archive.name)
+                self.assertEqual(manifest["packages"][role.replace("aegis", "frivane")]["rpm_file"], archive.name)
                 self.assertEqual((self.output / (archive.name + ".sha256")).read_text(),
                                  hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name + "\n")
             if suffix == ".deb":
@@ -527,7 +534,7 @@ class Packaging(unittest.TestCase):
                         digest = hashlib.md5((ROOT / source).read_bytes(), usedforsecurity=False).hexdigest()
                         self.assertIn(digest + '  ' + prefix + name, sums)
             else:
-                spec = (self.output / (role + ".fixture.spec")).read_text()
+                spec = (self.output / (role.replace("aegis", "frivane") + ".fixture.spec")).read_text()
                 for name in LICENSES:
                     self.assertEqual(spec.count("%license /" + prefix + name + "\n"), 1)
                 self.assertEqual(spec.count("%license /" + prefix + H2_LICENSE + "\n"), 1)
@@ -556,7 +563,7 @@ class Packaging(unittest.TestCase):
         version = "0.0.1-fixture"
         split = {}
         for role in roles:
-            name = f"aegis-{role}_{version}_amd64.deb"
+            name = f"frivane-{role}_{version}_amd64.deb"
             split[role] = {"path": name, "sha256_path": name + ".sha256",
                            "sha256": hashlib.sha256((self.output / name).read_bytes()).hexdigest()}
         release = {"schema": "aegis_linux_release_manifest_v1", "version": version,
@@ -566,13 +573,13 @@ class Packaging(unittest.TestCase):
         (self.output / "release.manifest.json").write_text(json.dumps(release))
         check(self.output, 0, release=True)
         check(self.output, 1, release=True, source_sha="wrong-source")
-        check(self.output, 1, selected=(self.output / f"aegis-server_{version}_amd64.deb",
-                                        self.output / f"aegis-client_{version}_arm64.deb"))
+        check(self.output, 1, selected=(self.output / f"frivane-server_{version}_amd64.deb",
+                                        self.output / f"frivane-client_{version}_arm64.deb"))
         for change in ("missing-marker", "changed-sidecar", "changed-deb", "extra-deb",
                        "extra-sidecar", "changed-release-sha"):
             variant = Path(self.temp.name) / change
             shutil.copytree(self.output, variant)
-            client = variant / f"aegis-client_{version}_amd64.deb"
+            client = variant / f"frivane-client_{version}_amd64.deb"
             if change == "missing-marker":
                 (variant / "split-deb-packages.manifest.json").unlink()
             elif change == "changed-sidecar":
@@ -597,10 +604,10 @@ class Packaging(unittest.TestCase):
         result = self.run_packager(PACKAGERS[3], restrictive_umask=True)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         for role in ('aegis-server', 'aegis-client'):
-            spec = (self.output / (role + '.fixture.spec')).read_text()
+            spec = (self.output / (role.replace('aegis', 'frivane') + '.fixture.spec')).read_text()
             declared = [line[5:] for line in spec.splitlines() if line.startswith('%dir ')]
             self.assertEqual(len(declared), len(set(declared)), 'duplicate RPM directory ownership')
-            with open_payload(next(self.output.glob(role + '*.rpm'))) as tar:
+            with open_payload(next(self.output.glob(role.replace("aegis", "frivane") + '*.rpm'))) as tar:
                 required = set()
                 for entry in tar.getmembers():
                     for prefix in ('usr/share/doc/' + role, 'usr/share/doc/aegis', 'usr/share/aegis'):
@@ -609,7 +616,7 @@ class Packaging(unittest.TestCase):
                                             if str(parent) == prefix or str(parent).startswith(prefix + '/'))
             self.assertTrue(required)
             self.assertTrue(required <= set(declared), 'unowned RPM private directories: ' + str(required - set(declared)))
-            modes = json.loads((self.output / (role + '.fixture.directories.json')).read_text())
+            modes = json.loads((self.output / (role.replace('aegis', 'frivane') + '.fixture.directories.json')).read_text())
             for directory in required:
                 self.assertEqual(modes[directory.lstrip('/')], 0o755, 'public RPM directory mode depends on umask')
 
@@ -652,7 +659,7 @@ class Packaging(unittest.TestCase):
                 result = self.run_packager(PACKAGERS[0])
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(str(self.root / name), result.stderr.decode(), "failure must identify the omitted project text, not an unrelated launcher error")
-                self.assertFalse((self.output / "aegis-0.0.1-fixture-linux-x86_64.tar.gz").exists())
+                self.assertFalse((self.output / "frivane-0.0.1-fixture-linux-x86_64.tar.gz").exists())
                 write(self.root / name, (ROOT / name).read_bytes())
 
     def test_missing_project_text_refuses_package_root(self):
@@ -662,7 +669,7 @@ class Packaging(unittest.TestCase):
                 result = self.run_packager(PACKAGERS[1])
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(str(self.root / name), result.stderr.decode(), "failure must identify the omitted project text, not an unrelated launcher error")
-                self.assertFalse((self.output / "aegis-package-root-0.0.1-fixture-linux-x86_64.tar.gz").exists())
+                self.assertFalse((self.output / "frivane-package-root-0.0.1-fixture-linux-x86_64.tar.gz").exists())
                 write(self.root / name, (ROOT / name).read_bytes())
 
     def test_tampered_license_helper_is_rejected_before_execution(self):

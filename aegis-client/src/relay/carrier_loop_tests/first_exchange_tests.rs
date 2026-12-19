@@ -99,3 +99,7 @@ async fn new_flow_first_exchange_on_delayed_loopback() {
         }
     }
 }
+
+#[cfg(not(target_os = "android"))]
+#[path = "connect_latency_tests.rs"]
+mod connect_latency;

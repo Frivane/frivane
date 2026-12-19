@@ -127,10 +127,10 @@ pub fn plan(
     let ca_pems: Vec<String> = ca_files.iter().map(|(_, pem)| pem.clone()).collect();
     let mut invitations = Vec::new();
     for device_id in slots {
-        let code: [u8; 32] = rand::random();
+        let code = zeroize::Zeroizing::new(rand::random::<[u8; 32]>());
         list.slots.push(SlotEntry {
             device_id: (*device_id).into(),
-            code_sha256: hex::encode(slot_code_sha256(&code)),
+            code_sha256: hex::encode(slot_code_sha256(code.as_slice())),
             expires_at: (now + FIRST_SLOT_SECS).min(list.expires_at),
         });
         invitations.push(GroupInvitation {
@@ -140,7 +140,7 @@ pub fn plan(
             ca_pems: ca_pems.clone(),
             device_ca_pem: device_ca_pem.clone(),
             device_id: (*device_id).into(),
-            code: hex::encode(code),
+            code: hex::encode(code.as_slice()).into(),
         });
     }
     let device_list = sign(center, &list)?;

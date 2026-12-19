@@ -73,6 +73,7 @@ pub mod browser_profile_admission;
 pub mod browser_transition_witness;
 mod carrier_protection;
 pub mod carrier_session;
+pub mod connection;
 pub mod credential_path_policy;
 pub mod device_web_response;
 pub mod ech_policy;

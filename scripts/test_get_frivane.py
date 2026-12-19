@@ -36,6 +36,9 @@ class Loader(unittest.TestCase):
         self.script = SOURCE.replace('[[ ${EUID} == 0 ]] || fail \'Run with sudo bash.\'', ': # root boundary is inert in this fixture')
         self.script = self.script.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin', f'PATH={self.bin}:/usr/bin:/bin')
         self.script = self.script.replace('done < /etc/os-release', f'done < {self.os}')
+        self.cert = self.root / 'device.pem'
+        self.script = self.script.replace('/var/lib/aegis-identity/client/device.pem', str(self.cert))
+        self.stub('runuser', 'echo join >> "$FIXTURE_CALLS"')
         self.stub('uname', 'printf "%s\\n" "${FIXTURE_ARCH}"')
         self.stub('curl', '''while [[ $# -gt 0 ]]; do
   if [[ $1 == -o ]]; then destination=$2; shift 2; else url=$1; shift; fi
@@ -69,16 +72,16 @@ exec {real_ssl} "$@"''')
         self.os.write_text(f'ID="{osid}"\nVERSION_ID="{version}"\n')
         deb_arch = 'amd64' if arch == 'x86_64' else 'arm64'
         if distro == 'almalinux98':
-            names = [f'aegis-client-0.3.54-16411.el9.{arch}.rpm', f'aegis-desktop-0.3.54-16411.el9.{arch}.rpm']
+            names = [f'frivane-client-0.3.55-16411.el9.{arch}.rpm', f'frivane-desktop-0.3.55-16411.el9.{arch}.rpm']
         else:
-            names = [f'aegis-client_0.3.54-16411_{deb_arch}.deb', f'aegis-desktop_0.3.54-16411_{deb_arch}.{distro}.deb']
+            names = [f'frivane-client_0.3.55-16411_{deb_arch}.deb', f'frivane-desktop_0.3.55-16411_{deb_arch}.{distro}.deb']
         artifacts = []
         for name in names:
             data = b'inert package fixture\n'
             (self.mirror / name).write_bytes(data)
             artifacts.append({'file': name, 'sha256': hashlib.sha256(data).hexdigest()})
         now = int(time.time())
-        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.54', 'tag': 'v0.3.54',
+        self.manifest = {'schema': 'aegis_desktop_release_manifest_v1', 'version': '0.3.55', 'tag': 'v0.3.55',
                          'sequence': 1, 'issued_at_unix': now - 60, 'expires_at_unix': now + 3600,
                          'packages': [{'distro': distro, 'arch': arch, 'client': artifacts[0], 'desktop': artifacts[1]}]}
         self.names = names
@@ -89,12 +92,37 @@ exec {real_ssl} "$@"''')
     def write_manifest(self):
         (self.mirror / 'desktop-release.manifest.json').write_text(json.dumps(self.manifest))
 
-    def run_loader(self, signature='accepted'):
+    def run_loader(self, signature='accepted', graphical=False):
         env = dict(os.environ, FIXTURE_ARCH=self.arch, FIXTURE_CALLS=str(self.calls), FIXTURE_SIGNATURE=signature)
         for name in ['DISPLAY', 'WAYLAND_DISPLAY', 'SUDO_UID', 'SUDO_USER']:
             env.pop(name, None)
+        if graphical:
+            env.update(SUDO_UID='1000', SUDO_USER='desktop', DISPLAY=':0')
         return subprocess.run(['bash', '-c', self.script, 'get-frivane.sh', '--source', self.mirror.as_uri()],
                               capture_output=True, text=True, env=env, timeout=20)
+
+    def test_enrolled_update_skips_both_join_paths_only_after_success(self):
+        for distro in ('ubuntu2404', 'ubuntu2604', 'debian13', 'almalinux98'):
+            self.prepare(distro, 'x86_64')
+            self.cert.write_text('fixture certificate')
+            for graphical in (True, False):
+                self.calls.unlink(missing_ok=True)
+                result = self.run_loader(graphical=graphical)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), 'Updated to 0.3.55')
+                self.assertIn('install', self.calls.read_text())
+                self.assertNotIn('join', self.calls.read_text())
+        self.stub('dnf', 'exit 1')
+        result = self.run_loader()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('Updated', result.stdout)
+
+    def test_empty_certificate_does_not_skip_graphical_join(self):
+        self.prepare('debian13', 'x86_64')
+        self.cert.touch()
+        result = self.run_loader(graphical=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('join', self.calls.read_text())
 
     def test_all_platform_pairs_use_native_local_manager_without_secret_arguments(self):
         for distro in ['ubuntu2404', 'ubuntu2604', 'debian13', 'almalinux98']:
@@ -104,7 +132,7 @@ exec {real_ssl} "$@"''')
                     self.prepare(distro, arch)
                     result = self.run_loader()
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn('Next command: aegis-desktop --no-gui join', result.stdout)
+                    self.assertIn('Next command: frivane-desktop --no-gui join', result.stdout)
                     calls = self.calls.read_text().splitlines()
                     if distro == 'almalinux98':
                         self.assertEqual(len(calls), 1)

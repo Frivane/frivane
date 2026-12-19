@@ -57,7 +57,7 @@ of applications without their own encryption. AEGIS is not an anonymity system.
 | Generic UDP capture | Experimental (`guarded_unstable`); controlled checks do not establish broad application or network coverage |
 | Adaptive routing | Uses progress and failure signals, including session freezes and throughput collapse; a successful socket call alone is not application success |
 | ECH | Explicit pinned configuration in TCP and QUIC source paths; the enrolled carrier rotates keys only through authenticated retry configurations that keep the pinned public name; discovery at run time and tests of a deployment remain open |
-| Geneva | Explicit opt-in IPv4 TCP profiles; tested against controlled middleboxes, not against real DPI systems |
+| Geneva | Explicit opt-in IPv4 TCP profiles; the selected relay path can be the fallback behind the Chrome-shaped TCP carrier; tested against controlled middleboxes, not against real DPI systems |
 
 The source client enforces RFC 9849 ECH from an explicitly pinned, authenticated
 ECHConfigList in both rustls TCP and QUIC/MASQUE TLS crypto. Required ECH must be
@@ -76,9 +76,12 @@ inner-TLS profiles reject this combination.
 Direct Geneva reveals the destination IP to the access network. The managed
 `relay.outer_geneva` profile instead operates on the IPv4 TCP connection to the
 relay. It requires an explicit pinned selection, the complete device guard and
-recovery sidecar, and a bounded lease. It is not selected by default;
-unattended selected restart/renewal is not implemented. Independent physical capture and
-real external DPI are not measured. See the
+recovery sidecar, and a bounded lease that the client renews by an orderly
+restart. It is not selected by default. With `"activation": "fallback"` it is
+the last carrier behind the ordinary Chrome-shaped TCP carrier and is used
+only after a pre-authentication block signal there; UDP and QUIC never use it,
+and IPv6 relays are refused. Installed lifecycle, independent physical capture
+and real external DPI are not measured. See the
 [installed relay profile](../relay-geneva-installed-profile.md) and
 [Geneva roadmap](../GENEVA-ROADMAP.md).
 

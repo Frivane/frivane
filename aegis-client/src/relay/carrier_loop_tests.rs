@@ -26,6 +26,7 @@ use tokio::net::{TcpListener, TcpStream, UdpSocket};
 const COOLDOWN_MS: u64 = 800;
 
 struct UdpForward {
+    retries: Arc<AtomicUsize>,
     address: SocketAddr,
     packets: Arc<AtomicUsize>,
     task: tokio::task::JoinHandle<()>,
@@ -43,6 +44,8 @@ impl UdpForward {
         let address = socket.local_addr().unwrap();
         let packets = Arc::new(AtomicUsize::new(0));
         let seen = packets.clone();
+        let retries = Arc::new(AtomicUsize::new(0));
+        let retry_count = retries.clone();
         let task = tokio::spawn(async move {
             let mut buffer = vec![0; 65_535];
             let mut client = None;
@@ -51,6 +54,10 @@ impl UdpForward {
                     return;
                 };
                 if from == upstream {
+                    if length >= 5 && buffer[0] & 0xb0 == 0xb0 && buffer[1..5] == 1u32.to_be_bytes()
+                    {
+                        retry_count.fetch_add(1, Ordering::Relaxed);
+                    }
                     if let Some(client) = client {
                         let _ = socket.send_to(&buffer[..length], client).await;
                     }
@@ -63,6 +70,7 @@ impl UdpForward {
         });
         Self {
             address,
+            retries,
             packets,
             task,
         }
@@ -147,22 +155,34 @@ impl Drop for Owned {
     }
 }
 
+/// Default QUIC ingress shares the TCP port number. Under the parallel suite a
+/// neighbour may already hold that UDP port; only that refusal takes a new port.
 async fn start_server(config: aegis_server::config::ServerConfig) -> (SocketAddr, Owned) {
     config.validate_auth_tokens().unwrap();
-    let (ready, address) = tokio::sync::oneshot::channel();
-    let task = Owned(tokio::spawn(async move {
-        let _ = aegis_server::run_server_with_bound_ready_and_shutdown(
-            config,
-            ready,
-            std::future::pending(),
-        )
-        .await;
-    }));
-    let address = tokio::time::timeout(Duration::from_secs(5), address)
-        .await
-        .expect("server ready")
-        .expect("server bound");
-    (address, task)
+    for attempt in 1..=5 {
+        let (ready, address) = tokio::sync::oneshot::channel();
+        let (result, outcome) = tokio::sync::oneshot::channel();
+        let attempt_config = config.clone();
+        let task = Owned(tokio::spawn(async move {
+            let run = aegis_server::run_server_with_bound_ready_and_shutdown(
+                attempt_config,
+                ready,
+                std::future::pending(),
+            );
+            let refusal = run.await.err().map(|error| format!("{error:#}"));
+            let _ = result.send(refusal.unwrap_or_else(|| "ended".into()));
+        }));
+        let bound = tokio::time::timeout(Duration::from_secs(5), address).await;
+        match bound.expect("server ready") {
+            Ok(address) => return (address, task),
+            Err(_) => {
+                let refusal = outcome.await.unwrap_or_default();
+                let taken = refusal.contains("phase=udp_bind io_kind=Some(AddrInUse)");
+                assert!(taken && attempt < 5, "server bound: {refusal}");
+            }
+        }
+    }
+    unreachable!("the last attempt asserts")
 }
 
 fn direct_config(fixture: &IdentityFixture) -> String {

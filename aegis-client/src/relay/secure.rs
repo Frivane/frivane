@@ -181,6 +181,7 @@ pub(crate) struct CarrierDriver {
     state: std::sync::Arc<std::sync::atomic::AtomicU8>,
     /// Enrolled QUIC connection, so the inner handshake can see relay ACKs.
     /// Other carriers leave this empty and count bytes on the byte stream.
+    _sampler: Option<aegis_client::connection::Sampler>,
     quic: Option<quinn::Connection>,
     datagrams: Option<secure_channel::quic_datagram::Binding>,
     /// One counted stream on a pooled connection. Other carriers have none.
@@ -189,6 +190,7 @@ pub(crate) struct CarrierDriver {
     admission: Option<std::sync::Arc<StreamAdmission>>,
     /// The dedicated enrolled QUIC endpoint, owned with this session.
     quic_endpoint: Option<quinn::Endpoint>,
+    quic_reply: Option<tokio::sync::oneshot::Receiver<anyhow::Result<()>>>,
     /// Every task of a web-response attempt: the bootstrap and ingress
     /// HTTP/2 drivers, the pump and its flights.
     web_tasks: Option<aegis_web_carrier::SessionTasks>,
@@ -201,11 +203,13 @@ impl CarrierDriver {
             kept: None,
             ping: None,
             state: std::sync::Arc::new(std::sync::atomic::AtomicU8::new(CONNECTION_RUNNING)),
+            _sampler: None,
             quic: None,
             datagrams: None,
             permit: None,
             admission: None,
             quic_endpoint: None,
+            quic_reply: None,
             web_tasks: None,
         }
     }
@@ -219,11 +223,13 @@ impl CarrierDriver {
             kept: None,
             ping: None,
             state,
+            _sampler: None,
             quic: None,
             datagrams: None,
             permit: None,
             admission: None,
             quic_endpoint: None,
+            quic_reply: None,
             web_tasks: None,
         }
     }
@@ -239,11 +245,13 @@ impl CarrierDriver {
             kept: Some(shared),
             ping: None,
             state,
+            _sampler: None,
             quic: None,
             datagrams: None,
             permit: Some(permit),
             admission: Some(admission),
             quic_endpoint: None,
+            quic_reply: None,
             web_tasks: None,
         }
     }
@@ -261,6 +269,7 @@ impl CarrierDriver {
     }
 
     fn with_quic(mut self, connection: quinn::Connection) -> Self {
+        self._sampler = Some(aegis_client::connection::sample_quic(&connection));
         self.quic = Some(connection);
         self
     }
@@ -1097,7 +1106,7 @@ fn explicit_outer_roots(settings: &RelaySettings) -> anyhow::Result<rustls::Root
 /// The enrolled outer TLS: only the explicit roots, the pinned ECH policy and
 /// the relay's SNI, on the stack `tls_backend` selects (see
 /// [`aegis_client::prepared_outer_tls::enrolled_outer_connector`]).
-fn explicit_outer_tls(settings: &RelaySettings) -> anyhow::Result<OuterConnector> {
+pub(super) fn explicit_outer_tls(settings: &RelaySettings) -> anyhow::Result<OuterConnector> {
     let roots = explicit_outer_roots(settings)?;
     anyhow::ensure!(
         !roots.is_empty(),
@@ -1414,9 +1423,9 @@ enum PooledStream {
     Saturated,
 }
 
-/// One gRPC POST. A fresh carrier waits for HTTP 200 before any body byte.
-/// A reused carrier writes the body first, so the inner ClientHello leaves
-/// in the same flight as HEADERS and the 200 returns with the ServerHello.
+/// One gRPC POST. Reused streams and fresh direct SOCKS streams can send
+/// the inner ClientHello with HEADERS. Both still validate the HTTP response
+/// before reading any inner TLS bytes. Only reused streams can redial.
 pub(crate) struct OuterH2 {
     send: Option<h2::SendStream<Bytes>>,
     pending: Option<Pin<Box<h2::client::ResponseFuture>>>,
@@ -1428,7 +1437,7 @@ pub(crate) struct OuterH2 {
     /// Any HTTP response, including a non-200, counts. A later refusal is not
     /// a pre-response redial.
     headers_seen: std::sync::Arc<AtomicBool>,
-    /// Set for a reused POST, whose headers arrive on the first read.
+    /// Set for a pipelined POST, whose headers arrive on the first read.
     rtt: Option<(std::sync::Arc<SharedOuter>, tokio::time::Instant)>,
     /// Bounds a wait for send window (send_stall).
     watch: Option<send_stall::SendWatch>,
@@ -1694,7 +1703,7 @@ fn carried_outer_response_error(error: io::Error) -> anyhow::Error {
 async fn open_h2_stream(
     shared: &std::sync::Arc<SharedOuter>,
     request: http::Request<()>,
-    write_before_response: bool,
+    mode: optimistic::Post,
     permit: StreamPermit,
 ) -> PooledStream {
     if shared.state.load(Ordering::Acquire) != CONNECTION_RUNNING {
@@ -1729,10 +1738,10 @@ async fn open_h2_stream(
     };
     let headers_seen = std::sync::Arc::new(AtomicBool::new(false));
     let admission = std::sync::Arc::new(StreamAdmission {
-        reused: write_before_response,
+        reused: matches!(mode, optimistic::Post::Reused),
         headers_seen: std::sync::Arc::clone(&headers_seen),
     });
-    if write_before_response {
+    if !matches!(mode, optimistic::Post::Wait) {
         let driver = CarrierDriver::from_shared(
             std::sync::Arc::clone(shared),
             permit,
@@ -1836,7 +1845,9 @@ async fn reuse_outer(
             Next::Again => continue,
             Next::Wait(inflight) => inflight.wait().await,
             Next::Room(shared, permit) => {
-                match open_h2_stream(&shared, request.clone(), true, permit).await {
+                match open_h2_stream(&shared, request.clone(), optimistic::Post::Reused, permit)
+                    .await
+                {
                     PooledStream::Opened(opened) => {
                         if at_advertised_limit(&shared) {
                             schedule_warm(settings, connector.clone()).await;
@@ -2132,6 +2143,7 @@ async fn outer_grpc(
     connector: OuterConnector,
     tcp_established: &AtomicBool,
     purpose: Purpose,
+    fresh: optimistic::Post,
 ) -> anyhow::Result<(GrpcIo<OuterH2>, CarrierDriver)> {
     super::check_browser_profile_attempt(settings, aegis_core::TunnelTransportFamily::GrpcStream)?;
     // Local gate policy and credential errors are terminal, never a retryable
@@ -2177,7 +2189,7 @@ async fn outer_grpc(
                         ))
                         .into());
                     };
-                    let opened = match open_h2_stream(&shared, request, false, permit).await {
+                    let opened = match open_h2_stream(&shared, request, fresh, permit).await {
                         PooledStream::Opened(opened) => *opened,
                         PooledStream::Broken | PooledStream::Saturated => {
                             return Err(CarrierUnavailable::new(anyhow::anyhow!(
@@ -2206,7 +2218,7 @@ async fn outer_grpc(
         ))
         .into());
     };
-    match open_h2_stream(&shared, request, false, permit).await {
+    match open_h2_stream(&shared, request, optimistic::Post::Wait, permit).await {
         PooledStream::Opened(opened) => Ok(*opened),
         PooledStream::Broken | PooledStream::Saturated => Err(CarrierUnavailable::new(
             anyhow::anyhow!("secure carrier connection closed before the stream"),
@@ -2513,9 +2525,12 @@ use enrolled_refusal::{enrolled_quic_connect_failure, enrolled_quic_unavailable}
 
 #[path = "secure/enrolled.rs"]
 mod enrolled;
+mod quic_pool;
 #[cfg(test)]
 use enrolled::dial_enrolled_quic;
 use enrolled::outer_enrolled_quic;
+#[cfg(test)]
+pub(crate) use quic_pool::{test_quic, test_quic_attempts};
 
 async fn outer_traffic(
     settings: &RelaySettings,
@@ -2532,8 +2547,15 @@ async fn outer_traffic(
     } else if channel == Some(CarrierChannel::WebResponse) {
         outer_web_response(settings, connector, tcp_established).await
     } else {
-        let (stream, driver) =
-            outer_grpc(settings, connector, tcp_established, Purpose::Traffic).await?;
+        let fresh = optimistic::Post::fresh(settings, channel);
+        let (stream, driver) = outer_grpc(
+            settings,
+            connector,
+            tcp_established,
+            Purpose::Traffic,
+            fresh,
+        )
+        .await?;
         Ok((Box::new(stream), driver))
     }
 }
@@ -2564,6 +2586,7 @@ async fn liu_cold_preparation_delay() {
 
 mod establishment;
 mod handshake_slot;
+mod optimistic;
 #[cfg(test)]
 pub(crate) fn handshake_estimate_on(server: &str) -> bool {
     handshake_slot::HandshakeSlot::estimating(server)
@@ -2617,8 +2640,14 @@ pub(crate) async fn open_enrollment(
     tokio::time::timeout(
         std::time::Duration::from_millis(settings.connect_timeout_ms),
         async {
-            let (carrier, driver) =
-                outer_grpc(settings, connector, &tcp_established, Purpose::Enrollment).await?;
+            let (carrier, driver) = outer_grpc(
+                settings,
+                connector,
+                &tcp_established,
+                Purpose::Enrollment,
+                optimistic::Post::Wait,
+            )
+            .await?;
             // Only a verified, enrollment-only inner stream can reach a caller
             // that has access to invitation/CSR material.
             let stream = identity
@@ -2647,16 +2676,19 @@ pub(super) async fn run_with_endpoint(
     channel: Option<CarrierChannel>,
     carrier: Option<&super::carrier_failover::Ticket>,
 ) -> anyhow::Result<()> {
+    let prefix =
+        optimistic::Prefix::begin(local, settings, channel, initial_payload, counters).await?;
     let (inner, mut driver) = quic_v2::open(
         carrier,
         channel,
-        open_with_endpoint(
+        establishment::open_session(
             settings,
             target_host,
             target_port,
             secure_channel::Transport::Tcp,
             endpoint,
             channel,
+            prefix,
         ),
     )
     .await?;

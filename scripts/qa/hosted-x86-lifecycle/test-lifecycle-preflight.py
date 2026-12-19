@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = Path(__file__).with_name('run-lifecycle.sh')
 SOURCE = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 PACKAGE_SHA = 'a' * 64
-PACKAGE = 'aegis-client_0.3.50_amd64.deb'
+PACKAGE = 'frivane-client_0.3.50_amd64.deb'
 VALID = {'schema': 'aegis_unsigned_x86_64_deb_ci_v1', 'source_sha': SOURCE,
          'package_sha256': PACKAGE_SHA, 'package': PACKAGE,
          'cargo_lock_sha256': 'b' * 64, 'signed': False, 'installed': False}
@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix='aegis-x86-preflight-') as directory:
 command -v systemd-tmpfiles >/dev/null 2>&1
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/aegis-client.conf
 if [ "${1:-}" = configure ] && [ -z "${2:-}" ]; then
-  systemctl preset aegis-client.service
+  systemctl preset --preset-mode=enable-only aegis-client.service
 fi
 ''')
     (control / 'prerm').write_text('#!/bin/sh\nexit 0\n')

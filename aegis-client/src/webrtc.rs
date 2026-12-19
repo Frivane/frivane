@@ -396,10 +396,7 @@ async fn session(
             // Trust verification completes before transmitting broker admission.
             let tcp = crate::relay::connect_carrier_tcp(cfg.signaling_addr).await?;
             let name = rustls::pki_types::ServerName::try_from(cfg.signaling_name.clone())?;
-            let tls = connector
-                .connect(name, tcp)
-                .await
-                .map_err(aegis_core::unproven_alert::handshake_failed)?;
+            let tls = broker_tls::connect(&connector, name, tcp).await?;
             let signaling = Arc::new(TlsSignalingClient::new(tls));
             let stream =
                 aegis_webrtc::connect(cfg.runtime.load_with(private_read)?, signaling, key, cancel)

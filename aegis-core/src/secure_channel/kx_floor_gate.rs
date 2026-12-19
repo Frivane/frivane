@@ -71,17 +71,40 @@ impl Gate {
     }
 
     pub fn check(&self, connection: &CommonState) -> io::Result<()> {
+        // Validate signed policy and advance its rollback state even at zero.
         let minimum = self.minimum()?;
         match (
             minimum,
             connection.negotiated_key_exchange_group().map(|g| g.name()),
         ) {
-            (_, Some(NamedGroup::X25519MLKEM768)) | (0, Some(NamedGroup::X25519)) => Ok(()),
+            (0 | 1, Some(NamedGroup::X25519MLKEM768)) => Ok(()),
             _ => Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "inner key exchange group rejected",
+                "inner key exchange group rejected. Upgrade the peer to support X25519MLKEM768.",
             )),
         }
+    }
+
+    /// Keep a refused inbound carrier silent within its existing budget.
+    /// A disconnected peer can release capacity early. Read at most one
+    /// transport byte, never parse a request or reset the deadline on data.
+    pub(super) async fn check_inbound<S: tokio::io::AsyncRead + Unpin>(
+        &self,
+        stream: &mut tokio_rustls::server::TlsStream<S>,
+        until: tokio::time::Instant,
+    ) -> io::Result<()> {
+        use tokio::io::AsyncReadExt;
+        if let Err(error) = self.check(stream.get_ref().1) {
+            tracing::debug!(%error, "inner TLS floor refused");
+            let mut byte = [0];
+            if let Ok(Ok(1)) =
+                tokio::time::timeout_at(until, stream.get_mut().0.read(&mut byte)).await
+            {
+                tokio::time::sleep_until(until).await;
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     fn minimum(&self) -> io::Result<u8> {

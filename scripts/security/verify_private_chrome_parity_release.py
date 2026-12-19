@@ -38,10 +38,10 @@ TRUSTED_REVIEWER_KEY_SHA256 = "61cf2f52fa6e83954198a86cfdf186ea988b3d94b280662d6
 HEX40 = re.compile(r"[0-9a-f]{40}\Z")
 HEX64 = re.compile(r"[0-9a-f]{64}\Z")
 EXPECTED_MANIFESTS = {
-    "release.manifest.json": ("x86_64", "private_administrative_operator", "aegis"),
-    "release.manifest-aarch64.json": ("aarch64", "private_administrative_operator", "aegis"),
-    "client-release.manifest.json": ("x86_64", "public_client", "aegis-client"),
-    "client-release.manifest-aarch64.json": ("aarch64", "public_client", "aegis-client"),
+    "release.manifest.json": ("x86_64", "private_administrative_operator", "frivane"),
+    "release.manifest-aarch64.json": ("aarch64", "private_administrative_operator", "frivane"),
+    "client-release.manifest.json": ("x86_64", "public_client", "frivane-client"),
+    "client-release.manifest-aarch64.json": ("aarch64", "public_client", "frivane-client"),
 }
 
 

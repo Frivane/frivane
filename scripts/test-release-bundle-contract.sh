@@ -76,7 +76,7 @@ try:
 
     assert re.fullmatch(r"[0-9.]+", version) and arch in ("x86_64", "aarch64")
     bundle = Path(public)
-    assert bundle == Path(temporary) / f"aegis-client-{version}-linux-{arch}"
+    assert bundle == Path(temporary) / f"frivane-client-{version}-linux-{arch}"
     assert stat.S_ISDIR(bundle.lstat().st_mode)
     manifest = json.loads(read_public(bundle / "bundle.manifest.json"))
     allowed = set("""bin/aegis-client install.sh config.example.toml
@@ -207,14 +207,18 @@ require_directory() {
 # shellcheck source=scripts/lib/test-host-release-abi.sh
 . "${ROOT}/scripts/lib/test-host-release-abi.sh"
 aegis_test_use_host_release_abi "release-bundle contract"
-"${ROOT}/scripts/build-release-bundle.sh" "${TMP_DIR}" >/dev/null
+if [[ -n "${AEGIS_CI_FIXTURE_SHA256+x}" ]]; then
+  bash "${ROOT}/scripts/lib/ci-release-fixture.sh" copy "$AEGIS_CI_FIXTURE_SHA256" "${TMP_DIR}"
+else
+  "${ROOT}/scripts/build-release-bundle.sh" "${TMP_DIR}" >/dev/null
+fi
 mkdir -p "${TMP_DIR}/home"
 
 # shellcheck source=scripts/lib/host-arch.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/host-arch.sh"
 ARCH="$(host_arch)"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT}/aegis-server/Cargo.toml" | head -n 1)"
-BUNDLE_DIR="${TMP_DIR}/aegis-${VERSION}-linux-${ARCH}"
+BUNDLE_DIR="${TMP_DIR}/frivane-${VERSION}-linux-${ARCH}"
 ARCHIVE_PATH="${BUNDLE_DIR}.tar.gz"
 ARCHIVE_SHA256_PATH="${ARCHIVE_PATH}.sha256"
 
@@ -459,7 +463,7 @@ fi
 cargo run --locked -q -p aegis-measure -- build-public-client-delivery \
   --root "${ROOT}" --operator-bundle "${BUNDLE_DIR}" --output-dir "${TMP_DIR}" \
   --channel rc --prerelease true
-PUBLIC_CLIENT="${TMP_DIR}/aegis-client-${VERSION}-linux-${ARCH}"
+PUBLIC_CLIENT="${TMP_DIR}/frivane-client-${VERSION}-linux-${ARCH}"
 [[ ! -e "${PUBLIC_CLIENT}/bin/aegis-server" && ! -e "${PUBLIC_CLIENT}/Cargo.lock" ]]
 [[ ! -e "${PUBLIC_CLIENT}/scripts/generate-relay-materials.sh" ]]
 server_before="$(shasum -a 256 "${TMP_DIR}/prefix/bin/aegis-server")"

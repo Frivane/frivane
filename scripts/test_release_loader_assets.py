@@ -25,14 +25,14 @@ class LoaderAssets(unittest.TestCase):
                                   capture_output=True, text=True, timeout=10)
 
     def test_required_files_come_from_the_loader(self):
-        version = '0.3.54-16411'
+        version = '0.3.55-16411'
         expected = {MANIFEST, MANIFEST + '.sig'}
         for arch in ('amd64', 'arm64'):
-            expected.add(f'aegis-client_{version}_{arch}.deb')
+            expected.add(f'frivane-client_{version}_{arch}.deb')
             for system in ('ubuntu2404', 'ubuntu2604', 'debian13'):
-                expected.add(f'aegis-desktop_{version}_{arch}.{system}.deb')
+                expected.add(f'frivane-desktop_{version}_{arch}.{system}.deb')
         for arch in ('x86_64', 'aarch64'):
-            expected.update((f'aegis-client-{version}.el9.{arch}.rpm', f'aegis-desktop-{version}.el9.{arch}.rpm'))
+            expected.update((f'frivane-client-{version}.el9.{arch}.rpm', f'frivane-desktop-{version}.el9.{arch}.rpm'))
         self.assertEqual(REQUIRED, expected)
 
     def test_complete_list_and_list_without_loader_are_accepted(self):

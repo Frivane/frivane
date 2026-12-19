@@ -1,4 +1,4 @@
-"""The combined `aegis` DEB lists no shared system directory.
+"""The combined `frivane` DEB lists no shared system directory.
 
 Review int2 finding 1: scripts/build-deb-package.sh built the combined DEB
 with plain dpkg-deb, so it listed /usr/local/bin, /usr/local, /usr and the
@@ -89,7 +89,7 @@ def build_combined(base):
         stream.write(native_ownership_bytes(ROOT))
     native.chmod(0o555)
     out.mkdir(parents=True)
-    deb_name = "aegis_%s_%s.deb" % (VERSION, arch)
+    deb_name = "frivane_%s_%s.deb" % (VERSION, arch)
     script = ("set -euo pipefail\numask 022\n" +
               "ROOT=%s\nSPLIT_DEB_BUILDER=%s\nROOTFS_DIR=%s\nSTAGE_DIR=%s\n"
               "DEBIAN_DIR=%s/DEBIAN\nUNVERIFIED_DIR=%s\nDEB_NAME=%s\n"
@@ -184,12 +184,12 @@ class CombinedDebSharedParents(unittest.TestCase):
         root = stock_root(self.base / "stock")
         dpkg = dpkg_in_root(self, root, self.stub)
         dpkg("--install", str(self.deb))
-        listed = set((root / "var/lib/dpkg/info/aegis.list").read_text().splitlines())
+        listed = set((root / "var/lib/dpkg/info/frivane.list").read_text().splitlines())
         self.assertEqual(listed & {"/.", *SHARED_PARENTS}, set())
         self.assertTrue((root / "usr/local/bin/aegis-server").is_file())
         self.assertFalse(os.path.lexists(root / "var/lib/aegis-package"))
-        dpkg("--remove", "aegis")
-        dpkg("--purge", "aegis")
+        dpkg("--remove", "frivane")
+        dpkg("--purge", "frivane")
         for name in SHARED_PARENTS:
             self.assertTrue((root / name.lstrip("/")).is_dir(), name + " removed by purge")
         self.assertEqual(list((root / "usr/local/bin").iterdir()), [])
@@ -205,9 +205,9 @@ class CombinedDebSharedParents(unittest.TestCase):
         self.assertTrue((root / "usr/local/sbin/aegis-origin-guard.sh").is_file())
         self.assertEqual(sorted((root / RECORD).read_text().splitlines()),
                          ["/usr/local/bin", "/usr/local/sbin"])
-        dpkg("--remove", "aegis")
+        dpkg("--remove", "frivane")
         self.assertTrue((root / "usr/local/bin").is_dir())
-        dpkg("--purge", "aegis")
+        dpkg("--purge", "frivane")
         self.assertFalse(os.path.lexists(root / "usr/local/bin"))
         self.assertFalse(os.path.lexists(root / "usr/local/sbin"))
         self.assertFalse(os.path.lexists(root / "var/lib/aegis-package"))

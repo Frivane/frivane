@@ -18,42 +18,42 @@
     },
     {
       "path": "install.sh",
-      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
+      "sha256": "07425ce7b712ac6b616e14810b01d97646727117b4013f74efd4aadb8871d9ce",
       "class": "censor",
       "count": 4,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
+      "sha256": "07425ce7b712ac6b616e14810b01d97646727117b4013f74efd4aadb8871d9ce",
       "class": "disclosure_credential",
       "count": 17,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
+      "sha256": "07425ce7b712ac6b616e14810b01d97646727117b4013f74efd4aadb8871d9ce",
       "class": "disclosure_developer_path",
       "count": 2,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
+      "sha256": "07425ce7b712ac6b616e14810b01d97646727117b4013f74efd4aadb8871d9ce",
       "class": "disclosure_private_host",
       "count": 7,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
+      "sha256": "07425ce7b712ac6b616e14810b01d97646727117b4013f74efd4aadb8871d9ce",
       "class": "firewall",
       "count": 31,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "install.sh",
-      "sha256": "4c759d7c9f67b578af89d8954bca037122c7176f1fe1cca593dba99669be6408",
+      "sha256": "07425ce7b712ac6b616e14810b01d97646727117b4013f74efd4aadb8871d9ce",
       "class": "unexpected_public_ipv4_literal",
       "count": 4,
       "owner_decision": "2026-11-25"
@@ -74,14 +74,14 @@
     },
     {
       "path": "scripts/aegis-ubuntu-uninstall.sh",
-      "sha256": "752830c4f1b73eceabce64d73f2e989b4645ac1e7f4e6997182cccdb8f766317",
+      "sha256": "4888021a7c4a41d7c224b342417ed58c33bad20aabb898ef427858ffbc397297",
       "class": "disclosure_credential",
       "count": 4,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/aegis-ubuntu-uninstall.sh",
-      "sha256": "752830c4f1b73eceabce64d73f2e989b4645ac1e7f4e6997182cccdb8f766317",
+      "sha256": "4888021a7c4a41d7c224b342417ed58c33bad20aabb898ef427858ffbc397297",
       "class": "firewall",
       "count": 8,
       "owner_decision": "2026-11-25"
@@ -123,21 +123,21 @@
     },
     {
       "path": "scripts/lib/aegis-ubuntu-manual-purge.sh",
-      "sha256": "bd91c13a7ebf050b4bb53714429d95a2ba8ec6778dd7a61021ef81632c9ac7f8",
+      "sha256": "62c824dbda4b26c19f2518f58b1fe62b300efc7c57f599c1d9b69618cfc40164",
       "class": "firewall",
       "count": 1,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/purge-installed-aegis.sh",
-      "sha256": "d5b4fcf541a6f239edf6bcd51f8bbaa316060de0c73cf51998ab2f29708b0913",
+      "sha256": "ac3fa0ab09c872e215f781009f016c79a0670fcf717c42190d52b334086f59e8",
       "class": "disclosure_credential",
       "count": 3,
       "owner_decision": "2026-11-25"
     },
     {
       "path": "scripts/purge-installed-aegis.sh",
-      "sha256": "d5b4fcf541a6f239edf6bcd51f8bbaa316060de0c73cf51998ab2f29708b0913",
+      "sha256": "ac3fa0ab09c872e215f781009f016c79a0670fcf717c42190d52b334086f59e8",
       "class": "firewall",
       "count": 6,
       "owner_decision": "2026-11-25"

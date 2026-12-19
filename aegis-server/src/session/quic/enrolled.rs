@@ -27,25 +27,31 @@ pub(super) async fn handle_enrolled_quic_request(
         .inner_tls
         .clone()
         .context("enrolled QUIC identity absent")?;
+    let check_started = tokio::time::Instant::now();
     let checked = outer_leaf
         .as_ref()
         .map(|leaf| server.check_current_device_certificate(leaf.as_ref()));
     if !matches!(checked, Some(Ok(()))) {
-        // The handshake proved a certificate from our CA and its key. That is
-        // a device we issued, revoked or unknown now, or a device list we
-        // cannot read: nobody is guessing credentials. It keeps asking, so a
-        // ban would lock out the good devices behind the same address.
-        if outer_leaf.is_none() {
+        use aegis_core::secure_channel::{AuthenticationFailure, GroupConnection};
+        let error = checked.as_ref().and_then(|result| result.as_ref().err());
+        // A group handshake proves possession even for an unknown self-signed
+        // key. Give it exactly the same failure and decoy as no certificate.
+        let concealed = outer_leaf.is_none()
+            || matches!(
+                error.and_then(|e| e.get_ref()?.downcast_ref::<GroupConnection>()),
+                Some(GroupConnection::Concealed)
+            );
+        if concealed {
             rate_limiter.record_failure(peer.ip()).await;
+            if server.group().is_some() {
+                // Both paths include the same minimum time for the list lookup.
+                let due = check_started + aegis_core::group_devices::CONCEAL_QUANTUM;
+                tokio::time::sleep_until(due).await;
+            }
         }
-        // Not on the current list: tell the device, as inner TLS does with
-        // its alert over H2 and WebSocket. Anything else gets the prober page.
         let refused = matches!(
-            checked.as_ref().and_then(|result| result.as_ref().err()),
-            Some(error) if matches!(
-                aegis_core::secure_channel::AuthenticationFailure::from_io(error),
-                Some(aegis_core::secure_channel::AuthenticationFailure::DeviceNotAllowed)
-            )
+            error.and_then(AuthenticationFailure::from_io),
+            Some(AuthenticationFailure::DeviceNotAllowed)
         );
         if refused {
             let response = http::Response::builder()
@@ -61,6 +67,14 @@ pub(super) async fn handle_enrolled_quic_request(
             return Err(EnrolledDeviceRefused.into());
         }
         send_h3_decoy(stream, decoy_seed).await;
+        if concealed && server.group().is_some() && admission.opening_connection.is_some() {
+            // Keep the first response alive for both carrier variants, within
+            // the original admission budget. Later streams already have an owner.
+            let limit = Duration::from_millis(cfg.limits.write_timeout_ms);
+            let _ =
+                tokio::time::timeout_at(admission.deadline, drain_h3_response(&connection, limit))
+                    .await;
+        }
         anyhow::bail!("enrolled QUIC outer device authorization refused");
     }
     use aegis_core::secure_channel::quic_datagram::{Binding, HEADER, VERSION};
@@ -133,7 +147,7 @@ pub(super) async fn handle_enrolled_quic_request(
         anyhow::Ok(())
     };
     let pump = async { tokio::try_join!(uplink, downlink).map(|_| ()) };
-    let serve = super::super::secure::serve_carrier_with_mode(
+    let serve = Box::pin(super::super::secure::serve_carrier_with_mode(
         app,
         server,
         &cfg.target_policy,
@@ -152,7 +166,7 @@ pub(super) async fn handle_enrolled_quic_request(
         None,
         cfg.logging.policy(),
         None,
-    );
+    ));
     let write_timeout = Duration::from_millis(cfg.limits.write_timeout_ms);
     tokio::try_join!(pump, delivery.serve(write_timeout, serve))?;
     Ok(())

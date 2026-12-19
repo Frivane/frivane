@@ -31,11 +31,10 @@ pub(super) async fn require_empty_kernel(
     package::release::require_install_identity(package)?;
     session.upload(binary, "0700", &package.server).await?;
     let (prefix, input) = package_guard::privilege(mode, secrets, lang)?;
-    let command = format!(
-        "{prefix} {} own-server host-firewall",
-        ssh::shell_quote(binary)?
-    );
+    let command = probe_command(binary, &package.manifest.server_sha256)?;
+    let command = format!("{prefix} {command}");
     let output = session.exec(&command, &input, ssh::SHORT_COMMAND).await?;
+    crate::verified_server::check(&output, lang)?;
     if is_empty(output.status, &output.stdout) {
         return Ok(());
     }
@@ -44,6 +43,10 @@ pub(super) async fn require_empty_kernel(
         "nftables; existing firewall kept",
         lang,
     ))
+}
+
+pub(super) fn probe_command(binary: &str, expected: &str) -> Result<String, ProvisionError> {
+    crate::verified_server::command(binary, expected, &["own-server", "host-firewall"])
 }
 
 #[cfg(test)]

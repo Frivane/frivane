@@ -17,3 +17,17 @@ pub(super) fn from_roots(roots: rustls::RootCertStore) -> anyhow::Result<TlsConn
 pub(super) fn from_held_pem(ca: &[u8]) -> anyhow::Result<TlsConnector> {
     from_roots(aegis_core::secure_channel::trust_roots_from_pem(ca)?)
 }
+
+/// Check private RPC transport before the first admission or signaling byte.
+pub(super) async fn connect(
+    connector: &TlsConnector,
+    name: rustls::pki_types::ServerName<'static>,
+    tcp: tokio::net::TcpStream,
+) -> std::io::Result<tokio_rustls::client::TlsStream<tokio::net::TcpStream>> {
+    let tls = connector
+        .connect(name, tcp)
+        .await
+        .map_err(aegis_core::unproven_alert::handshake_failed)?;
+    aegis_core::secure_channel::kx_floor::KxFloorGate::default().check(tls.get_ref().1)?;
+    Ok(tls)
+}

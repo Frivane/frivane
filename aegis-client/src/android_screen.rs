@@ -113,8 +113,60 @@ pub fn classify(code: &str) -> Classified {
     }
 }
 
+fn panel(status: &crate::connection::wire::Status, lang: &str) -> serde_json::Value {
+    use crate::connection::{view::details, wire::local};
+    json!({
+        "summary": details(status, lang, 3),
+        "details": details(status, lang, 50),
+        "expand": local(lang, "View details", "Подробнее", "Ver detalles"),
+        "collapse": local(lang, "Show less", "Свернуть", "Ver menos"),
+        "run": local(lang, "Run diagnostics", "Запустить диагностику", "Ejecutar diagnóstico"),
+    })
+}
+
+/// Keep the on-device feed and the user-facing relay label out of exports.
+pub fn share_status(raw: &str) -> String {
+    let mut status: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+    if let Some(fields) = status.as_object_mut() {
+        fields.retain(|key, _| {
+            matches!(
+                key.as_str(),
+                "code"
+                    | "screen"
+                    | "phase"
+                    | "step"
+                    | "steps"
+                    | "enrolled"
+                    | "lan"
+                    | "running"
+                    | "retry_allowed"
+                    | "renew"
+                    | "transport"
+                    | "actual"
+                    | "language"
+                    | "autostart"
+                    | "up_ms"
+                    | "down_bps"
+                    | "up_bps"
+                    | "rtt_ms"
+            )
+        });
+    }
+    redact(&status.to_string())
+}
+
 pub fn render(view: &Snapshot<'_>) -> String {
     let class = classify(view.code);
+    let status = crate::connection::mobile_status(
+        view.running,
+        view.up_ms,
+        actual_transport(view.actual),
+        view.rtt_ms,
+    );
+    let panels = ["en", "ru", "es"]
+        .into_iter()
+        .map(|lang| (lang, panel(&status, lang)))
+        .collect::<std::collections::BTreeMap<_, _>>();
     json!({
         "code": view.code,
         "screen": class.screen,
@@ -135,6 +187,8 @@ pub fn render(view: &Snapshot<'_>) -> String {
         "down_bps": view.down_bps,
         "up_bps": view.up_bps,
         "rtt_ms": view.rtt_ms,
+        "connection_status_v1": status,
+        "connection_panel": panels,
     })
     .to_string()
 }
@@ -643,6 +697,22 @@ mod tests {
         });
         let named: Value = serde_json::from_str(&named).unwrap();
         assert_eq!(named["relay"], "relay.example");
+        let share = share_status(&named.to_string());
+        for hidden in [
+            "relay.example",
+            "connection_status_v1",
+            "connection_panel",
+            "events",
+        ] {
+            assert!(!share.contains(hidden));
+        }
+        for (locale, title) in [
+            ("en", "Run diagnostics"),
+            ("es", "Ejecutar diagnóstico"),
+            ("ru", "Запустить диагностику"),
+        ] {
+            assert_eq!(named["connection_panel"][locale]["run"], title);
+        }
         assert_eq!(named["transport"], "quic");
         assert_eq!(named["language"], "en");
         assert_eq!(named["autostart"], true);

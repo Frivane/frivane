@@ -11,12 +11,21 @@ fn euid() -> u32 {
 pub(crate) fn private_temp(name: &str, mode: u32) -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let path = std::env::temp_dir().canonicalize().unwrap().join(format!(
-        "aegis-v46-carrier-memory-{name}-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir(&path).unwrap();
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    // A reused pid can meet a directory a crashed earlier run left behind:
+    // skip taken names instead of failing on them.
+    let path = loop {
+        let path = base.join(format!(
+            "aegis-v46-carrier-memory-{name}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match std::fs::create_dir(&path) {
+            Ok(()) => break path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("{}: {error}", path.display()),
+        }
+    };
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
     path
 }

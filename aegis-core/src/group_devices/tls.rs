@@ -301,6 +301,16 @@ where
     }
 }
 
+/// Follow the unknown-device path without ever attempting to bind a slot.
+pub(crate) async fn discard_claim<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
+    timing: ConcealTiming,
+) {
+    let _ = tokio::time::timeout(timing.wait, read_claim(&mut stream)).await;
+    pad_to_quantum(timing.started).await;
+    let _ = tokio::time::timeout(timing.wait, stream.shutdown()).await;
+}
+
 async fn read_claim<S: AsyncRead + Unpin>(stream: &mut S) -> Option<(String, [u8; SLOT_CODE_LEN])> {
     let mut head = [0u8; CLAIM_MAGIC.len() + 1];
     stream.read_exact(&mut head).await.ok()?;

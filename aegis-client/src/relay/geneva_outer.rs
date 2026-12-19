@@ -8,6 +8,7 @@ use std::{io, net::SocketAddr};
 #[cfg(target_os = "linux")]
 struct Selected {
     digest: [u8; 32],
+    lease: std::time::Duration,
     endpoints: Vec<SocketAddrV4>,
     runtime: std::sync::Arc<aegis_core::relay_geneva::linux::LinuxRuntime>,
 }
@@ -56,6 +57,26 @@ async fn wait_for_failure(selected: bool, mut failed: impl FnMut() -> bool) -> &
         }
         // Read-only userspace observation, not a hard native shutdown deadline.
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+}
+
+/// Resolves when a started selected runtime reaches its renewal margin. A
+/// fallback runtime that was never started, or a failed one, never renews.
+pub(crate) async fn renewal_due(selected: bool) -> &'static str {
+    #[cfg(target_os = "linux")]
+    {
+        super::geneva_lease::wait_for_renewal(selected, || match SELECTED.get() {
+            Some(Ok(value)) if !value.runtime.is_failed() => {
+                Some((value.runtime.lease_remaining(), value.lease))
+            }
+            _ => None,
+        })
+        .await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = selected;
+        std::future::pending().await
     }
 }
 
@@ -126,6 +147,10 @@ async fn connect_selected(settings: &RelaySettings) -> io::Result<RelayProtected
             "relay Geneva requires its authenticated TCP carrier",
         ));
     }
+    #[cfg(test)]
+    if let Some(path) = super::geneva_outer_stand::path_for(addr) {
+        return path.connect().await;
+    }
     #[cfg(target_os = "linux")]
     {
         use aegis_core::relay_geneva::linux::LinuxRuntime;
@@ -136,6 +161,7 @@ async fn connect_selected(settings: &RelaySettings) -> io::Result<RelayProtected
         )
         .into();
         let request = request.clone();
+        let lease = std::time::Duration::from_secs(u64::from(request.max_duration_secs));
         if STOPPED.load(std::sync::atomic::Ordering::Acquire) {
             return Err(refused("relay Geneva selected instance is terminal"));
         }
@@ -158,6 +184,7 @@ async fn connect_selected(settings: &RelaySettings) -> io::Result<RelayProtected
                     // terminal cleanup can report its checked quiescence result.
                     Ok(runtime) => Ok(Selected {
                         digest,
+                        lease,
                         endpoints,
                         runtime,
                     }),

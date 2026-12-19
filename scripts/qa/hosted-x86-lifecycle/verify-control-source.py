@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-GENERATOR_SHA256 = 'db4ff3c0ea57c380f2ee6bcf7885f5d8bc9407a4fe63e9ad8d597cb63491e404'
+GENERATOR_SHA256 = 'bdf37777f378d39176b095085a2fce5d1f6a4207a0995a9cd60045537c9e68ba'
 NAMES = ('postinst', 'prerm', 'postrm')
 RENDER = (
     'write_postinst "$1/postinst" aegis-client\n'

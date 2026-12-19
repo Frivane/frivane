@@ -26,7 +26,7 @@ aegis_alma_carrier() {
   # every helper knows 2, and a ledger with 2 is readable to every helper.
   [ "$count" -le 2 ] || count=2
   if [ -x "$helper" ] && [ ! -L "$helper" ]; then
-    "$helper" txn --step "$step" --count "$count" --name %{name} --epoch 0 --version %{version} --release %{release} --arch %{_arch} --helper "$helper" --prior-deny none
+    "$helper" txn --step "$step" --count "$count" --name aegis-client --epoch 0 --version %{version} --release %{release} --arch %{_arch} --helper "$helper" --prior-deny none
     status=$?
     if [ "$status" -eq 69 ]; then
       return 0
@@ -56,7 +56,7 @@ aegis_alma_policy() {
   [ "$action" = install ] || [ "$count" -eq 0 ] || return 0
   [ "$count" -le 2 ] || count=2
   if [ -x "$helper" ] && [ ! -L "$helper" ]; then
-    "$helper" policy --action "$action" --count "$count" --name %{name} --epoch 0 --version %{version} --release %{release} --arch %{_arch}
+    "$helper" policy --action "$action" --count "$count" --name aegis-client --epoch 0 --version %{version} --release %{release} --arch %{_arch}
     status=$?
     if [ "$status" -eq 69 ]; then
       return 0

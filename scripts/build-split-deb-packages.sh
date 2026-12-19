@@ -8,30 +8,23 @@ export PATH="${HOME}/.cargo/bin:${PATH}"
 
 usage() {
   cat <<'EOF'
-Usage:
-  scripts/build-split-deb-packages.sh <output-dir> [--debian-revision <positive-integer>]
+Usage: scripts/build-split-deb-packages.sh <output-dir> [--debian-revision <positive-integer>]
 
-Builds role-specific Debian packages on top of the canonical package-root:
-  <output-dir>/aegis-server_<upstream-version>[-<debian-revision>]_<arch>.deb
-  <output-dir>/aegis-client_<upstream-version>[-<debian-revision>]_<arch>.deb
-
-This is the next Debian ergonomics layer over the combined baseline package.
+  <output-dir>/frivane-server_<upstream-version>[-<debian-revision>]_<arch>.deb
+  <output-dir>/frivane-client_<upstream-version>[-<debian-revision>]_<arch>.deb
 EOF
 }
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
-  exit 0
+  usage; exit 0
 fi
 
 if [[ $# -ne 1 && ! ( $# -eq 3 && "$2" == "--debian-revision" ) ]]; then
-  usage >&2
-  exit 1
+  usage >&2; exit 1
 fi
 
-DEBIAN_REVISION=""
+DEBIAN_REVISION="${3:-}"
 if [[ $# -eq 3 ]]; then
-  DEBIAN_REVISION="$3"
   # A revision changes Debian package ordering, not the Cargo upstream version.
   if [[ ! "${DEBIAN_REVISION}" =~ ^[1-9][0-9]{0,17}$ ]]; then
     echo "Debian revision must be a canonical positive integer (at most 18 digits)" >&2
@@ -68,7 +61,7 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 
 "${ROOT}/scripts/build-package-root.sh" "${TMP_DIR}" >/dev/null
 
-PACKAGE_ROOT_DIR="${TMP_DIR}/aegis-package-root-${UPSTREAM_VERSION}-linux-${ARCH}"
+PACKAGE_ROOT_DIR="${TMP_DIR}/frivane-package-root-${UPSTREAM_VERSION}-linux-${ARCH}"
 ROOTFS_DIR="${PACKAGE_ROOT_DIR}/rootfs"
 PROJECT_LICENSE_PATHS=(
   "usr/share/doc/aegis/LICENSE-MIT"
@@ -266,13 +259,18 @@ write_control() {
   fi
   dependencies="$(python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" \
     --stage "$(dirname "$(dirname "${path}")")" --arch "${DEB_ARCH}" --base "${dependencies}")" || return 1
+  # Breaking 0.3.54 would trigger removal before unpack. Replaces lets
+  # dpkg transfer the complete payload and retire the emptied predecessor.
   cat > "${path}" <<EOF
-Package: ${package_name}
+Package: ${package_name/aegis/frivane}
+Provides: ${package_name} (= ${VERSION})
+Replaces: ${package_name} (<< ${VERSION})
+Breaks: ${package_name} (<< 0.3.54)
 Version: ${VERSION}
 Section: net
 Priority: optional
 Architecture: ${DEB_ARCH}
-Maintainer: AEGIS Packaging <packaging@aegis.invalid>
+Maintainer: degree team <degree-team@users.noreply.github.com>
 Depends: ${dependencies}
 Description: ${description}
  Role-specific Debian package generated from the canonical AEGIS package-root
@@ -692,13 +690,15 @@ DPKG_INFO = 'var/lib/dpkg/info'
 
 def _created_parent_heir():
     """The record of an AEGIS package whose postrm dpkg will still run."""
+    # dpkg names changed, but both generations use the same record names.
     for package in CREATED_PARENT_HEIRS:
-        try:
-            info = _relative_lstat(DPKG_INFO + '/' + package + '.postrm')
-        except (OSError, ValueError):
-            continue
-        if info is not None and stat.S_ISREG(info.st_mode):
-            return package + '.created-dirs'
+        for name in (package.replace('aegis', 'frivane', 1), package):
+            try:
+                info = _relative_lstat(DPKG_INFO + '/' + name + '.postrm')
+            except (OSError, ValueError):
+                continue
+            if info is not None and stat.S_ISREG(info.st_mode):
+                return package + '.created-dirs'
     return None
 
 
@@ -3241,11 +3241,11 @@ EOF
 
   if [[ "${package_name}" == "aegis-server" ]]; then
     cat >> "${path}" <<'EOF'
-    systemctl preset aegis-server.service
+    systemctl preset --preset-mode=enable-only aegis-server.service
 EOF
   else
     cat >> "${path}" <<'EOF'
-    systemctl preset aegis-client.service
+    systemctl preset --preset-mode=enable-only aegis-client.service
 EOF
   fi
 
@@ -3268,7 +3268,7 @@ EOF
 if [ "${1:-}" = configure ]; then
   sums=""
   if command -v dpkg-query >/dev/null 2>&1; then
-    sums=$(dpkg-query --control-path aegis-client md5sums 2>/dev/null || true)
+    sums=$(dpkg-query --control-path frivane-client md5sums 2>/dev/null || true)
   fi
   if [ -n "${sums}" ] && [ -f "${sums}" ] && [ ! -L "${sums}" ]; then
     set +e
@@ -3505,6 +3505,15 @@ PY
   if [ -e /var/lib/aegis-install/client/device-guard.conf ] &&
      [ ! -L /var/lib/aegis-install/client/device-guard.conf ]; then
     /bin/bash /usr/local/lib/aegis/helpers/aegis-device-egress-guard.sh refresh-client-dropin
+  elif [ -z "${2:-}" ] && aegis_live_systemd &&
+       [ ! -e /var/lib/aegis-install/client/device-guard.conf ] &&
+       [ ! -L /var/lib/aegis-install/client/device-guard.conf ] &&
+       [ ! -e /var/lib/aegis-auto/control/v2-enabled ] &&
+       [ ! -L /var/lib/aegis-auto/control/v2-enabled ] &&
+       systemctl is-active --quiet aegis-client.service; then
+    # A renamed package gets no previous version. Replace the old process
+    # only if running. A new or deliberately stopped client stays stopped.
+    systemctl try-restart aegis-client.service
   fi
   # The boot policy copy is the dracut source of truth. aegis-debian13 is the
   # policy program, not a helpers/lib duplicate. A packaged helper that
@@ -3540,26 +3549,10 @@ write_prerm() {
 #!/bin/sh
 set -e
 
-EOF
-
-  cat >> "${path}" <<'EOF'
-
 case "${1:-}" in
   remove|deconfigure)
     if command -v systemctl >/dev/null 2>&1; then
-EOF
-
-  if [[ "${package_name}" == "aegis-server" ]]; then
-    cat >> "${path}" <<'EOF'
       systemctl --no-reload disable --now aegis-server.service >/dev/null 2>&1 || true
-EOF
-  else
-    cat >> "${path}" <<'EOF'
-      systemctl --no-reload disable --now aegis-client.service >/dev/null 2>&1 || true
-EOF
-  fi
-
-  cat >> "${path}" <<'EOF'
     fi
     ;;
 esac
@@ -3643,8 +3636,8 @@ aegis_server_purge_state() {
   aegis_root="${DPKG_ROOT:-}"
   aegis_client_present=
   if [ -e "${aegis_root}/etc/aegis/client" ] || [ -L "${aegis_root}/etc/aegis/client" ] ||
-      [ -f "${aegis_root}/var/lib/dpkg/info/aegis-client.list" ] ||
-      [ -f "${aegis_root}/var/lib/dpkg/info/aegis.list" ]; then
+      [ -f "${aegis_root}/var/lib/dpkg/info/frivane-client.list" ] ||
+      [ -f "${aegis_root}/var/lib/dpkg/info/frivane.list" ]; then
     aegis_client_present=1
   fi
   /usr/bin/python3 -I -B - "${aegis_root:-/}" "${aegis_client_present}" <<'AEGIS_SERVER_PURGE_PY'
@@ -4325,7 +4318,8 @@ aegis_remove_created_parents() {
   if [ -f "${record}" ] && [ ! -L "${record}" ] && [ ! -L "${record_dir}" ]; then
     heir=
     for other in AEGIS_RECORD_HEIRS; do
-      if [ -f "${DPKG_ROOT:-}/var/lib/dpkg/info/${other}.postrm" ]; then
+      if [ -f "${DPKG_ROOT:-}/var/lib/dpkg/info/frivane${other#aegis}.postrm" ] ||
+          [ -f "${DPKG_ROOT:-}/var/lib/dpkg/info/${other}.postrm" ]; then
         heir="${record_dir}/${other}.created-dirs"
         break
       fi
@@ -4568,6 +4562,10 @@ PY_LICENSE_HELPER
     done
   fi
 
+  ln -s "${package_name}" "${stage_dir}/usr/local/bin/${package_name/aegis/frivane}"
+  if [[ "${package_name}" == "aegis-client" ]]; then
+    ln -s aegis-debian13 "${stage_dir}/usr/local/bin/frivane-debian13"
+  fi
   write_control "${debian_dir}/control" "${package_name}" "${package_title}"
   if [[ "${package_name}" == "aegis-client" ]]; then
     write_client_preinst "${debian_dir}/preinst"
@@ -4596,7 +4594,7 @@ EOF
 
   write_md5sums "${stage_dir}" "${debian_dir}"
 
-  local deb_name="${package_name}_${VERSION}_${DEB_ARCH}.deb"
+  local deb_name="${package_name/aegis/frivane}_${VERSION}_${DEB_ARCH}.deb"
   local unverified_deb="${UNVERIFIED_DIR}/${deb_name}"
   release_dpkg_deb --root-owner-group --build -Zxz "${stage_dir}" "${unverified_deb}" >/dev/null
   drop_shared_parent_entries "${unverified_deb}" "${shared_parents}"
@@ -4609,7 +4607,7 @@ EOF
 
 build_package \
   "aegis-server" \
-  "AEGIS relay server" \
+  "Frivane relay server" \
   "usr/local/bin/aegis-server" \
   "usr/lib/systemd/system/aegis-server.service" \
   "usr/lib/sysusers.d/aegis-server.conf" \
@@ -4628,7 +4626,7 @@ build_package \
 
 build_package \
   "aegis-client" \
-  "AEGIS Linux-first client runtime" \
+  "Frivane Linux client" \
   "usr/local/bin/aegis-client" \
   "usr/local/bin/aegis-debian13" \
   "usr/lib/systemd/system/aegis-client.service" \
@@ -4656,22 +4654,22 @@ cargo run --locked -q -p aegis-measure -- build-split-deb-manifest \
 # and libm from DT_NEEDED libm.so.6 (arm64 r1178 shipped static libm).
 python3 -I -B "${ROOT}/scripts/check-linux-elf-imports.py" \
   --arch "${DEB_ARCH}" --require-needed libm.so.6 \
-  --deb-member "${UNVERIFIED_DIR}/aegis-server_${VERSION}_${DEB_ARCH}.deb" usr/local/bin/aegis-server \
-  --deb-member "${UNVERIFIED_DIR}/aegis-client_${VERSION}_${DEB_ARCH}.deb" usr/local/bin/aegis-client >&2
+  --deb-member "${UNVERIFIED_DIR}/frivane-server_${VERSION}_${DEB_ARCH}.deb" usr/local/bin/aegis-server \
+  --deb-member "${UNVERIFIED_DIR}/frivane-client_${VERSION}_${DEB_ARCH}.deb" usr/local/bin/aegis-client >&2
 
 python3 -I -B "${ROOT}/scripts/check-linux-elf-imports.py" --arch "${DEB_ARCH}" \
-  --deb-member "${UNVERIFIED_DIR}/aegis-client_${VERSION}_${DEB_ARCH}.deb" usr/local/bin/aegis-debian13 >&2
-verify_release_host_paths "${UNVERIFIED_DIR}"/aegis-*.deb
+  --deb-member "${UNVERIFIED_DIR}/frivane-client_${VERSION}_${DEB_ARCH}.deb" usr/local/bin/aegis-debian13 >&2
+verify_release_host_paths "${UNVERIFIED_DIR}"/frivane-*.deb
 
 # A reused output directory must not retain a different same-arch version that
 # could be selected by a downstream glob after the new marker appears.
 shopt -s nullglob
-for existing in "${OUTPUT_DIR}"/aegis-*"_${DEB_ARCH}.deb" \
-                "${OUTPUT_DIR}"/aegis-*"_${DEB_ARCH}.deb.sha256"; do
+for existing in "${OUTPUT_DIR}"/frivane-*"_${DEB_ARCH}.deb" \
+                "${OUTPUT_DIR}"/frivane-*"_${DEB_ARCH}.deb.sha256"; do
   existing_name="$(basename "${existing}")"
   case "${existing_name}" in
-    "aegis-server_${VERSION}_${DEB_ARCH}.deb"|"aegis-client_${VERSION}_${DEB_ARCH}.deb"|\
-    "aegis-server_${VERSION}_${DEB_ARCH}.deb.sha256"|"aegis-client_${VERSION}_${DEB_ARCH}.deb.sha256") ;;
+    "frivane-server_${VERSION}_${DEB_ARCH}.deb"|"frivane-client_${VERSION}_${DEB_ARCH}.deb"|\
+    "frivane-server_${VERSION}_${DEB_ARCH}.deb.sha256"|"frivane-client_${VERSION}_${DEB_ARCH}.deb.sha256") ;;
     *) echo "stale same-arch split DEB output: ${existing}" >&2; exit 1 ;;
   esac
 done
@@ -4680,7 +4678,7 @@ shopt -u nullglob
 # Keep the previous complete set until both packages and metadata pass. The
 # manifest is removed first and restored last as the publication marker.
 rm -f "${OUTPUT_DIR}/split-deb-packages.manifest.json"
-for name in "aegis-server_${VERSION}_${DEB_ARCH}.deb" "aegis-client_${VERSION}_${DEB_ARCH}.deb"; do
+for name in "frivane-server_${VERSION}_${DEB_ARCH}.deb" "frivane-client_${VERSION}_${DEB_ARCH}.deb"; do
   mv "${UNVERIFIED_DIR}/${name}" "${OUTPUT_DIR}/${name}"
   mv "${UNVERIFIED_DIR}/${name}.sha256" "${OUTPUT_DIR}/${name}.sha256"
 done
@@ -4690,10 +4688,10 @@ cat <<EOF
 Split Debian packages created
 -----------------------------
 Server package:
-  ${OUTPUT_DIR}/aegis-server_${VERSION}_${DEB_ARCH}.deb
+  ${OUTPUT_DIR}/frivane-server_${VERSION}_${DEB_ARCH}.deb
 
 Client package:
-  ${OUTPUT_DIR}/aegis-client_${VERSION}_${DEB_ARCH}.deb
+  ${OUTPUT_DIR}/frivane-client_${VERSION}_${DEB_ARCH}.deb
 
 Manifest:
   ${OUTPUT_DIR}/split-deb-packages.manifest.json

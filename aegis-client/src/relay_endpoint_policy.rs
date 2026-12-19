@@ -17,6 +17,9 @@ pub struct EffectiveRelayEndpoint {
     pub server_name: String,
     pub masque_server: Option<String>,
     pub masque_server_name: Option<String>,
+    /// Fallback rung: the same relay dialed through the selected outer Geneva
+    /// runtime. Only `effective_relay_tcp_endpoints` creates such an entry.
+    pub outer_geneva: bool,
 }
 
 /// Index in the original admitted `relay.endpoints`, never in route order.
@@ -33,6 +36,7 @@ pub fn effective_relay_endpoints(settings: &RelaySettings) -> Vec<EffectiveRelay
             server_name: settings.server_name.clone(),
             masque_server: settings.masque_server.clone(),
             masque_server_name: settings.masque_server_name.clone(),
+            outer_geneva: false,
         }];
     }
     let ordered: Vec<_> = match &settings.carrier_program {
@@ -68,8 +72,48 @@ pub fn effective_relay_endpoints(settings: &RelaySettings) -> Vec<EffectiveRelay
             server_name: endpoint.server_name.clone(),
             masque_server: endpoint.masque_server.clone(),
             masque_server_name: endpoint.masque_server_name.clone(),
+            outer_geneva: false,
         })
         .collect()
+}
+
+/// Pool for relay TCP sessions and control requests. With a selected outer
+/// Geneva request in `fallback` mode, each literal-IPv4 direct TCP endpoint
+/// gets one more carrier after the whole ordinary pool: the same relay, the
+/// same outer TLS and inner device authentication, dialed through the
+/// selected runtime. Carrier failover orders the rungs; nothing else changes.
+pub fn effective_relay_tcp_endpoints(settings: &RelaySettings) -> Vec<EffectiveRelayEndpoint> {
+    let mut pool = effective_relay_endpoints(settings);
+    if !geneva_fallback(settings) {
+        return pool;
+    }
+    let rung: Vec<_> = pool
+        .iter()
+        .filter(|endpoint| geneva_rung_eligible(endpoint))
+        .map(|endpoint| EffectiveRelayEndpoint {
+            outer_geneva: true,
+            ..endpoint.clone()
+        })
+        .collect();
+    pool.extend(rung);
+    pool
+}
+
+fn geneva_fallback(settings: &RelaySettings) -> bool {
+    settings
+        .outer_geneva
+        .as_ref()
+        .is_some_and(|request| request.is_fallback())
+}
+
+/// The selected engine owns IPv4 TCP to a pinned relay only. Fronted, bridge,
+/// web-response, WebRTC and QUIC routes keep their own carriers.
+fn geneva_rung_eligible(endpoint: &EffectiveRelayEndpoint) -> bool {
+    matches!(endpoint.channel, None | Some(CarrierChannel::DirectH2))
+        && matches!(
+            endpoint.server.parse::<std::net::SocketAddr>(),
+            Ok(std::net::SocketAddr::V4(_))
+        )
 }
 
 pub fn effective_relay_udp_endpoints(settings: &RelaySettings) -> Vec<EffectiveRelayEndpoint> {
@@ -98,6 +142,7 @@ pub fn effective_relay_udp_endpoints(settings: &RelaySettings) -> Vec<EffectiveR
                 server_name: endpoint.server_name.clone(),
                 masque_server: endpoint.masque_server.clone(),
                 masque_server_name: endpoint.masque_server_name.clone(),
+                outer_geneva: false,
             })
             .collect(),
     }
@@ -108,6 +153,11 @@ pub fn relay_settings_for_endpoint(
     endpoint: &EffectiveRelayEndpoint,
 ) -> RelaySettings {
     let mut selected = settings.clone();
+    if geneva_fallback(settings) && !endpoint.outer_geneva {
+        // Ordinary rung of a fallback profile: the Chrome-shaped kernel
+        // socket, exactly as without a selected request.
+        selected.outer_geneva = None;
+    }
     selected.server = endpoint.server.clone();
     selected.server_name = endpoint.server_name.clone();
     // An endpoint-specific MASQUE address wins. Otherwise preserve the
@@ -216,6 +266,10 @@ pub fn format_authority_host(host: &str) -> String {
         host.to_string()
     }
 }
+
+#[cfg(test)]
+#[path = "relay_endpoint_geneva_tests.rs"]
+mod geneva_rung_tests;
 
 #[cfg(test)]
 mod tests {
@@ -340,6 +394,7 @@ mod tests {
             server_name: "relay.example".into(),
             masque_server: None,
             masque_server_name: None,
+            outer_geneva: false,
         };
         assert!(endpoint_runtime_ready(&endpoint));
         endpoint.server_name = "   ".into();

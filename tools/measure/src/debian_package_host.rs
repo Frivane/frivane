@@ -239,7 +239,7 @@ pub fn build_debian_package_host_run_summary(
         ],
         "phase_results": phases,
         "expected_units": ["aegis-server.service", "aegis-client.service"],
-        "expected_packages": ["aegis-server", "aegis-client"],
+        "expected_packages": ["frivane-server", "frivane-client"],
         "validation_root": inputs.validation_root,
         "upgrade_reapply_mode": inputs.upgrade_reapply_mode,
     });
@@ -576,8 +576,8 @@ pub fn build_debian_package_host_pilot_inputs(
 pub fn verify_debian_package_host_install_state(
     inputs: DebianPackageHostDpkgStateInputs<'_>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    expect_package_status(inputs.dpkg_query, "aegis-server", "install ok installed")?;
-    expect_package_status(inputs.dpkg_query, "aegis-client", "install ok installed")?;
+    expect_package_status(inputs.dpkg_query, "frivane-server", "install ok installed")?;
+    expect_package_status(inputs.dpkg_query, "frivane-client", "install ok installed")?;
     expect_path_is_file(inputs.validation_root, "/usr/local/bin/aegis-server")?;
     expect_path_is_file(inputs.validation_root, "/usr/local/bin/aegis-client")?;
     expect_path_is_file(inputs.validation_root, "/usr/local/bin/aegis-debian13")?;
@@ -597,12 +597,12 @@ pub fn verify_debian_package_host_remove_state(
 ) -> Result<(), Box<dyn std::error::Error>> {
     expect_package_status(
         inputs.dpkg_query,
-        "aegis-server",
+        "frivane-server",
         "deinstall ok config-files",
     )?;
     expect_package_status(
         inputs.dpkg_query,
-        "aegis-client",
+        "frivane-client",
         "deinstall ok config-files",
     )?;
     expect_path_absent(inputs.validation_root, "/usr/local/bin/aegis-server")?;
@@ -616,8 +616,8 @@ pub fn verify_debian_package_host_remove_state(
 pub fn verify_debian_package_host_purge_state(
     inputs: DebianPackageHostDpkgStateInputs<'_>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    expect_package_absent(inputs.dpkg_query, "aegis-server")?;
-    expect_package_absent(inputs.dpkg_query, "aegis-client")?;
+    expect_package_absent(inputs.dpkg_query, "frivane-server")?;
+    expect_package_absent(inputs.dpkg_query, "frivane-client")?;
     expect_path_absent(inputs.validation_root, "/etc/default/aegis-server")?;
     expect_path_absent(inputs.validation_root, "/etc/default/aegis-client")?;
     Ok(())
@@ -630,8 +630,8 @@ pub fn check_dpkg_lifecycle_smoke_state(
     let hooks = std::fs::read_to_string(inputs.hook_log)?;
     match inputs.phase {
         "installed" => {
-            expect_text_contains(&status, "Package: aegis-server")?;
-            expect_text_contains(&status, "Package: aegis-client")?;
+            expect_text_contains(&status, "Package: frivane-server")?;
+            expect_text_contains(&status, "Package: frivane-client")?;
             for path in [
                 "/usr/local/bin/aegis-server",
                 "/usr/local/bin/aegis-client",
@@ -681,8 +681,8 @@ pub fn check_dpkg_lifecycle_smoke_state(
             }
         }
         "purged" => {
-            expect_text_absent(&status, "Package: aegis-server")?;
-            expect_text_absent(&status, "Package: aegis-client")?;
+            expect_text_absent(&status, "Package: frivane-server")?;
+            expect_text_absent(&status, "Package: frivane-client")?;
             expect_path_absent(inputs.rootdir, "/etc/default/aegis-server")?;
             expect_path_absent(inputs.rootdir, "/etc/default/aegis-client")?;
             for needle in [
@@ -967,8 +967,8 @@ pub fn check_debian_package_host_contract_run_mode(
     }
 
     expect_text_contains(&dpkg_log, "--install")?;
-    expect_text_contains(&dpkg_log, "--remove aegis-client aegis-server")?;
-    expect_text_contains(&dpkg_log, "--purge aegis-client aegis-server")?;
+    expect_text_contains(&dpkg_log, "--remove frivane-client frivane-server")?;
+    expect_text_contains(&dpkg_log, "--purge frivane-client frivane-server")?;
     expect_line_count(&helper_lines, "redirect:teardown", 4)?;
     expect_line_count(&helper_lines, "tproxy:teardown", 4)?;
     expect_path_is_file(
@@ -986,8 +986,8 @@ pub fn check_debian_package_host_contract_script(
     let text = std::fs::read_to_string(inputs.script)?;
     for needle in [
         "--install \"${server_deb}\" \"${client_deb}\"",
-        "--remove aegis-client aegis-server",
-        "--purge aegis-client aegis-server",
+        "--remove frivane-client frivane-server",
+        "--purge frivane-client frivane-server",
         "verify_disabled_units",
         "service_start",
         "upgrade_reapply",

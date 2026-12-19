@@ -388,6 +388,8 @@ struct Stack {
     outer_ca: PathBuf,
     device: secure_channel::ClientSettings,
     rogue: secure_channel::ClientSettings,
+    /// The direct relay itself, behind proxy A.
+    direct_address: SocketAddr,
     _direct: Owned,
     _origin: Owned,
 }
@@ -489,6 +491,7 @@ impl Stack {
             outer_ca,
             device,
             rogue,
+            direct_address,
             _direct: direct,
             _origin: origin,
         }
@@ -1158,3 +1161,6 @@ async fn all_carriers_blocked_fails_closed_without_native_egress() {
 
 #[path = "brain_recovery_tests.rs"]
 mod brain_recovery;
+
+#[path = "geneva_fallback_stand_tests.rs"]
+mod geneva_fallback_stand;

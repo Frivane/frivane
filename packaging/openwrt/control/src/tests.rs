@@ -184,8 +184,8 @@ fn package_description_is_read_from_both_formats() {
 
 #[test]
 fn install_command_keeps_the_signature_choice_explicit() {
-    let arguments = |manager: Manager, untrusted| {
-        let command = manager.install("/tmp/aegis.pkg".as_ref(), untrusted);
+    let arguments = |manager: Manager, untrusted, luci| {
+        let command = manager.install("/tmp/aegis.pkg".as_ref(), untrusted, luci);
         let words: Vec<_> = command
             .get_args()
             .map(|word| word.to_string_lossy().into_owned())
@@ -193,14 +193,21 @@ fn install_command_keeps_the_signature_choice_explicit() {
         words.join(" ")
     };
     assert_eq!(
-        arguments(Manager::Apk, false),
-        "add --upgrade /tmp/aegis.pkg aegis"
+        arguments(Manager::Apk, false, false),
+        "add --upgrade /tmp/aegis.pkg frivane"
     );
     assert_eq!(
-        arguments(Manager::Apk, true),
-        "--allow-untrusted add --upgrade /tmp/aegis.pkg aegis"
+        arguments(Manager::Apk, true, false),
+        "--allow-untrusted add --upgrade /tmp/aegis.pkg frivane"
     );
-    assert_eq!(arguments(Manager::Opkg, true), "install /tmp/aegis.pkg");
+    assert_eq!(
+        arguments(Manager::Apk, false, true),
+        "add --upgrade /tmp/aegis.pkg luci-app-frivane luci-app-aegis"
+    );
+    assert_eq!(
+        arguments(Manager::Opkg, true, false),
+        "install /tmp/aegis.pkg"
+    );
 }
 
 #[test]

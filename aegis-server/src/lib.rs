@@ -314,8 +314,7 @@ async fn run_server_with_readiness(
     let _group_tasks = auth
         .inner_tls
         .as_ref()
-        .and_then(|server| server.group())
-        .map(|group| group.start());
+        .and_then(|server| server.start_group());
     let acceptor = outer_tls::Acceptor::new(&cfg)?;
     let listener = TcpListener::bind(&cfg.listen)
         .await

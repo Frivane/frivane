@@ -7,6 +7,43 @@ endpoints, and a configuration with explicit `relay.outer_geneva`. Every selecte
 absence always refuses. The controlled standalone core example remains separate.
 The default installer/profile behavior without selected outer Geneva is unchanged. IPv6 and QUIC outer transports are refused before packet activation.
 
+## Activation: always or fallback
+
+The private request may carry `"activation": "fallback"`. Without it the
+request keeps its original meaning (`always`): every relay TCP dial uses the
+selected runtime, and the serialized request and its digest are unchanged.
+
+With `fallback`, relay TCP sessions and control requests first use the
+ordinary carrier: the kernel TCP socket with the Chrome-shaped outer TLS, as in
+a profile without Geneva. Each literal-IPv4 direct relay endpoint gets one
+extra carrier after the whole ordinary pool: the same relay, the same outer TLS
+and inner device authentication, dialed through the selected runtime. Carrier
+failover orders them, so this rung is used only after a pre-authentication
+block signal on the ordinary carrier (dial timeout or refusal, a reset outer
+handshake, an establishment timeout, a refused edge) or while that carrier's
+breaker is open. After its cooldown the ordinary carrier gets one trial and
+traffic returns to it. A session moves to the next carrier only before device
+authentication; a failure after it ends the session and no byte is replayed.
+The native runtime starts on the first dial of the rung, not at service start.
+`fallback` requires `relay.carrier_failover` (one explicit relay is then enough,
+and at most eight, because each gets a rung) and refuses the endpoint bandit.
+UDP, `grpc_datagram`, QUIC and MASQUE stay on their own carriers and never
+enter this engine. Fronted, bridge, web-response and QUIC routes get no rung.
+
+### IPv6
+
+IPv6 relay endpoints stay refused for both modes. The live packet serializer
+(`aegis-geneva/src/live/wire.rs`) decodes and emits IPv4 frames only and
+refuses IPv6; the native runtime, its owned `ip` table, the flow pins, the TUN
+reinjection path and the installed NETDEV guard are all IPv4. An IPv6 rung
+would need a new serializer with extension-header and hop-limit semantics, an
+`ip6` owned table, NDP-resolved next-hop ownership and an IPv6 guard policy.
+Approximating it, for example by sending a rewritten IPv6 relay flow through
+the IPv4 engine or through raw AF_PACKET frames that the original INET guard
+does not filter, could put packets on the wire outside the guard. Until that
+engine exists with its own native acceptance, an IPv6-only relay keeps its
+ordinary carriers only.
+
 ## Managed full-wide device selection
 
 `device bundle-render` accepts the paired `--relay-geneva-request` and
@@ -75,12 +112,24 @@ be exactly `binary --device-online-bundle path --config config
 must match. Missing, reordered or additional arguments refuse. Omitting the
 object retains the original exact five-argument offline role. Authenticated
 same-key renewal validation remains in the client; the new role grant does not
-authorize an arbitrary public bundle or key. The selected drop-in deliberately
-sets `Restart=no`. A selected request has a bounded runtime lease, at most one
-hour; lease termination or a renewal boundary that exits the client leaves it
-stopped and blocked. Unattended renewal/restart is not implemented for this
-selection. A fresh start requires explicit stopped recovery and renewed exact
-authorization under an independent controller.
+authorize an arbitrary public bundle or key. A selected request has a bounded
+runtime lease, at most one hour. The client renews it without an operator:
+shortly before the deadline (a tenth of the lease, between 5 and 60 seconds and
+at most half of it) it drains its sessions, stops the runtime as a requested
+normal stop and exits with status 75. The selected drop-in sets
+`Restart=on-failure` with `RestartSec=3`, so systemd starts it again. Every
+start, including this one, runs the same chain as the first start: the
+ordinary stop hook blocks the guard, `recover` blocks again and removes only
+dead owned journals, the device guard binds the exact new main process, and
+runtime authorization grants a fresh lease. Nothing carries across the boundary
+and no authenticated stream is replayed; sessions reconnect. A runtime fault or
+lease expiry (a missed renewal) is restarted the same way. Twenty starts within
+five minutes stop the unit (`StartLimitBurst=20`, `StartLimitIntervalSec=300`):
+a refusal loop, which restarts every few seconds, leaves it failed, stopped and
+blocked within about a minute and a half, as before. Renewal alone stays below
+that limit for leases of 20 seconds or longer; shorter leases are for
+controlled tests only. Status 75 means a clean renewal boundary; a boundary whose cleanup
+also failed keeps the ordinary failure status and is restarted the same way.
 Private config, identity keys, strategy text, tokens and certificates are not
 copied into the public manifest. Root administrative pins supplement, and do not
 replace, verified release-signature provenance.

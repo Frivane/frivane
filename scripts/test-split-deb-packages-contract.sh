@@ -33,8 +33,8 @@ case "${ARCH}" in
 esac
 NATIVE_RELEASE_DIR="${TARGET_DIR}/${TARGET_TRIPLE}/release"
 
-SERVER_DEB="${TMP_DIR}/aegis-server_${VERSION}_${DEB_ARCH}.deb"
-CLIENT_DEB="${TMP_DIR}/aegis-client_${VERSION}_${DEB_ARCH}.deb"
+SERVER_DEB="${TMP_DIR}/frivane-server_${VERSION}_${DEB_ARCH}.deb"
+CLIENT_DEB="${TMP_DIR}/frivane-client_${VERSION}_${DEB_ARCH}.deb"
 SERVER_SHA="${SERVER_DEB}.sha256"
 CLIENT_SHA="${CLIENT_DEB}.sha256"
 MANIFEST_PATH="${TMP_DIR}/split-deb-packages.manifest.json"
@@ -51,6 +51,18 @@ dpkg-deb -x "${SERVER_DEB}" "${SERVER_EXTRACT}"
 dpkg-deb -e "${SERVER_DEB}" "${SERVER_CTRL}"
 dpkg-deb -x "${CLIENT_DEB}" "${CLIENT_EXTRACT}"
 dpkg-deb -e "${CLIENT_DEB}" "${CLIENT_CTRL}"
+
+for role in client server; do
+  deb="$TMP_DIR/frivane-${role}_${VERSION}_${DEB_ARCH}.deb"
+  [[ "$(dpkg-deb -f "$deb" Package)" == "frivane-$role" ]]
+  [[ "$(dpkg-deb -f "$deb" Provides)" == "aegis-$role (= $VERSION)" ]]
+  # Breaking 0.3.54 makes apt run its removal hooks first. Replaces lets
+  # dpkg transfer the complete payload and retire the emptied predecessor.
+  [[ "$(dpkg-deb -f "$deb" Replaces)" == "aegis-$role (<< $VERSION)" ]]
+  [[ "$(dpkg-deb -f "$deb" Breaks)" == "aegis-$role (<< 0.3.54)" ]]
+  [[ "$(readlink "$TMP_DIR/$role-extract/usr/local/bin/frivane-$role")" == "aegis-$role" ]]
+done
+[[ "$(readlink "$CLIENT_EXTRACT/usr/local/bin/frivane-debian13")" == aegis-debian13 ]]
 
 # Recalculate from the actual archive payload, not the pre-archive root.
 python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" --stage "${SERVER_EXTRACT}" \
@@ -185,7 +197,7 @@ for control in (client_deps, server_deps):
         assert re.search(r'\b' + library + r' \(>= [0-9][^)]*\)', control), library
 
 postinst = (client_ctrl / 'postinst').read_text()
-assert 'systemctl preset aegis-client.service' in postinst
+assert 'systemctl preset --preset-mode=enable-only aegis-client.service' in postinst
 assert 'systemctl preset aegis-auto-' not in postinst
 PY
 

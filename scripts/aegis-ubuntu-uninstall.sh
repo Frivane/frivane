@@ -580,12 +580,12 @@ print(value if isinstance(value, str) and "\n" not in value else "")' "${manifes
 # ignored: it can name a different file, and apt never writes one.
 apt_cache_release_dir() {
     local version arch cache plain encoded
-    version="$(dpkg-query --show --showformat='${Version}' aegis-client 2>/dev/null)" || return 1
+    version="$(dpkg-query --show --showformat='${Version}' frivane-client 2>/dev/null)" || return 1
     arch="$(dpkg --print-architecture 2>/dev/null)" || return 1
     [[ "${version}" =~ ^[A-Za-z0-9.+:~_-]{1,128}$ && "${arch}" =~ ^[a-z0-9-]{1,32}$ ]] || return 1
     cache="${ROOT_PREFIX}/var/cache/apt/archives"
-    plain="${cache}/aegis-client_${version}_${arch}.deb"
-    encoded="${cache}/aegis-client_${version//:/%3a}_${arch}.deb"
+    plain="${cache}/frivane-client_${version}_${arch}.deb"
+    encoded="${cache}/frivane-client_${version//:/%3a}_${arch}.deb"
     if ! { [[ -f "${plain}" && ! -L "${plain}" ]] || [[ -f "${encoded}" && ! -L "${encoded}" ]]; }; then
         return 1
     fi
@@ -627,7 +627,7 @@ for path in sorted(lists.iterdir()):
     stanza = {}
     def consider(row):
         global found
-        if (row.get("Package") == "aegis-client" and row.get("Version") == version and
+        if (row.get("Package") == "frivane-client" and row.get("Version") == version and
                 row.get("Architecture") == arch):
             found = True
             if row.get("SHA256") != digest:
@@ -776,7 +776,7 @@ roster_unit_sha256() {
     if [[ -n "${STAGE_CACHE_DIR:-}" && -d "${STAGE_CACHE_DIR}" && ! -L "${STAGE_CACHE_DIR}" ]]; then
         cache="${STAGE_CACHE_DIR}/roster.sha256"
         if [[ ! -e "${cache}" && ! -L "${cache}" ]]; then
-            if prerm="$(dpkg-query --control-path aegis-client prerm 2>/dev/null)" &&
+            if prerm="$(dpkg-query --control-path frivane-client prerm 2>/dev/null)" &&
                [[ -f "${prerm}" && ! -L "${prerm}" ]] &&
                python3 -I -B - "${prerm}" > "${cache}.tmp" <<'PY'
 import ast, json, pathlib, re, sys
@@ -812,7 +812,7 @@ PY
             done < "${cache}"
         fi
     fi
-    prerm="$(dpkg-query --control-path aegis-client prerm 2>/dev/null)" || return 1
+    prerm="$(dpkg-query --control-path frivane-client prerm 2>/dev/null)" || return 1
     [[ -f "${prerm}" && ! -L "${prerm}" ]] || return 1
     python3 -I -B - "${prerm}" "${rel}" <<'PY'
 import ast, json, pathlib, sys
@@ -904,7 +904,7 @@ explicit_role_restore_preflight() {
             explicit_role_release_deb || return 1
         fi
     fi
-    sums="$(dpkg-query --control-path aegis-client md5sums)" || return 1
+    sums="$(dpkg-query --control-path frivane-client md5sums)" || return 1
     [[ -f "${sums}" && ! -L "${sums}" ]] || return 1
     while read -r sum rel; do
         if [[ ! "${rel}" =~ ^etc/systemd/system/aegis-[A-Za-z0-9@.-]+$ ]]; then
@@ -926,12 +926,12 @@ explicit_role_restore_preflight() {
 # the signed apt index when that index lists this version.
 explicit_role_release_deb() {
     local version arch dir deb plain encoded
-    version="$(dpkg-query --show --showformat='${Version}' aegis-client)" || return 1
+    version="$(dpkg-query --show --showformat='${Version}' frivane-client)" || return 1
     arch="$(dpkg --print-architecture)" || return 1
     [[ "${version}" =~ ^[A-Za-z0-9.+:~_-]{1,128}$ && "${arch}" =~ ^[a-z0-9-]{1,32}$ ]] || return 1
     dir="$(release_packages_dir)" || return 1
-    plain="${dir}/aegis-client_${version}_${arch}.deb"
-    encoded="${dir}/aegis-client_${version//:/%3a}_${arch}.deb"
+    plain="${dir}/frivane-client_${version}_${arch}.deb"
+    encoded="${dir}/frivane-client_${version//:/%3a}_${arch}.deb"
     if [[ -f "${plain}" && ! -L "${plain}" ]]; then
         deb="${plain}"
     elif [[ -f "${encoded}" && ! -L "${encoded}" ]]; then
@@ -1042,7 +1042,7 @@ explicit_role_package_handoff() {
     if ! deb="$(explicit_role_release_deb 2>/dev/null)"; then
         deb=""
     fi
-    sums="$(dpkg-query --control-path aegis-client md5sums)" || return 1
+    sums="$(dpkg-query --control-path frivane-client md5sums)" || return 1
     [[ -f "${sums}" && ! -L "${sums}" ]] || return 1
     while read -r sum rel; do
         [[ -e "/${rel}" || -L "/${rel}" ]] && continue
@@ -1206,7 +1206,7 @@ if [[ "${ACTION}" == purge ]]; then
     # A damaged DEB may have lost every unit while dpkg still owns its helper
     # sources. It must reach typed admission before any legacy sweep.
     if [[ -z "${ROOT_PREFIX}" && -x /usr/bin/dpkg-query ]] && ! native_rpm_system; then
-        if package_state="$(/usr/bin/dpkg-query --show --showformat='${db:Status-Status}' aegis-client 2>/dev/null)"; then
+        if package_state="$(/usr/bin/dpkg-query --show --showformat='${db:Status-Status}' frivane-client 2>/dev/null)"; then
             [[ "$package_state" == not-installed ]] || v2_owned=1
         fi
     fi
@@ -1463,7 +1463,7 @@ RECOVERY_PATHS=("/etc/resolv.conf.aegis-wide-bak" "/var/lib/aegis-install/client
 # takes the first present fixed copy (the packaged helper, the active journal's
 # retained lib/, the passive journal's retained helper tree) after the same
 # owner and mode walk, and only with this commit's exact module bytes.
-MANUAL_PURGE_MODULE_SHA256=fe5d2e0f7da9cd73c904d7870d9e1f680190869ddb265051a5f8371956ea95e9
+MANUAL_PURGE_MODULE_SHA256=cf9faa6ad4544e189ada2a1b063ed25804a43c0c6d8e1ac13e4615c6fa9c35bd
 load_ubuntu_manual_purge() {
     local source_path="${WRAPPER_SOURCE}" module held digest
     if [[ -z "${source_path}" ]]; then
@@ -3014,7 +3014,7 @@ verify_clean() {
         fi
     done
     if native_rpm_system && ! residue_rpm_client_absent; then
-        echo 'verify=leftover package=aegis-client manager=rpm'
+        echo 'verify=leftover package=frivane-client manager=rpm'
         leftovers=$((leftovers + 1))
     fi
     report_retained_state

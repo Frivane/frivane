@@ -626,19 +626,19 @@ pub fn privileged(
             return Err(ProvisionError::new(ErrorCode::SudoRequired, "", Lang::En));
         }
     }
-    if lab {
-        // sudo drops the caller's environment. env sets the flag for the
-        // installer only, and only when this process was started as a lab run.
+    // The verified installer executes a private update candidate. /tmp may be noexec.
+    if matches!(args, [op, ..] if op == "materials")
+        || matches!(args, [op, sub, ..] if op == "preflight" && sub == "admit")
+    {
+        parts.extend(["env", "TMPDIR=/root"].map(str::to_owned));
+    } else if lab {
         parts.push("env".to_owned());
+    }
+    if lab {
         parts.push("AEGIS_OWN_LAB=1".to_owned());
     }
-    parts.push("python3".to_owned());
-    parts.push("-I".to_owned());
-    parts.push("-B".to_owned());
-    parts.push("-c".to_owned());
-    parts.push(launcher);
-    parts.push(script.to_owned());
-    parts.push(digest);
+    parts.extend(["python3", "-I", "-B", "-c"].map(str::to_owned));
+    parts.extend([launcher, script.to_owned(), digest]);
     parts.extend(args.iter().cloned());
     let command = parts
         .iter()

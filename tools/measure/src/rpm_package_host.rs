@@ -77,8 +77,8 @@ pub fn build_rpm_package_host_run_summary(validation_root: &str) -> Value {
     json!({
         "artifact_schema": "rpm_package_host_run_summary_v1",
         "expected_packages": [
-            "aegis-server",
-            "aegis-client",
+            "frivane-server",
+            "frivane-client",
         ],
         "expected_units": [
             "aegis-server.service",
@@ -165,7 +165,7 @@ pub fn check_rpm_package_host_contract_run_mode(
     expect_string_field(&summary, "validation_root", &root)?;
     expect_text_contains(&rpm_log, "-Uvh")?;
     expect_text_contains(&rpm_log, "-Uvh --replacepkgs")?;
-    expect_text_contains(&rpm_log, "-e aegis-client aegis-server")?;
+    expect_text_contains(&rpm_log, "-e frivane-client frivane-server")?;
     expect_path_absent(inputs.validation_root, "/etc/default/aegis-server")?;
     expect_path_absent(inputs.validation_root, "/etc/default/aegis-client")?;
     Ok(())
@@ -178,7 +178,7 @@ pub fn check_rpm_package_host_contract_script(
     for needle in [
         "if AEGIS_RPM_POSTINSTALL_NONCE=\"${nonce}\" run_rpm_mutation -Uvh \"$@\"; then",
         "install_rpms_checked first \"${server_rpm}\" \"${client_rpm}\"",
-        "run_rpm_mutation -e aegis-client aegis-server",
+        "run_rpm_mutation -e frivane-client frivane-server",
         "install_rpms_checked reinstall \"${server_rpm}\" \"${client_rpm}\"",
         "install_rpms_checked reapply --replacepkgs \"${server_rpm}\" \"${client_rpm}\"",
         r#"if [[ "$(run_as_root cat -- "${receipt}/aegis-server.ok" 2>/dev/null || true)" == "${nonce}" ]]; then"#,

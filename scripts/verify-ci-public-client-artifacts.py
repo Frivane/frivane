@@ -160,7 +160,7 @@ def verify(directory, commit, arch="x86_64"):
     assert receipt["retention_result"] == "PUBLIC_CLIENT_ARTIFACTS_COPIED"
     assert receipt["public_bundle_schema"] in ("aegis_client_release_bundle_manifest_v2", "aegis_client_release_bundle_manifest_v3")
     bundle = receipt["public_bundle"]
-    assert re.fullmatch(r"aegis-client-[0-9.]+-linux-" + arch, bundle)
+    assert re.fullmatch(r"frivane-client-[0-9.]+-linux-" + arch, bundle)
     archive_name = bundle + ".tar.gz"
     checksum_name = archive_name + ".sha256"
     hashes = receipt["copied_file_sha256"]

@@ -23,6 +23,9 @@ static PRIVATE_LOGS: AtomicBool = AtomicBool::new(true);
 
 pub fn set_private_logs(on: bool) {
     PRIVATE_LOGS.store(on, Ordering::Relaxed);
+    if on {
+        crate::connection::clear_feed();
+    }
 }
 
 pub fn private_logs_enabled() -> bool {
@@ -35,6 +38,9 @@ static FORENSIC_REDACT: AtomicBool = AtomicBool::new(false);
 
 pub fn set_forensic_redact(on: bool) {
     FORENSIC_REDACT.store(on, Ordering::Relaxed);
+    if on {
+        crate::connection::clear_feed();
+    }
 }
 
 /// Audit F4: other subsystems (the Brain state store) consult this to also go
@@ -770,6 +776,7 @@ pub fn init(path: Option<PathBuf>) -> io::Result<()> {
 }
 
 pub fn emit(level: &'static str, code: RuntimeEventCode, message: &'static str, mut fields: Value) {
+    crate::connection::observe(code, &fields);
     if forensic_redact_enabled() {
         return;
     }

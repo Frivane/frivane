@@ -2,11 +2,11 @@
 # Регистрация раннего запуска безопасна: enabled=0, сеть не меняется.
 set -e
 # Пользователь и правила создаются только на роутере, не в сборщике прошивок.
-[ -z "${IPKG_INSTROOT:-}" ] || { printf '%s\n' 'The aegis package is installed on a running router only.' 'Пакет aegis ставят на работающий роутер.' >&2; exit 1; }
+[ -z "${IPKG_INSTROOT:-}" ] || { printf '%s\n' 'The frivane package is installed on a running router only.' 'Пакет frivane ставят на работающий роутер.' >&2; exit 1; }
 . /lib/functions.sh
-pkgname=aegis
+pkgname=frivane
 root=
-add_group_and_user aegis
+add_group_and_user frivane
 /etc/init.d/aegis enable
 
 # S19aegis идёт перед S19firewall. include работает и после reload без iface.

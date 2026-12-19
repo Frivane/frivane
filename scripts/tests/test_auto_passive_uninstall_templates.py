@@ -142,7 +142,7 @@ class FakeSystemd:
              mock.patch.object(coordinator, "Path", FakePath), \
              mock.patch.object(coordinator, "_uninstall_dpkg_status", return_value=(
                  subprocess.CompletedProcess(
-                     [], 1, b"", b"dpkg-query: no packages found matching aegis-client\n"))):
+                     [], 1, b"", b"dpkg-query: no packages found matching frivane-client\n"))):
             yield self
 
 

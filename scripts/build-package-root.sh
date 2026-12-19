@@ -13,8 +13,8 @@ Usage:
   scripts/build-package-root.sh <output-dir>
 
 Builds release binaries and produces a package-root staging artifact:
-  <output-dir>/aegis-package-root-<version>-linux-<arch>/
-  <output-dir>/aegis-package-root-<version>-linux-<arch>.tar.gz
+  <output-dir>/frivane-package-root-<version>-linux-<arch>/
+  <output-dir>/frivane-package-root-<version>-linux-<arch>.tar.gz
 
 The package-root contains a canonical rootfs layout meant as a baseline for
 future deb/rpm packaging work.
@@ -236,7 +236,7 @@ META="$(cargo run --locked -q -p aegis-measure -- release-package-metadata --roo
 TARGET_DIR="$(printf '%s\n' "${META}" | sed -n '1p')"
 VERSION="$(printf '%s\n' "${META}" | sed -n '2p')"
 verify_package_lockfile
-PACKAGE_NAME="aegis-package-root-${VERSION}-linux-${ARCH}"
+PACKAGE_NAME="frivane-package-root-${VERSION}-linux-${ARCH}"
 PACKAGE_DIR="${OUTPUT_DIR}/${PACKAGE_NAME}"
 ROOTFS_DIR="${PACKAGE_DIR}/rootfs"
 ARCHIVE_PATH="${OUTPUT_DIR}/${PACKAGE_NAME}.tar.gz"
@@ -326,6 +326,7 @@ python3 -I -B "${ROOT}/scripts/security/verify-server-release-keylog-exclusion.p
   --binary "${TARGET_DIR}/${SERVER_RELEASE}/aegis-server" \
   --copy "${ROOTFS_DIR}/usr/local/bin/aegis-server" --expected-sha256 "${SERVER_CHECKED_SHA}" "${SFU_VERIFY_ARGS[@]}" >/dev/null
 cp "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-client" "${ROOTFS_DIR}/usr/local/bin/aegis-client"
+ln -sf aegis-client "${ROOTFS_DIR}/usr/local/bin/frivane"
 cp "${TARGET_DIR}/${TARGET_TRIPLE}/release/aegis-debian13" "${ROOTFS_DIR}/usr/local/bin/aegis-debian13"
 cp "${ROOT}/aegis-server.toml.example" "${ROOTFS_DIR}/usr/share/aegis/examples/aegis-server.toml.example"
 cp "${ROOT}/config.example.toml" "${ROOTFS_DIR}/usr/share/aegis/examples/config.example.toml"

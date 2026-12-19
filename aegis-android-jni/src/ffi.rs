@@ -1,6 +1,7 @@
 //! JNI entry points for the Android shell. Indices match NDK 29 `jni.h`.
 //! The shell passes bytes and a directory; admission stays in `aegis-client`.
 
+mod connection;
 mod fleet;
 mod invite;
 mod split_tunnel;

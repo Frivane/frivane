@@ -201,7 +201,7 @@ fn release_entry_admits_the_archive_without_leaving_the_tree() {
     let built = research_fixture();
     let input = inputs(built.path());
     build(&input).unwrap();
-    let name = "aegis-research-0.3.50-linux-x86_64";
+    let name = "frivane-research-0.3.50-linux-x86_64";
     let output = tempfile::tempdir().unwrap();
     publish_archive(built.path(), output.path(), name, false);
     let entry = linux_release_entry(
@@ -238,7 +238,7 @@ fn release_entry_refuses_a_mutated_or_missing_research_archive() {
     let built = research_fixture();
     let input = inputs(built.path());
     build(&input).unwrap();
-    let name = "aegis-research-0.3.50-linux-x86_64";
+    let name = "frivane-research-0.3.50-linux-x86_64";
     let output = tempfile::tempdir().unwrap();
     let admit = |dir: &Path| {
         linux_release_entry(

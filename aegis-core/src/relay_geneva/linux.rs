@@ -2937,6 +2937,11 @@ impl LinuxRuntime {
     pub fn is_failed(&self) -> bool {
         self.failed.load(Ordering::Acquire) || Instant::now() >= self.deadline
     }
+    /// Time left on this instance's bounded lease; zero once it has expired.
+    /// The client renews by an orderly stop before this reaches zero.
+    pub fn lease_remaining(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
+    }
     pub fn packet_counters(&self) -> io::Result<NativePacketCounters> {
         self.counters.snapshot()
     }
@@ -4390,6 +4395,7 @@ mod tests {
             inbound_queue: 10,
             socket_mark: 1024,
             max_duration_secs: 60,
+            activation: Default::default(),
         };
         // Empty path cannot be a valid journal directory. These negative fixtures
         // never arm rules, invoke a helper, bind IP traffic or manufacture evidence.
@@ -4544,6 +4550,7 @@ mod tests {
             inbound_queue: 10,
             socket_mark: 4,
             max_duration_secs: 1,
+            activation: Default::default(),
         };
         assert!(ethernet_packet(&[0; 40], false, &req, true).is_err());
     }
@@ -4573,6 +4580,7 @@ mod tests {
             inbound_queue: 432,
             socket_mark: policy.socket_mark,
             max_duration_secs: 24,
+            activation: Default::default(),
         };
         let binding = installed_guard::CurrentClientBinding {
             boot_id: "00000000-0000-0000-0000-000000000000".into(),

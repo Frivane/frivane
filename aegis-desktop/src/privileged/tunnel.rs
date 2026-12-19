@@ -18,6 +18,13 @@ pub fn status(state: &State) -> Result<Status> {
     )?;
     Ok(Status {
         step: state.step,
+        connection_status_v1: if state.step == Step::Installed
+            && model::service(&output) == model::Service::Running
+        {
+            super::connection::status().ok()
+        } else {
+            None
+        },
         service: model::service(&output),
         invitation_consumed: state.redeemed,
     })

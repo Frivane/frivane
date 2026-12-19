@@ -82,12 +82,12 @@ ALMA_POLICY = 'usr/lib/aegis/aegis_client.cil'
 ALMA_PATHS = (ALMA_CARRIER, ALMA_POLICY)
 ELF_MAGIC = b'\x7fELF'
 ROLE_ELF = {
-    'aegis-server': 'usr/local/bin/aegis-server',
-    'aegis-client': 'usr/local/bin/aegis-client',
+    'frivane-server': 'usr/local/bin/aegis-server',
+    'frivane-client': 'usr/local/bin/aegis-client',
 }
 REQUIRED_DIRS = {
-    'aegis-server': ('etc/aegis', 'etc/aegis/server', 'var/lib/aegis-server'),
-    'aegis-client': ('etc/aegis', 'etc/aegis/client', 'var/lib/aegis-client',
+    'frivane-server': ('etc/aegis', 'etc/aegis/server', 'var/lib/aegis-server'),
+    'frivane-client': ('etc/aegis', 'etc/aegis/client', 'var/lib/aegis-client',
                      'var/log/aegis-client')}
 AUTO_DIRS = (
     'usr/share/doc/{package}', 'usr/share/doc/{package}/third-party',
@@ -119,6 +119,7 @@ def source_paths():
 
 
 def payload_path(package, source):
+    package = package.replace("frivane-", "aegis-")
     if source in PROJECT_LICENSES:
         return 'usr/share/doc/' + package + '/' + source.rsplit('/', 1)[-1]
     prefix = 'usr/share/doc/aegis/'
@@ -143,18 +144,20 @@ def client_payload(text):
 
 
 def expected_files(package, arch=None, payload=()):
-    sources = SERVER_FILES if package == 'aegis-server' else CLIENT_FILES
+    sources = SERVER_FILES if package == 'frivane-server' else CLIENT_FILES
     require(package in REQUIRED_DIRS, 'RPM package is not aegis-server or aegis-client')
     files = {payload_path(package, source) for source in sources}
-    if package == 'aegis-client':
+    files.add('usr/local/bin/' + package)
+    files.add('usr/lib/aegis/' + package + '-migration')
+    if package == 'frivane-client':
         files.update(payload)
-    if package == 'aegis-client' and arch == ALMA_ARCH:
+    if package == 'frivane-client' and arch == ALMA_ARCH:
         files.update(ALMA_PATHS)
     return files
 
 
 def allowed_directories(package, files):
-    allowed = {row.format(package=package) for row in AUTO_DIRS}
+    allowed = {row.format(package=package.replace("frivane-", "aegis-")) for row in AUTO_DIRS}
     allowed.update(REQUIRED_DIRS[package])
     for path in list(files) + list(REQUIRED_DIRS[package]):
         parent = path
@@ -392,8 +395,8 @@ def parse_rpm(raw, *, allow_desktop=False):
     version = _one_string(entries, store, VERSION)
     release = _one_string(entries, store, RELEASE)
     arch = _one_string(entries, store, ARCH)
-    require(re.fullmatch(r'aegis-(?:server|client)', name) or
-            (allow_desktop and name == 'aegis-desktop'), 'RPM name is not a split package')
+    require(re.fullmatch(r'frivane-(?:server|client)', name) or
+            (allow_desktop and name == 'frivane-desktop'), 'RPM name is not a split package')
     require(re.fullmatch(r'[0-9][0-9A-Za-z.+:~-]{0,80}', version), 'RPM version refused')
     require(re.fullmatch(r'1[0-9A-Za-z._]*', release), 'RPM release is not release 1')
     require(re.fullmatch(r'[a-z0-9_]+', arch), 'RPM architecture refused')
@@ -402,7 +405,7 @@ def parse_rpm(raw, *, allow_desktop=False):
     require(payload_format == 'cpio', 'RPM payload is not cpio')
     listed = header_files(entries, store)
     members = read_cpio(decompress(raw[offset:], compressor),
-                        allow_symlinks=allow_desktop and name == 'aegis-desktop')
+                        allow_symlinks=True)
     by_path = {}
     for row in listed:
         require(row['path'] not in by_path, 'duplicate RPM header path')
@@ -418,6 +421,9 @@ def parse_rpm(raw, *, allow_desktop=False):
             continue
         if member['kind'] == 'link':
             target = member['data'].decode('utf-8')
+            if name != 'frivane-desktop':
+                require(path == 'usr/local/bin/' + name and target == name.replace('frivane-', 'aegis-'),
+                        'unexpected RPM alias')
             require(row['size'] == len(member['data']) and row['link'] == target and
                     not row['digest'], 'RPM symlink header differs from the payload')
             files.append({'path': path, 'sha256': sha256(member['data']),
@@ -452,8 +458,10 @@ def _mode(row):
 
 def check_alma_bytes(package, arch, rows):
     """Refuse a foreign ELF and require the named AlmaLinux 9.8 x86_64 pair."""
-    allowed = {ROLE_ELF[package]}
-    if package == 'aegis-client' and arch == ALMA_ARCH:
+    migration = 'usr/lib/aegis/' + package + '-migration'
+    require(rows[migration]['elf'] and _mode(rows[migration]) == 0o755, 'invalid migration helper')
+    allowed = {ROLE_ELF[package], migration}
+    if package == 'frivane-client' and arch == ALMA_ARCH:
         carrier, policy = rows[ALMA_CARRIER], rows[ALMA_POLICY]
         require(carrier['elf'] and carrier['size'] > 0 and _mode(carrier) == 0o755,
                 'alma-carrier is not the x86_64 AlmaLinux 9.8 ELF')
@@ -477,6 +485,8 @@ def check_inventory(parsed, payload=()):
     require(not unexpected, 'extra directory in RPM: ' + ', '.join(unexpected))
     absent = sorted(set(REQUIRED_DIRS[parsed['name']]) - set(parsed['directories']))
     require(not absent, 'RPM is missing a required directory: ' + ', '.join(absent))
+    alias = rows['usr/local/bin/' + parsed['name']]
+    require(alias.get('link_target') == parsed['name'].replace('frivane-', 'aegis-'), 'RPM alias missing')
     check_alma_bytes(parsed['name'], parsed['arch'], rows)
 
 

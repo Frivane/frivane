@@ -17,7 +17,7 @@ fn legacy_config(limits: &str) -> ServerConfig {
 fn omitted_legacy_tcp_deadlines_have_finite_defaults() {
     let cfg = legacy_config("");
     assert_eq!(cfg.limits.legacy_tcp_connect_timeout_ms, 10_000);
-    assert_eq!(cfg.limits.legacy_tcp_idle_timeout_ms, 300_000);
+    assert_eq!(cfg.limits.legacy_tcp_idle_timeout_ms, 7_500_000);
     assert_eq!(cfg.limits.write_timeout_ms, 30_000);
     cfg.validate_auth_tokens().unwrap();
 }

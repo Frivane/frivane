@@ -62,13 +62,13 @@ os.execv(os.environ["FIXTURE_OPENSSL"], [os.environ["FIXTURE_OPENSSL"], *args])
         bootstrap = bootstrap.replace(b"/Library/Application Support/Aegis/Install/releases", str(work/"root-release-floor-macos").encode())
     bootstrap_script = work/"bootstrap-install.sh"; bootstrap_script.write_bytes(bootstrap)
     marker = work / "installer-ran"
-    archive_name = "aegis-client-0.0.0-linux-x86_64.tar.gz"
+    archive_name = "frivane-client-0.0.0-linux-x86_64.tar.gz"
     body = b'#!/bin/sh\nprintf "fixture-installed\\n" > "$FIXTURE_INSTALL_MARKER"\n'
     def public_archive(arch="x86_64", include_inner=True, schema="aegis_client_release_bundle_manifest_v2"):
         # Closed versioned public package shape, using inert bytes and an installer
         # marker. This exercises the signed bootstrap boundary, not native
         # client behavior or the later private access consumer.
-        bundle_name = "aegis-client-0.0.0-linux-" + arch
+        bundle_name = "frivane-client-0.0.0-linux-" + arch
         public = set("""bin/aegis-client install.sh config.example.toml
 scripts/setup-wide-linux-redirect.sh scripts/setup-wide-linux-tproxy.sh
 scripts/aegis-wide-enable.sh scripts/aegis-wide-disable.sh scripts/aegis-wide-persist-install.sh
@@ -254,7 +254,7 @@ scripts/aegis-device-egress-guard.sh""".split())
     # Public client metadata rejects the wrong CPU before archive/install.
     run(sources, False, {"AEGIS_BOOTSTRAP_ARCH_OVERRIDE":"s390x"}); assert not marker.exists()
     arm=json.loads(json.dumps(manifest));arm.update(arch="aarch64", target_triple="aarch64-unknown-linux-gnu")
-    arm_archive_name = "aegis-client-0.0.0-linux-aarch64.tar.gz"
+    arm_archive_name = "frivane-client-0.0.0-linux-aarch64.tar.gz"
     arm_archive = public_archive("aarch64")
     arm["artifacts"]["bundle"]["archive"].update(path=arm_archive_name, sha256=hashlib.sha256(arm_archive).hexdigest())
     write_manifest("primary.invalid", arm, "client-release.manifest-aarch64.json")

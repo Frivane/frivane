@@ -29,6 +29,7 @@ where
     if tokio::time::Instant::now() >= deadline {
         return Err(elapsed());
     }
+    aegis_core::secure_channel::kx_floor::KxFloorGate::default().check(tls.get_ref().1)?;
     aegis_webrtc::begin_media_device_v2(&mut tls, key, deadline)
         .await
         .map_err(|_| refused())?;

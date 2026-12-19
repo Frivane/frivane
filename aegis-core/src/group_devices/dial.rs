@@ -8,7 +8,7 @@
 //! для сборок без этой функции.
 use super::settings::NeighborSettings;
 use crate::h2_stream::H2Stream;
-use crate::secure_channel::{self, grpc_io::GrpcIo};
+use crate::secure_channel::{self, grpc_io::GrpcIo, kx_floor::KxFloorGate};
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,9 +28,17 @@ pub async fn dial_neighbor(
     neighbor: &NeighborSettings,
     inner: Arc<rustls::ClientConfig>,
 ) -> io::Result<NeighborStream> {
+    dial_with_floor(neighbor, inner, &KxFloorGate::default()).await
+}
+
+pub(crate) async fn dial_with_floor(
+    neighbor: &NeighborSettings,
+    inner: Arc<rustls::ClientConfig>,
+    floor: &KxFloorGate,
+) -> io::Result<NeighborStream> {
     tokio::time::timeout(DIAL_BUDGET, async {
         let tcp = TcpStream::connect(&neighbor.address).await?;
-        dial_over(neighbor, inner, tcp).await
+        dial_over(neighbor, inner, tcp, floor).await
     })
     .await
     .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "neighbor dial budget"))?
@@ -42,6 +50,7 @@ pub async fn dial_over(
     neighbor: &NeighborSettings,
     inner: Arc<rustls::ClientConfig>,
     tcp: TcpStream,
+    floor: &KxFloorGate,
 ) -> io::Result<NeighborStream> {
     let inner_name = rustls::pki_types::ServerName::try_from(neighbor.inner_server_name.clone())
         .map_err(|_| invalid("invalid neighbor inner server name"))?;
@@ -85,12 +94,14 @@ pub async fn dial_over(
         if !response.status().is_success() {
             return Err(io::Error::other("neighbor carrier refused the stream"));
         }
-        tokio_rustls::TlsConnector::from(inner)
+        let stream = tokio_rustls::TlsConnector::from(inner)
             .connect(
                 inner_name,
                 GrpcIo::new(H2Stream::new(send, response.into_body())),
             )
-            .await
+            .await?;
+        floor.check(stream.get_ref().1)?;
+        Ok(stream)
     })
     .await
     .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "neighbor dial budget"))?

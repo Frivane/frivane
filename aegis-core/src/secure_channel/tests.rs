@@ -700,124 +700,14 @@ pub(super) fn group(connection: &rustls::CommonState) -> Option<rustls::NamedGro
         .map(|group| group.name())
 }
 
-async fn exchange_one_message<C, S>(client: &mut C, server: &mut S)
-where
-    C: AsyncRead + AsyncWrite + Unpin,
-    S: AsyncRead + AsyncWrite + Unpin,
-{
-    client.write_all(b"inner").await.unwrap();
-    client.flush().await.unwrap();
-    let mut bytes = [0u8; 5];
-    server.read_exact(&mut bytes).await.unwrap();
-    assert_eq!(&bytes, b"inner");
-}
-
-/// Current device and current relay: the hybrid group, in one round trip.
-#[tokio::test]
-async fn inner_tls_negotiates_x25519mlkem768_between_current_peers() {
-    let f = fixture();
-    let client = Client::load(&f.client).unwrap();
-    let server = Server::load(&f.server).unwrap();
-    let (c, s) = tokio::io::duplex(16 * 1024);
-    let (client_tls, server_tls) = tokio::join!(client.connect(c), server.accept(s));
-    let (mut client_tls, mut server_tls) = (client_tls.unwrap(), server_tls.unwrap());
-    for (side, negotiated, kind) in [
-        (
-            "device",
-            group(client_tls.get_ref().1),
-            client_tls.get_ref().1.handshake_kind(),
-        ),
-        (
-            "relay",
-            group(server_tls.get_ref().1),
-            server_tls.get_ref().1.handshake_kind(),
-        ),
-    ] {
-        assert_eq!(
-            negotiated,
-            Some(rustls::NamedGroup::X25519MLKEM768),
-            "{side} key exchange"
-        );
-        assert_eq!(kind, Some(rustls::HandshakeKind::Full), "{side} handshake");
-    }
-    exchange_one_message(&mut client_tls, &mut server_tls).await;
-}
-
-/// A device still on the classic provider reaches a current relay on X25519,
-/// with no HelloRetryRequest, and passes the same device authorization.
-#[tokio::test]
-async fn inner_tls_classic_device_still_gets_x25519_from_a_current_relay() {
-    let f = fixture();
-    let server = Server::load(&f.server).unwrap();
-    let mut classic = ClientConfig::builder_with_provider(classic_inner_provider())
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .with_root_certificates(load_trust_roots(&f.client.server_ca).unwrap())
-        .with_client_auth_cert(
-            certificates(&f.client.cert).unwrap(),
-            key(&f.client.key).unwrap(),
-        )
-        .unwrap();
-    classic.resumption = rustls::client::Resumption::disabled();
-    let connector = TlsConnector::from(Arc::new(classic));
-    let (c, s) = tokio::io::duplex(16 * 1024);
-    let (client_tls, server_tls) = tokio::join!(
-        connector.connect("inner.test".to_owned().try_into().unwrap(), c),
-        server.accept(s)
-    );
-    let (mut client_tls, mut server_tls) = (client_tls.unwrap(), server_tls.unwrap());
-    assert_eq!(
-        group(server_tls.get_ref().1),
-        Some(rustls::NamedGroup::X25519)
-    );
-    assert_eq!(
-        server_tls.get_ref().1.handshake_kind(),
-        Some(rustls::HandshakeKind::Full)
-    );
-    exchange_one_message(&mut client_tls, &mut server_tls).await;
-}
-
-/// A current device reaches a relay still on the classic provider on X25519:
-/// it sent the X25519 share beside the hybrid one, so no HelloRetryRequest.
-#[tokio::test]
-async fn inner_tls_current_device_still_gets_x25519_from_a_classic_relay() {
-    let f = fixture();
-    let client = Client::load(&f.client).unwrap();
-    let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
-        Arc::new(load_trust_roots(&f.server.client_ca).unwrap()),
-        classic_inner_provider(),
-    )
-    .build()
-    .unwrap();
-    let classic = ServerConfig::builder_with_provider(classic_inner_provider())
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .with_client_cert_verifier(verifier)
-        .with_single_cert(
-            certificates(&f.server.cert).unwrap(),
-            key(&f.server.key).unwrap(),
-        )
-        .unwrap();
-    let acceptor = TlsAcceptor::from(Arc::new(classic));
-    let (c, s) = tokio::io::duplex(16 * 1024);
-    let (client_tls, server_tls) = tokio::join!(client.connect(c), acceptor.accept(s));
-    let (mut client_tls, mut server_tls) = (client_tls.unwrap(), server_tls.unwrap());
-    assert_eq!(
-        group(client_tls.get_ref().1),
-        Some(rustls::NamedGroup::X25519)
-    );
-    assert_eq!(
-        client_tls.get_ref().1.handshake_kind(),
-        Some(rustls::HandshakeKind::Full)
-    );
-    exchange_one_message(&mut client_tls, &mut server_tls).await;
-}
+#[path = "inner_kx_tests.rs"]
+mod inner_kx_tests;
 
 #[test]
-fn omitted_inner_idle_matches_a_browser_keep_alive() {
+fn omitted_inner_idle_allows_two_hours_plus_margin() {
     let settings: ServerSettings =
         toml::from_str("cert = \"c.pem\"\nkey = \"k.pem\"\nclient_ca = \"ca.pem\"\n").unwrap();
-    assert_eq!(settings.idle_timeout_ms, 300_000);
+    assert_eq!(settings.idle_timeout_ms, 7_500_000);
 }
 
 /// The server sends its verdict on the device only after this client ended

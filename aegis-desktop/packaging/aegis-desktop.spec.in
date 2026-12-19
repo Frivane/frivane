@@ -1,10 +1,12 @@
-Name: aegis-desktop
-Version: 0.3.54
+Name: frivane-desktop
+Version: 0.3.55
 Release: @RELEASE@.el9
+Provides: aegis-desktop = %{version}-%{release}
+Obsoletes: aegis-desktop < %{version}-%{release}
 Summary: Frivane invitation desktop client for AlmaLinux 9.8
 License: MIT AND Apache-2.0
 ExclusiveArch: x86_64 aarch64
-Requires: aegis-client%{?_isa} = %{version}-%{release}
+Requires: frivane-client%{?_isa} = %{version}-%{release}
 BuildRequires: coreutils
 BuildRequires: desktop-file-utils
 BuildRequires: libxml2
@@ -34,6 +36,7 @@ xmllint --nonet --noout @PAYLOAD@/usr/share/polkit-1/actions/dev.aegis.desktop.p
 %license /usr/share/doc/aegis-desktop/LICENSE-APACHE
 %doc /usr/share/doc/aegis-desktop/NOTICE
 %doc /usr/share/doc/aegis-desktop/THIRD-PARTY-NOTICES
+/usr/bin/frivane-desktop
 /usr/bin/aegis-desktop
 /usr/libexec/aegis-desktop-helper
 /usr/share/applications/dev.aegis.desktop.desktop

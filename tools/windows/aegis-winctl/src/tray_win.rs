@@ -8,6 +8,7 @@
 //! runs, the own-server install) never touch windows: they push a `Done`
 //! and post `WM_WAKE`.
 
+mod connection;
 mod controls;
 mod dialog;
 mod measure;
@@ -91,6 +92,7 @@ pub(crate) enum Input {
 
 /// What a worker thread finished.
 enum Done {
+    Connection(connection::Response),
     Owner(Result<Value, ProvisionError>),
     Job {
         job: Job,
@@ -370,6 +372,7 @@ fn show_menu(x: i32, y: i32) {
         if popup.is_null() {
             return;
         }
+        connection::items(popup);
         for entry in &entries {
             match entry.item {
                 None => {
@@ -408,6 +411,9 @@ fn show_menu(x: i32, y: i32) {
 }
 
 fn on_menu(id: u16) {
+    if connection::select(id) {
+        return;
+    }
     let Some(item) = Item::from_id(id) else {
         return;
     };
@@ -584,6 +590,7 @@ fn drain_workers() {
 fn on_done(done: Done) {
     let at = now();
     match done {
+        Done::Connection(response) => connection::display(response),
         Done::Job {
             job,
             action,
@@ -1048,7 +1055,7 @@ fn share_log() {
             history: &app.history,
             generated_unix: now(),
         };
-        report::render(&input)
+        connection::append(report::render(&input))
     });
     let Some(report) = report else {
         return;
@@ -1156,6 +1163,7 @@ unsafe extern "system" fn tray_proc(
         }
         WM_TIMER => {
             deliver(Input::Timer);
+            connection::tick();
             0
         }
         WM_DESTROY => {

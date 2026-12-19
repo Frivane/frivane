@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ipk  # noqa: E402
 
 PACKAGE = Path(__file__).resolve().parent
-NAME = 'luci-app-aegis'
-DEPENDS = ('aegis', 'luci-base', 'rpcd')
+NAME = 'luci-app-frivane'
+DEPENDS = ('frivane', 'luci-base', 'rpcd')
 # Закрытый список: новый файл страницы не попадёт в пакет незаметно.
 FILES = {
     'usr/share/luci/menu.d/luci-app-aegis.json': 0o644,

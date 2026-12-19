@@ -11,7 +11,7 @@ pub(super) struct Fixture {
 }
 
 impl Fixture {
-    pub fn new(allowed: bool) -> Self {
+    pub fn new(allowed: bool, hybrid: bool) -> Self {
         let tree = ReadyTree::new("127.0.0.1:9".parse().unwrap());
         let (inner_cert, inner_key) = tree.inner_server_pem();
         let cert = tree.root().join("broker-inner.pem");
@@ -55,11 +55,24 @@ impl Fixture {
         )
         .unwrap();
         let (outer_cert, outer_key) = tree.outer_server_der();
-        let outer = crate::test_relay::outer_acceptor(
-            outer_cert,
-            tokio_rustls::rustls::pki_types::PrivatePkcs8KeyDer::from(outer_key).into(),
-        )
-        .unwrap();
+        use tokio_rustls::rustls;
+        let provider = if hybrid {
+            aegis_core::tls_provider::relay()
+        } else {
+            let mut classic = rustls::crypto::ring::default_provider();
+            classic.kx_groups = vec![rustls::crypto::ring::kx_group::X25519];
+            std::sync::Arc::new(classic)
+        };
+        let config = rustls::ServerConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![outer_cert],
+                rustls::pki_types::PrivatePkcs8KeyDer::from(outer_key).into(),
+            )
+            .unwrap();
+        let outer = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(config));
         let (outer_pem, _) = tree.outer_server_pem();
         let connector = super::super::super::connector(outer_pem.as_bytes()).unwrap();
         Self {

@@ -1254,7 +1254,7 @@ def _migration_release(root, candidate_sha, package_sha):
     release = Path(root)
     need(digest(held(release/'bin/aegis-client', 512 << 20, 0o555)) == candidate_sha,
          'migration_candidate_changed')
-    packages = sorted((release/'packages').glob('aegis-client_*.deb'))
+    packages = sorted((release/'packages').glob('frivane-client_*.deb'))
     need(len(packages) == 1 and
          digest(held(packages[0], 512 << 20, 0o444)) == package_sha,
          'migration_package_changed')

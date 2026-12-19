@@ -22,7 +22,8 @@ pub struct BrokeredTcpConnect {
     pub connect_reply: Option<Arc<HeldSocksConnect>>,
 }
 
-/// SOCKS CONNECT reply held until the relay target is actually open.
+/// Single reply for relay CONNECT. Secure client-first flows may admit it
+/// locally. A later target refusal then closes the socket without a second reply.
 #[derive(Debug)]
 pub struct HeldSocksConnect {
     response: IngressResponse,
@@ -31,7 +32,7 @@ pub struct HeldSocksConnect {
 }
 
 impl HeldSocksConnect {
-    fn hold(response: IngressResponse, bind: SocketAddr) -> Arc<Self> {
+    pub(crate) fn hold(response: IngressResponse, bind: SocketAddr) -> Arc<Self> {
         Arc::new(Self {
             response,
             bind,
@@ -91,6 +92,10 @@ where
     F: std::future::Future,
 {
     HELD_SOCKS_CONNECT.scope(gate, future).await
+}
+
+pub(crate) fn holding_socks_connect() -> bool {
+    HELD_SOCKS_CONNECT.try_with(|_| ()).is_ok()
 }
 
 pub async fn admit_held_socks_connect(stream: &mut TcpStream) -> io::Result<()> {

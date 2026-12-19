@@ -106,7 +106,7 @@ def main():
             require(manifest['version'] == version and manifest['arch'] == arch
                     and manifest['platform'] == 'linux' and manifest['target_triple'] == arch+'-unknown-linux-gnu'
                     and isinstance(manifest.get('release_policy'), dict), 'final manifest role/policy mismatch')
-            bundle = ('aegis-client' if public else 'aegis') + f'-{version}-linux-{arch}.tar.gz'
+            bundle = ('frivane-client' if public else 'frivane') + f'-{version}-linux-{arch}.tar.gz'
             require(manifest['artifacts']['bundle']['archive']['path'] == bundle
                     and HEX.fullmatch(manifest['artifacts']['bundle']['archive']['sha256']),
                     'bundle path/digest mismatch')
@@ -116,7 +116,7 @@ def main():
                         and manifest['bootstrap']['path'] == 'bootstrap-install.sh'
                         and HEX.fullmatch(manifest['bootstrap']['sha256']), 'public role/bootstrap mismatch')
             else:
-                research = f'aegis-research-{version}-linux-{arch}'
+                research = f'frivane-research-{version}-linux-{arch}'
                 identity = manifest['artifacts']['private_research']
                 require(manifest['distribution'] == 'private_administrative_operator'
                         and identity['archive']['path'] == research+'.tar.gz'

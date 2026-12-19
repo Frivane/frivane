@@ -14,11 +14,14 @@ pub(super) async fn outer_enrolled_quic(
         udp_rx: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
         conn: std::sync::Mutex::new(None),
     });
-    let opening = dial_enrolled_quic(settings, established, std::sync::Arc::clone(&watch));
-    tokio::pin!(opening);
+    let mut opening = Box::pin(dial_enrolled_quic(
+        settings,
+        established,
+        std::sync::Arc::clone(&watch),
+    ));
     if let Some((silence, cap)) = budget {
         wait_for_relay_progress(
-            opening,
+            opening.as_mut(),
             || watch.sample(),
             silence,
             cap,
@@ -46,12 +49,67 @@ pub(super) async fn dial_enrolled_quic(
         settings,
         aegis_core::TunnelTransportFamily::MasqueDerived,
     )?;
+    let pooled = quic_pool::TCP.try_with(|tcp| *tcp).unwrap_or(false);
+    let lease = if pooled {
+        Some(quic_pool::acquire(settings, established, watch.clone()).await?)
+    } else {
+        None
+    };
+    let shared = match &lease {
+        Some(lease) => lease.shared.clone(),
+        None => std::sync::Arc::new(connect(settings, established, watch.clone(), None).await?),
+    };
+    let mut stream = match request(&shared).await {
+        Ok(stream) => stream,
+        Err(_) if lease.as_ref().is_some_and(|l| l.reused) => {
+            shared.retired.store(true, Ordering::Release);
+            drop(lease);
+            drop(shared);
+            established.store(false, Ordering::Relaxed);
+            let fresh = quic_pool::acquire(settings, established, watch).await?;
+            let stream = request(&fresh.shared).await?;
+            return pump(fresh.shared.clone(), Some(fresh), stream);
+        }
+        Err(error) => return Err(error),
+    };
+    if pooled {
+        return pump(shared, lease, stream);
+    }
+    let conn = shared.conn.clone();
+    let peer_datagrams = shared.datagrams;
+    let response = stream
+        .recv_response()
+        .await
+        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
+    #[cfg(test)]
+    phase_marks::stamp("connect_reply");
+    validate(&response)?;
+    let datagrams = aegis_client::enrolled_udp_datagram::response(
+        response.headers(),
+        conn.clone(),
+        stream.id().into_inner(),
+        peer_datagrams,
+    )?;
+    let (app, mut owner) = pump(shared, None, stream)?;
+    owner.datagrams = datagrams;
+    Ok((app, owner))
+}
+
+pub(super) async fn connect(
+    settings: &RelaySettings,
+    established: &AtomicBool,
+    watch: std::sync::Arc<QuicWatch>,
+    tokens: Option<std::sync::Arc<quinn::TokenMemoryCache>>,
+) -> anyhow::Result<quic_pool::Carrier> {
     let authority =
         super::super::transport_authority_for_host(&settings.server_name, "server_name")?;
     let mut config = super::super::masque_crypto::enrolled_h3_client_config(settings, &authority)?;
     config.transport_config(super::super::masque::masque_transport_config(
         settings, None,
     )?);
+    if let Some(store) = tokens.as_ref() {
+        config.token_store(store.clone());
+    }
     let peer: std::net::SocketAddr = settings.server.parse().context("signed QUIC socket")?;
     #[cfg(feature = "chrome-like-quic")]
     let runtime: std::sync::Arc<dyn quinn::Runtime> = {
@@ -90,6 +148,8 @@ pub(super) async fn dial_enrolled_quic(
         .connect(peer, &authority.authority_host)?
         .await
         .map_err(|error| enrolled_quic_connect_failure(error, chrome))?;
+    #[cfg(test)]
+    phase_marks::stamp("quic_tls");
     *watch
         .conn
         .lock()
@@ -100,31 +160,47 @@ pub(super) async fn dial_enrolled_quic(
     builder
         .enable_extended_connect(true)
         .enable_datagram(cfg!(feature = "udp-quic-datagram"));
-    let (h3_owner, mut requests) = builder
+    let (h3_owner, requests) = builder
         .build::<_, _, Bytes>(quic)
         .await
         .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
     #[cfg(feature = "udp-quic-datagram")]
-    let (h3_owner, peer_datagrams) = {
-        let mut h3_owner = h3_owner;
-        let enabled = aegis_client::enrolled_udp_datagram::peer_enabled(&mut h3_owner)
+    let (h3_owner, peer_datagrams) = if tokens.is_none() {
+        let mut owner = h3_owner;
+        let enabled = aegis_client::enrolled_udp_datagram::peer_enabled(&mut owner)
             .await
             .map_err(|error| enrolled_quic_unavailable(&conn, error))?;
-        (h3_owner, enabled)
+        (owner, enabled)
+    } else {
+        (h3_owner, false)
     };
     #[cfg(not(feature = "udp-quic-datagram"))]
     let peer_datagrams = false;
-    #[cfg(feature = "udp-quic-datagram")]
-    let h3_lifetime = {
-        let mut h3_owner = h3_owner;
-        Driver(super::super::association_workers::spawn_in_scope(
-            async move {
-                let _ = std::future::poll_fn(|cx| h3_owner.poll_close(cx)).await;
-            },
-        ))
-    };
-    #[cfg(not(feature = "udp-quic-datagram"))]
-    let h3_lifetime = h3_owner;
+    let mut owner = h3_owner;
+    let control = Driver(super::super::association_workers::spawn_in_scope(
+        async move {
+            let _ = std::future::poll_fn(|cx| owner.poll_close(cx)).await;
+        },
+    ));
+    #[cfg(test)]
+    phase_marks::stamp("h3_ready");
+    Ok(quic_pool::Carrier {
+        conn,
+        requests,
+        endpoint: endpoint_guard,
+        control,
+        datagrams: peer_datagrams,
+        activity: tokio::sync::watch::channel(0).0,
+        retired: AtomicBool::new(false),
+    })
+}
+
+type Stream = h3::client::RequestStream<h3_quinn::BidiStream<Bytes>, Bytes>;
+
+async fn request(shared: &quic_pool::Carrier) -> anyhow::Result<Stream> {
+    let conn = &shared.conn;
+    let peer_datagrams = shared.datagrams;
+    let mut requests = shared.requests.clone();
     let request = aegis_client::enrolled_udp_datagram::request(
         http::Request::builder()
             .method(http::Method::CONNECT)
@@ -135,14 +211,16 @@ pub(super) async fn dial_enrolled_quic(
         peer_datagrams,
     )
     .body(())?;
-    let mut stream = requests
+    let stream = requests
         .send_request(request)
         .await
-        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
-    let response = stream
-        .recv_response()
-        .await
-        .map_err(|error| enrolled_quic_unavailable(&conn, error.into()))?;
+        .map_err(|error| enrolled_quic_unavailable(conn, error.into()))?;
+    #[cfg(test)]
+    phase_marks::stamp("connect_sent");
+    Ok(stream)
+}
+
+fn validate(response: &http::Response<()>) -> anyhow::Result<()> {
     if let Some(refusal) = aegis_client::device_certificate_status::enrolled_quic_refusal(
         response.status(),
         response.headers(),
@@ -161,25 +239,32 @@ pub(super) async fn dial_enrolled_quic(
             response.status()
         );
     }
-    let datagrams = aegis_client::enrolled_udp_datagram::response(
-        response.headers(),
-        conn.clone(),
-        stream.id().into_inner(),
-        peer_datagrams,
-    )?;
+    Ok(())
+}
+
+fn pump(
+    shared: std::sync::Arc<quic_pool::Carrier>,
+    lease: Option<quic_pool::Lease>,
+    stream: Stream,
+) -> anyhow::Result<(TrafficCarrier, CarrierDriver)> {
+    let conn = shared.conn.clone();
     let (app, wire) = tokio::io::duplex(64 * 1024);
     let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(CONNECTION_RUNNING));
     let observed = state.clone();
     let progress = conn.clone();
-    let custody = endpoint.clone();
+    let custody = lease.is_none().then(|| shared.endpoint.0.clone());
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let admission = lease.as_ref().map(|l| {
+        std::sync::Arc::new(StreamAdmission {
+            reused: l.reused,
+            headers_seen: Default::default(),
+        })
+    });
+    let pending = admission.clone();
     let driver = Driver(super::super::association_workers::spawn_in_scope(
         async move {
-            let _endpoint = endpoint;
-            let _close_on_drop = endpoint_guard;
+            let mut lease = lease;
             let connection = conn;
-            #[cfg(feature = "udp-quic-datagram")]
-            let _request_owner = requests;
-            let _h3_owner = h3_lifetime;
             let (mut send, mut recv) = stream.split();
             let (mut local_read, mut local_write) = tokio::io::split(wire);
             let uplink = async {
@@ -195,6 +280,24 @@ pub(super) async fn dial_enrolled_quic(
                 anyhow::Ok(())
             };
             let downlink = async {
+                if let Some(pending) = pending {
+                    let result = match recv.recv_response().await {
+                        Ok(response) => {
+                            pending.headers_seen.store(true, Ordering::Release);
+                            validate(&response)
+                        }
+                        Err(error) => {
+                            shared.retired.store(true, Ordering::Release);
+                            Err(enrolled_quic_unavailable(&connection, error.into()))
+                        }
+                    };
+                    let accepted = result.is_ok();
+                    if let Some(lease) = lease.as_mut() {
+                        lease.accepted = accepted;
+                    }
+                    let _ = tx.send(result);
+                    anyhow::ensure!(accepted, "CONNECT not accepted");
+                }
                 while let Some(mut frame) = recv.recv_data().await? {
                     let body = frame.copy_to_bytes(frame.remaining());
                     local_write.write_all(&body).await?;
@@ -206,14 +309,18 @@ pub(super) async fn dial_enrolled_quic(
             // for the H2 connection driver. A local half that went away (the
             // session already ended) or a reset of this one stream leaves the
             // connection open and is not remembered against the carrier.
+            let _keep = &shared;
             if tokio::try_join!(uplink, downlink).is_err() && connection.close_reason().is_some() {
                 observed.store(CONNECTION_FAILED, Ordering::Release);
             }
         },
     ));
-    let mut owner = CarrierDriver::with_connection_state(driver, state)
-        .with_quic(progress)
-        .with_quic_endpoint(custody);
-    owner.datagrams = datagrams;
+    let mut owner = CarrierDriver::with_connection_state(driver, state).with_quic(progress);
+    if let Some(endpoint) = custody {
+        owner = owner.with_quic_endpoint(endpoint);
+    } else {
+        owner.quic_reply = Some(rx);
+        owner.admission = admission;
+    }
     Ok((Box::new(app), owner))
 }

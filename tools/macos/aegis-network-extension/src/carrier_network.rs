@@ -263,6 +263,19 @@ pub(crate) fn start() {
                 }
                 // SAFETY: the live path this update handler was given.
                 let (satisfied, interfaces, gateways) = path_facts(path);
+                use aegis_client::connection::{network_changed, wire::Network};
+                network_changed(
+                    interfaces
+                        .iter()
+                        .find(|i| eligible(i))
+                        .filter(|_| satisfied)
+                        .and_then(|i| match i.kind {
+                            InterfaceKind::Wifi => Some(Network::Wifi),
+                            InterfaceKind::Wired => Some(Network::Ethernet),
+                            InterfaceKind::Cellular => Some(Network::Mobile),
+                            _ => None,
+                        }),
+                );
                 publish(path_key(salt(), satisfied, &interfaces, &gateways));
             });
             // The monitor copies the handler block.

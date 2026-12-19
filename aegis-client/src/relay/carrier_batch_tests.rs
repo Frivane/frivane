@@ -74,7 +74,12 @@ async fn a_batch_on_a_blocked_carrier_rests_it_once_and_a_failed_trial_doubles_t
     set_test_network(&relay, network());
 
     burst(&relay, 8).await;
-    assert!(udp.packets() >= 8, "every session tried QUIC first");
+    // Sessions share the in-flight handshake. Count sessions at pool
+    // entry and check the actual UDP attempt separately from retransmits.
+    let mut route = relay.clone();
+    route.server = udp.address.to_string();
+    assert_eq!(crate::relay::secure::test_quic_attempts(&route), 8);
+    assert!(udp.packets() > 0, "the shared QUIC dial reached the gate");
     assert_eq!(level(&relay), 1, "eight failures of one batch");
 
     rest_is_over(&relay).await;

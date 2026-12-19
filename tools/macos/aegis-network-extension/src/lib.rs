@@ -97,6 +97,8 @@ pub(crate) mod held_relay_services;
 pub(crate) mod carrier_failover;
 #[cfg(all(target_os = "macos", feature = "apple"))]
 pub(crate) mod carrier_network;
+#[cfg(all(target_os = "macos", feature = "apple"))]
+mod connection_panel;
 // B-06 v46: the failover controller's on-disk memory in a private
 // directory of the provider's App Group container.
 #[cfg(all(target_os = "macos", feature = "apple"))]

@@ -574,7 +574,7 @@ where
                         datagram_binding.unwrap(),
                         datagram_keys.take().unwrap(),
                         remote,
-                        server.idle_timeout(),
+                        server.udp_idle_timeout(),
                         &session_permit,
                     )
                     .await
@@ -583,7 +583,7 @@ where
                 super::secure_udp::copy(
                     &mut session_permit.touching(&mut inner),
                     remote,
-                    server.idle_timeout(),
+                    server.udp_idle_timeout(),
                 )
                 .await?;
                 // A clean datagram input EOF still requires the authenticated

@@ -23,7 +23,7 @@ VERIFIER = ROOT / "scripts/verify-rpm-package-set.py"
 def pair(directory, releases, arch="x86_64"):
     packages = {}
     for role, release in zip(("server", "client"), releases):
-        package = "aegis-" + role
+        package = "frivane-" + role
         name = "%s-0.3.50-%s.el9.%s.rpm" % (package, release, arch)
         data = ("inert %s %s" % (role, release)).encode()
         (directory / name).write_bytes(data)

@@ -75,7 +75,9 @@ pub(super) fn inventory(
     if let Ok(entries) = fs::read_dir(directory) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with("aegis-") && name.ends_with(&format!("_{arch}.{suffix}")) {
+            if (name.starts_with("aegis-") || name.starts_with("frivane-"))
+                && name.ends_with(&format!("_{arch}.{suffix}"))
+            {
                 present.insert(name);
             }
         }

@@ -3431,6 +3431,7 @@ async fn monitor(
     pin: u64,
     gate: Arc<WorkGate>,
 ) -> (ObservedLocalSession, Step<()>) {
+    let _panel = crate::connection_panel::ready(&observed);
     let mut exchanges = VecDeque::with_capacity(EXCHANGE_WINDOW);
     record_exchange(&mut exchanges, observed.ack_exchange_elapsed());
     let mut reacks = Reacks {
@@ -3510,7 +3511,7 @@ async fn monitor_loop(
         };
         // S18: a wake forces one re-ACK as soon as the spacing allows. S16k:
         // a second request follows the one in flight by its stagger.
-        let forced = probe.reack_requested();
+        let forced = probe.reack_requested() || crate::connection_panel::requested();
         let p90 = exchange_p90(&reacks.exchanges);
         let spacing = if pending {
             reack_stagger(p90)
@@ -3518,6 +3519,7 @@ async fn monitor_loop(
             REACK_SPACING
         };
         if reacks.in_flight() < ACK_IN_FLIGHT && now >= reack_due_ns(lease, forced, spacing) {
+            crate::connection_panel::dispatch();
             steps.mark("reack_attempt");
             // The attempt starting now serves every request made before it.
             if probe.take_reack() {
@@ -3657,6 +3659,7 @@ async fn monitor_loop(
                         wait,
                         span_ns: span,
                     }) => {
+                        crate::connection_panel::ack(round_trip, bound.elapsed());
                         steps.renewed(via, bound.elapsed());
                         // The new channel's driver is live; the old one was
                         // dropped.

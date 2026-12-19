@@ -92,7 +92,7 @@ require("- name: Native root SOCKS Finalize and generation seal readback\n      
 require(native.index("- name: Prepare native generation seal packages") < native.index("- name: Native root SOCKS"),
         "native package preparation must precede actual install/seal")
 require("scripts/qa/test-native-generation-seal.py" in native
-        and "aegis-client_*-15_amd64.deb" in native
+        and "frivane-client_*-15_amd64.deb" in native
         and '--source-sha "${GITHUB_SHA}"' in native,
         "native seal must execute the installed x86 fixture bound to this exact source")
 print("PASS: real bounded release preparation precedes unchanged installer contract sweep; no address-contract exclusion")

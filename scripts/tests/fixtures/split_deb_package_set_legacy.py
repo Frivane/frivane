@@ -48,7 +48,7 @@ def verify(directory, arch, version=None, release_manifest=None, source_sha=None
     if marker.get('deb_arch') != arch:
         raise Refused('split manifest architecture mismatch')
     packages = marker.get('packages')
-    if not isinstance(packages, dict) or set(packages) != {'aegis-server', 'aegis-client'}:
+    if not isinstance(packages, dict) or set(packages) != {'frivane-server', 'frivane-client'}:
         raise Refused('split manifest package pair mismatch')
     if (server_deb is None) != (client_deb is None):
         raise Refused('both selected DEB paths are required together')
@@ -77,7 +77,7 @@ def verify(directory, arch, version=None, release_manifest=None, source_sha=None
     expected = set()
     checker = Path(__file__).with_name('verify-deb-archive-ownership')
     for role in ('server', 'client'):
-        package = f'aegis-{role}'
+        package = f'frivane-{role}'
         name = f'{package}_{version}_{arch}.deb'
         if packages[package].get('deb_file') != name:
             raise Refused(f'split manifest {package} filename mismatch')
@@ -106,10 +106,10 @@ def verify(directory, arch, version=None, release_manifest=None, source_sha=None
                                 capture_output=True, text=True, timeout=45, check=False)
         if result.returncode != 0:
             raise Refused(f'archive ownership refused: {name}: {result.stderr.strip()}')
-    present = {path.name for path in directory.glob(f'aegis-*_{arch}.deb')}
+    present = {path.name for prefix in ('aegis', 'frivane') for path in directory.glob(f'{prefix}-*_{arch}.deb')}
     if present != expected:
         raise Refused(f'extra or missing split DEB files: {sorted(present ^ expected)}')
-    present_sidecars = {path.name for path in directory.glob(f'aegis-*_{arch}.deb.sha256')}
+    present_sidecars = {path.name for prefix in ('aegis', 'frivane') for path in directory.glob(f'{prefix}-*_{arch}.deb.sha256')}
     expected_sidecars = {name + '.sha256' for name in expected}
     if present_sidecars != expected_sidecars:
         raise Refused(f'extra or missing split DEB sidecars: {sorted(present_sidecars ^ expected_sidecars)}')

@@ -88,8 +88,8 @@ assert len(paths)==1
 print(paths[0])')"
 fi
 portable="${TMP_DIR}/portable"
-mkdir -p "${portable}/aegis-0.0.1-linux-x86_64/bin" "${TMP_DIR}/no-jq-bin"
-cp "${fixture_scanner}" "${portable}/aegis-0.0.1-linux-x86_64/bin/aegis-measure"
+mkdir -p "${portable}/frivane-0.0.1-linux-x86_64/bin" "${TMP_DIR}/no-jq-bin"
+cp "${fixture_scanner}" "${portable}/frivane-0.0.1-linux-x86_64/bin/aegis-measure"
 for tool in python3 nm; do
   ln -s "$(command -v "${tool}")" "${TMP_DIR}/no-jq-bin/${tool}"
 done
@@ -98,9 +98,9 @@ import json,sys
 from pathlib import Path
 p=Path(sys.argv[1])
 (p/'release.manifest.json').write_text(json.dumps({'arch':'x86_64','version':'0.0.1'}))
-(p/'client-release.manifest.json').write_text(json.dumps({'arch':'x86_64','artifacts':{'bundle':{'archive':{'path':'aegis-client-0.0.1-linux-x86_64.tar.gz'}}}}))
+(p/'client-release.manifest.json').write_text(json.dumps({'arch':'x86_64','artifacts':{'bundle':{'archive':{'path':'frivane-client-0.0.1-linux-x86_64.tar.gz'}}}}))
 PY_PORTABLE
-cp "${TMP_DIR}/clean.tar.gz" "${portable}/aegis-client-0.0.1-linux-x86_64.tar.gz"
+cp "${TMP_DIR}/clean.tar.gz" "${portable}/frivane-client-0.0.1-linux-x86_64.tar.gz"
 PATH="${TMP_DIR}/no-jq-bin" /bin/bash "${ROOT}/scripts/release-opsec-gate.sh" \
   --delivery-dir "${portable}"
 python3 - "${portable}/client-opsec.json" <<'PY_PORTABLE_PASS'
@@ -114,7 +114,7 @@ for class in disclosure_credential gfw; do
 import io,sys,tarfile
 from pathlib import Path
 p=Path(sys.argv[1]);body=b'password: unreviewed' if sys.argv[2]=='disclosure_credential' else b'gfw'
-with tarfile.open(p/'aegis-client-0.0.1-linux-x86_64.tar.gz','w:gz') as t:
+with tarfile.open(p/'frivane-client-0.0.1-linux-x86_64.tar.gz','w:gz') as t:
     h=tarfile.TarInfo('bin/client');h.size=len(body);t.addfile(h,io.BytesIO(body))
 PY_PORTABLE_DIRTY
   if PATH="${TMP_DIR}/no-jq-bin" /bin/bash "${ROOT}/scripts/release-opsec-gate.sh" \

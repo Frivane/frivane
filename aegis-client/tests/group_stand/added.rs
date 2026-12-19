@@ -118,7 +118,7 @@ async fn group_guests_added_server_carries_devices() -> Result<()> {
         server_list,
         ca_pems,
         device_id: "phone".into(),
-        code: hex::encode(code),
+        code: hex::encode(code).into(),
         ..first
     };
     guests.service(&guests.hosts[0], "stop")?;

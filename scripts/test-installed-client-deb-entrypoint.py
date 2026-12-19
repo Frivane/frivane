@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "install.sh"
 BUILDER = (ROOT / "scripts/build-split-deb-packages.sh").read_text()
 PACKAGE_NOTES = (ROOT / "packaging/debian/README.client.Debian").read_text()
-REFUSAL = ("The installed aegis-client DEB is a passive runtime package; run "
+REFUSAL = ("The installed frivane-client DEB is a passive runtime package; run "
            "install.sh from the authenticated administrative release bundle "
            "(which contains this exact DEB).")
 

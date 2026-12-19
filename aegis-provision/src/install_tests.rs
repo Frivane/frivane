@@ -570,3 +570,69 @@ fn reuse_does_not_announce_installing() {
     assert_eq!(materials_stage("install"), Some(Stage::Installing));
     assert_eq!(materials_stage("update"), Some(Stage::Installing));
 }
+
+#[test]
+fn ownserver_os09_remote_guard_uses_signed_rust_binary() {
+    let binary = "/tmp/aegis-own-stage-x/aegis-server";
+    let digest = "ab".repeat(32);
+    let mut request = bare_request(None);
+    let prepare = |request: &InstallRequest| {
+        package_guard::prepare_command(binary, &digest, request, "host;exit").unwrap()
+    };
+    let guard = prepare(&request);
+    assert!(guard.contains(
+        "'package-prepare' '--manifest-file' '/tmp/aegis-own-stage-x/aegis-server.manifest'"
+    ));
+    assert!(guard.contains("'--preserve-advertise' 'host;exit' '--preserve-relay-port' '443'"));
+    assert!(
+        guard.contains("'--preserve-enroll-port' '9445' '--preserve-product-mode' 'full-wide-tun'")
+    );
+    assert!(!guard.contains("--adopt-legacy"));
+    request.adopt_legacy_package_state = true;
+    assert!(prepare(&request).contains("'--adopt-legacy'"));
+    let probe = firewall_probe::probe_command(binary, &digest).unwrap();
+    assert!(probe.ends_with("'own-server' 'host-firewall'"));
+    for command in [guard, probe] {
+        assert!(command.contains(&format!("verify-server '{binary}' '{digest}' 'own-server'")));
+        assert!(command.contains("mktemp -d /root/"));
+        assert!(command.contains("0:700"));
+        assert!(command.contains("iflag=nofollow"));
+        let copy = command.find("dd if=").unwrap();
+        let hash = command.find("sha256sum").unwrap();
+        let compare = command.find("!= \"$expected\"").unwrap();
+        let run = command.find("\"$copy\" \"$@\"").unwrap();
+        assert!(copy < hash && hash < compare && compare < run);
+        assert_eq!(
+            command.matches(binary).count(),
+            if command.contains("package-prepare") {
+                2
+            } else {
+                1
+            }
+        );
+        assert!(!command.contains("python"));
+    }
+    assert!(firewall_probe::probe_command("bad'path", &digest).is_err());
+}
+
+#[test]
+fn retained_candidate_uses_private_temp_after_sudo() {
+    for args in [
+        vec!["preflight".into(), "admit".into()],
+        vec!["materials".into()],
+    ] {
+        let prepared = ssh::privileged(
+            SudoMode::Passwordless,
+            "/tmp/stage/install.py",
+            &"ab".repeat(32),
+            &args,
+            None,
+            b"",
+            false,
+        )
+        .unwrap();
+        assert!(prepared
+            .command
+            .starts_with("'sudo' '-n' '--' 'env' 'TMPDIR=/root' 'python3'"));
+    }
+}

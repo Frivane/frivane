@@ -1,4 +1,6 @@
 pub mod action;
+#[path = "../../aegis-client/src/connection/wire.rs"]
+pub mod connection;
 pub mod distro;
 pub mod invitation;
 pub mod model;

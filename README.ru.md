@@ -10,13 +10,15 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Español](README.es.md)
 
-Программы, пакеты и команды пока используют имя `aegis`.
+С 0.3.55 пакеты Linux и OpenWrt называются `frivane`, а на Linux работают команды `frivane-client`, `frivane-server` и `frivane-desktop`. Службы, пути настроек и остальные программы пока сохраняют имя `aegis`; старые команды продолжают работать.
 
 Frivane — туннель на вашем сервере для сетей, где глубокая проверка пакетов (DPI) замедляет, обрывает или блокирует соединения. Вы арендуете сервер с Linux, устанавливаете на нём ретранслятор, приглашаете свои устройства и направляете через него трафик отдельных приложений или всего устройства. На каждом устройстве компонент **Brain** следит за результатами соединений и выбирает, какой из разрешённых путей попробовать следующим.
 
 Frivane подойдёт тем, кто может администрировать небольшой сервер для себя, семьи или команды, а также разработчикам и исследователям транспортов для обхода сетевых блокировок. Клиент, ретранслятор и установщик написаны на Rust.
 
-**Выпуск 0.3.54.** Первый публичный выпуск был 0.3.50. У Frivane нет центрального сервиса и учётных записей: всё работает на сервере под вашим управлением.
+**Выпуск 0.3.55.** Первый публичный выпуск был 0.3.50. У Frivane нет центрального сервиса и учётных записей: всё работает на сервере под вашим управлением.
+
+**Обновление с 0.3.54.** Повторите ту же команду установки на Linux; подключённое устройство выведет `Updated to 0.3.55`, новое приглашение не нужно. [Обновление из скачанных пакетов](docs/users/linux/install.md#update-and-version-rollback) · [Заметки к выпуску 0.3.55](docs/RELEASE-NOTES-0.3.55.md)
 
 **Поддерживаемые системы и процессоры**
 
@@ -41,7 +43,7 @@ Frivane подойдёт тем, кто может администрирова�
 | Задача | Команда |
 | --- | --- |
 | Состояние | `sudo systemctl --no-pager status aegis-client.service` |
-| Версия | `sudo aegis-client --version` |
+| Версия | `sudo frivane-client --version` |
 | Активный профиль | `sudo aegis-client profile show` |
 | Остановить / запустить | `sudo systemctl stop aegis-client.service` · `sudo systemctl start aegis-client.service` |
 | Журнал клиента | `sudo tail -f /var/log/aegis-client/runtime-events.jsonl` |
@@ -53,12 +55,12 @@ Frivane подойдёт тем, кто может администрирова�
 
 | Платформа | Файл в [Releases](https://github.com/Frivane/frivane/releases/latest) | Примечания |
 | --- | --- | --- |
-| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `aegis-client_*.deb`, `aegis-client-*.rpm`, `aegis-*-linux-*.tar.gz` | Серверные пакеты и пакеты Linux Desktop (`aegis-desktop`) находятся в том же выпуске. [Linux Desktop одной командой](#linux-desktop-установка-одной-командой) · [Установка](docs/users/linux/install.md) |
-| macOS 14.4+ (Apple Silicon) | `Frivane-macOS-74.zip` | Подписан Developer ID и прошёл проверку нотарификации Apple. Включает окно **Own Server…** |
-| Android 10+ (arm64) | `Frivane-Android-0.3.54-r10.apk` | [Руководство](docs/platforms/android/user-guide.ru.md) |
-| Windows 11 (x64) | `Frivane-Windows-0.3.54-x64.zip` | Обычный комплект с драйвером Wintun; Secure Boot остаётся включённым. Программы пока без подписи издателя, поэтому SmartScreen может предупредить. [Руководство для Windows](docs/platforms/windows/friends-guide-ru.md) |
-| Windows 11 (x64), свой драйвер, по желанию | `Frivane-Windows-0.3.54-x64-own-driver-test-mode.zip`, `frivane-test-mode-driver.cer` | Только в тестовом режиме Windows, который вы включаете сами. Прежде чем доверять сертификату, сравните его отпечаток с указанным на странице выпуска. |
-| OpenWrt 25.12 / 24.10 (x86_64, aarch64_cortex-a53), предварительно | `aegis-0.3.54-r1.*.apk`, `aegis_0.3.54-r1_*.ipk`, `luci-app-aegis*` | Предварительные тестовые пакеты, не выпуск и без подписи; суммы в `SHA256SUMS-openwrt`. Не ставьте их на основной роутер. [Руководство OpenWrt](docs/platforms/openwrt/install.md) |
+| Linux: Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8 (x86_64, arm64) | `frivane-client_*.deb`, `frivane-client-*.rpm`, `frivane-*-linux-*.tar.gz` | Серверные пакеты и пакеты Linux Desktop (`frivane-desktop`) находятся в том же выпуске. [Linux Desktop одной командой](#linux-desktop-установка-одной-командой) · [Установка](docs/users/linux/install.md) |
+| macOS 14.4+ (Apple Silicon) | `Frivane-macOS-75.zip` | Подписан Developer ID и прошёл проверку нотарификации Apple. Включает окно **Own Server…** |
+| Android 10+ (arm64) | `Frivane-Android-0.3.55-r11.apk` | [Руководство](docs/platforms/android/user-guide.ru.md) |
+| Windows 11 (x64) | `Frivane-Windows-0.3.55-x64.zip` | Обычный комплект с драйвером Wintun; Secure Boot остаётся включённым. Программы пока без подписи издателя, поэтому SmartScreen может предупредить. [Руководство для Windows](docs/platforms/windows/friends-guide-ru.md) |
+| Windows 11 (x64), свой драйвер, по желанию | `Frivane-Windows-0.3.55-x64-own-driver-test-mode.zip`, `frivane-test-mode-driver.cer` | Только в тестовом режиме Windows, который вы включаете сами. Прежде чем доверять сертификату, сравните его отпечаток с указанным на странице выпуска. |
+| OpenWrt 25.12 / 24.10 (x86_64, aarch64_cortex-a53), предварительно | `frivane-0.3.55-r1.*.apk`, `frivane_0.3.55-r1_*.ipk`, `luci-app-frivane*`; transition `frivane-transition-0.3.55-r0.*.apk`, `frivane-transition_0.3.55-r0_*.ipk` | Предварительные тестовые пакеты, не выпуск и без подписи; суммы в `SHA256SUMS-openwrt`. Роутер на 0.3.54 сначала ставит переходный пакет. Не ставьте их на основной роутер. [Руководство OpenWrt](docs/platforms/openwrt/install.md) |
 
 На Windows, пока защита включена, устройства локальной сети (принтеры, общие папки, домашний сервер по его локальному адресу) недоступны. Чтобы дойти до них, выберите «Отключить».
 
@@ -82,12 +84,12 @@ sudo apt-get update
 curl -fsSL https://github.com/Frivane/frivane/releases/latest/download/get-frivane.sh | sudo bash
 ```
 
-На AlmaLinux первую строку пропустите. Установка одной командой поддерживает AlmaLinux 9.8. На AlmaLinux 9.9 она останавливается и указывает на [клиент только с SOCKS](docs/users/linux/install.md#enrolled-socks-only-device), который там работает. В конце установщик открывает окно приглашения или выводит команду `aegis-desktop --no-gui join` для терминала. Linux Desktop присоединяется только к серверу, установленному в режиме по умолчанию `full-wide-tun`. [Руководство](docs/users/client-guide.ru.md)
+На AlmaLinux первую строку пропустите. Установка одной командой поддерживает AlmaLinux 9.8. На AlmaLinux 9.9 она останавливается и указывает на [клиент только с SOCKS](docs/users/linux/install.md#enrolled-socks-only-device), который там работает. В конце установщик открывает окно приглашения или выводит команду `frivane-desktop --no-gui join` для терминала. Linux Desktop присоединяется только к серверу, установленному в режиме по умолчанию `full-wide-tun`. [Руководство](docs/users/client-guide.ru.md)
 
 **Известные ограничения Linux Desktop**
 
 - В режиме всего устройства Linux Desktop сверяет работающее ядро и некоторые системные пакеты со списком просмотренных версий. На новом ядре, которого нет в списке, настройка останавливается с кодом `kernel_unreviewed`, пока вы не обновите Frivane до выпуска, в котором это ядро есть.
-- На облачных образах Ubuntu с cloud-init настройка останавливается до любых изменений и выводит команды, которые отключают cloud-init; после одной перезагрузки её продолжает `aegis-desktop --no-gui resume`. На Debian 13 и AlmaLinux 9.8 сначала удалите cloud-init: [облачные образы](docs/users/linux/install.md#cloud-images-with-cloud-init-full-wide-only).
+- На облачных образах Ubuntu с cloud-init настройка останавливается до любых изменений и выводит команды, которые отключают cloud-init; после одной перезагрузки её продолжает `frivane-desktop --no-gui resume`. На Debian 13 и AlmaLinux 9.8 сначала удалите cloud-init: [облачные образы](docs/users/linux/install.md#cloud-images-with-cloud-init-full-wide-only).
 
 ## Как это работает
 
@@ -138,7 +140,7 @@ Brain принимает решения на стороне клиента. Он
 | Слой | Реализация | По умолчанию или по выбору |
 | --- | --- | --- |
 | Среда выполнения | Rust, Tokio | Всегда |
-| Сеанс между устройством и ретранслятором | TLS 1.3 с сертификатами обеих сторон (rustls), внутри внешнего соединения | По умолчанию для зарегистрированных устройств |
+| Сеанс между устройством и ретранслятором | TLS 1.3 с сертификатами обеих сторон (rustls), внутри внешнего соединения. Обмен ключами гибридный постквантовый X25519MLKEM768; сертификаты и их подписи пока классические. | По умолчанию для зарегистрированных устройств |
 | Внешний TLS | ClientHello класса Chrome на AWS-LC (семейство BoringSSL) | По умолчанию в релизных сборках Linux и туннеле macOS. Обычная сборка из исходников использует rustls. |
 | Encrypted ClientHello | RFC 9849 с закреплённой конфигурацией; если обязательный ECH не принят, соединение прекращается | По выбору |
 | Локальная точка входа | SOCKS5; Linux TUN со стеком TCP/IP в пользовательском пространстве (smoltcp) и защитой nftables; пакетный туннель macOS (NetworkExtension) | SOCKS5 или системный туннель, по профилю |
@@ -207,7 +209,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 Сохраните значение `SHA256:…`. Если такого ключа нет, проверьте `ssh_host_ecdsa_key.pub` или `ssh_host_rsa_key.pub` в том же каталоге. Сравните значение с установщиком посимвольно: оно подтверждает, что перед вами ваш сервер. [Подробнее об отпечатке](docs/clients/own-server-user-guide.md#the-server-key-fingerprint)
 
-**2. Скачайте подписанный пакет Own Server.** Загрузите `Frivane-macOS-74.zip` из [выпуска v0.3.54](https://github.com/Frivane/frivane/releases/tag/v0.3.54). В каталоге `Frivane.app/Contents/Resources/` лежат пакеты Linux для обеих серверных архитектур и публичный ключ подписи. Эти же пакеты использует приложение Mac. Отдельные серверные пакеты `.deb` и `.rpm` устанавливаются другим установщиком и не подходят для `aegis-provision`.
+**2. Скачайте подписанный пакет Own Server.** Загрузите `Frivane-macOS-75.zip` из [выпуска v0.3.55](https://github.com/Frivane/frivane/releases/tag/v0.3.55). В каталоге `Frivane.app/Contents/Resources/` лежат пакеты Linux для обеих серверных архитектур и публичный ключ подписи. Эти же пакеты использует приложение Mac. Отдельные серверные пакеты `.deb` и `.rpm` устанавливаются другим установщиком и не подходят для `aegis-provision`.
 
 Для командной строки на Linux или macOS [соберите `aegis-provision`](#сборка-из-исходников) и добавьте его каталог в `PATH`. Создайте на своём компьютере новый закрытый каталог и извлеките из скачанного архива только пакеты и публичный ключ. Если `unzip` нет (так бывает в облачных образах Ubuntu), сначала установите его: `sudo apt-get install unzip`:
 
@@ -215,7 +217,7 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 umask 077
 PRIVATE="$HOME/frivane-server"
 mkdir "$PRIVATE"
-unzip -j Frivane-macOS-74.zip \
+unzip -j Frivane-macOS-75.zip \
   'Frivane.app/Contents/Resources/own-server-*.aegis' \
   'Frivane.app/Contents/Resources/own-server.pub' -d "$PRIVATE/packages"
 ```
@@ -254,7 +256,7 @@ aegis-provision install --host vps.example.org --user owner \
 
 > **Приложение для Mac 0.3.51 не поддерживало QUIC.** Оно отказывалось присоединяться к серверу, который его предлагает: код `enroll_profile_refused`. Приложение для Mac 0.3.52 к такому серверу присоединяется: обновите приложение до присоединения. Отметку **TCP only (no QUIC)** («Только TCP (без QUIC)») или `--carriers tcp-only` выбирайте, только если UDP 443 не доходит до вашего сервера. Обновление уже установленного сервера эту настройку не меняет.
 
-**На Mac можно установить через приложение.** Распакуйте `Frivane-macOS-74.zip`, перенесите приложение в «Программы» и откройте **Own Server…**. Введите адрес сервера и данные SSH, отметьте **TCP only (no QUIC)** («Только TCP (без QUIC)»), только если UDP 443 не доходит до сервера, нажмите **Install server** («Установить сервер»), сравните отпечаток с консолью хостинга и подтвердите **This is my server** («Это мой сервер»). Приложение содержит оба подписанных пакета, выбирает нужную архитектуру и после установки подключает этот Mac. Выполните запросы разрешений macOS и выберите **Connect**. [Руководство Own Server](docs/clients/own-server-user-guide.md)
+**На Mac можно установить через приложение.** Распакуйте `Frivane-macOS-75.zip`, перенесите приложение в «Программы» и откройте **Own Server…**. Введите адрес сервера и данные SSH, отметьте **TCP only (no QUIC)** («Только TCP (без QUIC)»), только если UDP 443 не доходит до сервера, нажмите **Install server** («Установить сервер»), сравните отпечаток с консолью хостинга и подтвердите **This is my server** («Это мой сервер»). Приложение содержит оба подписанных пакета, выбирает нужную архитектуру и после установки подключает этот Mac. Выполните запросы разрешений macOS и выберите **Connect**. [Руководство Own Server](docs/clients/own-server-user-guide.md)
 
 ### Как пригласить другого человека
 
@@ -280,11 +282,11 @@ aegis-provision invite --host vps.example.org --user owner \
 
 | Устройство | Действия |
 | --- | --- |
-| Linux Desktop (Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8) | Установить [одной командой](#linux-desktop-установка-одной-командой). Выбрать **Join with Invitation** («Присоединиться по приглашению») и указать файл `.aegis-invite` или выполнить в терминале `aegis-desktop --no-gui join`. Пройти шаги настройки и перезагрузку, затем нажать **Connect**. Нужен сервер в режиме `full-wide-tun`. [Руководство](docs/users/client-guide.ru.md) |
-| Linux, SOCKS5 (командная строка) | Только для сервера `socks-only`. Установить `aegis-client` из выпуска и собрать `aegis-provision`, как описано выше. Сохранить полученные файлы в закрытом каталоге. Выполнить команды ниже с идентификатором, который сообщил владелец. |
+| Linux Desktop (Ubuntu 24.04 / 26.04, Debian 13, AlmaLinux 9.8) | Установить [одной командой](#linux-desktop-установка-одной-командой). Выбрать **Join with Invitation** («Присоединиться по приглашению») и указать файл `.aegis-invite` или выполнить в терминале `frivane-desktop --no-gui join`. Пройти шаги настройки и перезагрузку, затем нажать **Connect**. Нужен сервер в режиме `full-wide-tun`. [Руководство](docs/users/client-guide.ru.md) |
+| Linux, SOCKS5 (командная строка) | Только для сервера `socks-only`. Установить `frivane-client` из выпуска и собрать `aegis-provision`, как описано выше. Сохранить полученные файлы в закрытом каталоге. Выполнить команды ниже с идентификатором, который сообщил владелец. |
 | macOS | Установить приложение из выпуска в «Программы». Для файла `.aegis-invite` выбрать **Join with Invitation…** («Присоединиться по приглашению…»), указать файл, пройти настройку и нажать **Connect**. Ключ создаётся на Mac получателя. |
-| Windows 11, x64 | Распакуйте `Frivane-Windows-0.3.54-x64.zip` туда, где комплект будет лежать постоянно, и запустите `aegis-tray.exe`. Выберите «Присоединиться по приглашению…», укажите файл, вставьте строку SHA-256 файла `manifest.json` комплекта и установите службу. [Руководство для Windows](docs/platforms/windows/friends-guide-ru.md) |
-| Android 10+, arm64 | Установить `Frivane-Android-0.3.54-r10.apk` из выпуска. Принять приглашение через **Open file**, **Paste link** или **Scan QR**, в зависимости от доступного в приложении способа, затем подключиться. [Руководство](docs/platforms/android/user-guide.ru.md) |
+| Windows 11, x64 | Распакуйте `Frivane-Windows-0.3.55-x64.zip` туда, где комплект будет лежать постоянно, и запустите `aegis-tray.exe`. Выберите «Присоединиться по приглашению…», укажите файл, вставьте строку SHA-256 файла `manifest.json` комплекта и установите службу. [Руководство для Windows](docs/platforms/windows/friends-guide-ru.md) |
+| Android 10+, arm64 | Установить `Frivane-Android-0.3.55-r11.apk` из выпуска. Принять приглашение через **Open file**, **Paste link** или **Scan QR**, в зависимости от доступного в приложении способа, затем подключиться. [Руководство](docs/platforms/android/user-guide.ru.md) |
 
 Пример Linux SOCKS5 для сервера `socks-only` выполняется **на компьютере получателя** (`PRIVATE` — его собственный закрытый каталог, а в `phone-b/` лежат полученные файлы):
 
@@ -347,7 +349,7 @@ cargo run --locked -p aegis-provision -- --help
 
 ## Что дальше
 
-- Имя `Frivane` в программах и пакетах.
+- Имя `Frivane` в службах, путях настроек и остальных программах.
 - Отдельные библиотеки Rust: QUIC, похожий на Chrome, профили и отпечатки браузеров, пакетные стратегии Geneva.
 - Независимый аудит безопасности.
 

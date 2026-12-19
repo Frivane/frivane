@@ -20,7 +20,7 @@ impl MediaGrantIssuer for NoGrant {
 }
 
 async fn attempt(allowed: bool, expired: bool) -> bool {
-    let f = fixture::Fixture::new(allowed);
+    let f = fixture::Fixture::new(allowed, true);
     let key = AdmissionKey::from_bytes([1; 32]).unwrap();
     let broker = OwnedBroker::new(
         key.clone(),
@@ -88,4 +88,21 @@ async fn ownserver_rotation3_r2_ne_unlisted_device_cannot_create_media_session()
 #[tokio::test]
 async fn ownserver_rotation3_r2_ne_preflight_never_renews_an_elapsed_deadline() {
     assert!(!attempt(true, true).await);
+}
+
+#[tokio::test]
+async fn classical_broker_gets_no_admission_preface() {
+    use tokio::io::AsyncReadExt;
+    let f = fixture::Fixture::new(true, false);
+    let (c, s) = tokio::io::duplex(65536);
+    let (tls, peer) = tokio::join!(
+        f.connector.connect("localhost".try_into().unwrap(), c),
+        f.outer.accept(s)
+    );
+    let key = AdmissionKey::from_bytes([1; 32]).unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    let result = authenticate(tls.unwrap(), &f.client, key, deadline).await;
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    let mut peer = peer.unwrap();
+    assert!(!matches!(peer.read(&mut [0]).await, Ok(n) if n > 0));
 }

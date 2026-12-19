@@ -29,6 +29,12 @@ struct Open {
 thread_local! { static OPEN: Cell<Option<Open>> = const { Cell::new(None) }; }
 
 pub(super) fn show(text: &str) {
+    super::connection::stop();
+    present(tr("Server answer", "Ответ сервера"), text, true);
+}
+
+pub(super) fn present(title: &str, text: &str, activate: bool) {
+    let title = wide(&format!("Frivane — {title}"));
     let Some(open) = OPEN.with(Cell::get).or_else(create) else {
         return;
     };
@@ -36,6 +42,10 @@ pub(super) fn show(text: &str) {
     // SAFETY: our window and control; NUL-terminated text.
     unsafe {
         SetWindowTextW(open.text, text.as_ptr());
+        SetWindowTextW(open.window, title.as_ptr());
+        if !activate {
+            return;
+        }
         ShowWindow(open.window, SW_SHOWNORMAL);
         SetForegroundWindow(open.window);
         SetFocus(open.text);
@@ -204,6 +214,7 @@ pub(super) unsafe extern "system" fn window_proc(
             delete_font(open.font);
         }
         (WM_DESTROY, Some(open)) => {
+            super::connection::stop();
             OPEN.with(|cell| cell.set(None));
             delete_font(open.font);
             open.icons.into_iter().for_each(sys::destroy_icon);

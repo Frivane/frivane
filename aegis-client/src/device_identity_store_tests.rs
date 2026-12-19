@@ -520,6 +520,10 @@ fn signed_ca_transition_with(successor_algorithm: &'static rcgen::SignatureAlgor
     );
 }
 
+// These two cases install and clear the same process-wide test signer.
+// Hold the lock through Clear::drop so cleanup cannot race the next case.
+static PREPARE_SIGNER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn keystore_prepare_without_a_signer_names_the_refusal() {
     struct Clear;
@@ -528,6 +532,7 @@ fn keystore_prepare_without_a_signer_names_the_refusal() {
             aegis_client::device_key_ops::clear();
         }
     }
+    let _guard = PREPARE_SIGNER.lock().unwrap();
     let _clear = Clear;
     aegis_client::device_key_ops::clear();
     let fixture = Fixture::new();
@@ -551,6 +556,7 @@ fn keystore_prepare_writes_no_private_key_and_proves_possession() {
             aegis_client::device_key_ops::clear();
         }
     }
+    let _guard = PREPARE_SIGNER.lock().unwrap();
     let _clear = Clear;
     let fixture = Fixture::new();
     let software = SoftwareKey::generate();

@@ -34,6 +34,35 @@ pub struct RelayOuterGenevaSettings {
     pub inbound_queue: u16,
     pub socket_mark: u32,
     pub max_duration_secs: u16,
+    /// When the selected outer path is used. Absent keeps the original
+    /// meaning (`always`); the serialized request and its digest are unchanged.
+    #[serde(default, skip_serializing_if = "OuterGenevaActivation::is_always")]
+    pub activation: OuterGenevaActivation,
+}
+
+/// `always`: every relay TCP dial goes through the selected runtime.
+/// `fallback`: relay TCP dials stay on the ordinary Chrome-shaped kernel
+/// socket; each admitted IPv4 TCP endpoint gets one extra carrier behind it
+/// that dials the same relay through the selected runtime. That carrier is
+/// reached only after a pre-authentication block signal on the ordinary one
+/// (or while its breaker is open), so no authenticated byte is replayed.
+/// UDP, QUIC and MASQUE never enter this TCP engine.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OuterGenevaActivation {
+    #[default]
+    Always,
+    Fallback,
+}
+impl OuterGenevaActivation {
+    pub fn is_always(&self) -> bool {
+        *self == Self::Always
+    }
+}
+impl RelayOuterGenevaSettings {
+    pub fn is_fallback(&self) -> bool {
+        self.activation == OuterGenevaActivation::Fallback
+    }
 }
 impl crate::Settings {
     pub fn validate_relay_outer_geneva(&self) -> Result<(), String> {
@@ -122,6 +151,18 @@ impl crate::Settings {
         }
         Program::parse(&request.strategy)
             .map_err(|_| "relay.outer_geneva strategy refused".to_string())?;
+        // The fallback rung is ordered by the per-network carrier breakers;
+        // the endpoint bandit bypasses them and would interleave the rungs.
+        if request.is_fallback()
+            && (self.relay.carrier_failover.is_none()
+                || self.relay.endpoint_bandit.is_some()
+                || self.relay.endpoints.len() * 2 > crate::brain::carrier_failover::MAX_CARRIERS)
+        {
+            return Err(
+                "relay.outer_geneva fallback requires carrier failover without the endpoint bandit"
+                    .into(),
+            );
+        }
         for endpoint in std::iter::once(self.relay.server.as_str())
             .chain(self.relay.endpoints.iter().map(|e| e.server.as_str()))
         {
@@ -444,6 +485,10 @@ pub use stream::{RelayProtectedTcp, RelaySocketGuard};
 pub mod linux;
 
 #[cfg(test)]
+#[path = "relay_geneva_activation_tests.rs"]
+mod activation_tests;
+
+#[cfg(test)]
 mod policy_tests {
     use super::*;
     fn selected() -> crate::Settings {
@@ -476,6 +521,7 @@ mod policy_tests {
             inbound_queue: 415,
             socket_mark: 0xae9,
             max_duration_secs: 900,
+            activation: Default::default(),
         });
         s
     }

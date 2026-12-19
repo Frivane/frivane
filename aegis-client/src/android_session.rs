@@ -374,6 +374,7 @@ pub fn stop() -> String {
         let _ = running.thread.join();
         let _ = running.renew_thread.join();
     }
+    crate::connection::stopped();
     drop(session);
     crate::android_protect::clear();
     *lock(&ENGINE_STOP) = None;
@@ -623,12 +624,8 @@ pub fn delete_device(root: &Path) -> String {
     )
 }
 
-pub fn diagnostics(root: &Path) -> String {
-    let current = crate::android_screen::redact(&status(root));
-    let mut lines = vec![current];
-    lines.extend(lock(&LOG).iter().cloned());
-    lines.join("\n")
-}
+mod connection_panel;
+pub use connection_panel::{diagnostics, run_checks};
 
 fn ensure_idle_renew(root: &Path) {
     static START: Once = Once::new();

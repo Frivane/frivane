@@ -17,6 +17,8 @@ mod bundle_ca;
 mod debian13;
 #[path = "profile_project_license.rs"]
 mod project_license;
+#[path = "profile_relay_ipv6.rs"]
+pub(crate) mod relay_ipv6;
 #[path = "profile_removal_barrier.rs"]
 mod removal_barrier;
 #[path = "profile_tproxy_diagnostics.rs"]
@@ -629,6 +631,7 @@ pub fn run_wide(args: &WideArgs) -> Result<(), String> {
                     "product_mode": mode.map(|m| m.as_str()),
                     "resolved": mode.map(|m| profile_json(&m.default_profile(), None)),
                     "aegis_firewall_chains_present": chains,
+                    "relay_ipv6": relay_ipv6::recorded(),
                 });
                 println!("{}", serde_json::to_string_pretty(&v).unwrap());
             } else {
@@ -640,6 +643,9 @@ pub fn run_wide(args: &WideArgs) -> Result<(), String> {
                     None => println!(
                         "Wide product mode: (none recorded)\nRun: aegis-client profile switch --to <mode>"
                     ),
+                }
+                if let Some(state) = relay_ipv6::recorded() {
+                    println!("IPv6 via server: {}", relay_ipv6::describe(state));
                 }
                 println!();
                 println!(

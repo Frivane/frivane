@@ -1,3 +1,4 @@
+use super::super::optimistic::Post;
 use super::super::{
     open_h2_stream, take_room, try_reserve, Driver, OuterSet, PooledStream, Quiet, SharedOuter,
     CONNECTION_FAILED, CONNECTION_RUNNING,
@@ -84,7 +85,8 @@ fn post() -> http::Request<()> {
 async fn a_relay_that_stops_reading_ends_the_connection_within_the_deadline() {
     let (shared, relay) = stalled_relay().await;
     let permit = try_reserve(&shared).expect("a fresh connection takes a stream");
-    let PooledStream::Opened(opened) = open_h2_stream(&shared, post(), false, permit).await else {
+    let PooledStream::Opened(opened) = open_h2_stream(&shared, post(), Post::Wait, permit).await
+    else {
         panic!("the relay answered 200");
     };
     let (mut io, _driver) = *opened;
@@ -192,7 +194,8 @@ async fn a_live_relay_with_a_slow_target_keeps_the_flow() {
     let (shared, relay) = stalled_relay().await;
     with_pinger(&shared);
     let permit = try_reserve(&shared).expect("a fresh connection takes a stream");
-    let PooledStream::Opened(opened) = open_h2_stream(&shared, post(), false, permit).await else {
+    let PooledStream::Opened(opened) = open_h2_stream(&shared, post(), Post::Wait, permit).await
+    else {
         panic!("the relay answered 200");
     };
     let (mut io, _driver) = *opened;
@@ -228,7 +231,8 @@ async fn a_frozen_relay_ends_the_flow_after_an_unanswered_ping() {
     let (shared, relay) = relay_that(true).await;
     with_pinger(&shared);
     let permit = try_reserve(&shared).expect("a fresh connection takes a stream");
-    let PooledStream::Opened(opened) = open_h2_stream(&shared, post(), false, permit).await else {
+    let PooledStream::Opened(opened) = open_h2_stream(&shared, post(), Post::Wait, permit).await
+    else {
         panic!("the relay answered 200");
     };
     let (mut io, _driver) = *opened;

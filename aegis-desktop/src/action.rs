@@ -11,6 +11,7 @@ pub enum Action {
     Connect,
     Disconnect,
     Diagnostics,
+    Watch,
     Uninstall,
     Reboot,
 }
@@ -23,6 +24,7 @@ impl Action {
             "status" => Self::Status,
             "connect" => Self::Connect,
             "disconnect" => Self::Disconnect,
+            "watch" => Self::Watch,
             "diagnostics" => Self::Diagnostics,
             "uninstall" => Self::Uninstall,
             "reboot" => Self::Reboot,
@@ -37,6 +39,7 @@ impl Action {
             Self::Status => "status",
             Self::Connect => "connect",
             Self::Disconnect => "disconnect",
+            Self::Watch => "watch",
             Self::Diagnostics => "diagnostics",
             Self::Uninstall => "uninstall",
             Self::Reboot => "reboot",

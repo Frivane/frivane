@@ -102,7 +102,7 @@ verify_manifest_signature "$work/$manifest" "$work/$manifest.sig" || fail 'Relea
 # No manifest field is used until its detached signature has passed.
 now=$(date +%s)
 jq -e --argjson now "$now" '
-  .schema == "aegis_desktop_release_manifest_v1" and .version == "0.3.54" and .tag == "v0.3.54" and
+  .schema == "aegis_desktop_release_manifest_v1" and .version == "0.3.55" and .tag == "v0.3.55" and
   (.sequence | type == "number" and . > 0 and . < 9007199254740992 and floor == .) and
   (.issued_at_unix | type == "number" and floor == .) and
   (.expires_at_unix | type == "number" and floor == .) and
@@ -112,7 +112,7 @@ jq -e --argjson now "$now" '
 # Pin GitHub package downloads to the tag in the verified manifest, so a latest
 # redirect changing during installation cannot mix releases.
 if [[ $source_base == https://github.com/Frivane/frivane/releases/latest/download ]]; then
-  source_base='https://github.com/Frivane/frivane/releases/download/v0.3.54'
+  source_base='https://github.com/Frivane/frivane/releases/download/v0.3.55'
 fi
 jq -er --arg distro "$distro" --arg arch "$arch" '
   [.packages[] | select(.distro == $distro and .arch == $arch)] |
@@ -125,8 +125,8 @@ jq -er --arg distro "$distro" --arg arch "$arch" '
 packages=()
 while IFS=$'\t' read -r file digest; do
   case "$kind:${#packages[@]}:$file" in
-    deb:0:aegis-client_0.3.54-16411_"$deb_arch".deb|deb:1:aegis-desktop_0.3.54-16411_"$deb_arch"."$distro".deb|\
-    rpm:0:aegis-client-0.3.54-16411.el9."$arch".rpm|rpm:1:aegis-desktop-0.3.54-16411.el9."$arch".rpm) ;;
+    deb:0:frivane-client_0.3.55-16411_"$deb_arch".deb|deb:1:frivane-desktop_0.3.55-16411_"$deb_arch"."$distro".deb|\
+    rpm:0:frivane-client-0.3.55-16411.el9."$arch".rpm|rpm:1:frivane-desktop-0.3.55-16411.el9."$arch".rpm) ;;
     *) fail 'Signed package identity does not match the selected platform.' ;;
   esac
   fetch "$source_base/$file" "$work/$file"
@@ -141,11 +141,18 @@ if [[ $kind == deb ]]; then
 else
   dnf -y install -- "${packages[@]}"
 fi
+# A redeemed identity has a certificate. A prepared identity alone still
+# needs the join flow. Never read credentials or pass them to another process.
+cert=/var/lib/aegis-identity/client/device.pem
+if [[ -f $cert && -s $cert && ! -L $cert ]]; then
+  printf '%s\n' 'Updated to 0.3.55'
+  exit 0
+fi
 # Full-device boot admission is reviewed for AlmaLinux 9.8 only. On a later
 # 9.x the packages work, but the desktop join refuses: say so, do not offer it.
 if [[ $kind == rpm && $version != 9.8 ]]; then
   printf 'Installed. Full-device protection on AlmaLinux is reviewed for 9.8 only; this system is %s.\n' "$version"
-  printf '%s\n' 'The desktop join will refuse until this release is reviewed. aegis-client works SOCKS-only: Linux install guide, "Enrolled SOCKS-only device".'
+  printf '%s\n' 'The desktop join will refuse until this release is reviewed. frivane-client works SOCKS-only: Linux install guide, "Enrolled SOCKS-only device".'
   exit 0
 fi
 # Select the original desktop session only when sudo supplied its user identity.
@@ -154,6 +161,6 @@ if [[ ${SUDO_UID:-} =~ ^[1-9][0-9]*$ && ${SUDO_USER:-} =~ ^[a-zA-Z_][a-zA-Z0-9_.
       ( -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ) ]]; then
   if runuser -u "$SUDO_USER" -- env DISPLAY="${DISPLAY:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
       XDG_RUNTIME_DIR="/run/user/$SUDO_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$SUDO_UID/bus" \
-      /usr/bin/aegis-desktop --join; then exit 0; fi
+      /usr/bin/frivane-desktop --join; then exit 0; fi
 fi
-printf '%s\n' 'Next command: aegis-desktop --no-gui join'
+printf '%s\n' 'Next command: frivane-desktop --no-gui join'

@@ -9,7 +9,7 @@ verify_postinst() {
   grep -Fxq 'command -v systemd-tmpfiles >/dev/null 2>&1' "$postinst" || return 1
   grep -Fxq 'systemd-tmpfiles --create /usr/lib/tmpfiles.d/aegis-client.conf' "$postinst" || return 1
   grep -Fq 'if [ "${1:-}" = configure ] && [ -z "${2:-}" ]; then' "$postinst" || return 1
-  grep -Fq 'systemctl preset aegis-client.service' "$postinst" || return 1
+  grep -Fq 'systemctl preset --preset-mode=enable-only aegis-client.service' "$postinst" || return 1
   ! grep -Eq 'systemd-tmpfiles.*\|\|[[:space:]]*true' "$postinst" || return 1
   sh -n "$postinst"
 }
@@ -100,7 +100,7 @@ else
 fi
 [[ ${AEGIS_HOSTED_X86_LIFECYCLE:-} == "${GITHUB_RUN_ID:-}:${GITHUB_RUN_ATTEMPT:-}:$source_sha" ]] || exit 65
 [[ $(sha256sum "$package" | cut -d ' ' -f 1) == "$expected_sha" ]] || exit 65
-[[ $(timeout -k 10s 15s dpkg-deb -f "$package" Package) == aegis-client ]] || exit 65
+[[ $(timeout -k 10s 15s dpkg-deb -f "$package" Package) == frivane-client ]] || exit 65
 [[ $(timeout -k 10s 15s dpkg-deb -f "$package" Architecture) == amd64 ]] || exit 65
 python3 -I -B "$(dirname "${BASH_SOURCE[0]}")/verify-clean-dpkg.py" || exit 65
 [[ $(timeout -k 10s 15s systemctl show aegis-client.service -p LoadState --value) == not-found ]] || exit 65
@@ -131,7 +131,7 @@ on_exit() {
       timeout -k 10s 10s ip -j -"$family" route show > "$evidence/ipv${family}-routes-failure.json" 2> "$evidence/ipv${family}-routes-failure.err"
       timeout -k 10s 10s ip -j -"$family" rule show > "$evidence/ipv${family}-rules-failure.json" 2> "$evidence/ipv${family}-rules-failure.err"
     done
-    timeout -k 10s 15s dpkg-query -W -f='${Package} ${Status}\n' aegis-client > "$evidence/package-failure.status" 2>&1
+    timeout -k 10s 15s dpkg-query -W -f='${Package} ${Status}\n' frivane-client > "$evidence/package-failure.status" 2>&1
     timeout -k 10s 15s journalctl -q -b -u aegis-client.service --no-pager -o cat > "$evidence/client-journal-failure.log" 2>&1
   fi
   rm -rf -- "$control_dir"
@@ -166,7 +166,7 @@ assert_no_client_start() {
 
 phase=install
 timeout -k 10s 90s dpkg -i "$package" > "$evidence/install.log" 2>&1
-[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' aegis-client) == 'install ok installed' ]]
+[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' frivane-client) == 'install ok installed' ]]
 [[ $(timeout -k 10s 15s systemctl show aegis-client.service -p ActiveState --value) == inactive ]]
 [[ $(timeout -k 10s 15s systemctl is-enabled aegis-client.service) == disabled ]]
 [[ $(timeout -k 10s 15s systemctl show aegis-server.service -p LoadState --value) == not-found ]]
@@ -208,7 +208,7 @@ injected_rc=$?
 set -e
 printf '%d\n' "$injected_rc" > "$evidence/injected-failure.exit"
 [[ $injected_rc -eq 1 ]]
-[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' aegis-client) == 'install ok half-configured' ]]
+[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' frivane-client) == 'install ok half-configured' ]]
 [[ -f $evidence/tmpfiles-injection.calls ]]
 grep -Fxq -- '--create /usr/lib/tmpfiles.d/aegis-client.conf' "$evidence/tmpfiles-injection.calls"
 grep -Fq 'exit status 42' "$evidence/injected-failure.log"
@@ -217,22 +217,22 @@ grep -Fq 'exit status 42' "$evidence/injected-failure.log"
 assert_no_client_start injected-failure
 
 phase=recover
-timeout -k 10s 90s dpkg --configure aegis-client > "$evidence/recover.log" 2>&1
-[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' aegis-client) == 'install ok installed' ]]
+timeout -k 10s 90s dpkg --configure frivane-client > "$evidence/recover.log" 2>&1
+[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' frivane-client) == 'install ok installed' ]]
 [[ $(timeout -k 10s 15s systemctl is-enabled aegis-client.service) == disabled ]]
 [[ $(timeout -k 10s 15s systemctl show aegis-client.service -p ActiveState --value) == inactive ]]
 assert_no_client_start recover
 
 phase=remove
-timeout -k 10s 90s dpkg -r aegis-client > "$evidence/remove.log" 2>&1
+timeout -k 10s 90s dpkg -r frivane-client > "$evidence/remove.log" 2>&1
 [[ ! -e /usr/local/bin/aegis-client ]]
 [[ $(timeout -k 10s 15s systemctl show aegis-client.service -p LoadState --value) == not-found ]]
 timeout -k 10s 15s journalctl -q -b -u aegis-client.service --no-pager -o cat > "$evidence/client-journal-remove.log"
 cmp -s "$evidence/client-journal-before.log" "$evidence/client-journal-remove.log"
 
 phase=purge
-timeout -k 10s 90s dpkg -P aegis-client > "$evidence/purge.log" 2>&1
-[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' aegis-client 2>/dev/null || :) == '' ]]
+timeout -k 10s 90s dpkg -P frivane-client > "$evidence/purge.log" 2>&1
+[[ $(timeout -k 10s 15s dpkg-query -W -f='${Status}' frivane-client 2>/dev/null || :) == '' ]]
 [[ ! -e /etc/default/aegis-client && ! -e /usr/lib/systemd/system/aegis-client.service ]]
 [[ $(timeout -k 10s 15s systemctl show aegis-client.service -p LoadState --value) == not-found ]]
 [[ $(timeout -k 10s 15s systemctl show aegis-server.service -p LoadState --value) == not-found ]]

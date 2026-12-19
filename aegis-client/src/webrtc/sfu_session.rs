@@ -50,10 +50,7 @@ pub(super) async fn session_sfu(
                 })?
                 .await?;
             let name = rustls::pki_types::ServerName::try_from(cfg.signaling_name.clone())?;
-            let mut tls = connector
-                .connect(name, tcp)
-                .await
-                .map_err(aegis_core::unproven_alert::handshake_failed)?;
+            let mut tls = super::broker_tls::connect(&connector, name, tcp).await?;
             let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
             phase = "broker_device_auth_v2";
             aegis_webrtc::begin_media_device_v2(&mut tls, key.clone(), deadline).await?;

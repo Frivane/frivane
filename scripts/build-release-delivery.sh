@@ -159,12 +159,29 @@ if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
 fi
 
 "${ROOT}/scripts/build-package-root.sh" "${OUTPUT_DIR}" >/dev/null
-"${ROOT}/scripts/build-deb-package.sh" "${OUTPUT_DIR}" >/dev/null
 split_args=()
 if [[ -n "${DEBIAN_REVISION}" ]]; then
   split_args=(--debian-revision "${DEBIAN_REVISION}")
 fi
-"${ROOT}/scripts/build-split-deb-packages.sh" "${OUTPUT_DIR}" ${split_args[@]+"${split_args[@]}"} >/dev/null
+
+# After the canonical build the two DEB packagers use independent staging
+# trees and publish disjoint names. Join both before consuming either set.
+build_delivery_debs() {
+  local combined_pid="" combined_rc=0 split_rc=0
+  if [[ "${AEGIS_PARALLEL_DEB_PACKAGING:-0}" == 1 ]]; then
+    "${ROOT}/scripts/build-deb-package.sh" "${OUTPUT_DIR}" >/dev/null &
+    combined_pid=$!
+  else
+    "${ROOT}/scripts/build-deb-package.sh" "${OUTPUT_DIR}" >/dev/null
+  fi
+  "${ROOT}/scripts/build-split-deb-packages.sh" "${OUTPUT_DIR}" ${split_args[@]+"${split_args[@]}"} >/dev/null || split_rc=$?
+  if [[ -n "${combined_pid}" ]]; then
+    wait "${combined_pid}" || combined_rc=$?
+  fi
+  (( combined_rc == 0 )) || return "${combined_rc}"
+  return "${split_rc}"
+}
+build_delivery_debs
 
 # The final administrative bundle must seal the exact client package before
 # it can authorize a stopped V2 generation to enter dpkg preinst. The split
@@ -193,7 +210,7 @@ if [[ -n "${DEBIAN_REVISION}" ]]; then
   bundle_revision_args=(--debian-revision "${DEBIAN_REVISION}")
 fi
 "${ROOT}/scripts/build-release-bundle.sh" "${OUTPUT_DIR}" \
-  --client-deb "${OUTPUT_DIR}/aegis-client_${SPLIT_VERSION}_${DEB_ARCH}.deb" \
+  --client-deb "${OUTPUT_DIR}/frivane-client_${SPLIT_VERSION}_${DEB_ARCH}.deb" \
   --split-deb-manifest "${OUTPUT_DIR}/split-deb-packages.manifest.json" \
   ${bundle_revision_args[@]+"${bundle_revision_args[@]}"} >/dev/null
 
@@ -203,8 +220,8 @@ fi
 # reported `cargo-lock unknown` even though all files came from one source
 # checkout. Fail closed before writing/publishing the external manifest.
 # shellcheck source=scripts/lib/host-arch.sh
-BUNDLE_BIN_DIR="${OUTPUT_DIR}/aegis-${VERSION}-linux-${ARCH}/bin"
-PACKAGE_ROOT_BIN_DIR="${OUTPUT_DIR}/aegis-package-root-${VERSION}-linux-${ARCH}/rootfs/usr/local/bin"
+BUNDLE_BIN_DIR="${OUTPUT_DIR}/frivane-${VERSION}-linux-${ARCH}/bin"
+PACKAGE_ROOT_BIN_DIR="${OUTPUT_DIR}/frivane-package-root-${VERSION}-linux-${ARCH}/rootfs/usr/local/bin"
 for binary_name in aegis-server aegis-client; do
   if ! cmp -s \
     "${BUNDLE_BIN_DIR}/${binary_name}" \
@@ -224,7 +241,7 @@ if command -v rpmbuild >/dev/null 2>&1 && command -v rpm >/dev/null 2>&1; then
   if [[ -n "${DEBIAN_REVISION}" ]]; then
     rpm_revision_args=(--build-revision "${DEBIAN_REVISION}")
   fi
-  if ! AEGIS_DESKTOP_ADMIN_RELEASE_DIR="${AEGIS_DESKTOP_ADMIN_RELEASE_DIR:-${OUTPUT_DIR}/aegis-${VERSION}-linux-${ARCH}}" \
+  if ! AEGIS_DESKTOP_ADMIN_RELEASE_DIR="${AEGIS_DESKTOP_ADMIN_RELEASE_DIR:-${OUTPUT_DIR}/frivane-${VERSION}-linux-${ARCH}}" \
       "${ROOT}/scripts/build-rpm-packages.sh" "${OUTPUT_DIR}" \
       ${rpm_revision_args[@]+"${rpm_revision_args[@]}"} >/dev/null; then
     echo "release delivery refused: the RPM packages were not built" >&2
@@ -254,12 +271,12 @@ fi
 # Reuse it for compression and complete archive validation on the build host.
 "${BUNDLE_BIN_DIR}/aegis-measure" build-public-client-delivery \
   --root "${ROOT}" \
-  --operator-bundle "${OUTPUT_DIR}/aegis-${VERSION}-linux-${ARCH}" \
+  --operator-bundle "${OUTPUT_DIR}/frivane-${VERSION}-linux-${ARCH}" \
   --output-dir "${OUTPUT_DIR}" \
   --channel "${CHANNEL}" --prerelease "${PRERELEASE}"
 # A new archive with files the operator bundle does not carry. Everything that
 # leaves this directory is read before the manifest completes the delivery.
-if ! verify_release_host_paths "${OUTPUT_DIR}/aegis-client-${VERSION}-linux-${ARCH}.tar.gz" \
+if ! verify_release_host_paths "${OUTPUT_DIR}/frivane-client-${VERSION}-linux-${ARCH}.tar.gz" \
     "${OUTPUT_DIR}/bootstrap-install.sh" "${OUTPUT_DIR}/install-server.sh" \
     "${OUTPUT_DIR}"/*.manifest*.json "${OUTPUT_DIR}"/*.sha256; then
   rm -f -- "${OUTPUT_DIR}"/client-release.manifest*.json

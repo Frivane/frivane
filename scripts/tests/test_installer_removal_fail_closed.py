@@ -495,7 +495,7 @@ class WrapperPathFailsClosed(unittest.TestCase):
             text = route.SCRIPT.replace("/var/lib/aegis-install/", tmp + "/var/lib/aegis-install/")
             # A host that already has a client, a guard unit or a removal journal
             # must not decide what a fixture purge prints.
-            text = text.replace("/var/lib/dpkg/info/aegis-client.prerm", tmp + "/client.prerm")
+            text = text.replace("/var/lib/dpkg/info/frivane-client.prerm", tmp + "/client.prerm")
             text = text.replace("/etc/systemd/system/aegis-device-egress-guard.service",
                                 tmp + "/guard.service")
             text = text.replace("/var/lib/aegis-auto-uninstall", tmp + "/removal-journal")
@@ -504,7 +504,7 @@ class WrapperPathFailsClosed(unittest.TestCase):
             script = Path(tmp) / "aegis-ubuntu-uninstall.sh"
             script.write_text(text)
             module = route.MANUAL.replace("/var/lib/aegis-install/", tmp + "/var/lib/aegis-install/")
-            module = module.replace("/var/lib/dpkg/info/aegis-client.prerm", tmp + "/client.prerm")
+            module = module.replace("/var/lib/dpkg/info/frivane-client.prerm", tmp + "/client.prerm")
             module = module.replace("/etc/systemd/system/aegis-device-egress-guard.service",
                                     tmp + "/guard.service")
             module = module.replace("/var/lib/aegis-auto-uninstall", tmp + "/removal-journal")
@@ -547,7 +547,7 @@ class WrapperPathFailsClosed(unittest.TestCase):
                 hook.chmod(0o755)
             body = (route.function("say_protection_state") +
                     route.function("package_boot_policy_end").replace(
-                        "/var/lib/dpkg/info/aegis-client.prerm", str(hook)))
+                        "/var/lib/dpkg/info/frivane-client.prerm", str(hook)))
             done = subprocess.run(["bash", "-c", "ROOT_PREFIX=%s\n%s\npackage_boot_policy_end; "
                                    "echo \"rc=$?\"" % (root_prefix, body)],
                                   capture_output=True, text=True)

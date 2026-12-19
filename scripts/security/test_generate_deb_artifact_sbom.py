@@ -162,15 +162,15 @@ class DebSbom(unittest.TestCase):
 ROOT = HERE.parents[1]
 CLIENT = 'usr/local/bin/aegis-client'
 DEBIAN13 = 'usr/local/bin/aegis-debian13'
-RUNTIME_TREE = '0aegis-client v0.3.54 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
-INVENTORY_TREE = ('0aegis-client v0.3.54 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
+RUNTIME_TREE = '0aegis-client v0.3.55 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
+INVENTORY_TREE = ('0aegis-client v0.3.55 (/src/aegis-client)\n1dep v1.0.0\n2shared v1.0.0\n'
                   '1derive v1.0.0 (proc-macro)\n2parser v1.0.0\n2shared v1.0.0 (*)\n'
                   '1cc v1.0.0\n')
 
 
 class FakeCommands:
     """dpkg-deb and Cargo stand-ins; nothing is executed."""
-    def __init__(self, files, package='aegis-client', runtime=RUNTIME_TREE, inventory=None):
+    def __init__(self, files, package='frivane-client', runtime=RUNTIME_TREE, inventory=None):
         self.files, self.package, self.runtime, self.rows, self.trees = files, package, runtime, [], []
         self.inventory = INVENTORY_TREE if inventory is None else inventory
         self.control = {'md5sums': ''.join(f'{hashlib.md5(data).hexdigest()}  {path}\n'
@@ -220,7 +220,7 @@ class Collect(unittest.TestCase):
     """A package must carry its required ELF set; runtime excludes proc macros."""
     def setUp(self):
         temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup)
-        self.deb = Path(temp.name) / 'aegis-client_1_amd64.deb'
+        self.deb = Path(temp.name) / 'frivane-client_1_amd64.deb'
         self.deb.write_bytes(b'fixture bytes; dpkg output is supplied in memory')
         self.source = {'commit': 'f' * 40, 'tree': 'b' * 40, 'verification': 'fixture',
                        'locks': {name: sbom.sha256((ROOT / name).read_bytes()) for name in
@@ -240,14 +240,14 @@ class Collect(unittest.TestCase):
             'symlink': FakeCommands(payload(**{'usr__local__bin__aegis-client':
                                                (tarfile.SYMTYPE, b'', '/bin/true')})),
             'unknown role': FakeCommands(payload(), package='aegis-tools'),
-            'server role': FakeCommands(payload(), package='aegis-server'),
+            'server role': FakeCommands(payload(), package='frivane-server'),
             'extra ELF': FakeCommands(payload(**{'usr__local__bin__helper':
                                                  (tarfile.REGTYPE, tiny_elf(), '')})),
             'missing debian13': FakeCommands(payload(**{DEBIAN13: None})),
             'renamed debian13': FakeCommands(payload(**{
                 DEBIAN13: None,
                 'usr__local__bin__aegis-renamed': (tarfile.REGTYPE, tiny_elf(), '')})),
-            'combined lacks server': FakeCommands(payload(), package='aegis'),
+            'combined lacks server': FakeCommands(payload(), package='frivane'),
         }
         for label, commands in cases.items():
             with self.subTest(label):
@@ -310,8 +310,8 @@ class Collect(unittest.TestCase):
                  (tarfile.REGTYPE, (ROOT / 'THIRD-PARTY-NOTICES').read_bytes(), ''),
                  'usr/bin/aegis-desktop': (tarfile.REGTYPE, tiny_elf(), ''),
                  'usr/libexec/aegis-desktop-helper': (tarfile.REGTYPE, tiny_elf(), '')}
-        tree = '0aegis-desktop v0.3.54 (/src/aegis-desktop)\n1dep v1.0.0\n'
-        commands = Recording(files, package='aegis-desktop', runtime=tree, inventory=tree)
+        tree = '0aegis-desktop v0.3.55 (/src/aegis-desktop)\n1dep v1.0.0\n'
+        commands = Recording(files, package='frivane-desktop', runtime=tree, inventory=tree)
         commands.kept = []
         facts = self.collect(commands)
         paths = [binary['path'] for binary in facts['debs'][0]['binaries']]
@@ -366,10 +366,10 @@ class Collect(unittest.TestCase):
 
 class Reachability(unittest.TestCase):
     def test_first_path_follows_the_first_inverted_chain(self):
-        tree = ('rsa v0.10.0-rc.18\n├── russh v0.65.1\n│   └── aegis-provision v0.3.54 (/src/p)\n'
+        tree = ('rsa v0.10.0-rc.18\n├── russh v0.65.1\n│   └── aegis-provision v0.3.55 (/src/p)\n'
                 '└── ssh-key v0.7.0-rc.11\n    └── russh v0.65.1 (*)\n')
         self.assertEqual(reach.first_path(tree),
-                         'rsa v0.10.0-rc.18 <- russh v0.65.1 <- aegis-provision v0.3.54')
+                         'rsa v0.10.0-rc.18 <- russh v0.65.1 <- aegis-provision v0.3.55')
 
     def test_query_classification_and_locked_offline_argv(self):
         cases = ((0, 'rsa v0.10.0-rc.18\n└── russh v0.65.1\n', '', 'reachable'),

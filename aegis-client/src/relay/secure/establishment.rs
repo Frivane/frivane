@@ -10,6 +10,27 @@ pub(super) async fn open_with_endpoint(
     endpoint: Option<&super::super::endpoint_bandit::Attempt>,
     channel: Option<CarrierChannel>,
 ) -> anyhow::Result<(aegis_core::carrier_runtime::OwnedCarrier, CarrierDriver)> {
+    open_session(
+        settings,
+        target_host,
+        target_port,
+        transport,
+        endpoint,
+        channel,
+        None,
+    )
+    .await
+}
+
+pub(super) async fn open_session(
+    settings: &RelaySettings,
+    target_host: String,
+    target_port: u16,
+    transport: secure_channel::Transport,
+    endpoint: Option<&super::super::endpoint_bandit::Attempt>,
+    channel: Option<CarrierChannel>,
+    prefix: Option<optimistic::Prefix<'_>>,
+) -> anyhow::Result<(aegis_core::carrier_runtime::OwnedCarrier, CarrierDriver)> {
     // Queue here, before any clock of this attempt starts. Given back by an
     // estimate of when the relay is done with the handshake, or with the
     // attempt.
@@ -22,7 +43,18 @@ pub(super) async fn open_with_endpoint(
         transport,
         endpoint,
         channel,
+        prefix,
     );
+    let pooled = transport == secure_channel::Transport::Tcp
+        && channel == Some(CarrierChannel::MasqueQuic)
+        && settings.authenticated_shaping.is_none()
+        && settings.https_bridge.is_none()
+        && settings.masque_server.is_none()
+        && settings.masque_server_name.is_none()
+        && settings.ech_config_list.is_none()
+        && settings.ech_config_list_base64.is_none()
+        && outer_reuse_enabled();
+    let operation = quic_pool::TCP.scope(pooled, Box::pin(operation));
     pool_partition::for_transport(transport, async {
         match endpoint {
             Some(endpoint) => endpoint.observe_io(operation).await,
@@ -41,6 +73,7 @@ async fn open_with_endpoint_observed(
     transport: secure_channel::Transport,
     endpoint: Option<&super::super::endpoint_bandit::Attempt>,
     channel: Option<CarrierChannel>,
+    prefix: Option<optimistic::Prefix<'_>>,
 ) -> anyhow::Result<(aegis_core::carrier_runtime::OwnedCarrier, CarrierDriver)> {
     let liu_origin = settings
         .authenticated_shaping
@@ -221,7 +254,28 @@ async fn open_with_endpoint_observed(
             }) as TrafficCarrier;
             let finish_inner = async {
                 let handshake_started = tokio::time::Instant::now();
-                let inner = match identity.connect(carrier).await {
+                let handshake = identity.connect(carrier);
+                let result = if let Some(reply) = driver.quic_reply.take() {
+                    // Only the inner ClientHello can leave before the H3 200.
+                    // The pump gates all reads. Preserve typed device refusals.
+                    let answer = async {
+                        let response = reply.await.context("QUIC response task stopped");
+                        #[cfg(test)]
+                        phase_marks::stamp("connect_reply");
+                        response.and_then(|result| result)
+                    };
+                    let (response, handshake) = tokio::join!(answer, handshake);
+                    if let Err(error) = response {
+                        if driver.reused_refused_before_headers() {
+                            pre_response_refusal.store(true, Ordering::Release);
+                        }
+                        return Err(error);
+                    }
+                    handshake
+                } else {
+                    handshake.await
+                };
+                let inner = match result {
                     Ok(inner) => inner,
                     Err(error) => {
                         if driver.reused_refused_before_headers() {
@@ -308,6 +362,14 @@ async fn open_with_endpoint_observed(
                     },
                 )
                 .await?;
+                #[cfg(test)]
+                phase_marks::stamp("open_sent");
+                if let Some(prefix) = &prefix {
+                    if let Some(endpoint) = endpoint {
+                        endpoint.validate_after_open()?;
+                    }
+                    prefix.forward(&mut inner, endpoint).await?;
+                }
                 let status = slot
                     .open_status(
                         &mut inner,

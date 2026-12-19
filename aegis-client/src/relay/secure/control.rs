@@ -13,7 +13,7 @@ pub(crate) async fn policy_ack(
         .validate_inner_tls_transport()
         .map_err(anyhow::Error::msg)?;
     let mut last = None;
-    let pool = super::super::effective_relay_endpoints(settings);
+    let pool = super::super::effective_relay_tcp_endpoints(settings);
     // Подтверждения сохраняют стартовый выбор для первого плана трафика.
     // Заблокированные носители остаются в хвосте, отказы учитываются.
     let carriers = super::super::carrier_failover::Session::prepare_confirmation(settings, &pool)?;
@@ -75,7 +75,7 @@ async fn fetch_document(settings: &RelaySettings, floor: bool) -> anyhow::Result
     settings
         .validate_inner_tls_transport()
         .map_err(anyhow::Error::msg)?;
-    let pool = super::super::effective_relay_endpoints(settings);
+    let pool = super::super::effective_relay_tcp_endpoints(settings);
     let carriers = super::super::carrier_failover::Session::prepare_confirmation(settings, &pool)?;
     let order: Vec<usize> = match &carriers {
         Some(session) => session.order().to_vec(),
@@ -279,7 +279,7 @@ pub(crate) async fn open_policy_refresh(
         "PolicyAck refresh stream requires an unshaped authenticated session"
     );
     let mut last = None;
-    let pool = super::super::effective_relay_endpoints(settings);
+    let pool = super::super::effective_relay_tcp_endpoints(settings);
     let carriers = super::super::carrier_failover::Session::prepare_confirmation(settings, &pool)?;
     let order: Vec<usize> = match &carriers {
         Some(session) => session.order().to_vec(),

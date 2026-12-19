@@ -46,7 +46,7 @@ fn reasons(report: &Value) -> Vec<String> {
 }
 
 fn member(name: &str) -> String {
-    format!("aegis-client-0.0.1-linux-test/{name}")
+    format!("frivane-client-0.0.1-linux-test/{name}")
 }
 
 fn script_bytes() -> &'static [u8] {

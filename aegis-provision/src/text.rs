@@ -90,6 +90,14 @@ fn invitation_device_id(field: &str) -> &str {
 }
 
 pub fn sentence(code: ErrorCode, lang: Lang, detail: &str) -> String {
+    if code == ErrorCode::PackageSignature && detail == "server_sha256_mismatch" {
+        return match lang {
+            Lang::Ru => "SHA-256 копии сервера не совпадает с хешем пакета. Запуск отменён.",
+            Lang::En => "The server copy's SHA-256 differs from the package hash. Execution stopped.",
+            Lang::Es => "El SHA-256 de la copia del servidor no coincide con el del paquete. Se canceló la ejecución.",
+        }
+        .to_owned();
+    }
     if code == ErrorCode::CommitApplied && detail.starts_with("invite_") {
         let mut fields = detail.splitn(3, ':');
         let (kind, op, id) = (

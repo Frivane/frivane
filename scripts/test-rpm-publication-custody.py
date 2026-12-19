@@ -34,14 +34,14 @@ class RpmPublicationCustody(unittest.TestCase):
             private.mkdir(parents=True)
             for member in ("alma-carrier", "aegis_client.cil"):
                 (private / member).write_bytes(member.encode())
-            names = [f"aegis-{role}-0.3.50-1.el9.{arch}.rpm"
+            names = [f"frivane-{role}-0.3.50-1.el9.{arch}.rpm"
                      for role in ("server", "client")]
             for index, rpm_name in enumerate(names):
                 (topdir / rpm_name).write_bytes(("fresh-" + str(index)).encode())
             if duplicate:
-                (topdir / f"aegis-client-0.3.50-1.el8.{arch}.rpm").write_bytes(b"extra")
+                (topdir / f"frivane-client-0.3.50-1.el8.{arch}.rpm").write_bytes(b"extra")
             if stale:
-                (output / f"aegis-server-0.3.50-1.el8.{arch}.rpm").write_bytes(b"prior")
+                (output / f"frivane-server-0.3.50-1.el8.{arch}.rpm").write_bytes(b"prior")
             if prior_exact:
                 (output / names[0]).write_bytes(b"old exact")
                 (output / "rpm-packages.manifest.json").write_bytes(b"old marker")
@@ -62,13 +62,13 @@ class RpmPublicationCustody(unittest.TestCase):
                     elif member != missing_member:
                         archive.add(private / member, arcname="usr/lib/aegis/" + member)
             tools = {
-                "rpm": "#!/bin/sh\ncase \"$4\" in *aegis-client*) [ \"${BAD_CLIENT:-0}\" = 1 ] && { printf 'root:wheel\\n'; exit 0; } ;; esac\nprintf 'root:root\\n'\n",
+                "rpm": "#!/bin/sh\ncase \"$4\" in *frivane-client*) [ \"${BAD_CLIENT:-0}\" = 1 ] && { printf 'root:wheel\\n'; exit 0; } ;; esac\nprintf 'root:root\\n'\n",
                 "rpm2cpio": "#!/bin/sh\ncat \"$AEGIS_TEST_PAYLOAD_TAR\"\n",
                 "cpio": "#!/bin/sh\ntar -xf -\n",
                 "cargo": "#!/bin/sh\nexec /usr/bin/python3 \"$AEGIS_TEST_FAKE_CARGO\" \"$@\"\n",
             }
             if interrupt_pair:
-                tools["mv"] = "#!/bin/sh\ncase \"$*\" in *aegis-client-*.sha256*) exit 9;; esac\nexec /bin/mv \"$@\"\n"
+                tools["mv"] = "#!/bin/sh\ncase \"$*\" in *frivane-client-*.sha256*) exit 9;; esac\nexec /bin/mv \"$@\"\n"
             for command, body in tools.items():
                 path = toolbin / command
                 path.write_text(body)
@@ -83,7 +83,7 @@ version = args[args.index('--version') + 1]
 arch = args[args.index('--arch') + 1]
 packages = {}
 for role in ('server', 'client'):
-    package = 'aegis-' + role
+    package = 'frivane-' + role
     name = next(path.name for path in out.glob(package + '-*.rpm'))
     digest = hashlib.sha256((out / name).read_bytes()).hexdigest()
     (out / (name + '.sha256')).write_text(f'{digest}  {name}\\n')
@@ -119,11 +119,11 @@ for role in ('server', 'client'):
     def test_good_fresh_pair_publishes_exact_current_bytes(self):
         code, files = self.run_case()
         self.assertEqual(code, 0)
-        self.assertEqual(files["aegis-server-0.3.50-1.el9.aarch64.rpm"], b"fresh-0")
-        self.assertEqual(files["aegis-client-0.3.50-1.el9.aarch64.rpm"], b"fresh-1")
+        self.assertEqual(files["frivane-server-0.3.50-1.el9.aarch64.rpm"], b"fresh-0")
+        self.assertEqual(files["frivane-client-0.3.50-1.el9.aarch64.rpm"], b"fresh-1")
         self.assertIn("rpm-packages.manifest.json", files)
-        self.assertIn("aegis-server-0.3.50-1.el9.aarch64.rpm.sha256", files)
-        self.assertIn("aegis-client-0.3.50-1.el9.aarch64.rpm.sha256", files)
+        self.assertIn("frivane-server-0.3.50-1.el9.aarch64.rpm.sha256", files)
+        self.assertIn("frivane-client-0.3.50-1.el9.aarch64.rpm.sha256", files)
 
     def test_rejected_client_payload_does_not_publish_either_package(self):
         code, files = self.run_case(bad_payload=True)
@@ -141,7 +141,7 @@ for role in ('server', 'client'):
     def test_the_x86_64_pair_with_its_carrier_is_published(self):
         code, files = self.run_case(arch="x86_64")
         self.assertEqual(code, 0)
-        self.assertEqual(files["aegis-client-0.3.50-1.el9.x86_64.rpm"], b"fresh-1")
+        self.assertEqual(files["frivane-client-0.3.50-1.el9.x86_64.rpm"], b"fresh-1")
 
     def test_rejected_owner_does_not_publish_either_package(self):
         code, files = self.run_case(bad_client=True)
@@ -151,7 +151,7 @@ for role in ('server', 'client'):
     def test_stale_other_dist_is_preserved_and_refuses_before_publish(self):
         code, files = self.run_case(stale=True)
         self.assertNotEqual(code, 0)
-        self.assertEqual(files, {"aegis-server-0.3.50-1.el8.aarch64.rpm": b"prior"})
+        self.assertEqual(files, {"frivane-server-0.3.50-1.el8.aarch64.rpm": b"prior"})
 
     def test_duplicate_current_build_is_refused_before_publish(self):
         code, files = self.run_case(duplicate=True)
@@ -161,7 +161,7 @@ for role in ('server', 'client'):
     def test_rebuild_replaces_same_exact_name_after_verification(self):
         code, files = self.run_case(prior_exact=True)
         self.assertEqual(code, 0)
-        self.assertEqual(files["aegis-server-0.3.50-1.el9.aarch64.rpm"], b"fresh-0")
+        self.assertEqual(files["frivane-server-0.3.50-1.el9.aarch64.rpm"], b"fresh-0")
 
     def test_interrupted_pair_has_no_completion_marker(self):
         code, files = self.run_case(prior_exact=True, interrupt_pair=True)
@@ -171,8 +171,8 @@ for role in ('server', 'client'):
     def test_preexisting_exact_name_symlink_is_refused(self):
         code, files = self.run_case(prior_symlink=True)
         self.assertNotEqual(code, 0)
-        self.assertEqual(files["aegis-server-0.3.50-1.el9.aarch64.rpm"], b"old target")
-        self.assertNotIn("aegis-client-0.3.50-1.el9.aarch64.rpm", files)
+        self.assertEqual(files["frivane-server-0.3.50-1.el9.aarch64.rpm"], b"old target")
+        self.assertNotIn("frivane-client-0.3.50-1.el9.aarch64.rpm", files)
 
 
 if __name__ == "__main__":

@@ -484,6 +484,7 @@ mod tests {
             outbound_queue: 431,
             inbound_queue: 432,
             max_duration_secs: 24,
+            activation: Default::default(),
         };
         let endpoints = vec!["192.0.2.3:24443".parse().unwrap()];
         let setup = json!({"schema":"aegis_relay_geneva_native_intent_v1","instance":"1234abcd","table":"aegis_rg_1234abcd","tun":"agv1234abcd","process_identity":{"boot_id":BOOT,"pid":42,"start_ticks":123,"network_namespace_inode":456,"network_namespace_device":789,"service_invocation_id":"cccccccccccccccccccccccccccccccc","unified_cgroup":"0::/system.slice/aegis-client.service","service_profile_measured":false},"request_public":PublicRequest::from(&request),"endpoints_public":endpoints,"owned_flows":0,"strategy_sha256":hex::encode(Sha256::digest(request.strategy.as_bytes())),"executable_sha256":EXE,"source_stamp":SOURCE,"controlled_native_acceptance":false});

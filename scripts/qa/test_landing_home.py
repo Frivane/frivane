@@ -157,7 +157,7 @@ class LandingHomeContract(unittest.TestCase):
         ]
         for href in bypasses:
             self.assertIsNone(safe.fullmatch(href), f"accepted unsafe download link {href!r}")
-        for href in ("downloads/aegis_1.0_amd64.deb", "aegis-1.0.apk", "dl/macos/AEGIS-1.0.dmg"):
+        for href in ("downloads/frivane_1.0_amd64.deb", "aegis-1.0.apk", "dl/macos/AEGIS-1.0.dmg"):
             self.assertIsNotNone(safe.fullmatch(href), href)
         # The script resolves the link against the page and compares origins as well.
         self.assertIn("new URL(href, base)", source)

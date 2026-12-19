@@ -65,10 +65,19 @@ PLACEHOLDER_HOMES = frozenset((
 # A repeated slash names the same directory, here and in every rule below.
 ANY_HOME = re.compile(
     rb"/(?:home|Users)/+([^/\x00-\x20\"'`<>|:;,()\[\]{}$*?\\]{1,64})")
-WIDE_TEXT = (("utf-16-le", re.compile(rb"(?:[\x20-\x7e]\x00){6,}")),
-             ("utf-16-be", re.compile(rb"(?:\x00[\x20-\x7e]){6,}")),
-             ("utf-32-le", re.compile(rb"(?:[\x20-\x7e]\x00{3}){6,}")),
-             ("utf-32-be", re.compile(rb"(?:\x00{3}[\x20-\x7e]){6,}")))
+# Classify once, then search for literal six-character prefixes. This gives
+# the regex engine a fixed prefix to skip to, even in large binary files.
+WIDE_CLASSES = bytes(0 if i == 0 else 1 if 32 <= i <= 126 else 2 for i in range(256))
+
+
+def wide_pattern(encoding):
+    # One printable ASCII byte (class 1) and the encoding's zero padding.
+    unit = "\x01".encode(encoding)
+    return re.compile(unit * 6 + b"(?:" + unit + b")*")
+
+
+WIDE_TEXT = tuple((encoding, wide_pattern(encoding))
+                  for encoding in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"))
 TOOL_STATE = re.compile(
     rb"(?:/(?:home|Users)/+[^/\x00\s\"']{1,64}|/root)"
     rb"/+\.(?:cargo/+(?:registry|git|bin)|rustup/+toolchains)/")
@@ -95,20 +104,23 @@ class Scanner:
     def __init__(self, homes, users, hosts):
         self.findings = []
         self.files = 0
-        self.rules = [("any-host tool path", TOOL_STATE)]
+        # A required literal lets bytes.find discard impossible matches before
+        # the regex engine tries variable-width slashes at every byte.
+        self.rules = [(b"/", "any-host tool path", TOOL_STATE)]
         for home in sorted(homes):
-            self.rules.append(("build-host home", re.compile(
+            component = "/" + max(home.split("/"), key=len)
+            self.rules.append((component.encode("utf-8", "surrogateescape"), "build-host home", re.compile(
                 path_pattern(home) + rb"(?![A-Za-z0-9._-])")))
             for encoding, _ in WIDE_TEXT:
-                self.rules.append((f"build-host home in {encoding}",
+                self.rules.append((component.encode(encoding), f"build-host home in {encoding}",
                                    re.compile(path_pattern(home, encoding))))
         self.owners = {os.fsencode(name) for name in users}
         for name in sorted(users):
             raw = re.escape(os.fsencode(name))
-            self.rules.append(("build-host account", re.compile(
+            self.rules.append((os.fsencode(name), "build-host account", re.compile(
                 rb"/(?:home|Users)/+" + raw + rb"(?![A-Za-z0-9._-])")))
             if len(name) >= 4 and name.lower() not in GENERIC_NAMES:
-                self.rules.append(("build-host account", re.compile(
+                self.rules.append((os.fsencode(name), "build-host account", re.compile(
                     rb"(?<![A-Za-z0-9])" + raw + rb"(?![A-Za-z0-9])")))
         # The RPM header names the build host. A host name can be an ordinary
         # word, so it is compared with that header only.
@@ -125,9 +137,10 @@ class Scanner:
 
     def scan(self, where, data):
         self.scan_bytes(where, data)
+        classes = data.translate(WIDE_CLASSES)
         for encoding, pattern in WIDE_TEXT:
-            for match in pattern.finditer(data):
-                text = match.group().decode(encoding)
+            for match in pattern.finditer(classes):
+                text = data[match.start():match.end()].decode(encoding)
                 self.scan_bytes(f"{where} ({encoding})", text.encode("ascii"))
             # A name outside ASCII: whatever follows the directory of homes.
             for parent in ("/home/", "/Users/"):
@@ -136,7 +149,9 @@ class Scanner:
                     self.scan_bytes(f"{where} ({encoding})", text.encode("utf-8", "ignore"))
 
     def scan_bytes(self, where, data):
-        for rule, pattern in self.rules:
+        for literal, rule, pattern in self.rules:
+            if literal not in data:
+                continue
             for match in itertools.islice(pattern.finditer(data), SHOWN_PER_RULE):
                 self.report(where, rule, data, match.start())
         named = [match for match in ANY_HOME.finditer(data)

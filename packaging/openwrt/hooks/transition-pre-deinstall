@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# With protection on, the controlled upgrade already closed egress and
+# stopped the service. Keep apk as the direct parent for the guard check.
+if [ "$(/sbin/uci -q get aegis.main.enabled)" = 1 ]; then
+    exec /usr/sbin/aegis-openwrt-control apk-guard pre-commit
+fi
+/usr/sbin/aegis-openwrt-control apk-guard pre-commit
+/etc/init.d/aegis disable
+/etc/init.d/aegis stop

@@ -198,7 +198,7 @@ class ExplicitDeviceRoute(unittest.TestCase):
                     tar.addfile(info, io.BytesIO(payload))
             pkgs = root / 'release/packages'
             pkgs.mkdir(parents=True)
-            deb_name = 'aegis-client_%s_amd64.deb' % version.replace(':', '%3a')
+            deb_name = 'frivane-client_%s_amd64.deb' % version.replace(':', '%3a')
             deb = pkgs / deb_name
             deb.write_bytes(deb_members.getvalue())
             digest = hashlib.sha256(deb.read_bytes()).hexdigest()

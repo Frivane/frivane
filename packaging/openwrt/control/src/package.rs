@@ -198,8 +198,9 @@ pub fn upgrade(path: &OsStr, allow_untrusted: bool) -> Result<()> {
         .into());
     }
     let description = manager.describe(path)?;
-    if description.name != "aegis" {
-        return Err("This is not an aegis package.\nЭто не пакет aegis.".into());
+    let luci = manager == Manager::Apk && description.name == "luci-app-frivane";
+    if description.name != "frivane" && !luci {
+        return Err("This is not a Frivane package.\nЭто не пакет Frivane.".into());
     }
     room(manager, description.installed, metadata.len())?;
     // Проверка подписи остаётся обязанностью apk; unsigned допускается явно.
@@ -208,7 +209,7 @@ pub fn upgrade(path: &OsStr, allow_untrusted: bool) -> Result<()> {
         quiet(GATEWAY, &["close"])?;
     }
     quiet("/etc/init.d/aegis", &["stop"])?;
-    let command = manager.install(path, allow_untrusted);
+    let command = manager.install(path, allow_untrusted, luci);
     crate::commands::explained(command, 8 * 1024 * 1024).map_err(|_| {
         concat!(
             "The upgrade was not installed; the reason is above if the package manager managed to state it. ",

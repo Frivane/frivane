@@ -16,7 +16,7 @@ class RpmMarker(unittest.TestCase):
     def fixture(self, directory):
         packages, split = {}, {}
         for role in ('server', 'client'):
-            package = f'aegis-{role}'
+            package = f'frivane-{role}'
             name = f'{package}-0.3.50-1.el9.x86_64.rpm'
             data = f'only inert {role} bytes'.encode()
             (directory / name).write_bytes(data)
@@ -37,7 +37,7 @@ class RpmMarker(unittest.TestCase):
     def add_arm_peer(self, directory):
         packages, split = {}, {}
         for role in ('server', 'client'):
-            package = f'aegis-{role}'
+            package = f'frivane-{role}'
             name = f'{package}-0.3.50-1.el9.aarch64.rpm'
             data = f'only inert arm {role} bytes'.encode()
             (directory / name).write_bytes(data)
@@ -78,7 +78,7 @@ class RpmMarker(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             _, release = self.fixture(directory)
-            (directory / 'aegis-client-0.3.50-1.el9.x86_64.rpm.sha256').write_text('stale\n')
+            (directory / 'frivane-client-0.3.50-1.el9.x86_64.rpm.sha256').write_text('stale\n')
             self.assertNotEqual(self.verify(directory, release).returncode, 0)
 
     def test_outer_release_hash_refused(self):
@@ -94,7 +94,7 @@ class RpmMarker(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             _, release = self.fixture(directory)
-            (directory / 'aegis-server-0.3.50-2.el9.x86_64.rpm').write_bytes(b'extra')
+            (directory / 'frivane-server-0.3.50-2.el9.x86_64.rpm').write_bytes(b'extra')
             self.assertNotEqual(self.verify(directory, release).returncode, 0)
 
     def test_orphan_rpm_sidecar_refused(self):
@@ -108,7 +108,7 @@ class RpmMarker(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
             _, release = self.fixture(directory)
-            (directory / 'aegis-server-0.3.50-1.el9.aarch64.rpm').write_bytes(b'extra')
+            (directory / 'frivane-server-0.3.50-1.el9.aarch64.rpm').write_bytes(b'extra')
             self.assertNotEqual(self.verify(directory, release).returncode, 0)
 
     def test_flattened_two_architectures_pass(self):
@@ -131,7 +131,7 @@ class RpmMarker(unittest.TestCase):
             directory = Path(name)
             _, release = self.fixture(directory)
             self.add_arm_peer(directory)
-            (directory / 'aegis-client-0.3.50-1.el9.aarch64.rpm').write_bytes(b'changed')
+            (directory / 'frivane-client-0.3.50-1.el9.aarch64.rpm').write_bytes(b'changed')
             self.assertNotEqual(self.verify(directory, release).returncode, 0)
 
 

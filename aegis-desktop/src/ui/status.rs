@@ -1,9 +1,15 @@
-use super::language::tr;
+use super::language::{tr, tr3};
 use aegis_desktop::model::{Service, Status, Step};
 
 pub fn text(status: &Status) -> String {
     static VM: std::sync::OnceLock<aegis_vm_detect::Assessment> = std::sync::OnceLock::new();
     let mut text = base_text(status);
+    if status.step == Step::Installed {
+        text.push_str(&super::connection::summary(
+            status.connection_status_v1.as_ref(),
+            3,
+        ));
+    }
     if let Some(notice) = VM.get_or_init(aegis_vm_detect::detect).scope_notice() {
         text.push_str("\n\n");
         text.push_str(&notice);
@@ -20,15 +26,21 @@ fn base_text(status: &Status) -> String {
         return super::welcome::text().to_owned();
     }
     let title = match status.service {
-        Service::Running => tr(
-            "Connected — client service is running.",
-            "Подключено — служба клиента работает.",
+        Service::Running => tr3(
+            "Client service is running.",
+            "Служба клиента работает.",
+            "El servicio está activo.",
         ),
-        Service::Disconnected => tr("Disconnected", "Отключено"),
-        Service::Busy => tr("Connection is changing…", "Состояние подключения меняется…"),
-        Service::Unknown => tr(
+        Service::Disconnected => tr3("Disconnected", "Отключено", "Desconectado"),
+        Service::Busy => tr3(
+            "Connection is changing…",
+            "Состояние подключения меняется…",
+            "Cambiando la conexión…",
+        ),
+        Service::Unknown => tr3(
             "Connection state is unknown",
             "Состояние подключения неизвестно",
+            "Estado de conexión desconocido",
         ),
     };
     format!("{}\n{}\n{}", title,

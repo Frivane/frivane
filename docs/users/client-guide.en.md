@@ -16,7 +16,7 @@ IPv4/IPv6, disconnect and reboot checks; see the linked platform procedures.
 
 **Desktop app, full-wide.** Obtain the matching verified client and desktop
 packages for your distribution/architecture as one approved delivery. Install
-them using that delivery's installer; open **AEGIS → Join with invitation**
+them using that delivery's installer; open **Frivane → Join with invitation**
 and select `device.aegis-invite` from the server guide. Approve the local
 administrator prompt. Follow **Continue setup** and the requested reboots,
 then **Connect**. Setup resumes after login; do not skip a reboot.
@@ -35,9 +35,9 @@ aegis-desktop --no-gui status
 `resume` after the requested reboot. Check a page and the VPS as described
 above; desktop status reports service state only. Use **Disconnect/Connect**
 for operation and **Uninstall AEGIS** for removal. Disconnect preserves the
-network guard; it can intentionally leave networking closed. Install the next
-approved matching package pair to update, retain identity, and repeat the
-connection/reboot checks. On an interrupted setup/removal use **Continue setup**
+network guard; it can intentionally leave networking closed. To [update from 0.3.54](linux/install.md#update-and-version-rollback),
+run the same installer command again or install the new package pair together.
+Keep the identity, skip Join and repeat the connection and reboot checks. On an interrupted setup/removal use **Continue setup**
 or the retained recovery entry; do not delete the identity to start again.
 [Desktop delivery and current limits](../../aegis-desktop/packaging/README.md).
 

@@ -5,4 +5,4 @@ rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
 rm -rf /tmp/luci-modulecache/
 /etc/init.d/rpcd reload
 # opkg удаляет файлы, но не каталоги: пустые каталоги страницы убираются здесь. После установки они не пусты, rmdir ничего не делает.
-rmdir /www/luci-static/resources/view/aegis /www/luci-static/resources/aegis /usr/share/doc/luci-app-aegis 2>/dev/null || true
+rmdir /www/luci-static/resources/view/aegis /www/luci-static/resources/aegis /usr/share/doc/luci-app-frivane 2>/dev/null || true

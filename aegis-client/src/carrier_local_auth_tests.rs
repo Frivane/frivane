@@ -616,3 +616,48 @@ fn carrier_load_requires_private_record_before_run_can_bind() -> Result<()> {
     assert!(!fixture.directory.path().join("missing.json").exists());
     Ok(())
 }
+
+#[test]
+fn carrier_tcp_idle_defaults_and_bounds() -> Result<()> {
+    let f = IdentityFixture::new()?;
+    for (idle, expected) in [
+        ("", Some(7_500_000)),
+        ("idle_timeout_ms = 1", Some(1)),
+        ("idle_timeout_ms = 300000", Some(300_000)),
+        ("idle_timeout_ms = 86400000", Some(86_400_000)),
+        ("idle_timeout_ms = 0", None),
+        ("idle_timeout_ms = 86400001", None),
+    ] {
+        let path = f
+            .directory
+            .path()
+            .join(format!("idle-{}.toml", idle.replace(' ', "")));
+        let raw = format!(
+            r#"listen = "127.0.0.1:0"
+local_socks_auth_file = {}
+bootstrap = "127.0.0.1:1"
+allowed_ingress_ips = ["127.0.0.1"]
+outer_ca = {}
+connect_timeout_ms = 500
+{idle}
+max_sessions = 1
+[inner_tls]
+{}
+[web]
+authority = "site.test"
+descriptor_path = "/private/descriptor"
+credential_file = {}
+"#,
+            toml_path(&f.auth_file),
+            toml_path(&f.outer_ca),
+            toml::to_string(&f.client)?,
+            toml_path(&f.admission_file)
+        );
+        aegis_core::secret_file::write_private_new(&path, raw.as_bytes())?;
+        assert_eq!(
+            load(&path).ok().map(|(cfg, _)| cfg.idle_timeout_ms),
+            expected
+        );
+    }
+    Ok(())
+}

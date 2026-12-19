@@ -57,6 +57,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+#[path = "connection_menu.rs"]
+mod connection_menu;
 #[path = "fleet_menu.rs"]
 mod fleet_menu;
 
@@ -257,6 +259,7 @@ fn save_worker() {
 }
 
 fn do_refresh(runner: &mut dyn Runner, full: bool) {
+    connection_menu::refresh();
     let mut obs = state().obs.clone();
     let mut events = menu_flow::refresh(runner, &mut obs, full, now());
     // B-06 macOS LAN gateway: read with every full refresh, beside it.
@@ -309,6 +312,7 @@ fn save_diagnostics_file() -> (String, Result<(), SaveError>) {
             events: &events,
         })
     };
+    let body = connection_menu::append(body);
     let saved = match desktop_dir() {
         Some(dir) => menu_diagnostics::save_diagnostic_file(&dir, &name, &body),
         None => Err(SaveError::DesktopUnavailable),
@@ -531,14 +535,14 @@ fn build_report() -> String {
     let view = derive(&guard.obs, at);
     let events = guard.events.entries();
     let info = info();
-    menu_diagnostics::report(&ReportInput {
+    connection_menu::append(menu_diagnostics::report(&ReportInput {
         now: at,
         app_version: &info.version,
         macos_version: &info.macos,
         observation: &guard.obs,
         view: &view,
         events: &events,
-    })
+    }))
 }
 
 // ---------------------------------------------------------------------------
@@ -638,6 +642,9 @@ define_class!(
         fn stop_sharing(&self, _sender: Option<&AnyObject>) {
             confirm_stop_sharing(self.mtm());
         }
+
+        #[unsafe(method(runChecks:))]
+        fn run_checks(&self, _sender: Option<&AnyObject>) { connection_menu::run(); }
 
         #[unsafe(method(copyDiagnostics:))]
         fn copy_diagnostics(&self, _sender: Option<&AnyObject>) {
@@ -899,6 +906,7 @@ fn draw_menu(mtm: MainThreadMarker, ui: &Ui, view: &MenuView) {
         info_item(mtm, menu, detail);
     }
     menu.addItem(&NSMenuItem::separatorItem(mtm));
+    connection_menu::draw(mtm, ui);
     let actions = view.actions;
     let item = |title: &str, action: Sel, enabled: bool| {
         action_item(mtm, menu, target, title, action, enabled, "");

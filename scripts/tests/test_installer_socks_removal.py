@@ -160,7 +160,7 @@ class StandFixture(unittest.TestCase):
         os.chmod(self.dropins, 0o755)
         for name in ('aegis-device-egress-guard.sh', 'aegis-ubuntu-uninstall.sh'):
             self.put(self.root / 'usr/local/lib/aegis/helpers' / name, b'fixture', 0o755)
-        self.put(self.root / 'var/lib/dpkg/info/aegis-client.prerm',
+        self.put(self.root / 'var/lib/dpkg/info/frivane-client.prerm',
                  b'EXPECTED = json.loads(\'{"files": {}, "package_version": "fixture"}\')\n', 0o755)
 
     def put(self, path, data, mode):

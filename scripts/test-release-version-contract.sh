@@ -31,7 +31,10 @@ if [[ ! -f "${notes}" ]]; then
   echo "missing release notes for ${version}: ${notes}" >&2
   exit 1
 fi
-grep -Fq "# AEGIS ${version}" "${notes}"
+if ! grep -Eq "^# (Frivane|AEGIS) ${version//./\\.}( |$)" "${notes}"; then
+  echo "release notes ${notes} must start a heading with '# Frivane ${version}' (or the legacy '# AEGIS ${version}')" >&2
+  exit 1
+fi
 
 metadata_versions="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '
   .packages[] |

@@ -106,6 +106,7 @@ fn quic_unauthenticated_limit(max_connections: usize) -> usize {
 /// Own one bounded admission slot until authentication, then one established
 /// slot until the H3 owner and its response-draining work finish.
 struct QuicAdmission {
+    opening_connection: Option<quinn::Connection>,
     deadline: tokio::time::Instant,
     unauthenticated_permit: Option<OwnedSemaphorePermit>,
     source_permit: Option<super::admission::SocketAdmissionPermit>,
@@ -120,17 +121,23 @@ impl QuicAdmission {
             tokio::time::Instant::now() < self.deadline,
             "QUIC authentication exceeded the original admission deadline"
         );
-        let permit = self
-            .established
-            .clone()
-            .try_acquire_owned()
-            .context("max shared TCP/QUIC established connections reached")?;
+        let permit = match self.established_permit.take() {
+            Some(permit) => permit,
+            None => self
+                .established
+                .clone()
+                .try_acquire_owned()
+                .context("max shared TCP/QUIC established connections reached")?,
+        };
         // Never promote a credential whose synchronous verification/admission
         // work used the final part of the original read budget.
         anyhow::ensure!(
             tokio::time::Instant::now() < self.deadline,
             "QUIC authentication exceeded the original admission deadline"
         );
+        if let Some(conn) = self.opening_connection.take() {
+            limits::promote(&conn);
+        }
         self.established_permit = Some(permit);
         drop(self.unauthenticated_permit.take());
         drop(self.source_permit.take());
@@ -297,28 +304,8 @@ fn benign_h3_close(err: &anyhow::Error) -> bool {
 mod endpoint;
 use endpoint::quic_server_endpoint_over;
 
-fn masque_transport_config(cfg: &ServerConfig) -> anyhow::Result<Arc<quinn::TransportConfig>> {
-    let keep_alive = (cfg.transport.quic_keep_alive_interval_ms > 0)
-        .then(|| Duration::from_millis(cfg.transport.quic_keep_alive_interval_ms));
-    let idle_timeout = (cfg.transport.quic_max_idle_timeout_ms > 0)
-        .then(|| Duration::from_millis(cfg.transport.quic_max_idle_timeout_ms));
-    if let (Some(keep_alive), Some(idle_timeout)) = (keep_alive, idle_timeout) {
-        anyhow::ensure!(
-            keep_alive < idle_timeout,
-            "transport.quic_keep_alive_interval_ms must be smaller than transport.quic_max_idle_timeout_ms"
-        );
-    }
-
-    let mut transport = quinn::TransportConfig::default();
-    transport.keep_alive_interval(keep_alive);
-    transport.max_idle_timeout(
-        idle_timeout
-            .map(|timeout| timeout.try_into())
-            .transpose()
-            .context("convert transport.quic_max_idle_timeout_ms to quinn idle timeout")?,
-    );
-    Ok(Arc::new(transport))
-}
+mod limits;
+use limits::masque_transport_config;
 
 #[allow(dead_code)]
 pub async fn run_quic_server(cfg: ServerConfig) -> anyhow::Result<()> {
@@ -418,6 +405,9 @@ pub(crate) async fn run_quic_server_with_ready_and_controls(
         ),
         startup::Phase::Tls,
     )?;
+    if cfg.transport.secure_quic_authority.is_some() {
+        tokens::configure(&mut server_config);
+    }
     server_config
         .transport_config(ready.check(masque_transport_config(&cfg), startup::Phase::Transport)?);
     let unauthenticated_limit = quic_unauthenticated_limit(cfg.limits.max_connections);
@@ -517,6 +507,7 @@ pub(crate) async fn run_quic_server_with_ready_and_controls(
             tokio::time::Instant::now() + Duration::from_millis(cfg.limits.read_timeout_ms);
         let authenticated = Arc::new(AtomicBool::new(false));
         let admission = QuicAdmission {
+            opening_connection: None,
             deadline,
             unauthenticated_permit: Some(permit),
             source_permit: Some(source_permit),
@@ -536,13 +527,13 @@ pub(crate) async fn run_quic_server_with_ready_and_controls(
                 .await
                 {
                     Ok(Ok(conn)) => {
-                        if let Err(e) = handle_h3_connection(
+                        if let Err(e) = Box::pin(handle_h3_connection(
                             conn,
                             cfg.clone(),
                             auth_keyring,
                             rate_limiter,
                             admission,
-                        )
+                        ))
                         .await
                         {
                             if benign_h3_close(&e) {
@@ -642,9 +633,14 @@ async fn handle_h3_connection(
         }
         return Ok(());
     }
+    limits::freeze_credit(&conn);
+    admission.opening_connection = Some(conn.clone());
     let quic = h3_quinn::Connection::new(conn.clone());
     let mut builder = h3::server::builder();
-    builder.enable_extended_connect(true).enable_datagram(true);
+    builder
+        .max_field_section_size(16 * 1024)
+        .enable_extended_connect(true)
+        .enable_datagram(true);
     let mut h3_conn = builder.build::<_, Bytes>(quic).await?;
 
     // Bound the first H3 request as part of the unauthenticated ingress phase.
@@ -721,13 +717,25 @@ async fn handle_h3_connection(
                 && cfg.transport.secure_quic_authority.as_deref()
                     == Some(aegis_core::carrier_program::SECURE_QUIC_AUTHORITY)
             {
-                // Rustls has already checked the issuing CA. Bind the exact
-                // outer leaf to the current inner registry/static pin before
+                // Check the outer leaf against the current device policy before
                 // the enrolled-only H3 response becomes observable.
                 let outer_leaf = conn
                     .peer_identity()
                     .and_then(|identity| identity.downcast::<Vec<CertificateDer<'static>>>().ok())
                     .and_then(|chain| chain.first().cloned());
+                if !req
+                    .headers()
+                    .contains_key(aegis_core::secure_channel::quic_datagram::HEADER)
+                {
+                    return Box::pin(multiplex::serve(
+                        h3_conn,
+                        conn,
+                        request_context,
+                        outer_leaf,
+                        (req, stream),
+                    ))
+                    .await;
+                }
                 let result = handle_enrolled_quic_request(
                     req,
                     stream,
@@ -1905,3 +1913,8 @@ mod segment_gate_tests;
 
 mod enrolled;
 use enrolled::handle_enrolled_quic_request;
+mod multiplex;
+mod tokens;
+
+#[cfg(test)]
+mod ingress_tests;

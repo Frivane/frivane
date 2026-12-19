@@ -1213,6 +1213,7 @@ async fn https_bridge_sends_exact_gate_after_outer_tls_and_no_inner_bytes_on_rej
         explicit_outer_tls(&settings.relay).unwrap(),
         &marker,
         Purpose::Traffic,
+        crate::relay::secure::optimistic::Post::Wait,
     )
     .await
     .err()
@@ -1242,6 +1243,7 @@ async fn https_bridge_local_credential_failure_is_terminal_before_dial() {
         explicit_outer_tls(&settings.relay).unwrap(),
         &marker,
         Purpose::Traffic,
+        crate::relay::secure::optimistic::Post::Wait,
     )
     .await
     .err()

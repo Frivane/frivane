@@ -245,8 +245,7 @@ pub async fn run(args: &Args) -> anyhow::Result<()> {
                 let device=inner.clone();
                 tasks.spawn(async move {
                     let _permit=permit;
-                    let result=tokio::time::timeout(Duration::from_secs(5),tls.accept(tcp)).await;
-                    if let Ok(Ok(tls))=result {
+                    if let Some(tls) = accept_signaling(&tls, tcp).await {
                         #[cfg(feature = "sfu-media-vp8")]
                         if let Some(issuer)=sfu.as_ref() {
                             let _=crate::sfu_device_admission::serve(&broker,issuer.as_ref(),tls,&device).await;
@@ -290,3 +289,31 @@ pub async fn run(args: &Args) -> anyhow::Result<()> {
     }
     result.and(cleanup.map_err(Into::into))
 }
+
+static SIGNALING_FLOOR_REFUSALS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+/// Both signaling handlers are downstream of this admission boundary.
+async fn accept_signaling<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+    acceptor: &tokio_rustls::TlsAcceptor,
+    socket: S,
+) -> Option<tokio_rustls::server::TlsStream<S>> {
+    let tls = tokio::time::timeout(Duration::from_secs(5), acceptor.accept(socket))
+        .await
+        .ok()?
+        .ok()?;
+    let gate = secure_channel::kx_floor::KxFloorGate::default();
+    if let Err(error) = gate.check(tls.get_ref().1) {
+        let until = tokio::time::Instant::now() + Duration::from_secs(5);
+        let previous = SIGNALING_FLOOR_REFUSALS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        tracing::debug!(%error, refusals = previous.wrapping_add(1), "private signaling TLS refused");
+        // A bad frame or EOF ends the wait, just as on the admitted path.
+        OwnedBroker::discard_first_request(tls, until).await;
+        return None;
+    }
+    Some(tls)
+}
+
+#[cfg(test)]
+#[path = "signaling_floor_tests.rs"]
+mod signaling_floor_tests;

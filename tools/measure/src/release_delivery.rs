@@ -41,8 +41,8 @@ pub fn build_release_delivery_manifest(
     };
     let deb_arch = map_deb_arch(arch);
     let target_triple = target_triple(arch);
-    let bundle_name = format!("aegis-{version}-linux-{arch}");
-    let package_root_name = format!("aegis-package-root-{version}-linux-{arch}");
+    let bundle_name = format!("frivane-{version}-linux-{arch}");
+    let package_root_name = format!("frivane-package-root-{version}-linux-{arch}");
 
     let mut manifest = json!({
         "schema": "aegis_linux_release_manifest_v1",
@@ -86,20 +86,20 @@ pub fn build_release_delivery_manifest(
                 "status": "ready",
                 "split_version": split_version,
                 "combined": {
-                    "path": format!("aegis_{version}_{deb_arch}.deb"),
-                    "sha256_path": format!("aegis_{version}_{deb_arch}.deb.sha256"),
-                    "sha256": sha256_of(&output_dir.join(format!("aegis_{version}_{deb_arch}.deb")))?,
+                    "path": format!("frivane_{version}_{deb_arch}.deb"),
+                    "sha256_path": format!("frivane_{version}_{deb_arch}.deb.sha256"),
+                    "sha256": sha256_of(&output_dir.join(format!("frivane_{version}_{deb_arch}.deb")))?,
                 },
                 "split": {
                     "server": {
-                        "path": format!("aegis-server_{split_version}_{deb_arch}.deb"),
-                        "sha256_path": format!("aegis-server_{split_version}_{deb_arch}.deb.sha256"),
-                        "sha256": sha256_of(&output_dir.join(format!("aegis-server_{split_version}_{deb_arch}.deb")))?,
+                        "path": format!("frivane-server_{split_version}_{deb_arch}.deb"),
+                        "sha256_path": format!("frivane-server_{split_version}_{deb_arch}.deb.sha256"),
+                        "sha256": sha256_of(&output_dir.join(format!("frivane-server_{split_version}_{deb_arch}.deb")))?,
                     },
                     "client": {
-                        "path": format!("aegis-client_{split_version}_{deb_arch}.deb"),
-                        "sha256_path": format!("aegis-client_{split_version}_{deb_arch}.deb.sha256"),
-                        "sha256": sha256_of(&output_dir.join(format!("aegis-client_{split_version}_{deb_arch}.deb")))?,
+                        "path": format!("frivane-client_{split_version}_{deb_arch}.deb"),
+                        "sha256_path": format!("frivane-client_{split_version}_{deb_arch}.deb.sha256"),
+                        "sha256": sha256_of(&output_dir.join(format!("frivane-client_{split_version}_{deb_arch}.deb")))?,
                     },
                 },
                 "manifest_path": "split-deb-packages.manifest.json",
@@ -148,8 +148,8 @@ pub fn build_release_delivery_manifest(
     if rpm_status == "ready" {
         let rpm_manifest = read_json(&output_dir.join("rpm-packages.manifest.json"))?;
         manifest["artifacts"]["rpm"]["split"] = json!({
-            "server": rpm_package_entry(output_dir, &rpm_manifest, "aegis-server")?,
-            "client": rpm_package_entry(output_dir, &rpm_manifest, "aegis-client")?,
+            "server": rpm_package_entry(output_dir, &rpm_manifest, "frivane-server")?,
+            "client": rpm_package_entry(output_dir, &rpm_manifest, "frivane-client")?,
         });
     }
 

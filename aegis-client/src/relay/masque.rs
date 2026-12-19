@@ -373,7 +373,7 @@ fn apply_chrome_quic_transport_for(
 /// when the Chrome profile applies and names `max_idle_timeout_ms`. That
 /// profile value is advertised, and it is never raised to a larger operator
 /// maximum. With no profile value the operator maximum is advertised as-is.
-fn advertised_idle_millis(operator_ms: u64, profile_ms: Option<u64>) -> Option<u64> {
+pub(super) fn advertised_idle_millis(operator_ms: u64, profile_ms: Option<u64>) -> Option<u64> {
     let operator = (operator_ms > 0).then_some(operator_ms);
     match (profile_ms.filter(|value| *value > 0), operator) {
         (_, None) => None,
@@ -382,7 +382,9 @@ fn advertised_idle_millis(operator_ms: u64, profile_ms: Option<u64>) -> Option<u
     }
 }
 
-fn chrome_profile_idle_millis(profile: &aegis_chrome_profile::ChromeProfile) -> Option<u64> {
+pub(super) fn chrome_profile_idle_millis(
+    profile: &aegis_chrome_profile::ChromeProfile,
+) -> Option<u64> {
     let params = &profile.quic.transport;
     if !params.apply {
         return None;
@@ -519,7 +521,7 @@ fn mark_quic_handshake_stats(conn: &quinn::Connection) {
 /// or not, gets its profile's endpoint recipe, validated before the socket is
 /// bound; an explicit rustls session keeps Quinn's default endpoint
 /// configuration. Both hold segmentation back for the handshake (F20 stage 4).
-fn masque_client_endpoint(
+pub(super) fn masque_client_endpoint(
     server_addr: SocketAddr,
     settings: &RelaySettings,
 ) -> anyhow::Result<quinn::Endpoint> {
@@ -620,6 +622,7 @@ pub async fn run_masque_tunnel(
         .await
         .context("quic connect")?;
         mark_quic_handshake_stats(&conn);
+        let sampler = aegis_client::connection::sample_quic(&conn);
         let quic = h3_quinn::Connection::new(conn);
         let mut builder = h3::client::builder();
         builder.enable_extended_connect(true).enable_datagram(true);
@@ -716,6 +719,7 @@ pub async fn run_masque_tunnel(
             _h3_conn,
             endpoint,
             endpoint_guard,
+            sampler,
         )))
     })
     .await
@@ -725,7 +729,8 @@ pub async fn run_masque_tunnel(
             settings.connect_timeout_ms
         )
     })??;
-    let Some((req_stream, _send_request, _h3_conn, endpoint, _endpoint_guard)) = opened else {
+    let Some((req_stream, _send_request, _h3_conn, endpoint, _endpoint_guard, _sampler)) = opened
+    else {
         return Ok(());
     };
     counters.mark_opened();
@@ -1210,7 +1215,7 @@ pub async fn run_masque_udp_datagram_once(
     let deadline = tokio::time::Instant::now() + Duration::from_millis(settings.connect_timeout_ms);
     let settings = settings.clone();
     emit_udp_datagram_stage("connect_start", &settings, &target, payload.len());
-    let (endpoint, _endpoint_guard, req_stream, send_request, h3_conn) =
+    let (endpoint, _endpoint_guard, req_stream, send_request, h3_conn, _sampler) =
         tokio::time::timeout_at(deadline, async {
             // Same crypto seam as the CONNECT-TCP path: these two UDP paths used to
             // build their own rustls config and so kept a rustls ClientHello even when
@@ -1245,6 +1250,7 @@ pub async fn run_masque_udp_datagram_once(
             .await
             .context("connect h3/masque server")?;
             emit_udp_datagram_stage("connect_ready", &settings, &target, payload.len());
+            let sampler = aegis_client::connection::sample_quic(&conn);
             let quic = h3_quinn::Connection::new(conn);
             let mut builder = h3::client::builder();
             builder.enable_extended_connect(true).enable_datagram(true);
@@ -1288,7 +1294,14 @@ pub async fn run_masque_udp_datagram_once(
                 &target,
                 payload.len(),
             );
-            anyhow::Ok((endpoint, endpoint_guard, req_stream, send_request, h3_conn))
+            anyhow::Ok((
+                endpoint,
+                endpoint_guard,
+                req_stream,
+                send_request,
+                h3_conn,
+                sampler,
+            ))
         })
         .await
         .with_context(|| {
@@ -1451,7 +1464,7 @@ pub(super) async fn run_single_connect_udp_tunnel(
     incoming_tx: &mpsc::Sender<UdpPacket>,
 ) -> anyhow::Result<()> {
     let deadline = tokio::time::Instant::now() + Duration::from_millis(settings.connect_timeout_ms);
-    let (endpoint, _endpoint_guard, req_stream, send_request, h3_conn) =
+    let (endpoint, _endpoint_guard, req_stream, send_request, h3_conn, _sampler) =
         tokio::time::timeout_at(deadline, async {
             // Same crypto seam as the CONNECT-TCP path: these two UDP paths used to
             // build their own rustls config and so kept a rustls ClientHello even when
@@ -1484,6 +1497,7 @@ pub(super) async fn run_single_connect_udp_tunnel(
             )
             .await
             .context("connect h3/masque server")?;
+            let sampler = aegis_client::connection::sample_quic(&conn);
             let quic = h3_quinn::Connection::new(conn);
             let mut builder = h3::client::builder();
             builder.enable_extended_connect(true).enable_datagram(true);
@@ -1515,7 +1529,14 @@ pub(super) async fn run_single_connect_udp_tunnel(
             if !response.status().is_success() {
                 anyhow::bail!("connect-udp status {}", response.status());
             }
-            anyhow::Ok((endpoint, endpoint_guard, req_stream, send_request, h3_conn))
+            anyhow::Ok((
+                endpoint,
+                endpoint_guard,
+                req_stream,
+                send_request,
+                h3_conn,
+                sampler,
+            ))
         })
         .await
         .with_context(|| {

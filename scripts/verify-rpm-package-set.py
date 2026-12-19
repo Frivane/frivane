@@ -35,7 +35,7 @@ def verify_pair(directory, arch, version, marker_name, release, source_sha, buil
     if marker.get('version') != version or marker.get('arch') != arch:
         raise Refused('RPM marker version or architecture mismatch')
     packages = marker.get('packages')
-    if not isinstance(packages, dict) or set(packages) != {'aegis-server', 'aegis-client'}:
+    if not isinstance(packages, dict) or set(packages) != {'frivane-server', 'frivane-client'}:
         raise Refused('RPM marker package pair mismatch')
     if release:
         rpm_release = release.get('artifacts', {}).get('rpm', {})
@@ -53,7 +53,7 @@ def verify_pair(directory, arch, version, marker_name, release, source_sha, buil
     expected = set()
     releases = set()
     for role in ('server', 'client'):
-        package = f'aegis-{role}'
+        package = f'frivane-{role}'
         entry = packages[package]
         if not isinstance(entry, dict):
             raise Refused(f'invalid {package} entry')

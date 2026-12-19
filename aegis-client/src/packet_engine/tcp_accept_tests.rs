@@ -135,3 +135,104 @@ fn transparent_syn_with_bad_checksum_never_opens_a_socket() {
         assert!(phy.output.is_empty());
     }
 }
+
+fn capacity_case(oldest_seconds: u64, expect_eviction: bool) {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let _guard = rt.enter();
+    let (mut iface, mut phy, mut sockets) = interface();
+    let mut listeners = HashMap::new();
+    let mut flows = HashMap::new();
+    let mut resets = tcp_capacity::Resets::default();
+    let mut stats = TunnelStats::default();
+    let dns = gateway_dns_tests::dns(false);
+    let source = "198.19.255.1".parse().unwrap();
+    let mut jobs = Vec::new();
+    for i in 1..=3 {
+        let dst = format!("198.51.100.{i}").parse().unwrap();
+        let room = tcp_socket_budget(2) - flows.len() - tcp_flows_pending(&listeners);
+        ensure_tcp_listeners(&mut sockets, &mut listeners, 443, room);
+        phy.input.push_back(syn(source, dst));
+        iface.poll(SmolInstant::now(), &mut phy, &mut sockets);
+        let reply = phy.output.pop_front().unwrap();
+        let seq = TcpPacket::new_checked(&reply[20..]).unwrap().seq_number();
+        promote_tcp_flows(
+            &mut sockets,
+            &mut listeners,
+            &mut flows,
+            &mut resets,
+            &mut HashMap::new(),
+            &rt,
+            &Arc::new(RelaySettings::default()),
+            2,
+            &mut stats,
+            &dns,
+        );
+        if i == 3 {
+            break;
+        }
+        let mut ack = syn(source, dst);
+        let mut tcp = TcpPacket::new_unchecked(&mut ack[20..]);
+        tcp.set_syn(false);
+        tcp.set_ack(true);
+        tcp.set_seq_number(TcpSeqNumber(1001));
+        tcp.set_ack_number(seq + 1);
+        tcp.fill_checksum(&source, &dst);
+        phy.input.push_back(ack);
+        iface.poll(SmolInstant::now(), &mut phy, &mut sockets);
+        let flow = flows.values().find(|f| f.local.addr == dst).unwrap();
+        assert_eq!(
+            sockets.get::<tcp::Socket>(flow.handle).state(),
+            tcp::State::Established
+        );
+        jobs.push(flow.relay.clone());
+        let delta = if i == 1 { 1 } else { oldest_seconds - 1 };
+        rt.block_on(tokio::time::advance(Duration::from_secs(delta)));
+    }
+    assert_eq!(flows.len(), 2);
+    assert_eq!(stats.tcp_flows_opened, if expect_eviction { 3 } else { 2 });
+    let victim = if expect_eviction {
+        "198.51.100.1"
+    } else {
+        "198.51.100.3"
+    };
+    assert!(flows.values().all(|f| f.local.addr.to_string() != victim));
+    verify_reset(&mut iface, &mut phy, &mut sockets, &mut resets, victim);
+    rt.block_on(tokio::task::yield_now());
+    assert_eq!(jobs[0].is_finished(), expect_eviction);
+    assert!(!jobs[1].is_finished());
+}
+
+fn verify_reset(
+    iface: &mut Interface,
+    phy: &mut Phy,
+    sockets: &mut SocketSet,
+    resets: &mut tcp_capacity::Resets,
+    victim: &str,
+) {
+    resets.reap(sockets);
+    assert_eq!(resets.len(), 1);
+    assert_eq!(sockets.iter().count(), tcp_socket_budget(2));
+    flush_egress(iface, phy, sockets);
+    let packet = phy.output.pop_front().unwrap();
+    let ip = Ipv4Packet::new_checked(&packet[..]).unwrap();
+    assert_eq!(ip.src_addr().to_string(), victim);
+    assert!(TcpPacket::new_checked(ip.payload()).unwrap().rst());
+    resets.reap(sockets);
+    assert_eq!(resets.len(), 0);
+    assert_eq!(sockets.iter().count(), tcp_socket_budget(2) - 1);
+}
+
+#[test]
+fn full_table_resets_oldest_established_flow_and_admits_syn() {
+    capacity_case(302, true);
+}
+
+#[test]
+fn full_table_resets_new_syn_through_idle_floor() {
+    capacity_case(299, false);
+    capacity_case(300, false);
+}

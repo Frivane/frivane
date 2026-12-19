@@ -1,5 +1,5 @@
 //! Exercise the CLI profile and exchange, rather than installing a gate on a
-//! test-only client. The classic authority sends a real challenge and records CSR.
+//! test-only client. The test authority sends a real challenge and records CSR.
 use super::*;
 use aegis_core::secure_channel::{
     enrollment::protocol::ConnectionChallenge, kx_floor::KxFloor, kx_floor_paths::FloorPaths,
@@ -13,7 +13,15 @@ use tokio_rustls::TlsAcceptor;
 fn acceptor(f: &Fixture, alpn: &[u8]) -> TlsAcceptor {
     let mut provider = rustls::crypto::ring::default_provider();
     provider.kx_groups = vec![rustls::crypto::ring::kx_group::X25519];
-    let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+    acceptor_with(f, alpn, Arc::new(provider))
+}
+
+fn acceptor_with(
+    f: &Fixture,
+    alpn: &[u8],
+    provider: Arc<rustls::crypto::CryptoProvider>,
+) -> TlsAcceptor {
+    let mut config = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .unwrap()
         .with_no_client_auth()
@@ -31,7 +39,12 @@ fn acceptor(f: &Fixture, alpn: &[u8]) -> TlsAcceptor {
     TlsAcceptor::from(Arc::new(config))
 }
 
-async fn peer(listener: tokio::net::TcpListener, outer: TlsAcceptor, inner: TlsAcceptor) -> bool {
+async fn peer(
+    listener: tokio::net::TcpListener,
+    outer: TlsAcceptor,
+    inner: TlsAcceptor,
+    expected: rustls::NamedGroup,
+) -> bool {
     let tls = outer
         .accept(listener.accept().await.unwrap().0)
         .await
@@ -58,7 +71,7 @@ async fn peer(listener: tokio::net::TcpListener, outer: TlsAcceptor, inner: TlsA
                 .negotiated_key_exchange_group()
                 .unwrap()
                 .name(),
-            rustls::NamedGroup::X25519
+            expected
         );
         let challenge = ConnectionChallenge::new(registry::unix_now().unwrap()).unwrap();
         if wire::write_challenge(&mut tls, &challenge.message())
@@ -84,7 +97,7 @@ async fn peer(listener: tokio::net::TcpListener, outer: TlsAcceptor, inner: TlsA
     received
 }
 
-fn provision(f: &Fixture, minimum: u8) {
+fn provision(f: &Fixture, minimum: u8, valid: bool) {
     let now = registry::unix_now().unwrap();
     let paths = FloorPaths {
         document: f.identity.join("floor.json"),
@@ -96,8 +109,8 @@ fn provision(f: &Fixture, minimum: u8) {
         1,
         minimum,
         now - 60,
-        now + 3600,
-        now,
+        if valid { now + 3600 } else { now - 1 },
+        now - 2,
     )
     .unwrap();
     enrollment::write_private_new(&paths.document, &serde_json::to_vec(&floor).unwrap()).unwrap();
@@ -108,13 +121,28 @@ fn provision(f: &Fixture, minimum: u8) {
     .unwrap();
 }
 
-async fn classic_exchange(renewal: bool, minimum: Option<u8>, runtime: bool) {
+async fn check_exchanges(renewal: bool, minimum: Option<u8>, runtime: bool) {
+    if minimum.is_some() {
+        profile_exchange(renewal, minimum, runtime, true, false).await;
+    }
+    for hybrid in [false, true] {
+        profile_exchange(renewal, minimum, runtime, hybrid, true).await;
+    }
+}
+
+async fn profile_exchange(
+    renewal: bool,
+    minimum: Option<u8>,
+    runtime: bool,
+    hybrid: bool,
+    valid: bool,
+) {
     let f = Fixture::new().await;
     if renewal {
         f.install_due_predecessor().await;
     }
     if let Some(minimum) = minimum {
-        provision(&f, minimum);
+        provision(&f, minimum, valid);
     }
     let profile = if runtime {
         let mut settings = f.settings();
@@ -148,11 +176,15 @@ async fn classic_exchange(renewal: bool, minimum: Option<u8>, runtime: bool) {
     let listener = tokio::net::TcpListener::bind(f.config.listen)
         .await
         .unwrap();
-    let server = tokio::spawn(peer(
-        listener,
-        acceptor(&f, b"h2"),
-        acceptor(&f, b"aegis-enroll/1"),
-    ));
+    let (inner, expected) = if hybrid {
+        (
+            acceptor_with(&f, b"aegis-enroll/1", aegis_core::tls_provider::inner()),
+            rustls::NamedGroup::X25519MLKEM768,
+        )
+    } else {
+        (acceptor(&f, b"aegis-enroll/1"), rustls::NamedGroup::X25519)
+    };
+    let server = tokio::spawn(peer(listener, acceptor(&f, b"h2"), inner, expected));
     let result = tokio::time::timeout(
         Duration::from_secs(5),
         exchange(
@@ -169,14 +201,17 @@ async fn classic_exchange(renewal: bool, minimum: Option<u8>, runtime: bool) {
         .await
         .unwrap()
         .unwrap();
-    if minimum == Some(1) {
-        assert!(!received, "configured device floor allowed CSR over X25519");
+    if !hybrid || !valid {
+        assert!(
+            !received,
+            "device sent CSR despite rejected group or expired floor"
+        );
         assert!(
             result.is_err(),
             "floor rejection must precede enrollment response"
         );
     } else {
-        assert!(received, "legacy minimum zero must still send the CSR");
+        assert!(received, "hybrid connection must send the CSR");
         assert!(matches!(
             result.unwrap(),
             ExchangeResponse::Failed {
@@ -188,27 +223,27 @@ async fn classic_exchange(renewal: bool, minimum: Option<u8>, runtime: bool) {
 
 #[tokio::test]
 async fn floor_online_profile_redeem_rejects_classic_before_csr() {
-    classic_exchange(false, Some(1), false).await;
+    check_exchanges(false, Some(1), false).await;
 }
 
 #[tokio::test]
 async fn floor_online_profile_renewal_rejects_classic_before_csr() {
-    classic_exchange(true, Some(1), false).await;
+    check_exchanges(true, Some(1), false).await;
 }
 
 #[tokio::test]
-async fn floor_online_profile_unset_keeps_classic_redeem() {
-    classic_exchange(false, None, false).await;
+async fn floor_online_profile_unset_requires_hybrid_redeem() {
+    check_exchanges(false, None, false).await;
 }
 
 #[tokio::test]
-async fn floor_online_profile_signed_zero_keeps_classic_redeem() {
-    classic_exchange(false, Some(0), false).await;
+async fn floor_online_profile_signed_zero_requires_hybrid_redeem() {
+    check_exchanges(false, Some(0), false).await;
 }
 
 #[tokio::test]
 async fn floor_online_profile_runtime_pair_rejects_classic_before_csr() {
-    classic_exchange(true, Some(1), true).await;
+    check_exchanges(true, Some(1), true).await;
 }
 
 #[tokio::test]
@@ -219,7 +254,12 @@ async fn floor_online_profile_malformed_sidecar_cannot_become_unset() {
     assert!(OnlineProfile::load_renewal(&f.bundle, &f.identity).is_err());
 }
 
-async fn data_peer(listener: tokio::net::TcpListener, outer: TlsAcceptor, inner: TlsAcceptor) {
+async fn data_peer(
+    listener: tokio::net::TcpListener,
+    outer: TlsAcceptor,
+    inner: TlsAcceptor,
+    admitted: bool,
+) {
     let tls = outer
         .accept(listener.accept().await.unwrap().0)
         .await
@@ -240,69 +280,88 @@ async fn data_peer(listener: tokio::net::TcpListener, outer: TlsAcceptor, inner:
     let carrier = GrpcIo::new(H2Stream::new(send, request.into_body()));
     if let Ok(mut tls) = inner.accept(carrier).await {
         let mut byte = [0];
-        assert!(
-            !matches!(tls.read(&mut byte).await, Ok(n) if n > 0),
+        assert_eq!(
+            matches!(tls.read(&mut byte).await, Ok(n) if n > 0),
+            admitted,
             "Open/control must follow the configured gate"
         );
+    } else {
+        assert!(!admitted, "hybrid TLS must complete with valid policy");
     }
     driver.abort();
 }
 
 #[tokio::test]
 async fn floor_device_settings_reach_data_and_both_control_constructors() {
-    let f = Fixture::new().await;
-    f.install_due_predecessor().await;
-    provision(&f, 1);
-    let mut settings = f.settings();
-    settings.relay.udp_transport_priority =
-        Some(vec![aegis_core::TunnelTransportFamily::GrpcDatagram]);
-    settings.relay.inner_tls.as_mut().unwrap().kx_floor =
-        aegis_core::secure_channel::kx_floor_local::optional_paths(&f.identity).unwrap();
-    let config = f._dir.path().join("configured-floor.toml");
-    enrollment::write_private_new(&config, toml::to_string(&settings).unwrap().as_bytes()).unwrap();
-    let settings = crate::config::load_config(&config).unwrap();
-    let expected = store::online_expectation(
-        &f.identity,
-        f.profile().digest(),
-        registry::unix_now().unwrap(),
-    )
-    .unwrap();
-    for mode in 0..3 {
-        let listener = tokio::net::TcpListener::bind(f.relay_address)
-            .await
+    for (hybrid, valid) in [(false, true), (true, false), (true, true)] {
+        let f = Fixture::new().await;
+        f.install_due_predecessor().await;
+        provision(&f, 1, valid);
+        let mut settings = f.settings();
+        settings.relay.udp_transport_priority =
+            Some(vec![aegis_core::TunnelTransportFamily::GrpcDatagram]);
+        settings.relay.inner_tls.as_mut().unwrap().kx_floor =
+            aegis_core::secure_channel::kx_floor_local::optional_paths(&f.identity).unwrap();
+        let config = f._dir.path().join("configured-floor.toml");
+        enrollment::write_private_new(&config, toml::to_string(&settings).unwrap().as_bytes())
             .unwrap();
-        let server = tokio::spawn(data_peer(listener, acceptor(&f, b"h2"), acceptor(&f, b"")));
-        tokio::time::timeout(Duration::from_secs(5), async {
-            let result = match mode {
-                0 => crate::relay::run_relay_udp_datagram_once(
-                    &settings.relay,
-                    crate::socks5::ConnectTarget {
-                        host: "127.0.0.1".into(),
-                        port: 9,
-                    },
-                    b"must-not-leave-device",
-                )
+        let settings = crate::config::load_config(&config).unwrap();
+        let expected = store::online_expectation(
+            &f.identity,
+            f.profile().digest(),
+            registry::unix_now().unwrap(),
+        )
+        .unwrap();
+        for mode in 0..3 {
+            let listener = tokio::net::TcpListener::bind(f.relay_address)
                 .await
-                .map(|_| ()),
-                1 => crate::relay::policy_ack(&settings.relay, &expected)
-                    .await
-                    .map(|_| ()),
-                _ => crate::relay::open_policy_refresh(&settings.relay, &expected)
-                    .await
-                    .map(|_| ()),
+                .unwrap();
+            let inner = if hybrid {
+                acceptor_with(&f, b"", aegis_core::tls_provider::inner())
+            } else {
+                acceptor(&f, b"")
             };
-            let error = result.expect_err("configured floor must reject X25519");
-            assert!(
-                error.chain().any(|cause| cause
-                    .to_string()
-                    .contains("inner key exchange group rejected")),
-                "unexpected refusal before the floor gate: {error:#}"
-            );
-            server.await.unwrap();
-        })
-        .await
-        .unwrap_or_else(|_| {
-            panic!("configured gate must precede application records, mode {mode}")
-        });
+            let admitted = hybrid && valid;
+            let server = tokio::spawn(data_peer(listener, acceptor(&f, b"h2"), inner, admitted));
+            tokio::time::timeout(Duration::from_secs(5), async {
+                let result = match mode {
+                    0 => crate::relay::run_relay_udp_datagram_once(
+                        &settings.relay,
+                        crate::socks5::ConnectTarget {
+                            host: "127.0.0.1".into(),
+                            port: 9,
+                        },
+                        b"must-not-leave-device",
+                    )
+                    .await
+                    .map(|_| ()),
+                    1 => crate::relay::policy_ack(&settings.relay, &expected)
+                        .await
+                        .map(|_| ()),
+                    _ => crate::relay::open_policy_refresh(&settings.relay, &expected)
+                        .await
+                        .map(|_| ()),
+                };
+                if !admitted {
+                    let rejection = if hybrid {
+                        "inner key exchange floor rejected"
+                    } else {
+                        "inner key exchange group rejected"
+                    };
+                    let error = result.expect_err("gate must reject before sending a request");
+                    assert!(
+                        error
+                            .chain()
+                            .any(|cause| cause.to_string().contains(rejection)),
+                        "unexpected refusal before the floor gate: {error:#}"
+                    );
+                }
+                server.await.unwrap();
+            })
+            .await
+            .unwrap_or_else(|_| {
+                panic!("configured gate must precede application records, mode {mode}")
+            });
+        }
     }
 }

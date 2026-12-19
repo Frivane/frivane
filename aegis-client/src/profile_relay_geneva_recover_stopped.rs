@@ -109,6 +109,7 @@ mod tests {
             inbound_queue: 432,
             socket_mark: policy.socket_mark,
             max_duration_secs: 24,
+            activation: Default::default(),
         };
         let state = OwnedGuardState {
             schema: "aegis_relay_geneva_guard_state_v1".into(),

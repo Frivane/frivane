@@ -14,9 +14,9 @@ Usage:
   scripts/build-release-bundle.sh <output-dir> [--client-deb <path> --split-deb-manifest <path> [--debian-revision <positive-integer>]]
 
 Builds release binaries and produces a self-contained install bundle:
-  <output-dir>/aegis-<version>-linux-<arch>/
-  <output-dir>/aegis-<version>-linux-<arch>.tar.gz
-  <output-dir>/aegis-research-<version>-linux-<arch>.tar.gz
+  <output-dir>/frivane-<version>-linux-<arch>/
+  <output-dir>/frivane-<version>-linux-<arch>.tar.gz
+  <output-dir>/frivane-research-<version>-linux-<arch>.tar.gz
 
 The resulting bundle can be unpacked on another Linux host and installed via:
   ./install.sh server
@@ -174,11 +174,11 @@ verify_lockfile_unchanged
 
 TARGET_DIR="$(printf '%s\n' "${META}" | sed -n '1p')"
 VERSION="$(printf '%s\n' "${META}" | sed -n '2p')"
-BUNDLE_NAME="aegis-${VERSION}-linux-${ARCH}"
+BUNDLE_NAME="frivane-${VERSION}-linux-${ARCH}"
 BUNDLE_DIR="${OUTPUT_DIR}/${BUNDLE_NAME}"
 ARCHIVE_PATH="${OUTPUT_DIR}/${BUNDLE_NAME}.tar.gz"
 ARCHIVE_SHA256_PATH="${ARCHIVE_PATH}.sha256"
-RESEARCH_NAME="aegis-research-${VERSION}-linux-${ARCH}"
+RESEARCH_NAME="frivane-research-${VERSION}-linux-${ARCH}"
 RESEARCH_DIR="${OUTPUT_DIR}/${RESEARCH_NAME}"
 RESEARCH_ARCHIVE="${OUTPUT_DIR}/${RESEARCH_NAME}.tar.gz"
 
@@ -326,7 +326,7 @@ def need(ok):
     if not ok: raise SystemExit('release client DEB source closure refused')
 need(deb_arch is not None and marker.name=='split-deb-packages.manifest.json' and
      deb.parent==marker.parent and
-     deb.name==f'aegis-client_{version}_{deb_arch}.deb')
+     deb.name==f'frivane-client_{version}_{deb_arch}.deb')
 def bounded(path,limit):
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
     try:
@@ -370,8 +370,8 @@ finally: os.close(marker_fd)
 document=json.loads(marker_raw,object_pairs_hook=lambda pairs:
     dict(pairs) if len(dict(pairs))==len(pairs) else need(False))
 need(document['version']==version and document['deb_arch']==deb_arch and
-     document['packages']['aegis-client']['deb_file']==deb.name and
-     set(document['packages'])=={'aegis-client','aegis-server'})
+     document['packages']['frivane-client']['deb_file']==deb.name and
+     set(document['packages'])=={'frivane-client','frivane-server'})
 target=bundle/'packages';target.mkdir(mode=0o755)
 for original in (deb,sidecar,marker):
     destination=target/original.name

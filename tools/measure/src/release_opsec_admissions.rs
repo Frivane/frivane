@@ -410,7 +410,7 @@ pub(super) fn normalize_archive_path(member: &Path) -> String {
         }
         parts.push(text.into_owned());
     }
-    if parts.len() >= 2 && parts[0].starts_with("aegis-client-") {
+    if parts.len() >= 2 && parts[0].starts_with("frivane-client-") {
         parts.remove(0);
     }
     parts.join("/")

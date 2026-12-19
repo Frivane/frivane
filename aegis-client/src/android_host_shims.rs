@@ -20,6 +20,10 @@ pub(crate) mod ingress {
     pub(crate) mod broker {
         use tokio::net::TcpStream;
 
+        pub(crate) fn holding_socks_connect() -> bool {
+            false
+        }
+
         /// The phone never holds a SOCKS CONNECT reply: the host gate is
         /// absent here, which the host also treats as admitted.
         pub(crate) async fn admit_held_socks_connect(

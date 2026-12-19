@@ -216,12 +216,12 @@ AEGIS_UNINSTALL_MOUNTINFO="${C3C}/mountinfo" \
 assert_grep "retained secret is not a regular root file" "${C3C}/out"
 [[ -e "${C3C}/root/usr/local/bin/aegis-client" ]] || { echo "case3c: the sweep ran before the secret check" >&2; exit 1; }
 
-# --- case 4: detection of apt install (dpkg returns 0 for aegis-client)
+# --- case 4: detection of apt install (dpkg returns 0 for frivane-client)
 
 CASE4_OUT="${TMPDIR}/case4.out"
 FAKE_DPKG_DB="${TMPDIR}/dpkg-db"
 mkdir -p "${FAKE_DPKG_DB}"
-touch "${FAKE_DPKG_DB}/aegis-client"
+touch "${FAKE_DPKG_DB}/frivane-client"
 PATH="${BIN}:${PATH}" \
 AEGIS_UNINSTALL_FAKE_ROOT="${TMPDIR}/empty" \
 AEGIS_UNINSTALL_SKIP_ROOT_CHECK=1 \
@@ -231,7 +231,7 @@ AEGIS_FAKE_DPKG_KNOWS="${FAKE_DPKG_DB}" \
       set -- verify
       source "$script_path"
       ROOT_PREFIX=""
-      dpkg() { [[ "$*" == "-s aegis-client" && -e "${AEGIS_FAKE_DPKG_KNOWS}/aegis-client" ]]; }
+      dpkg() { [[ "$*" == "-s frivane-client" && -e "${AEGIS_FAKE_DPKG_KNOWS}/frivane-client" ]]; }
       printf "detect=install_method method=%s\n" "$(detect_install_method)"
     ' _ "${SCRIPT}" > "${CASE4_OUT}" 2>&1
 
@@ -509,7 +509,7 @@ set -e
         phase=logs-clean
     }
     apt-get() {
-        [[ "${phase}" == logs-clean && "$*" == 'purge -y aegis-client' ]] || exit 83
+        [[ "${phase}" == logs-clean && "$*" == 'purge -y frivane-client' ]] || exit 83
         return 7
     }
     purge_manual() { exit 84; }

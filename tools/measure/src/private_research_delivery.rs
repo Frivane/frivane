@@ -584,7 +584,7 @@ pub fn linux_release_entry(
     arch: &str,
     target: &str,
 ) -> Result<Value, Box<dyn std::error::Error>> {
-    let name = format!("aegis-research-{version}-linux-{arch}");
+    let name = format!("frivane-research-{version}-linux-{arch}");
     let mut staged = None;
     let directory = research_tree(output, &name, &mut staged)?;
     let manifest_hash = verify(&Inputs {

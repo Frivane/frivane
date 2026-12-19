@@ -66,7 +66,7 @@ mod gateway_dns_tests {
             Box::pin(async { unreachable!("DNS never uses a native or datagram-flow fallback") })
         }
     }
-    fn dns(enabled: bool) -> Dns {
+    pub(super) fn dns(enabled: bool) -> Dns {
         Dns {
             services: Arc::new(Services(enabled)),
             map: Arc::new(FakeIpMap::new(FAKE_IP_POOL, FAKE_IP_RECYCLE_IDLE).unwrap()),
@@ -113,7 +113,7 @@ mod gateway_dns_tests {
             for source in ["192.168.64.7", "198.19.255.1"] {
                 for kind in [28, 255, 16] {
                     let q = query(kind);
-                    let socket = open_relay_bridge(
+                    let (socket, _) = open_relay_bridge(
                         &rt,
                         &Arc::new(RelaySettings::default()),
                         IpEndpoint::new(ANCHOR_V4.into(), 53),
@@ -426,12 +426,12 @@ mod egress_tests {
     }
 
     #[test]
-    fn android_app_flow_idle_matches_a_browser_keep_alive() {
-        assert_eq!(ANDROID_FLOW_IDLE, std::time::Duration::from_secs(300));
+    fn android_app_flow_idle_exceeds_two_hours() {
+        assert_eq!(ANDROID_FLOW_IDLE, std::time::Duration::from_secs(7500));
     }
 
     #[test]
-    fn udp_idle_stays_at_one_minute_when_tcp_idle_is_five() {
+    fn udp_idle_stays_at_one_minute_with_long_tcp_idle() {
         assert_eq!(ANDROID_UDP_IDLE, std::time::Duration::from_secs(60));
         assert_eq!(udp_idle_budget(ANDROID_FLOW_IDLE), ANDROID_UDP_IDLE);
         assert!(ANDROID_UDP_IDLE < ANDROID_FLOW_IDLE);

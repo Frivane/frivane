@@ -1,4 +1,5 @@
 mod connect;
+mod connection;
 mod diagnostics;
 mod dialog;
 mod disconnect;
@@ -66,6 +67,8 @@ fn gui_action(action: &str) -> Result<()> {
         "resume" => {
             setup::continue_setup(true)?;
         }
+        "details" => connection::details()?,
+        "watch" => connection::watch()?,
         "diagnostics" => diagnostics::run()?,
         "uninstall" => uninstall::run()?,
         "disconnect" => disconnect::run()?,

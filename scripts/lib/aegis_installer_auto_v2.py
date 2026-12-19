@@ -328,9 +328,9 @@ def signed_client_package(public_root, incoming_deb=None):
          re.fullmatch(r"[0-9][0-9A-Za-z.+:~-]{0,80}", split["version"]) and
          split["deb_arch"] in ("amd64", "arm64", "armhf") and
          type(split["packages"]) is dict and
-         set(split["packages"]) == {"aegis-server", "aegis-client"})
-    name = f"aegis-client_{split['version']}_{split['deb_arch']}.deb"
-    need(split["packages"]["aegis-client"]["deb_file"] == name)
+         set(split["packages"]) == {"frivane-server", "frivane-client"})
+    name = f"frivane-client_{split['version']}_{split['deb_arch']}.deb"
+    need(split["packages"]["frivane-client"]["deb_file"] == name)
     package_name = "packages/" + name
     sidecar_name = package_name + ".sha256"
     need(package_name in sums and sidecar_name in sums)
@@ -349,7 +349,7 @@ def signed_client_package(public_root, incoming_deb=None):
             need(bounded_digest(fd, 512 * 1024 * 1024)[1] == sums[package_name])
         finally:
             os.close(fd)
-    for field, expected in (("Package", "aegis-client"),
+    for field, expected in (("Package", "frivane-client"),
                             ("Architecture", split["deb_arch"]),
                             ("Version", split["version"])):
         need(call_output(["/usr/bin/dpkg-deb", "--field", str(retained), field],
@@ -532,12 +532,12 @@ def fresh_installed_package(public_root, install_fd):
                        maximum=1024, timeout=10).decode("ascii").strip()
     observed = call_output(["/usr/bin/dpkg-query", "--show",
                             "--showformat=${Status}\n${Version}\n${Architecture}\n",
-                            "aegis-client"], maximum=1024, timeout=10)
+                            "frivane-client"], maximum=1024, timeout=10)
     need(observed == f"install ok installed\n{version}\n{arch}\n".encode())
     if _aborted_package_requires_reapply(install_fd):
         raise FreshPassiveAbortedReapplyRequired()
     _set_phase("dpkg_verify")
-    need(call_output(["/usr/bin/dpkg", "--verify", "aegis-client"],
+    need(call_output(["/usr/bin/dpkg", "--verify", "frivane-client"],
                      maximum=4096, timeout=30) == b"")
 
     # A package-owned executable alone is the only admissible reason for the
@@ -989,7 +989,7 @@ def _passive_installed_origin(source, install_fd):
                        maximum=1024, timeout=10).decode("ascii").strip()
     need(call_output(["/usr/bin/dpkg-query", "--show",
                       "--showformat=${Status}\n${Version}\n${Architecture}\n",
-                      "aegis-client"], maximum=1024, timeout=10) ==
+                      "frivane-client"], maximum=1024, timeout=10) ==
          f"install ok installed\n{version}\n{arch}\n".encode())
     _set_phase("installed_file", 0)
     binary = "/usr/local/bin/aegis-client"
@@ -3843,7 +3843,7 @@ def _uninstall_source_facts(*, expected_boot=None):
     owners = [_uninstall_owner_fact(path) for path in UNINSTALL_OWNERS]
     need(owners[0]["kind"] == "directory")
     version = call_output(["/usr/bin/dpkg-query", "--show",
-                           "--showformat=${Status}\n${Version}\n", "aegis-client"],
+                           "--showformat=${Status}\n${Version}\n", "frivane-client"],
                           maximum=256, timeout=10).decode("ascii", "strict").splitlines()
     need(len(version) == 2 and version[0] == "install ok installed")
     guard = next(item for item in owners if item["path"] ==
@@ -4169,7 +4169,7 @@ def uninstall_stop_and_archive():
                      version == intent["version"])
             else:
                 version = call_output(["/usr/bin/dpkg-query", "--show",
-                    "--showformat=${Status}\n${Version}\n", "aegis-client"],
+                    "--showformat=${Status}\n${Version}\n", "frivane-client"],
                     maximum=256, timeout=10).decode("ascii", "strict").splitlines()
                 need(len(version) == 2 and version[0] == "install ok installed" and
                      version[1] == intent["version"])
@@ -4343,7 +4343,7 @@ def _passive_package_state(package):
     try:
         status = call_output(["/usr/bin/dpkg-query", "-W",
                               "--showformat=${Status}|${Version}|${Architecture}",
-                              "aegis-client"], maximum=1024, timeout=10)
+                              "frivane-client"], maximum=1024, timeout=10)
     except (Refused, OSError, subprocess.SubprocessError):
         return None
     prefix, separator, fields = status.partition(b"|")
@@ -4463,7 +4463,7 @@ def _passive_resume_package(root, package, candidate, candidate_sha,
         need(staged.get("old_install_sha256") == status["old_install_sha256"] and
              staged.get("no_live_actors") is True)
         progress["phase"] = "package_configure"
-        call_output(["/usr/bin/dpkg", "--configure", "aegis-client"],
+        call_output(["/usr/bin/dpkg", "--configure", "frivane-client"],
                     maximum=128 << 10, timeout=300, pass_fds=(install_fd,))
         package_state = _passive_package_state(package)
     need(package_state == "installed")
@@ -6420,7 +6420,7 @@ def cold_package_readback(old_root_raw, new_root_raw, install_fd, guard_fd,
         Path('/var/lib/aegis-install/client/auto-guardian-install.json'),
         1 << 20,(0o600,))
     status = call_output(['/usr/bin/dpkg-query','-W',
-        '--showformat=${Status}|${Version}|${Architecture}','aegis-client'],
+        '--showformat=${Status}|${Version}|${Architecture}','frivane-client'],
         maximum=1024,timeout=10).decode('ascii').strip()
     fields = status.split('|')
     need(len(fields) == 3 and all(fields) and len(status) <= 256)
@@ -7188,7 +7188,7 @@ def recover_terminal_migration(public_root, source_fd, handoff_fd, *,
                         maximum=128 << 10,timeout=300,pass_fds=(9,10))
         need(_passive_package_complete(package))
         _passive_package_source(root,candidate_sha)
-        need(call_output(['/usr/bin/dpkg','--verify','aegis-client'],
+        need(call_output(['/usr/bin/dpkg','--verify','frivane-client'],
                          maximum=4096,timeout=30) == b'')
         try:
             phase2_raw=read_private(phase_fd,'phase-02.json',8192)
@@ -11046,7 +11046,7 @@ def _uninstall_package_purge_proof():
     result = _uninstall_dpkg_status()
     need(len(result.stdout) <= 1024 and len(result.stderr) <= 1024 and
          ((result.returncode == 1 and result.stdout == b"" and
-           result.stderr == b"dpkg-query: no packages found matching aegis-client\n") or
+           result.stderr == b"dpkg-query: no packages found matching frivane-client\n") or
           (result.returncode == 0 and
            result.stdout == b"unknown ok not-installed")))
     for name in ("/usr/local/lib/aegis/helpers/lib/aegis_auto_uninstall_journal.py",
@@ -11072,7 +11072,7 @@ def _uninstall_dpkg_retry_needed(status):
              b"purge ok half-installed", b"install ok half-installed"}
     if status.returncode == 1:
         need(status.stdout == b"" and status.stderr ==
-             b"dpkg-query: no packages found matching aegis-client\n")
+             b"dpkg-query: no packages found matching frivane-client\n")
         return False
     need(status.returncode == 0 and
          (status.stdout in retry or status.stdout == b"unknown ok not-installed"))
@@ -11083,7 +11083,7 @@ def _uninstall_dpkg_status():
     environment = os.environ.copy()
     environment["LC_ALL"] = "C"
     return subprocess.run(["/usr/bin/dpkg-query", "--show",
-                           "--showformat=${Status}", "aegis-client"],
+                           "--showformat=${Status}", "frivane-client"],
                           stdin=subprocess.DEVNULL, capture_output=True,
                           timeout=10, check=False, env=environment)
 
@@ -11117,7 +11117,7 @@ def uninstall_purge():
         if uninstall_journal.absent(fd, "package-purged.json"):
             status = _uninstall_dpkg_status()
             if _uninstall_dpkg_retry_needed(status):
-                call_output(["/usr/bin/dpkg", "--purge", "aegis-client"],
+                call_output(["/usr/bin/dpkg", "--purge", "frivane-client"],
                             maximum=32768, timeout=600, diagnostic_stderr=True)
             call_output(["/usr/bin/systemctl", "daemon-reload"], maximum=1024,
                         timeout=15)
@@ -12710,7 +12710,7 @@ def passive_package_prerm(payload):
         _passive_removal_no_owner()
         _set_phase("passive_package")
         status = call_output(["/usr/bin/dpkg-query", "--show",
-                              "--showformat=${Status}\n${Version}\n", "aegis-client"],
+                              "--showformat=${Status}\n${Version}\n", "frivane-client"],
                              maximum=512, timeout=10).decode("ascii").splitlines()
         # dpkg deferred_remove changes installed -> half-configured before
         # executing prerm (src/main/remove.c), then half-installed before
@@ -12897,7 +12897,7 @@ def passive_package_postrm(payload, action="remove"):
                  uninstall_journal.canonical(payload))
             uninstall_journal.verify_generic_backup(fd, passive=True)
             status = call_output(["/usr/bin/dpkg-query", "--show",
-                                  "--showformat=${Status}\n${Version}\n", "aegis-client"],
+                                  "--showformat=${Status}\n${Version}\n", "frivane-client"],
                                  maximum=512, timeout=10).decode("ascii").splitlines()
             need(len(status) == 2 and status[1] == payload["package_version"] and
                  status[0] in ("deinstall ok half-installed", "purge ok half-installed",
@@ -12929,7 +12929,7 @@ def passive_package_postrm(payload, action="remove"):
 
 def installed_client_prerm_payload():
     import ast
-    raw = bounded_root_bytes("/var/lib/dpkg/info/aegis-client.prerm", 4 << 20, (0o755,))
+    raw = bounded_root_bytes("/var/lib/dpkg/info/frivane-client.prerm", 4 << 20, (0o755,))
     tree = ast.parse(raw)
     rows = [node for node in tree.body if isinstance(node, ast.Assign) and
             len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and
@@ -12975,7 +12975,7 @@ def prepare_socks_package(args):
     payload = installed_client_prerm_payload()
     _passive_removal_payload(payload)
     status = call_output(["/usr/bin/dpkg-query", "-W", "-f=${Status}\n${Version}\n${Architecture}\n",
-                          "aegis-client"], maximum=512, timeout=10).decode("ascii").splitlines()
+                          "frivane-client"], maximum=512, timeout=10).decode("ascii").splitlines()
     arch = call_output(["/usr/bin/dpkg", "--print-architecture"], maximum=128, timeout=10).decode("ascii").strip()
     need(status == ["install ok installed", payload["package_version"], arch])
     def matches(path, digest, modes, maximum=4 << 20):
@@ -13028,7 +13028,7 @@ def passive_package_uninstall():
     else:
         payload = None
         need(kind in (None, "pending"))
-        if kind is None and not Path("/var/lib/dpkg/info/aegis-client.prerm").exists():
+        if kind is None and not Path("/var/lib/dpkg/info/frivane-client.prerm").exists():
             _uninstall_package_purge_proof()
             _uninstall_generic_purge_proof()
             return {"state": "completed", "method": "passive-package-observed-absent"}
@@ -13060,7 +13060,7 @@ def passive_package_uninstall():
     finally:
         os.close(lock)
     _set_phase("passive_purge")
-    call_output(["/usr/bin/dpkg", "--purge", "aegis-client"], maximum=32768,
+    call_output(["/usr/bin/dpkg", "--purge", "frivane-client"], maximum=32768,
                 timeout=600, diagnostic_stderr=True)
     # A retry after deletion may have reached postrm without the old prerm.
     lock = _open_original_lock("/run/aegis-auto-install.lock", 9,

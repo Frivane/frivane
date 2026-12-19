@@ -60,6 +60,10 @@ fn profile_identity(settings: &RelaySettings, endpoints: &[EffectiveRelayEndpoin
             hash.update((part.len() as u64).to_be_bytes());
             hash.update(part.as_bytes());
         }
+        if endpoint.outer_geneva {
+            // A fallback rung is a separate carrier with its own breaker.
+            hash.update(b"\0outer-geneva");
+        }
     }
     let identity = serde_json::json!({
         "ca": settings.ca_cert,
@@ -152,17 +156,24 @@ static TEST_NETWORKS: Mutex<Vec<([u8; 32], NetworkKey)>> = Mutex::new(Vec::new()
 /// Test-only: pin the network key observed by one profile.
 #[cfg(test)]
 pub(super) fn set_test_network(settings: &RelaySettings, key: NetworkKey) {
-    let endpoints = super::effective_relay_endpoints(settings);
-    let identity = profile_identity(settings, &endpoints);
+    // UDP uses the base pool; TCP adds a fallback Geneva rung when selected.
+    // Without that rung both lists, and so both identities, are the same.
     let mut networks = TEST_NETWORKS.lock().unwrap();
-    networks.retain(|(id, _)| *id != identity);
-    networks.push((identity, key));
+    for endpoints in [
+        super::effective_relay_endpoints(settings),
+        super::effective_relay_tcp_endpoints(settings),
+    ] {
+        let identity = profile_identity(settings, &endpoints);
+        networks.retain(|(id, _)| *id != identity);
+        networks.push((identity, key));
+    }
 }
 
 /// Test-only view of the shared controller for one profile.
 #[cfg(test)]
 pub(super) fn inspect<T>(settings: &RelaySettings, view: impl FnOnce(&CarrierFailover) -> T) -> T {
-    let endpoints = super::effective_relay_endpoints(settings);
+    // The TCP controller; it equals the UDP one unless a fallback rung exists.
+    let endpoints = super::effective_relay_tcp_endpoints(settings);
     let identity = profile_identity(settings, &endpoints);
     let policy = settings.carrier_failover.as_ref().expect("failover policy");
     let memory = memory_dir();

@@ -71,8 +71,8 @@ Modes:
                       reinstall -> same-version reapply -> final erase.
   --json              Emit machine-readable JSON instead of text.
   --artifact-dir DIR  Directory for built packages and validation summary.
-  --server-rpm PATH   Use a prebuilt aegis-server RPM instead of rebuilding.
-  --client-rpm PATH   Use a prebuilt aegis-client RPM instead of rebuilding.
+  --server-rpm PATH   Use a prebuilt frivane-server RPM instead of rebuilding.
+  --client-rpm PATH   Use a prebuilt frivane-client RPM instead of rebuilding.
 
 This helper targets real RPM-family host validation for:
   scripts/build-rpm-packages.sh
@@ -413,10 +413,10 @@ run_check_mode() {
 verify_install_state() {
   local summary_json="$1"
 
-  "${RPM_QUERY_BIN}" -q aegis-server >/dev/null 2>&1 ||
-    fail_helper "rpm_server_not_installed" "Expected aegis-server rpm to be installed." 3
-  "${RPM_QUERY_BIN}" -q aegis-client >/dev/null 2>&1 ||
-    fail_helper "rpm_client_not_installed" "Expected aegis-client rpm to be installed." 3
+  "${RPM_QUERY_BIN}" -q frivane-server >/dev/null 2>&1 ||
+    fail_helper "rpm_server_not_installed" "Expected frivane-server rpm to be installed." 3
+  "${RPM_QUERY_BIN}" -q frivane-client >/dev/null 2>&1 ||
+    fail_helper "rpm_client_not_installed" "Expected frivane-client rpm to be installed." 3
 
   for expected_path in \
     "/usr/local/bin/aegis-server" \
@@ -447,11 +447,11 @@ verify_disabled_units() {
 }
 
 verify_erase_state() {
-  if "${RPM_QUERY_BIN}" -q aegis-server >/dev/null 2>&1; then
-    fail_helper "rpm_server_still_installed" "Expected aegis-server rpm to be erased." 3
+  if "${RPM_QUERY_BIN}" -q frivane-server >/dev/null 2>&1; then
+    fail_helper "rpm_server_still_installed" "Expected frivane-server rpm to be erased." 3
   fi
-  if "${RPM_QUERY_BIN}" -q aegis-client >/dev/null 2>&1; then
-    fail_helper "rpm_client_still_installed" "Expected aegis-client rpm to be erased." 3
+  if "${RPM_QUERY_BIN}" -q frivane-client >/dev/null 2>&1; then
+    fail_helper "rpm_client_still_installed" "Expected frivane-client rpm to be erased." 3
   fi
 
   for removed_path in \
@@ -494,8 +494,8 @@ run_lifecycle_validation() {
     client_rpm="${PREBUILT_CLIENT_RPM}"
   else
     "${BUILD_SPLIT_RPMS_SCRIPT}" "${output_dir}" >/dev/null
-    server_rpm="$(printf '%s\n' "${output_dir}"/aegis-server-*.rpm)"
-    client_rpm="$(printf '%s\n' "${output_dir}"/aegis-client-*.rpm)"
+    server_rpm="$(printf '%s\n' "${output_dir}"/frivane-server-*.rpm)"
+    client_rpm="$(printf '%s\n' "${output_dir}"/frivane-client-*.rpm)"
   fi
 
   # Refuse an incomplete RPM pair before the first host mutation. Prebuilt
@@ -508,7 +508,7 @@ run_lifecycle_validation() {
 import json, pathlib, sys
 marker = json.loads(pathlib.Path(sys.argv[1]).read_text())
 pair = marker['packages']
-if pathlib.Path(sys.argv[2]).name != pair['aegis-server']['rpm_file'] or pathlib.Path(sys.argv[3]).name != pair['aegis-client']['rpm_file']:
+if pathlib.Path(sys.argv[2]).name != pair['frivane-server']['rpm_file'] or pathlib.Path(sys.argv[3]).name != pair['frivane-client']['rpm_file']:
     raise SystemExit(1)
 print(marker['arch'])
 PYINNER
@@ -521,7 +521,7 @@ PYINNER
   verify_install_state "${summary_json}"
   verify_disabled_units
 
-  run_rpm_mutation -e aegis-client aegis-server
+  run_rpm_mutation -e frivane-client frivane-server
   verify_erase_state
 
   install_rpms_checked reinstall "${server_rpm}" "${client_rpm}"
@@ -531,7 +531,7 @@ PYINNER
   install_rpms_checked reapply --replacepkgs "${server_rpm}" "${client_rpm}"
   verify_install_state "${summary_json}"
 
-  run_rpm_mutation -e aegis-client aegis-server
+  run_rpm_mutation -e frivane-client frivane-server
   verify_erase_state
 
   if [[ "${JSON_OUTPUT}" -eq 1 ]]; then

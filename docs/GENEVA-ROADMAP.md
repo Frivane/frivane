@@ -422,8 +422,13 @@ literal IPv4 relay pool, an armed device guard, exact source/config/unit/helper
 pins and a stopped installation boundary. IPv6 and QUIC outer transports refuse.
 The [installed-profile contract](relay-geneva-installed-profile.md) describes
 the bounded lease, administrative start/recovery/teardown and read-only verifiers.
-Selected unattended renewal/restart is not implemented; its drop-in uses
-`Restart=no`.
+The client renews the lease by an orderly exit (status 75) before its deadline;
+the drop-in restarts it (`Restart=on-failure`, at most twenty starts in five minutes)
+through the same blocked recovery and exact guard bind as the first start.
+`"activation": "fallback"` makes the selected path the last carrier behind the
+ordinary Chrome-shaped TCP carrier, reached only after a pre-authentication
+block signal; QUIC and UDP stay on their carriers and IPv6 relays stay refused
+(reasons in the contract).
 
 This source path was implemented independently of G5. It can alter the outer
 wire image and retains independent acceptance gates for:

@@ -51,6 +51,7 @@ pub fn payload(stage: &Path, release: &Path, binaries: &Path, arch: &str) -> Res
         fs::write(stage.join(dest), bytes)?;
         fs::set_permissions(stage.join(dest), fs::Permissions::from_mode(0o755))?;
     }
+    std::os::unix::fs::symlink("aegis-desktop", stage.join("usr/bin/frivane-desktop"))?;
     for (dest, bytes) in [
         (
             "usr/share/applications/dev.aegis.desktop.desktop",
@@ -96,7 +97,7 @@ pub fn deb(stage: &Path, output: &Path, arch: &str, version: &str, distro: &str)
         aegis_desktop::distro::package::deb_control(distro, arch, version)?,
     )?;
     md5sums(stage)?;
-    let name = format!("aegis-desktop_{version}_{arch}.{distro}.deb");
+    let name = format!("frivane-desktop_{version}_{arch}.{distro}.deb");
     let file = output.join(&name);
     if file.exists() {
         return Err("desktop package output already exists".into());
@@ -127,7 +128,9 @@ fn md5sums(stage: &Path) -> Result<()> {
     fn visit(root: &Path, dir: &Path, rows: &mut Vec<String>) -> Result<()> {
         for item in fs::read_dir(dir)? {
             let path = item?.path();
-            if path.is_dir() {
+            if path.is_symlink() {
+                continue;
+            } else if path.is_dir() {
                 visit(root, &path, rows)?;
             } else {
                 let name = path

@@ -1286,9 +1286,15 @@ impl RelaySettings {
         }
         if let Some(failover) = &self.carrier_failover {
             failover.validate()?;
+            // A fallback outer Geneva rung doubles each eligible endpoint in
+            // the TCP pool, so one explicit relay already has two carriers.
+            let min_endpoints = match &self.outer_geneva {
+                Some(request) if request.is_fallback() => 1,
+                _ => 2,
+            };
             if self.inner_tls.is_none()
                 || self.endpoint_bandit.is_some()
-                || !(2..=crate::brain::carrier_failover::MAX_CARRIERS)
+                || !(min_endpoints..=crate::brain::carrier_failover::MAX_CARRIERS)
                     .contains(&self.endpoints.len())
             {
                 return Err("carrier failover requires device inner TLS, an explicit pool of 2 to 16 endpoints and no endpoint bandit".into());

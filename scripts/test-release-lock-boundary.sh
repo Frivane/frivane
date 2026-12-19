@@ -68,7 +68,7 @@ if HOME="${FIXTURE}/home" AEGIS_LOCK_TEST_ROOT="${FIXTURE}" AEGIS_LOCK_TEST_RUST
 fi
 grep -Fq 'Cargo.lock changed during release build' "${FIXTURE}/stderr"
 grep -Fqx 'rustc --version' "${FIXTURE}/calls"
-[[ ! -e "${FIXTURE}/out/aegis-1.2.3-linux-x86_64.tar.gz" ]]
+[[ ! -e "${FIXTURE}/out/frivane-1.2.3-linux-x86_64.tar.gz" ]]
 if grep -Eq 'build-release-bundle-manifest|write-archive-sha256' "${FIXTURE}/calls"; then
   echo 'FAIL: metadata packaging reached after lock drift' >&2; exit 1
 fi

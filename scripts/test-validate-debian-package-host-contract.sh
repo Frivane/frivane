@@ -66,7 +66,7 @@ def ar_member(name, payload):
     return header + payload + (b'\n' if len(payload) % 2 else b'')
 packages = {}
 for role in ('server', 'client'):
-    package = f'aegis-{role}'
+    package = f'frivane-{role}'
     name = f'{package}_0.0.1_amd64.deb'
     payload = (b'!<arch>\n' + ar_member('debian-binary', b'2.0\n')
                + ar_member('control.tar.xz', archive()) + ar_member('data.tar.xz', archive()))
@@ -131,16 +131,16 @@ run_prebuilt_release_check_case() {
   local status=0
   mkdir -p "${case_dir}/bin" "${case_dir}/artifacts"
   make_common_bin "${case_dir}/bin"
-  touch "${case_dir}/artifacts/aegis-server_0.0.1_amd64.deb"
-  touch "${case_dir}/artifacts/aegis-client_0.0.1_amd64.deb"
+  touch "${case_dir}/artifacts/frivane-server_0.0.1_amd64.deb"
+  touch "${case_dir}/artifacts/frivane-client_0.0.1_amd64.deb"
 
   status="$(run_json_case_capture_status "${case_dir}/output.json" env \
     PATH="${case_dir}/bin:/usr/bin:/bin" \
     /bin/bash "${SCRIPT}" \
       --check \
       --json \
-      --server-deb "${case_dir}/artifacts/aegis-server_0.0.1_amd64.deb" \
-      --client-deb "${case_dir}/artifacts/aegis-client_0.0.1_amd64.deb")"
+      --server-deb "${case_dir}/artifacts/frivane-server_0.0.1_amd64.deb" \
+      --client-deb "${case_dir}/artifacts/frivane-client_0.0.1_amd64.deb")"
 
   "${AEGIS_MEASURE_BIN}" check-debian-package-host-contract-json-case \
     --scenario prebuilt-check \
@@ -274,15 +274,15 @@ printf '%s\n' "$*" >> "${log}"
 
 write_state() {
   cat > "${state}" <<'STATE'
-aegis-server|install ok installed
-aegis-client|install ok installed
+frivane-server|install ok installed
+frivane-client|install ok installed
 STATE
 }
 
 write_removed_state() {
   cat > "${state}" <<'STATE'
-aegis-server|deinstall ok config-files
-aegis-client|deinstall ok config-files
+frivane-server|deinstall ok config-files
+frivane-client|deinstall ok config-files
 STATE
 }
 
@@ -468,8 +468,8 @@ run_fifo_source_refusal_case() {
 #!/usr/bin/env bash
 set -euo pipefail
 bash "${case_dir}/generate.sh" "\$1"
-rm -f "\$1/aegis-server_0.0.1_amd64.deb"
-mkfifo "\$1/aegis-server_0.0.1_amd64.deb"
+rm -f "\$1/frivane-server_0.0.1_amd64.deb"
+mkfifo "\$1/frivane-server_0.0.1_amd64.deb"
 EOF
   chmod +x "${case_dir}/build.sh"
   cat > "${case_dir}/bin/cargo" <<'EOF'
@@ -497,8 +497,8 @@ run_missing_runtime_prerequisite_cases() {
     case_dir="${tmpdir}/missing-runtime-${tool}"
     mkdir -p "${case_dir}/artifacts"
     make_common_bin "${case_dir}/bin"
-    touch "${case_dir}/artifacts/aegis-server_0.0.1_amd64.deb" \
-      "${case_dir}/artifacts/aegis-client_0.0.1_amd64.deb"
+    touch "${case_dir}/artifacts/frivane-server_0.0.1_amd64.deb" \
+      "${case_dir}/artifacts/frivane-client_0.0.1_amd64.deb"
     cat > "${case_dir}/hide-command.sh" <<'EOF'
 command() {
   if [[ "${1:-}" == -v && "${2:-}" == "${AEGIS_TEST_HIDDEN_COMMAND:?}" ]]; then
@@ -526,8 +526,8 @@ EOF
       AEGIS_TEST_HIDDEN_COMMAND="${tool}" \
       AEGIS_DEB_HOST_VALIDATION_PYTHON3_BIN="${python3_bin}" \
       /bin/bash "${SCRIPT}" --check --json \
-      --server-deb "${case_dir}/artifacts/aegis-server_0.0.1_amd64.deb" \
-      --client-deb "${case_dir}/artifacts/aegis-client_0.0.1_amd64.deb")"
+      --server-deb "${case_dir}/artifacts/frivane-server_0.0.1_amd64.deb" \
+      --client-deb "${case_dir}/artifacts/frivane-client_0.0.1_amd64.deb")"
     "${TEST_PYTHON_BIN}" - "${case_dir}/output.json" "${status}" "${tool%%-without-*}" <<'PY'
 import json, pathlib, sys
 payload = json.loads(pathlib.Path(sys.argv[1]).read_text())
@@ -542,8 +542,8 @@ run_prebuilt_missing_reporter_case() {
   local case_dir="${tmpdir}/prebuilt-missing-reporter" status mode
   mkdir -p "${case_dir}/artifacts"
   make_common_bin "${case_dir}/bin"
-  touch "${case_dir}/artifacts/aegis-server_0.0.1_amd64.deb" \
-    "${case_dir}/artifacts/aegis-client_0.0.1_amd64.deb"
+  touch "${case_dir}/artifacts/frivane-server_0.0.1_amd64.deb" \
+    "${case_dir}/artifacts/frivane-client_0.0.1_amd64.deb"
   cat > "${case_dir}/bin/cargo" <<'EOF'
 #!/bin/bash
 touch "${AEGIS_TEST_CARGO_MARKER:?}"
@@ -558,8 +558,8 @@ EOF
       AEGIS_DEB_HOST_VALIDATION_AEGIS_MEASURE_BIN= \
       AEGIS_TEST_CARGO_MARKER="${case_dir}/cargo-called" \
       /bin/bash "${SCRIPT}" "${args[@]}" \
-      --server-deb "${case_dir}/artifacts/aegis-server_0.0.1_amd64.deb" \
-      --client-deb "${case_dir}/artifacts/aegis-client_0.0.1_amd64.deb")"
+      --server-deb "${case_dir}/artifacts/frivane-server_0.0.1_amd64.deb" \
+      --client-deb "${case_dir}/artifacts/frivane-client_0.0.1_amd64.deb")"
     [[ "${status}" -eq 1 ]]
     [[ ! -e "${case_dir}/cargo-called" ]]
   done

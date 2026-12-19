@@ -42,16 +42,20 @@ def check(parsed, source_root, commit):
             directories.add(path)
         else:
             declared.add(path)
-    declared_expected = set(ASSETS) | set(ELFS)
+    declared_expected = set(ASSETS) | set(ELFS) | {'usr/bin/frivane-desktop'}
     facts.require(declared == declared_expected and directories == DIRECTORIES,
                   'Desktop RPM recipe inventory drifted')
-    client = ('usr/share/aegis-desktop/packages/aegis-client-0.3.54-16411.el9.' +
+    client = ('usr/share/aegis-desktop/packages/frivane-client-0.3.55-16411.el9.' +
               parsed['arch'] + '.rpm')
     expected = declared_expected | {ARCHIVE, client}
     rows = {row['path']: row for row in parsed['files']}
     links = {path: row for path, row in rows.items() if 'link_target' in row}
+    alias = 'usr/bin/frivane-desktop'
+    facts.require(links.get(alias, {}).get('link_target') == 'aegis-desktop', 'Desktop RPM alias refused')
     targets = set()
     for path, row in links.items():
+        if path == alias:
+            continue
         facts.require(re.fullmatch(r'usr/lib/\.build-id/[0-9a-f]{2}/[0-9a-f]{38}', path) and
                       row['mode'] == 0o120777 and row['link_target'] in
                       {'../../../../' + name for name in ELFS}, 'Desktop RPM build-id link refused')

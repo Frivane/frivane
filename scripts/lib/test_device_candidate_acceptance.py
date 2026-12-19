@@ -68,7 +68,7 @@ class CandidateContract(unittest.TestCase):
 
     def build(self, role, *, extra=None, missing_sum=None, missing_member=None, bad_binary=None, special=None, client_schema=None):
         public = role == 'client'
-        name = ('aegis-client' if public else 'aegis') + '-0.3.50-linux-x86_64'
+        name = ('frivane-client' if public else 'frivane') + '-0.3.50-linux-x86_64'
         schema = client_schema or getattr(self.spec, 'client_bundle_schema', verifier.CLIENT_BUNDLE_SCHEMA_V1)
         allowed = verifier.PUBLIC_PAYLOAD_V2 if schema == verifier.CLIENT_BUNDLE_SCHEMA_V2 else verifier.PUBLIC_PAYLOAD
         payload = {name: b'public fixture\n' for name in allowed}
@@ -274,7 +274,7 @@ class CandidateContract(unittest.TestCase):
         self.reject('incomplete nested checksum')
 
     def test_archive_link_rejected_before_extract(self):
-        self.build('client', special=('aegis-client-0.3.50-linux-x86_64/alias', tarfile.SYMTYPE))
+        self.build('client', special=('frivane-client-0.3.50-linux-x86_64/alias', tarfile.SYMTYPE))
         self.reject('links and special')
 
     def test_archive_traversal_rejected(self):

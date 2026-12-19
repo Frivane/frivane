@@ -1,4 +1,4 @@
-//! Run only the package's verified signed Rust binary; no new interpreter step.
+//! Run the signed package guard before installation and after commit.
 use super::*;
 use zeroize::Zeroizing;
 
@@ -74,14 +74,7 @@ pub(super) async fn prepare(
     session
         .upload(&format!("{binary}.manifest"), "0600", &stamp)
         .await?;
-    let mut command = command(
-        binary,
-        &format!("{binary}.manifest"),
-        false,
-        request.adopt_legacy_package_state,
-    )?;
-    command.push_str(&format!(" --preserve-advertise {} --preserve-relay-port {} --preserve-enroll-port {} --preserve-product-mode {}",
-        ssh::shell_quote(advertise)?,request.relay_port,request.enroll_port,ssh::shell_quote(request.product_mode.as_str())?));
+    let command = prepare_command(binary, &package.manifest.server_sha256, request, advertise)?;
     let reply = execute(
         session,
         mode,
@@ -103,33 +96,39 @@ pub(super) async fn commit(
     secrets: &Secrets,
     lang: Lang,
 ) -> Result<(), ProvisionError> {
-    let command = command(
-        "/opt/aegis-own/bin/aegis-server",
-        &format!("{binary}.manifest"),
-        true,
-        false,
-    )?;
+    let stamp = ssh::shell_quote(&format!("{binary}.manifest"))?;
+    let command = format!(
+        "/opt/aegis-own/bin/aegis-server own-server package-commit --manifest-file {stamp}"
+    );
     execute(session, mode, &command, package, secrets, true, lang).await.map(|_|())
         .map_err(|_| ProvisionError::new(ErrorCode::CommitApplied,
             "server committed; package floor finalization unconfirmed; retry exact signed package", lang))
 }
 
-fn command(binary: &str, stamp: &str, commit: bool, adopt: bool) -> Result<String, ProvisionError> {
-    let binary = ssh::shell_quote(binary)?;
-    let stamp = ssh::shell_quote(stamp)?;
-    let verb = if commit {
-        "package-commit"
-    } else {
-        "package-prepare"
-    };
-    let adopt = if adopt && !commit {
-        " --adopt-legacy"
-    } else {
-        ""
-    };
-    Ok(format!(
-        "{binary} own-server {verb} --manifest-file {stamp}{adopt}"
-    ))
+pub(super) fn prepare_command(
+    binary: &str,
+    expected: &str,
+    request: &InstallRequest,
+    advertise: &str,
+) -> Result<String, ProvisionError> {
+    let stamp = format!("{binary}.manifest");
+    let relay = request.relay_port.to_string();
+    let enroll = request.enroll_port.to_string();
+    let mut args = vec!["own-server", "package-prepare", "--manifest-file", &stamp];
+    if request.adopt_legacy_package_state {
+        args.push("--adopt-legacy");
+    }
+    args.extend([
+        "--preserve-advertise",
+        advertise,
+        "--preserve-relay-port",
+        &relay,
+        "--preserve-enroll-port",
+        &enroll,
+        "--preserve-product-mode",
+        request.product_mode.as_str(),
+    ]);
+    crate::verified_server::command(binary, expected, &args)
 }
 
 /// The sudo prefix of one signed-binary command and the stdin it reads.
@@ -181,6 +180,9 @@ async fn execute(
     let output = session
         .exec(&command, &input, Duration::from_secs(45))
         .await?;
+    if !committed {
+        crate::verified_server::check(&output, lang)?;
+    }
     let refused = || {
         ProvisionError::new(ErrorCode::PackageSignature,
         "package/owner update refused; existing state is not migrated. Inspect own-server owner-update-status; retry exact package or explicit recovery, never reset the floor", lang)
@@ -204,23 +206,4 @@ async fn execute(
         return Err(refused());
     }
     Ok(reply)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn ownserver_os09_remote_guard_uses_signed_rust_binary_without_interpreter() {
-        let value = command("/fixture/server", "/fixture/stamp", false, false).unwrap();
-        assert!(value.starts_with("'/fixture/server' own-server "));
-        assert!(value.contains("package-prepare --manifest-file '/fixture/stamp'"));
-        assert!(
-            !value.contains("python")
-                && !value.contains("/bin/sh")
-                && !value.contains("--adopt-legacy")
-        );
-        assert!(command("/fixture/server", "/fixture/stamp", false, true)
-            .unwrap()
-            .contains("--adopt-legacy"));
-    }
 }

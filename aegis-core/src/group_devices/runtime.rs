@@ -5,7 +5,7 @@
 //! Устройства ждут, пока не кончится стартовая сверка (не дольше
 //! `startup_sync_secs`); соседей это не касается — они сверяются друг с
 //! другом как раз в это время.
-use super::dial::{dial_neighbor, NeighborStream};
+use super::dial::{dial_with_floor, NeighborStream};
 use super::exchange::{sync, SyncReport, SyncRole};
 use super::server_list::ServerList;
 use super::settings::GroupSettings;
@@ -14,6 +14,7 @@ use super::store::GroupStore;
 use super::tls::{self_signed_identity, spki_sha256, GroupVerifier};
 use super::{Decision, MAX_DOCUMENT_BYTES};
 use crate::owner_center::CenterRecord;
+use crate::secure_channel::kx_floor::KxFloorGate;
 use crate::secure_channel::{self, AuthorizationLease, LiveAuthorization};
 use std::io::{self, Read};
 use std::path::PathBuf;
@@ -275,7 +276,7 @@ impl GroupRuntime {
         }
     }
 
-    async fn dial(&self, id: &str) -> io::Result<NeighborStream> {
+    async fn dial(&self, id: &str, floor: &KxFloorGate) -> io::Result<NeighborStream> {
         let neighbor = self
             .servers
             .neighbors()
@@ -294,15 +295,15 @@ impl GroupRuntime {
             .with_client_cert_resolver(Arc::new(rustls::sign::SingleCertAndKey::from(certified)));
         inner.resumption = rustls::client::Resumption::disabled();
         inner.enable_early_data = false;
-        dial_neighbor(&neighbor, Arc::new(inner)).await
+        dial_with_floor(&neighbor, Arc::new(inner), floor).await
     }
 
     /// Одна сверка со всеми соседями из списка серверов, параллельно, в пределах `budget`.
-    pub async fn sync_neighbors(&self, budget: Duration) -> Vec<(String, bool)> {
+    async fn sync_neighbors(&self, budget: Duration, floor: &KxFloorGate) -> Vec<(String, bool)> {
         let neighbors = self.servers.neighbors();
         let attempts = neighbors.iter().map(|neighbor| async move {
             let done = tokio::time::timeout(budget, async {
-                let mut stream = self.dial(&neighbor.id).await.ok()?;
+                let mut stream = self.dial(&neighbor.id, floor).await.ok()?;
                 let report = sync(&mut stream, &self.state, SyncRole::Initiator, now())
                     .await
                     .ok()?;
@@ -420,7 +421,7 @@ impl GroupRuntime {
 
     /// Стартовая сверка, затем допуск устройств; дальше новые ревизии и
     /// сверка по расписанию. Задачи живут, пока жив [`GroupTasks`].
-    pub fn start(self: &Arc<Self>) -> GroupTasks {
+    pub(crate) fn start(self: &Arc<Self>, floor: KxFloorGate) -> GroupTasks {
         let runtime = self.clone();
         GroupTasks(tokio::spawn(async move {
             let startup = Duration::from_secs(runtime.settings.startup_sync_secs);
@@ -430,7 +431,7 @@ impl GroupRuntime {
             let runtime_for_list = runtime.clone();
             let _ = tokio::task::spawn_blocking(move || runtime_for_list.take_incoming()).await;
             if !runtime.servers.neighbors().is_empty() {
-                runtime.sync_neighbors(startup).await;
+                runtime.sync_neighbors(startup, &floor).await;
             }
             runtime.ready.send_replace(true);
             tracing::info!(revision = runtime.revision(), "group: devices admitted");
@@ -447,7 +448,9 @@ impl GroupRuntime {
                         .unwrap_or(false)
                 };
                 if fresh || tokio::time::Instant::now() >= next_sync {
-                    runtime.sync_neighbors(Duration::from_secs(20)).await;
+                    runtime
+                        .sync_neighbors(Duration::from_secs(20), &floor)
+                        .await;
                     next_sync = tokio::time::Instant::now() + interval;
                 }
             }

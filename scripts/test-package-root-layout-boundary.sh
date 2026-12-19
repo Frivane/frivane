@@ -338,7 +338,7 @@ python3 - "$FIXTURE/release-pass" "$ROOT" <<'PY_RELEASE'
 import hashlib, json, re, sys, tarfile
 from pathlib import Path
 output, root = map(Path, sys.argv[1:])
-bundle, = [p for p in output.iterdir() if p.is_dir() and not p.name.startswith('aegis-research-')]
+bundle, = [p for p in output.iterdir() if p.is_dir() and not p.name.startswith('frivane-research-')]
 manifest = json.loads((bundle / 'bundle.manifest.json').read_text())
 for helper in ['lib/root-state.sh', 'lib/aegis-device-guard-ruleset-settle.sh', 'aegis-device-egress-guard.sh', 'aegis-relay-geneva-profile.sh']:
     name = 'scripts/' + helper
@@ -390,7 +390,7 @@ assert (bundle / 'bin/aegis-measure').read_bytes() == full.read_bytes()
 assert manifest['distribution'] == 'private_administrative_operator'
 assert not (bundle / 'research').exists()
 assert not (bundle / 'bin/aegis-transport-lab').exists()
-private_bundle = output / f"aegis-research-{manifest['version']}-linux-{manifest['arch']}"
+private_bundle = output / f"frivane-research-{manifest['version']}-linux-{manifest['arch']}"
 private_manifest = json.loads((private_bundle / 'research.manifest.json').read_text())
 assert private_manifest['distribution'] == 'private_research_only'
 assert (private_bundle / 'bin/aegis-measure').read_bytes() == restricted.read_bytes()
@@ -444,7 +444,7 @@ assert 'aegis-transport-lab' in (private_bundle / 'research/THIRD-PARTY-NOTICES.
 assert archive.with_name(archive.name + '.sha256').read_text().split()[0] == hashlib.sha256(archive.read_bytes()).hexdigest()
 assert private_archive.with_name(private_archive.name + '.sha256').read_text().split()[0] == hashlib.sha256(private_archive.read_bytes()).hexdigest()
 PY_RELEASE
-OPERATOR_BUNDLE="$(find "$FIXTURE/release-pass" -mindepth 1 -maxdepth 1 -type d ! -name 'aegis-research-*')"
+OPERATOR_BUNDLE="$(find "$FIXTURE/release-pass" -mindepth 1 -maxdepth 1 -type d ! -name 'frivane-research-*')"
 HOME="$FIXTURE/home" PATH="$FIXTURE/home/.cargo/bin:$PATH" "$MEASURE" build-public-client-delivery \
   --root "$FIXTURE" --operator-bundle "$OPERATOR_BUNDLE" --output-dir "$FIXTURE/public-pass" \
   --channel rc --prerelease true > "$FIXTURE/public-pass.log" 2>&1

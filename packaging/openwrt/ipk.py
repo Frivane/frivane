@@ -17,6 +17,9 @@ def control(name, version, arch, depends, description, users=None):
         raise ValueError('Описание должно занимать одну строку')
     lines = [f'Package: {name}', f'Version: {version}', f'Depends: {", ".join(depends)}',
              'License: MIT OR Apache-2.0', 'Section: net']
+    previous = {'frivane': 'aegis', 'luci-app-frivane': 'luci-app-aegis'}.get(name)
+    if previous:
+        lines.extend(f'{field}: {previous}' for field in ('Provides', 'Replaces', 'Conflicts'))
     if users:
         # add_group_and_user читает это поле из базы opkg.
         lines.append(f'Require-User: {users}')

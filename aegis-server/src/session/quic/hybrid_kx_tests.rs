@@ -11,7 +11,7 @@ use crate::tls::hybrid_kx_tests::{
 use rustls::NamedGroup;
 use std::sync::Arc;
 
-fn enrolled_identity(pki: &Pki) -> aegis_core::secure_channel::ServerSettings {
+pub(super) fn enrolled_identity(pki: &Pki) -> aegis_core::secure_channel::ServerSettings {
     aegis_core::secure_channel::ServerSettings {
         kx_floor: None,
         cert: pki.relay_cert.clone(),

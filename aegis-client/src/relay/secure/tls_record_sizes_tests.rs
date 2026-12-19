@@ -81,6 +81,7 @@ async fn measure() -> Vec<usize> {
             connector,
             &std::sync::atomic::AtomicBool::new(false),
             aegis_core::https_bridge::Purpose::Enrollment,
+            crate::relay::secure::optimistic::Post::Wait,
         )
         .await
         .unwrap();

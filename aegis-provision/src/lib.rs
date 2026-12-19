@@ -31,6 +31,7 @@ mod secret;
 mod ssh;
 mod sudo_reply;
 mod text;
+mod verified_server;
 
 pub use enroll::{enroll_local, EnrollRequest};
 pub use error::{ErrorCode, ProvisionError};

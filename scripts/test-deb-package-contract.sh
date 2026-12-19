@@ -26,7 +26,7 @@ ARCH="$(host_arch)"
 DEB_ARCH="$(map_deb_arch "${ARCH}")"
 VERSION="$(cargo run -q -p aegis-measure -- print-cargo-package-version --root "${ROOT}" --package-name aegis-server)"
 
-DEB_PATH="${TMP_DIR}/aegis_${VERSION}_${DEB_ARCH}.deb"
+DEB_PATH="${TMP_DIR}/frivane_${VERSION}_${DEB_ARCH}.deb"
 DEB_SHA256_PATH="${DEB_PATH}.sha256"
 MANIFEST_PATH="${TMP_DIR}/deb-package.manifest.json"
 EXTRACT_DIR="${TMP_DIR}/extract"
@@ -52,6 +52,14 @@ if shared:
 
 dpkg-deb -x "${DEB_PATH}" "${EXTRACT_DIR}"
 dpkg-deb -e "${DEB_PATH}" "${CTRL_DIR}"
+[[ "$(dpkg-deb -f "$DEB_PATH" Package)" == frivane ]]
+for role in client server debian13; do
+  [[ "$(readlink "$EXTRACT_DIR/usr/local/bin/frivane-$role")" == "aegis-$role" ]]
+done
+for field in Breaks Replaces; do
+  [[ "$(dpkg-deb -f "$DEB_PATH" "$field")" == "aegis (<< $VERSION)" ]]
+done
+[[ "$(dpkg-deb -f "$DEB_PATH" Provides)" == "aegis (= $VERSION)" ]]
 
 python3 -I -B "${ROOT}/scripts/deb-shlibdeps.py" --stage "${EXTRACT_DIR}" \
   --arch "${DEB_ARCH}" --check-control "${CTRL_DIR}/control"

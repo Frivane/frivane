@@ -25,7 +25,7 @@ VERSION="$(
   sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT}/aegis-server/Cargo.toml" | head -n 1
 )"
 
-PACKAGE_DIR="${TMP_DIR}/aegis-package-root-${VERSION}-linux-${ARCH}"
+PACKAGE_DIR="${TMP_DIR}/frivane-package-root-${VERSION}-linux-${ARCH}"
 ROOTFS_DIR="${PACKAGE_DIR}/rootfs"
 ARCHIVE_PATH="${PACKAGE_DIR}.tar.gz"
 

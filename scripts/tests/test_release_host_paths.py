@@ -253,6 +253,21 @@ class Refusal(unittest.TestCase):
                             str(app.parents[1]), str(out)], check=True)
             self.assertEqual(self.check(out).returncode, expected)
 
+    def test_wide_runs_match_original_byte_ranges(self):
+        scanner = runpy.run_path(str(CHECK))
+        for encoding, pattern in scanner["WIDE_TEXT"]:
+            little_endian = encoding.endswith("le")
+            padding = b"\x00" * (len("A".encode(encoding)) - 1)
+            printable = rb"[\x20-\x7e]"
+            char = printable + padding if little_endian else padding + printable
+            original = re.compile(b"(?:" + char + b"){6,}")
+            data = bytes(range(256)) + b"\xff".join(
+                text.encode(encoding) for text in
+                ("short", " ~abc!", "longer printable string", "abc\x7fdef", "abc\x1fdef"))
+            self.assertEqual([m.span() for m in original.finditer(data)],
+                             [m.span() for m in pattern.finditer(data.translate(scanner["WIDE_CLASSES"]))],
+                             encoding)
+
     def test_wide_text_and_unusual_names_are_refused(self):
         for encoding in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
             for text in (HOME + "/work", ('/' + 'Users/zrelbuilder/x')):
@@ -506,7 +521,7 @@ class Wiring(unittest.TestCase):
 
     def test_every_finished_file_is_checked_before_it_is_published(self):
         order = {
-            "build-split-deb-packages.sh": ('verify_release_host_paths "${UNVERIFIED_DIR}"/aegis-*.deb',
+            "build-split-deb-packages.sh": ('verify_release_host_paths "${UNVERIFIED_DIR}"/frivane-*.deb',
                                             'mv "${UNVERIFIED_DIR}/${name}" "${OUTPUT_DIR}/${name}"'),
             "build-deb-package.sh": ('verify_release_host_paths "${UNVERIFIED_DEB}"',
                                      'mv "${UNVERIFIED_DEB}" "${DEB_PATH}"'),
@@ -524,7 +539,7 @@ class Wiring(unittest.TestCase):
             self.assertLess(source.index(check), source.rindex(publish), name)
         self.assertIn('verify_release_host_paths "${ARCHIVE_PATH}"', self.source("build-release-bundle.sh"))
         delivery = self.source("build-release-delivery.sh")
-        public = delivery.index('verify_release_host_paths "${OUTPUT_DIR}/aegis-client-${VERSION}-linux-')
+        public = delivery.index('verify_release_host_paths "${OUTPUT_DIR}/frivane-client-${VERSION}-linux-')
         self.assertLess(delivery.index("build-public-client-delivery"), public)
         self.assertLess(public, delivery.index("build-release-delivery-manifest"))
         for entry in ("bootstrap-install.sh", "install-server.sh"):

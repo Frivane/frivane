@@ -491,9 +491,20 @@ class AegisVpnService : VpnService() {
             }
         }
 
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            if (network == current) {
+                AegisNative.nativeNetwork(
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+                )
+            }
+        }
+
         override fun onLost(network: Network) {
             if (follows && network == current) {
                 current = null
+                AegisNative.nativeNetwork(false, false, false)
                 missing = true
                 // Follow the system default until a new best network appears.
                 runCatching { service.setUnderlyingNetworks(null) }
@@ -510,6 +521,7 @@ class AegisVpnService : VpnService() {
         fun close() {
             runCatching { manager.unregisterNetworkCallback(this) }
             thread.quitSafely()
+            AegisNative.nativeNetwork(false, false, false)
         }
     }
 

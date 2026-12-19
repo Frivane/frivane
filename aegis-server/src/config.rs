@@ -511,7 +511,7 @@ fn default_legacy_tcp_connect_timeout_ms() -> u64 {
     10_000
 }
 fn default_legacy_tcp_idle_timeout_ms() -> u64 {
-    300_000
+    aegis_core::secure_channel::default_tcp_idle_ms()
 }
 fn default_write_timeout_ms() -> u64 {
     30_000

@@ -434,6 +434,8 @@ enum TopCommand {
     Wide(crate::profile::WideArgs),
     /// Environment diagnostics for wide modes (read-only).
     Doctor(crate::profile::DoctorArgs),
+    /// Check local leak risks and configured relay handshakes as JSON.
+    Diagnose,
     /// Hidden diagnostic: open one TLS connection with a selected relay TLS backend.
     #[command(hide = true)]
     TlsProbe(crate::tls_probe::TlsProbeArgs),
@@ -1794,6 +1796,9 @@ fn emit_wide_tcp_terminal(
 #[allow(clippy::items_after_test_module)]
 mod tests {
     use super::*;
+    mod idle_https {
+        include!("idle_https.rs");
+    }
 
     // This module is only event serialization (no WFP/OS APIs), so exercise
     // the exact Windows producer on every native CI host as well as Windows.
@@ -2661,28 +2666,7 @@ state_path = '{}'
         (cfg, server_task)
     }
 
-    fn sample_ingress_context() -> IngressLateRuntimeContext {
-        IngressLateRuntimeContext {
-            backend_id: "socks5_fallback".into(),
-            backend_runtime_id: "socks5_fallback_runtime".into(),
-            backend_kind: "Socks5Fallback".into(),
-            backend_kind_code: "socks5_fallback",
-            requested_primary: "Wide".into(),
-            requested_primary_code: "wide",
-            mode: "Relay".into(),
-            mode_code: "relay",
-            wide_supported: Some(true),
-            wide_platform_family_supported: Some(true),
-            wide_runtime_readiness: Some(crate::ingress::preflight::WideRuntimeReadiness::Ready),
-            rollout_profile: Some("TransparentPrivileged".into()),
-            rollout_profile_code: Some("transparent_privileged"),
-            prerouting_interface: Some("lo".into()),
-            path_code: "wide_bind_failed_fallback_started",
-            fallback_reason_code: None,
-            fallback_reason: None,
-            bind_error_code: Some(RuntimeProbeCode::ListenerBusy),
-        }
-    }
+    include!("ingress_context_fixtures.rs");
 
     #[tokio::test]
     async fn relay_mode_closed_local_peer_skips_transport_failure_event() {
@@ -3515,31 +3499,6 @@ state_path = '{}'
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn wide_tcp_failover_without_response_does_not_claim_recovery() {
         assert_wide_tcp_no_response_is_neutral(b"a03-request", true, false).await;
-    }
-
-    fn sample_wide_primary_ingress_context(
-        prerouting_interface: &str,
-    ) -> IngressLateRuntimeContext {
-        IngressLateRuntimeContext {
-            backend_id: "wide_primary".into(),
-            backend_runtime_id: "wide_primary_linux".into(),
-            backend_kind: "WidePrimary".into(),
-            backend_kind_code: "wide_primary",
-            requested_primary: "Wide".into(),
-            requested_primary_code: "wide",
-            mode: "Relay".into(),
-            mode_code: "relay",
-            wide_supported: Some(true),
-            wide_platform_family_supported: Some(true),
-            wide_runtime_readiness: Some(crate::ingress::preflight::WideRuntimeReadiness::Ready),
-            rollout_profile: Some("TransparentPrivileged".into()),
-            rollout_profile_code: Some("transparent_privileged"),
-            prerouting_interface: Some(prerouting_interface.into()),
-            path_code: "wide_primary_started",
-            fallback_reason_code: None,
-            fallback_reason: None,
-            bind_error_code: None,
-        }
     }
 
     #[test]
@@ -7280,6 +7239,10 @@ fn main() -> std::process::ExitCode {
     }
     match start_client() {
         Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) if relay::is_outer_geneva_renewal(&error) => {
+            eprintln!("{error}");
+            std::process::ExitCode::from(relay::OUTER_GENEVA_RENEWAL_EXIT)
+        }
         Err(error) => {
             socks_credentials::report_failure(&error);
             // Rust's default Result termination prints the complete Debug
@@ -7755,6 +7718,9 @@ async fn run_client_inner(
         }
         Some(TopCommand::Doctor(d)) => {
             return profile::run_doctor(d).map_err(|e| anyhow::anyhow!("{e}"));
+        }
+        Some(TopCommand::Diagnose) => {
+            return boxed_startup(|| relay::diagnose::cli(&args.config)).await
         }
         Some(TopCommand::TlsProbe(p)) => {
             return boxed_startup(|| tls_probe::run(p)).await;
@@ -8726,6 +8692,8 @@ async fn run_client_inner(
         wide_dns_capture_preview_error = ?wide_dns_capture_preview_error,
         "client ingress backend started"
     );
+    #[cfg(target_os = "linux")]
+    relay::diagnose::serve(&cfg.relay);
     runtime_jsonl::emit(
         "info",
         RuntimeEventCode::IngressBackendStarted,
@@ -9359,6 +9327,16 @@ where
                 gateway_authority.take();
                 backend.shutdown().await;
                 anyhow::bail!("{reason}");
+            }
+            reason = relay::outer_geneva_renewal_due(cfg.relay.outer_geneva.is_some()) => {
+                // Orderly stop before the lease deadline; the unit restarts.
+                #[cfg(target_os = "linux")]
+                wide_forward_gate.revoke();
+                #[cfg(target_os = "linux")]
+                gateway_authority.take();
+                backend.shutdown().await;
+                tracing::info!(event_code = "relay_geneva_lease_renewal", "{reason}");
+                return Err(anyhow::Error::new(relay::LeaseRenewal));
             }
             _ = selected_stop => {
                 #[cfg(target_os = "linux")]

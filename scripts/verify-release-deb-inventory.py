@@ -240,7 +240,7 @@ def verify(directory, source_sha, split_checker, owner_checker, deadline,
         for role, record in (("server", split["server"]), ("client", split["client"]), ("combined", combined)):
             if not isinstance(record, dict):
                 raise Refused(f"missing {role} DEB record: {name}")
-            package = "aegis" if role == "combined" else f"aegis-{role}"
+            package = "frivane" if role == "combined" else f"frivane-{role}"
             deb_version = version if role == "combined" else split_version
             deb_name = f"{package}_{deb_version}_{deb_arch}.deb"
             sidecar_name = f"{deb_name}.sha256"

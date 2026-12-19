@@ -1,6 +1,6 @@
 AEGIS THIRD-PARTY NOTICES — offline Cargo dependency inventory
-Cargo.lock SHA-256: 7634af1d14ae4b25f178827a61ad6b6abd00dd9f644673f496f9d701e8afe23c
-macOS extension Cargo.lock SHA-256: e6300097a021bc5f66d6eb729aab311c0485681f40d78ff514797d851a851df7
+Cargo.lock SHA-256: 1f454799070c89d9c36fc6e817f0ce16c4cfe382ad4447098a3622bb108a73a7
+macOS extension Cargo.lock SHA-256: ac5a418470fcb2c648e9f1587e5edf1dbf4336d4c213edefdcd5328621903e14
 Targets: Linux arm64/x64 client+server+provision+measure+transport-lab+geneva-bridge+debian13; Linux x64 alma98;
 macOS arm64/x64 client+provision+extension; Windows x64/arm64 MSVC client+winctl; Windows x64 GNU client(webrtc)+winctl; Android arm64 JNI chrome.
 Android chrome scope is the current mobile JNI normal/build graph; identities are pinned in packaging/notices/scope-inventory.json.

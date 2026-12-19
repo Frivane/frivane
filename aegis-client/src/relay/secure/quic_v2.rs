@@ -9,7 +9,7 @@ use std::future::Future;
 tokio::task_local! { static VERSION_TWO: bool; }
 
 pub(super) fn configure(config: &mut quinn::ClientConfig, endpoint: &mut quinn::EndpointConfig) {
-    if VERSION_TWO.try_with(|selected| *selected).unwrap_or(false) {
+    if selected() {
         config.version(aegis_core::brain::carrier_failover::quic_v2::VERSION);
         endpoint.supported_versions(vec![
             1,
@@ -67,4 +67,8 @@ where
         }
     }
     result
+}
+
+pub(super) fn selected() -> bool {
+    VERSION_TWO.try_with(|selected| *selected).unwrap_or(false)
 }

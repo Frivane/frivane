@@ -186,7 +186,7 @@ class DependencyTests(unittest.TestCase):
         derived = 'libc6 (>= 2.34), libgcc-s1 (>= 3.0)'
         for value in ('bash', 'libc6 (>= 2.17), libgcc-s1 (>= 3.0)', derived):
             with self.subTest(value=value):
-                control.write_text('Package: aegis-client\nDepends: ' + value + '\n')
+                control.write_text('Package: frivane-client\nDepends: ' + value + '\n')
                 argv = ['deb-shlibdeps.py', '--stage', str(self.stage), '--arch', 'amd64',
                         '--check-control', str(control)]
                 with mock.patch.object(sys, 'argv', argv), mock.patch.object(

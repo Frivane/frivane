@@ -53,7 +53,7 @@ fn package_identity_is_the_set11_x86_64_rpm() {
     assert!(matches!(AlmaLinux98.package_kind(), PackageKind::Rpm));
     assert_eq!(
         AlmaLinux98.client_package_file("x86_64"),
-        "aegis-client-0.3.54-16411.el9.x86_64.rpm"
+        "frivane-client-0.3.55-16411.el9.x86_64.rpm"
     );
     assert_eq!(
         AlmaLinux98.client_package_file("amd64"),

@@ -13,7 +13,7 @@ pub(crate) async fn abandon_outer_pool() -> usize {
         .drain()
         .map(|(_, set)| set)
         .collect();
-    let mut abandoned = 0;
+    let mut abandoned = quic_pool::reset();
     for shared in sets.into_iter().flat_map(|set| set.live) {
         abandon(&shared);
         abandoned += 1;

@@ -13,7 +13,11 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 # shellcheck source=scripts/lib/test-host-release-abi.sh
 . "${ROOT}/scripts/lib/test-host-release-abi.sh"
 aegis_test_use_host_release_abi "bootstrap-install contract"
-"${ROOT}/scripts/build-release-bundle.sh" "${TMP_DIR}/release" >/dev/null
+if [[ -n "${AEGIS_CI_FIXTURE_SHA256+x}" ]]; then
+  bash "${ROOT}/scripts/lib/ci-release-fixture.sh" copy "$AEGIS_CI_FIXTURE_SHA256" "${TMP_DIR}/release"
+else
+  "${ROOT}/scripts/build-release-bundle.sh" "${TMP_DIR}/release" >/dev/null
+fi
 
 require_file_contains() {
   local file="$1"
@@ -67,7 +71,7 @@ reject_nonempty_file() {
 . "$(dirname "${BASH_SOURCE[0]}")/lib/host-arch.sh"
 ARCH="$(host_arch)"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "${ROOT}/aegis-server/Cargo.toml" | head -n 1)"
-BUNDLE_NAME="aegis-${VERSION}-linux-${ARCH}"
+BUNDLE_NAME="frivane-${VERSION}-linux-${ARCH}"
 
 # The archive digest must live INSIDE the manifest, because that is what the
 # ed25519 signature covers. bootstrap-install.sh refuses a manifest without it

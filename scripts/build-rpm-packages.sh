@@ -11,8 +11,8 @@ Usage:
   scripts/build-rpm-packages.sh <output-dir> [--build-revision <positive-integer>]
 
 Builds role-specific RPM packages on top of the canonical package-root:
-  <output-dir>/aegis-server-<version>-<release>.<arch>.rpm
-  <output-dir>/aegis-client-<version>-<release>.<arch>.rpm
+  <output-dir>/frivane-server-<version>-<release>.<arch>.rpm
+  <output-dir>/frivane-client-<version>-<release>.<arch>.rpm
 The RPM Release is the build revision the split DEBs carry (1 without one), so
 dnf orders every rebuild of one upstream version as it orders the DEBs.
 EOF
@@ -84,7 +84,7 @@ trap cleanup_rpm_build EXIT
 
 "${ROOT}/scripts/build-package-root.sh" "${TMP_DIR}" >/dev/null
 
-PACKAGE_ROOT_DIR="${TMP_DIR}/aegis-package-root-${VERSION}-linux-${ARCH}"
+PACKAGE_ROOT_DIR="${TMP_DIR}/frivane-package-root-${VERSION}-linux-${ARCH}"
 ROOTFS_DIR="${PACKAGE_ROOT_DIR}/rootfs"
 PROJECT_LICENSE_PATHS=(
   "usr/share/doc/aegis/LICENSE-MIT"
@@ -206,9 +206,11 @@ PY_LICENSE_HELPER
   file_entries="$(printf '%s\n' "${file_entries}" | grep -vxF "${config_path}" || true)"
 
   cat > "${spec_path}" <<EOF
-Name:           ${package_name}
+Name:           ${package_name/aegis/frivane}
 Version:        ${VERSION}
 Release:        ${RPM_RELEASE}%{?dist}
+Provides:       ${package_name} = %{version}-%{release}
+Obsoletes:      ${package_name} < %{version}-%{release}
 Summary:        ${summary}
 License:        ${license_expression}
 URL:            https://github.com/Frivane/frivane
@@ -245,7 +247,21 @@ mkdir -p %{buildroot}
 cp -a %{_builddir}/${package_name}-${VERSION}/${source_root}/. %{buildroot}/
 
 ${pre_block}%post
+# The old package is still installed here. Its final erase stops the unit
+# and retires the carrier. Defer the successor's post until both are done.
+if [ "\$1" = 1 ] && /usr/bin/rpm -q --quiet ${package_name}; then
+  /usr/lib/aegis/${package_name/aegis/frivane}-migration save ${package_name} || exit 1
+  exit 0
+fi
 ${post_script}
+
+%posttrans
+if [ -f /run/frivane-${package_name}-rename ]; then
+  set -- 1
+  FRIVANE_RENAME=1
+${post_script}
+  /usr/lib/aegis/${package_name/aegis/frivane}-migration restore ${package_name} || exit 1
+fi
 
 %preun
 ${preun_script}
@@ -280,6 +296,11 @@ build_package() {
   local spec_path="${RPM_TOPDIR}/SPECS/${package_name}.spec"
 
   source_root="$(make_source_tree "${package_name}" "$@")"
+  local migration="/usr/lib/aegis/${package_name/aegis/frivane}-migration"
+  install -D -m 0755 "${TMP_DIR}/carrier-target/release/frivane-rpm-state" "${source_root}${migration}"
+  file_entries+=$'\n'"${migration}"
+  ln -s "${package_name}" "${source_root}/usr/local/bin/${package_name/aegis/frivane}"
+  file_entries+=$'\n'"/usr/local/bin/${package_name/aegis/frivane}"
 
   if [[ "${package_name}" == "aegis-client" ]]; then
     file_entries+=$'\n'"$(cargo run --locked -q -p aegis-rpm-policy -- \
@@ -361,7 +382,7 @@ if aegis_live_systemd; then
   command -v systemctl >/dev/null 2>&1
   systemctl daemon-reload
   # RPM passes 1 on first install and a larger count on upgrade.
-  if [ "${1:-}" -eq 1 ]; then
+  if [ "${1:-}" -eq 1 ] && [ -z "${FRIVANE_RENAME:-}" ]; then
     systemctl preset aegis-server.service
   fi
 fi
@@ -394,7 +415,13 @@ fi'
 
 CARRIER_FN="$(<"${ROOT}/packaging/rpm/client-carrier-scriptlet.sh")"
 CLIENT_PRE="${CARRIER_FN}"'
-aegis_alma_carrier pre "$1" || exit $?
+# First install under the new name must leave the predecessor ledger
+# sealed for its own erase. Ordinary upgrades still open it in pre.
+if [ "$1" -gt 1 ]; then
+  aegis_alma_carrier pre "$1" || exit $?
+elif /usr/bin/rpm -q --quiet aegis-client; then
+  aegis_alma_guarded 0 || exit $?
+fi
 aegis_alma_pause "$1" || exit $?
 '
 CLIENT_POST="${CARRIER_FN}"'
@@ -416,7 +443,7 @@ if aegis_live_systemd; then
   command -v systemctl >/dev/null 2>&1
   systemctl daemon-reload
   # RPM passes 1 on first install and a larger count on upgrade.
-  if [ "${1:-}" -eq 1 ]; then
+  if [ "${1:-}" -eq 1 ] && [ -z "${FRIVANE_RENAME:-}" ]; then
     systemctl preset aegis-client.service
   fi
 fi
@@ -469,7 +496,7 @@ build_alma_carrier() {
   # Own target: a shared target can reuse another tree's binary of the same path.
   # The same release remap as the client, or the carrier names the build host.
   CARGO_TARGET_DIR="${carrier_target}" release_remapped cargo build --locked --release \
-    -p aegis-rpm-policy --bin alma-carrier --manifest-path "${ROOT}/Cargo.toml"
+    -p aegis-rpm-policy --bin alma-carrier --bin frivane-rpm-state --manifest-path "${ROOT}/Cargo.toml"
   if [[ "$(uname -s)" == Linux ]]; then
     if ! command -v readelf >/dev/null 2>&1; then
       echo "readelf is required to check the alma-carrier ABI" >&2
@@ -499,6 +526,7 @@ build_alma_carrier() {
       fi
     fi
   fi
+  [[ "${ARCH}" == x86_64 ]] || return 0
   mkdir -p "${ROOTFS_DIR}/usr/lib/aegis"
   cp "${carrier_bin}" "${ROOTFS_DIR}/usr/lib/aegis/alma-carrier"
   chmod 0755 "${ROOTFS_DIR}/usr/lib/aegis/alma-carrier"
@@ -508,8 +536,8 @@ build_alma_carrier() {
 
 # The names stay quoted so the closed inventory can see them. Only the
 # x86_64 AlmaLinux 9.8 client package copies and lists the two paths.
+build_alma_carrier
 if [[ "${ARCH}" == x86_64 ]]; then
-  build_alma_carrier
   CLIENT_FILES+=$'\n/usr/lib/aegis/alma-carrier\n/usr/lib/aegis/aegis_client.cil'
   ALMA_COPY_PATHS=("usr/lib/aegis/alma-carrier" "usr/lib/aegis/aegis_client.cil")
 else
@@ -518,7 +546,7 @@ fi
 
 build_package \
   "aegis-server" \
-  "AEGIS relay server" \
+  "Frivane relay server" \
   "/etc/default/aegis-server" \
   "${SERVER_DIRS}" \
   "${SERVER_FILES}" \
@@ -546,7 +574,7 @@ build_package \
 
 build_package \
   "aegis-client" \
-  "AEGIS Linux-first client runtime" \
+  "Frivane Linux client" \
   "/etc/default/aegis-client" \
   "${CLIENT_DIRS}" \
   "${CLIENT_FILES}" \
@@ -591,14 +619,14 @@ for package_name in aegis-server aegis-client; do
   candidates=()
   while IFS= read -r -d '' built_rpm; do
     candidates+=("${built_rpm}")
-  done < <(find "${RPM_TOPDIR}/RPMS" -type f -name "${package_name}-${VERSION}-${RPM_RELEASE}.*${ARCH}.rpm" -print0)
+  done < <(find "${RPM_TOPDIR}/RPMS" -type f -name "${package_name/aegis/frivane}-${VERSION}-${RPM_RELEASE}.*${ARCH}.rpm" -print0)
   if [[ "${#candidates[@]}" -ne 1 ]]; then
     echo "expected exactly one fresh ${package_name} RPM for ${VERSION}/${ARCH}" >&2
     exit 1
   fi
   package_path="${candidates[0]}"
   rpm_name="$(basename "${package_path}")"
-  for existing in "${OUTPUT_DIR}/${package_name}-${VERSION}-"*."${ARCH}".rpm; do
+  for existing in "${OUTPUT_DIR}/${package_name/aegis/frivane}-${VERSION}-"*."${ARCH}".rpm; do
     [[ -e "${existing}" || -L "${existing}" ]] || continue
     if [[ "$(basename "${existing}")" != "${rpm_name}" || ! -f "${existing}" || -L "${existing}" ]]; then
       echo "reused output contains a conflicting ${package_name} RPM: ${existing}" >&2
@@ -706,7 +734,7 @@ if [[ "${AEGIS_BUILD_DESKTOP:-0}" == 1 ]]; then
   cargo run --locked -q -p aegis-desktop --bin aegis-desktop-package -- \
     --release "${AEGIS_DESKTOP_ADMIN_RELEASE_DIR}" --binaries "${DESKTOP_TARGET_DIR}/${desktop_target}/release" \
     --output "${OUTPUT_DIR}/desktop" --arch "${ARCH}" --version "${VERSION}-${RPM_RELEASE}" \
-    --distro almalinux98 --client "${OUTPUT_DIR}/aegis-client-${VERSION}-${RPM_RELEASE}.el9.${ARCH}.rpm"
+    --distro almalinux98 --client "${OUTPUT_DIR}/frivane-client-${VERSION}-${RPM_RELEASE}.el9.${ARCH}.rpm"
 fi
 
 cat <<EOF

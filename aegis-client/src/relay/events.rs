@@ -363,6 +363,7 @@ pub(super) fn emit_relay_session_succeeded(
             "planned_transports": planned_transports
     });
     if let Some(outcome) = tcp_outcome {
+        fields["opening_latency_ms"] = json!(outcome.learning_opening_latency_ms());
         fields["transfer_result"] = json!("ok");
         fields["completion_reason"] = json!("response_observed");
         fields["application_response_observed"] = json!(true);

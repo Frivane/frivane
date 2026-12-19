@@ -38,7 +38,7 @@ pub(super) fn verify(options: &Options) -> Result<(), String> {
     let packages = marker["packages"]
         .as_object()
         .filter(|p| {
-            p.len() == 2 && p.contains_key("aegis-server") && p.contains_key("aegis-client")
+            p.len() == 2 && p.contains_key("frivane-server") && p.contains_key("frivane-client")
         })
         .ok_or("split manifest package pair mismatch")?;
     if options.server_deb.is_some() != options.client_deb.is_some() {
@@ -56,7 +56,7 @@ pub(super) fn verify(options: &Options) -> Result<(), String> {
         ("server", &options.server_deb),
         ("client", &options.client_deb),
     ] {
-        let package = format!("aegis-{role}");
+        let package = format!("frivane-{role}");
         let name = format!("{package}_{version}_{}.deb", options.arch);
         if packages[&package]["deb_file"].as_str() != Some(&name) {
             return Err(format!("split manifest {package} filename mismatch"));

@@ -251,7 +251,7 @@ class SplitDebUpgradeHooks(unittest.TestCase):
                 (base / marker).write_bytes(marker_bytes)
                 records = {}
                 for role in ("server", "client", "combined"):
-                    package = "aegis" if role == "combined" else f"aegis-{role}"
+                    package = "frivane" if role == "combined" else f"frivane-{role}"
                     package_version = upstream if role == "combined" else split_version
                     name = f"{package}_{package_version}_{deb_arch}.deb"
                     body = f"isolated {name}".encode()
@@ -304,12 +304,12 @@ class SplitDebUpgradeHooks(unittest.TestCase):
             version, arch = "0.3.50-2", "arm64"
             packages, release_pair = {}, {}
             for role in ("server", "client"):
-                name = f"aegis-{role}_{version}_{arch}.deb"
+                name = f"frivane-{role}_{version}_{arch}.deb"
                 body = f"isolated {role} archive boundary".encode()
                 digest = hashlib.sha256(body).hexdigest()
                 (base / name).write_bytes(body)
                 (base / f"{name}.sha256").write_text(f"{digest}  {name}\n")
-                packages[f"aegis-{role}"] = {"deb_file": name}
+                packages[f"frivane-{role}"] = {"deb_file": name}
                 release_pair[role] = {"path": name, "sha256_path": f"{name}.sha256",
                                       "sha256": digest}
             (base / "split-deb-packages.manifest.json").write_text(json.dumps({
@@ -365,7 +365,7 @@ class SplitDebUpgradeHooks(unittest.TestCase):
         bundle = (ROOT / "scripts/build-release-bundle.sh").read_text()
         self.assertLess(delivery.index('"${ROOT}/scripts/build-split-deb-packages.sh"'),
                         delivery.index('"${ROOT}/scripts/build-release-bundle.sh"'))
-        self.assertIn('--client-deb "${OUTPUT_DIR}/aegis-client_', delivery)
+        self.assertIn('--client-deb "${OUTPUT_DIR}/frivane-client_', delivery)
         self.assertIn('--split-deb-manifest "${OUTPUT_DIR}/split-deb-packages.manifest.json"',
                       delivery)
         self.assertIn('for original in (deb,sidecar,marker):', bundle)
@@ -1254,6 +1254,12 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
         (info / (package + ".postrm")).write_text("#!/bin/sh\nexit 0\n")
 
     def test_a_parent_another_aegis_package_still_fills_is_handed_to_it(self):
+        self.check_server_heir("aegis-server")
+
+    def test_handoff_to_frivane_server(self):
+        self.check_server_heir("frivane-server")
+
+    def check_server_heir(self, package):
         """Review int2 finding 4: the record survives this purge while
         another AEGIS package dpkg still knows keeps files in the parent."""
         for name in STAND_C_BACKUPS:
@@ -1263,7 +1269,7 @@ class ClientPurgeLeavesNoInstallationResidue(unittest.TestCase):
             (self.root / name).unlink()
         self.put(CREATED_PARENTS, b"/usr/local/bin\n/usr/local/lib\n", 0o600)
         (self.root / CREATED_PARENTS).parent.chmod(0o700)
-        self.put_dpkg_postrm("aegis-server")
+        self.put_dpkg_postrm(package)
         generated_postrm(self.root)["postrm_cleanup"]("purge")
         # The server binary still fills /usr/local/bin: it stays and the
         # server's record now names it. /usr/local/lib was emptied and goes.
@@ -1724,6 +1730,12 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
         self.assertIn('"/var/lib/aegis-server:/usr/sbin/nologin"', body)
 
     def test_server_purge_hands_a_parent_the_client_still_fills_to_the_client(self):
+        self.check_client_heir("aegis-client")
+
+    def test_handoff_to_frivane_client(self):
+        self.check_client_heir("frivane-client")
+
+    def check_client_heir(self, package):
         """Review int2 finding 4 (S1): the server's preinst created
         /usr/local/bin, the client binary is in it. Purging the server first
         must leave the client a record, or the client's purge leaks it."""
@@ -1733,7 +1745,7 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
         (root / "usr/local/bin/aegis-client").write_text("client\n")
         info = root / "var/lib/dpkg/info"
         info.mkdir(parents=True)
-        (info / "aegis-client.postrm").write_text("#!/bin/sh\nexit 0\n")
+        (info / (package + ".postrm")).write_text("#!/bin/sh\nexit 0\n")
         hook("postrm", root, "purge")
         self.assertTrue((root / "usr/local/bin/aegis-client").is_file())
         package_dir = root / "var/lib/aegis-package"
@@ -1745,7 +1757,7 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
                          0o600)
         # The client's own purge removes what it inherited once it is empty.
         (root / "usr/local/bin/aegis-client").unlink()
-        (info / "aegis-client.postrm").unlink()
+        (info / (package + ".postrm")).unlink()
         scope = generated_postrm(root)
         scope["remove_created_parents"](scope["preflight_created_parents"]())
         self.assertFalse(os.path.lexists(root / "usr/local/bin"))
@@ -1781,13 +1793,13 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
                     saved_admin = metadata(admin)
                 dpkg = dpkg_in_root(self, root)
                 dpkg("--install", str(deb))
-                listed = set((root / "var/lib/dpkg/info/aegis-client.list").read_text().splitlines())
+                listed = set((root / "var/lib/dpkg/info/frivane-client.list").read_text().splitlines())
                 self.assertEqual(listed & {"/.", *CLIENT_SHARED_PARENTS}, set())
                 self.assertIn("/usr/local/lib/aegis", listed)
                 self.assertTrue((directory / "aegis-client").is_file())
                 (directory / "aegis-client.bak.20261112000000").write_text("copy\n")
                 for action in ("--remove", "--purge"):
-                    dpkg(action, "aegis-client")
+                    dpkg(action, "frivane-client")
                     self.assertEqual(metadata(directory), saved_directory, action)
                     if with_file:
                         self.assertEqual(metadata(admin), saved_admin, action)
@@ -1846,9 +1858,9 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
         dpkg("--install", str(deb))
         self.assertTrue((root / "usr/local/bin/aegis-server").is_file())
         self.assertEqual((root / record).read_text(), "/usr/local/bin\n")
-        dpkg("--remove", "aegis-server")
+        dpkg("--remove", "frivane-server")
         self.assertTrue((root / "usr/local/bin").is_dir())
-        dpkg("--purge", "aegis-server")
+        dpkg("--purge", "frivane-server")
         self.assertFalse(os.path.lexists(root / "usr/local/bin"))
         self.assertFalse(os.path.lexists((root / record).parent))
         self.assertTrue((root / "usr/local/stock-sentinel").is_file())
@@ -1856,7 +1868,7 @@ class SharedParentsStayOutsideThePackage(unittest.TestCase):
         dpkg = dpkg_in_root(self, root, stub)
         dpkg("--install", str(deb))
         self.assertFalse(os.path.lexists(root / "var/lib/aegis-package"))
-        dpkg("--purge", "aegis-server")
+        dpkg("--purge", "frivane-server")
         self.assertTrue((root / "usr/local/bin").is_dir())
 
 

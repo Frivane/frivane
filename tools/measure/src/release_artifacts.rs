@@ -521,7 +521,7 @@ pub fn write_deb_md5sums(
     let mut entries = Vec::new();
     for rel in paths {
         let path = stage_dir.join(&rel);
-        if path.starts_with(debian_dir) {
+        if path.starts_with(debian_dir) || path.is_symlink() {
             continue;
         }
         let digest = md5::compute(fs::read(&path)?);
@@ -540,8 +540,8 @@ pub fn build_split_deb_manifest(
         "version": version,
         "deb_arch": deb_arch,
         "packages": {
-            "aegis-server": {
-                "deb_file": format!("aegis-server_{version}_{deb_arch}.deb"),
+            "frivane-server": {
+                "deb_file": format!("frivane-server_{version}_{deb_arch}.deb"),
                 "contains": [
                     "/usr/local/bin/aegis-server",
                     "/usr/lib/systemd/system/aegis-server.service",
@@ -578,8 +578,8 @@ pub fn build_split_deb_manifest(
                     "postrm_purge_tmpfiles": "/usr/lib/tmpfiles.d/aegis-server.conf",
                 },
             },
-            "aegis-client": {
-                "deb_file": format!("aegis-client_{version}_{deb_arch}.deb"),
+            "frivane-client": {
+                "deb_file": format!("frivane-client_{version}_{deb_arch}.deb"),
                 "contains": [
                     "/usr/local/bin/aegis-client",
                     "/usr/local/bin/aegis-debian13",
@@ -612,7 +612,7 @@ pub fn build_deb_package_manifest(
     deb_arch: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let manifest = json!({
-        "package_name": "aegis",
+        "package_name": "frivane",
         "version": version,
         "deb_arch": deb_arch,
         "deb_file": deb_name,
@@ -660,7 +660,7 @@ pub fn build_rpm_packages_manifest(
     arch: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut packages = serde_json::Map::new();
-    for package_name in ["aegis-server", "aegis-client"] {
+    for package_name in ["frivane-server", "frivane-client"] {
         let rpm_name = find_rpm(output_dir, package_name, version, release, arch)?;
         let rpm_path = output_dir.join(&rpm_name);
         let sha_name = format!("{rpm_name}.sha256");
@@ -671,8 +671,8 @@ pub fn build_rpm_packages_manifest(
                 "rpm_file": rpm_name,
                 "sha256_file": sha_name,
                 "maintainer_policy": {
-                    "postinst_preset_unit": format!("{package_name}.service"),
-                    "prerm_disable_unit": format!("{package_name}.service"),
+                    "postinst_preset_unit": format!("{}.service", package_name.replacen("frivane-", "aegis-", 1)),
+                    "prerm_disable_unit": format!("{}.service", package_name.replacen("frivane-", "aegis-", 1)),
                 },
             }),
         );
@@ -774,7 +774,7 @@ pub fn check_deb_package_contract_artifacts(
     ensure_release_contract(expected_sha == stored_sha, "deb checksum mismatch")?;
 
     let manifest = read_json(inputs.manifest_path)?;
-    ensure_json_str(&manifest, "package_name", "aegis")?;
+    ensure_json_str(&manifest, "package_name", "frivane")?;
     ensure_json_str(&manifest, "deb_arch", inputs.deb_arch)?;
     ensure_string_array_contains(
         &manifest,
@@ -844,7 +844,7 @@ pub fn check_deb_package_contract_artifacts(
 
     ensure_contains(&control, &format!("Version: {}", inputs.version))?;
     ensure_contains(&control, &format!("Architecture: {}", inputs.deb_arch))?;
-    ensure_contains(&control, "Package: aegis")?;
+    ensure_contains(&control, "Package: frivane")?;
     ensure_contains(&control, "Depends: systemd, ca-certificates")?;
     ensure_release_contract(
         !server_unit.contains("__AEGIS_"),
@@ -906,8 +906,8 @@ pub fn check_deb_package_contract_artifacts(
     for needle in [
         "systemd-sysusers /usr/lib/sysusers.d/aegis-server.conf",
         "systemd-tmpfiles --create /usr/lib/tmpfiles.d/aegis-server.conf",
-        "systemctl preset aegis-server.service",
-        "systemctl preset aegis-client.service",
+        "systemctl preset --preset-mode=enable-only aegis-server.service",
+        "systemctl preset --preset-mode=enable-only aegis-client.service",
     ] {
         ensure_contains(&postinst, needle)?;
     }
@@ -962,15 +962,15 @@ pub fn check_split_deb_package_contract_artifacts(
             .get("packages")
             .and_then(Value::as_object)
             .is_some_and(|packages| {
-                packages.contains_key("aegis-server") && packages.contains_key("aegis-client")
+                packages.contains_key("frivane-server") && packages.contains_key("frivane-client")
             }),
-        "split deb manifest must list aegis-server and aegis-client",
+        "split deb manifest must list frivane-server and frivane-client",
     )?;
     ensure_nested_json_str(
         &manifest,
         &[
             "packages",
-            "aegis-server",
+            "frivane-server",
             "maintainer_policy",
             "postinst_preset_unit",
         ],
@@ -980,7 +980,7 @@ pub fn check_split_deb_package_contract_artifacts(
         &manifest,
         &[
             "packages",
-            "aegis-client",
+            "frivane-client",
             "maintainer_policy",
             "postinst_preset_unit",
         ],
@@ -996,7 +996,7 @@ pub fn check_split_deb_package_contract_artifacts(
     let client_prerm = fs::read_to_string(inputs.client_control_dir.join("prerm"))?;
     let client_postrm = fs::read_to_string(inputs.client_control_dir.join("postrm"))?;
 
-    ensure_contains(&server_control, "Package: aegis-server")?;
+    ensure_contains(&server_control, "Package: frivane-server")?;
     ensure_contains(&server_control, &format!("Version: {}", inputs.version))?;
     ensure_contains(
         &server_control,
@@ -1049,7 +1049,7 @@ pub fn check_split_deb_package_contract_artifacts(
     for needle in [
         "systemd-sysusers /usr/lib/sysusers.d/aegis-server.conf",
         "systemd-tmpfiles --create /usr/lib/tmpfiles.d/aegis-server.conf",
-        "systemctl preset aegis-server.service",
+        "systemctl preset --preset-mode=enable-only aegis-server.service",
     ] {
         ensure_contains(&server_postinst, needle)?;
     }
@@ -1067,7 +1067,7 @@ pub fn check_split_deb_package_contract_artifacts(
         "/etc/default/aegis-server\n",
     )?;
 
-    ensure_contains(&client_control, "Package: aegis-client")?;
+    ensure_contains(&client_control, "Package: frivane-client")?;
     ensure_contains(&client_control, &format!("Version: {}", inputs.version))?;
     ensure_contains(
         &client_control,
@@ -1115,7 +1115,7 @@ pub fn check_split_deb_package_contract_artifacts(
     for needle in [
         "systemd-tmpfiles --create /usr/lib/tmpfiles.d/aegis-client.conf",
         "systemd-sysusers /usr/local/lib/aegis/helpers/lib/aegis-gateway.sysusers.conf",
-        "systemctl preset aegis-client.service",
+        "systemctl preset --preset-mode=enable-only aegis-client.service",
     ] {
         ensure_contains(&client_postinst, needle)?;
     }

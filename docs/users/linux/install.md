@@ -1,5 +1,7 @@
 # Install, update and remove the Linux client
 
+[Upgrading the desktop from 0.3.54](#update-and-version-rollback)
+
 > Detailed Linux reference. For the short path start with the
 > [client guide](../client-guide.en.md) ([RU](../client-guide.ru.md)) and
 > [server guide](../server-guide.en.md) ([RU](../server-guide.ru.md)).
@@ -223,9 +225,9 @@ not create the marker through cloud-config. Only one normal reboot makes the
 marker effective: cloud-init must not have run in the boot that installs
 AEGIS.
 
-The Linux desktop (`aegis-desktop`) follows the same path on Ubuntu: when
+The Linux desktop (`frivane-desktop`) follows the same path on Ubuntu: when
 cloud-init is still enabled, `join` stops before any change and prints the
-marker commands above; after the reboot, `aegis-desktop --no-gui resume`
+marker commands above; after the reboot, `frivane-desktop --no-gui resume`
 continues with `prepare-cloud`.
 
 After the reboot, from the console or a new SSH session:
@@ -714,12 +716,29 @@ resume the old enrollment. Without the preparation the installer refuses with
 
 ## Update and version rollback
 
+**Upgrading the Linux desktop from 0.3.54**
+
+Once 0.3.55 is published, run the same installer command again.
+
+```sh
+curl -fsSL https://github.com/Frivane/frivane/releases/latest/download/get-frivane.sh | sudo bash
+```
+
+An enrolled device prints `Updated to 0.3.55`. You do not need another invitation.
+If you downloaded packages, put only the matching 0.3.55 client and desktop
+files for your distribution and architecture in a new directory. From there,
+run `sudo apt install ./frivane-client*.deb ./frivane-desktop*.deb` on Ubuntu
+or Debian, or `sudo dnf install ./frivane-*.rpm` on AlmaLinux.
+Leave the old packages installed and keep `/etc/aegis` and `/var/lib/aegis` in place.
+
+The client-only instructions below apply to packages with the same name.
+
 **Enrolled full-wide device (Debian package).** Install the successor's verified
 package over the installed one. Configuration, device identity, guard and boot
 policy stay; the guard keeps the network closed while the client restarts:
 
 ```sh
-sudo dpkg -i /trusted/next-release/packages/aegis-client_VERSION_ARCH.deb
+sudo dpkg -i /trusted/next-release/packages/frivane-client_VERSION_ARCH.deb
 systemctl is-active aegis-client aegis-device-egress-guard aegis-foreign-policy-monitor
 ```
 
@@ -732,12 +751,12 @@ package; the package stops the client first and starts it again, and the guard k
 the network closed in between:
 
 ```sh
-sudo dnf upgrade /trusted/next-release/packages/aegis-client-VERSION-RELEASE.x86_64.rpm
+sudo dnf upgrade /trusted/next-release/packages/frivane-client-VERSION-RELEASE.x86_64.rpm
 systemctl is-active aegis-client aegis-device-egress-guard aegis-foreign-policy-monitor
 ```
 
 `RELEASE` is the build revision the DEBs of the same release carry (for example
-`0.3.50-16400.el9` beside `aegis-client_0.3.50-16400`), so `dnf` orders every
+`0.3.50-16400.el9` beside `frivane-client_0.3.50-16400`), so `dnf` orders every
 rebuild of one version. Packages built before this change all carry Release `1`:
 `dnf upgrade` from one of them to a later build works, but between two such
 packages of the same version `dnf` reports `Nothing to do`.
@@ -750,21 +769,21 @@ for 20 s (up to 150 s, then it refuses before it replaces a file).
 
 ```sh
 sudo systemctl stop aegis-client
-sudo dnf downgrade /trusted/prior-release/packages/aegis-client-VERSION-RELEASE.x86_64.rpm
+sudo dnf downgrade /trusted/prior-release/packages/frivane-client-VERSION-RELEASE.x86_64.rpm
 sudo systemctl start aegis-client
 ```
 
 If an upgrade was interrupted, run the same `dnf upgrade` with the same package
-again; if `rpm -q aegis-client` then names two versions, `dnf reinstall` the same
+again; if `rpm -q frivane-client` then names two versions, `dnf reinstall` the same
 package; then start the client if it is not active. If a downgrade was interrupted,
 stop the client (a restart has started it) and run the same `dnf downgrade` again,
-without starting the client yet. If `rpm -q aegis-client` then names one version,
+without starting the client yet. If `rpm -q frivane-client` then names one version,
 start the client. If it names two, keep the client stopped, erase the newer one by
 its full name, reinstall the one that is left and only then start it:
 
 ```sh
-sudo rpm -e aegis-client-NEWER-VERSION-RELEASE
-sudo dnf reinstall /trusted/prior-release/packages/aegis-client-VERSION-RELEASE.x86_64.rpm
+sudo rpm -e frivane-client-NEWER-VERSION-RELEASE
+sudo dnf reinstall /trusted/prior-release/packages/frivane-client-VERSION-RELEASE.x86_64.rpm
 sudo systemctl start aegis-client
 ```
 
@@ -773,14 +792,14 @@ upgrade. Stop the client and upgrade to this release; it removes both:
 
 ```sh
 sudo systemctl stop aegis-client
-sudo dnf upgrade /trusted/next-release/packages/aegis-client-VERSION-RELEASE.x86_64.rpm
+sudo dnf upgrade /trusted/next-release/packages/frivane-client-VERSION-RELEASE.x86_64.rpm
 sudo systemctl start aegis-client
 ```
 
 With two packages of such builds `rpm -e` accepts only the one whose release the file
 `/var/lib/aegis-install/alma-carrier/manifest.json` names, and refuses the other. After
 it `dnf reinstall` the one that is left, then upgrade. If `purge` refuses on such a
-device, make the package one version by either way (`rpm -q aegis-client`; if `purge`
+device, make the package one version by either way (`rpm -q frivane-client`; if `purge`
 itself left one, `dnf reinstall` that one or upgrade to this release) and run `purge`
 again. A client that answers `foreign_policy_drift: explicit
 recovery required` does not start after any of these: recover as in "Recover a blocked
@@ -947,13 +966,13 @@ identity `/run/aegis-initrd-id` once the boot policy is gone and the empty
 the carrier ledger `/var/lib/aegis-install/alma-carrier` after `rpm` has erased
 the package, and the empty `/etc/aegis` and `/var/lib/aegis-install`.
 
-Plain `apt remove aegis-client` already uninstalls the boot policy. The same
+Plain `apt remove frivane-client` already uninstalls the boot policy. The same
 removal disarms the device guard, so nothing is left for the policy to protect:
 the ordinary initrd images come back, on Ubuntu 26.04 with their early
 systemd-networkd DHCP, and apt prints that. The package keeps, beside the backups, the helper generation the owner
 manifest records, so no later
 kernel update or `dracut --force` runs AEGIS code. The private backups, the
-owner manifest and that copy stay until `apt purge aegis-client`. To use
+owner manifest and that copy stay until `apt purge frivane-client`. To use
 full-wide again after `apt remove` on Ubuntu 26.04, apply the policy anew
 first (`initrd-policy apply`, reboot, `initrd-policy verify --boot`), then
 reinstall. After a purge through `aegis-ubuntu-uninstall.sh purge` that is

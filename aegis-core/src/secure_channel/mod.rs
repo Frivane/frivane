@@ -38,12 +38,14 @@ pub use server_group::GroupConnection;
 mod server_tls;
 mod settings;
 pub use registry::{AuthorizationLease, LiveAuthorization, RegistryWatcher};
-pub use settings::{ClientSettings, ServerSettings};
+pub use settings::{default_tcp_idle_ms, ClientSettings, ServerSettings, MAX_TCP_IDLE_MS};
 pub mod datagram;
 mod early_device_verifier;
 pub mod poisson_control;
 pub mod poisson_insertion;
 pub mod policy_ack;
+#[cfg(feature = "pq-identity-prototype")]
+pub mod pq_identity;
 pub mod private_control;
 #[cfg(feature = "quic-segment-gate")]
 pub mod quic_datagram;
@@ -540,12 +542,13 @@ pub async fn read_open<S: AsyncRead + Unpin>(stream: &mut S) -> io::Result<OpenR
     Ok(request)
 }
 
-struct ActivityIo<S> {
+struct ActivityIo<'a, S> {
     io: S,
+    half_close: &'a tokio::sync::Notify,
     activity: Arc<std::sync::Mutex<tokio::time::Instant>>,
 }
 
-impl<S: AsyncRead + Unpin> AsyncRead for ActivityIo<S> {
+impl<S: AsyncRead + Unpin> AsyncRead for ActivityIo<'_, S> {
     fn poll_read(
         mut self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
@@ -555,12 +558,14 @@ impl<S: AsyncRead + Unpin> AsyncRead for ActivityIo<S> {
         let result = std::pin::Pin::new(&mut self.io).poll_read(cx, buffer);
         if buffer.filled().len() > before {
             *self.activity.lock().unwrap() = tokio::time::Instant::now();
+        } else if buffer.remaining() > 0 && matches!(result, std::task::Poll::Ready(Ok(()))) {
+            self.half_close.notify_one();
         }
         result
     }
 }
 
-impl<S: AsyncWrite + Unpin> AsyncWrite for ActivityIo<S> {
+impl<S: AsyncWrite + Unpin> AsyncWrite for ActivityIo<'_, S> {
     fn poll_write(
         mut self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
@@ -601,13 +606,16 @@ where
     A: AsyncRead + AsyncWrite + Unpin,
     B: AsyncRead + AsyncWrite + Unpin,
 {
+    let half_close = tokio::sync::Notify::new();
     let activity = Arc::new(std::sync::Mutex::new(tokio::time::Instant::now()));
     let mut left = ActivityIo {
         io: left,
+        half_close: &half_close,
         activity: activity.clone(),
     };
     let mut right = ActivityIo {
         io: right,
+        half_close: &half_close,
         activity: activity.clone(),
     };
     let copy = tokio::io::copy_bidirectional_with_sizes(
@@ -617,12 +625,20 @@ where
         CARRIER_COPY_CHUNK,
     );
     tokio::pin!(copy);
-    let mut deadline = tokio::time::Instant::now() + idle;
+    let mut budget = idle;
+    let mut deadline = tokio::time::Instant::now() + budget;
+    // A FIN can arrive after hours of silence. Allow the reverse direction
+    // to drain from that point, then retain the old five-minute silence cap.
+    let drain = Duration::from_secs(300);
     loop {
         tokio::select! {
             result = &mut copy => return result,
+            _ = half_close.notified(), if budget > drain => {
+                budget = drain;
+                deadline = (*activity.lock().unwrap() + idle).min(tokio::time::Instant::now() + budget);
+            }
             _ = tokio::time::sleep_until(deadline) => {
-                deadline = *activity.lock().unwrap() + idle;
+                deadline = *activity.lock().unwrap() + budget;
                 if deadline <= tokio::time::Instant::now() {
                     return Err(idle_timeout());
                 }

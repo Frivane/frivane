@@ -42,6 +42,7 @@ struct Config {
     web: ClientSettings,
     privacy: Option<PrivacySettings>,
     connect_timeout_ms: u64,
+    #[serde(default = "secure_channel::default_tcp_idle_ms")]
     idle_timeout_ms: u64,
     max_sessions: usize,
     #[serde(default)]
@@ -73,7 +74,7 @@ fn load(path: &std::path::Path) -> anyhow::Result<(Config, Credential)> {
             && !cfg.bootstrap.ip().is_unspecified()
             && !cfg.bootstrap.ip().is_multicast()
             && (1..=30_000).contains(&cfg.connect_timeout_ms)
-            && (1..=300_000).contains(&cfg.idle_timeout_ms)
+            && (1..=secure_channel::MAX_TCP_IDLE_MS).contains(&cfg.idle_timeout_ms)
             && (1..=64).contains(&cfg.max_sessions)
             && cfg.outer_ca.is_absolute()
             && (1..=16).contains(&cfg.allowed_ingress_ips.len())

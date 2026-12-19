@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, fmt, sync::Mutex, time::Duration};
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     sync::Notify,
     time::Instant,
 };
@@ -20,7 +20,9 @@ const MAX_SDP: usize = 32 * 1024;
 const MAX_FRAME: usize = 96 * 1024;
 
 mod device_media;
+mod frame;
 pub use device_media::{begin_media_device_v2, MediaDeviceAuthorization, MediaDeviceLease};
+use frame::read_frame;
 
 /// Private broker admission; independent of the inner device identity.
 #[derive(Clone, Serialize, Deserialize)]
@@ -756,20 +758,6 @@ impl WireReply {
     }
 }
 
-async fn read_frame<S: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
-    stream: &mut S,
-) -> Result<T> {
-    let n = stream.read_u32().await.map_err(|_| Error::Signaling)? as usize;
-    if n == 0 || n > MAX_FRAME {
-        return Err(Error::Signaling);
-    }
-    let mut bytes = zeroize::Zeroizing::new(vec![0u8; n]);
-    stream
-        .read_exact(&mut bytes)
-        .await
-        .map_err(|_| Error::Signaling)?;
-    serde_json::from_slice(&bytes).map_err(|_| Error::Signaling)
-}
 async fn write_frame<S: AsyncWrite + Unpin, T: Serialize>(stream: &mut S, value: &T) -> Result<()> {
     let bytes = zeroize::Zeroizing::new(serde_json::to_vec(value).map_err(|_| Error::Signaling)?);
     if bytes.len() > MAX_FRAME {

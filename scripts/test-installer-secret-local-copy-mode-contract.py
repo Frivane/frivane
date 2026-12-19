@@ -94,7 +94,7 @@ def retained_prebuild_client(prebuild, source, expected_head):
               "armv7l": "armv7-unknown-linux-gnueabihf"}[arch]
     assert sys.platform == "linux", "INVALID default prebuild requires native Linux host"
     assert re.fullmatch(r"[0-9a-f]{40}", expected_head), "INVALID CI source identity"
-    bundle_name = f"aegis-{version}-linux-{arch}"
+    bundle_name = f"frivane-{version}-linux-{arch}"
     bundle = prebuild / bundle_name
     manifest_path = bundle / "bundle.manifest.json"
     metadata = manifest_path.lstat()

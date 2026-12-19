@@ -57,7 +57,7 @@ fn run() -> Result<()> {
         PackageKind::Deb => matches!(arch, "amd64" | "arm64"),
         PackageKind::Rpm => matches!(arch, "x86_64" | "aarch64"),
     };
-    if !valid_arch || version != "0.3.54-16411" {
+    if !valid_arch || version != "0.3.55-16411" {
         return Err("unsupported desktop version/architecture".into());
     }
     let manifest: serde_json::Value =
@@ -129,7 +129,7 @@ fn validate_client(
     } else {
         version.into()
     };
-    let expected = format!("Package: aegis-client\nVersion: {evr}\nArchitecture: {arch}\n");
+    let expected = format!("Package: frivane-client\nVersion: {evr}\nArchitecture: {arch}\n");
     if !output.status.success() || fields != expected {
         return Err("exact matching client package required".into());
     }

@@ -81,6 +81,7 @@ fun HomeScreen(
     onSettings: () -> Unit,
     backgroundHint: Boolean = false,
     onAllowBackground: () -> Unit = {},
+    onShare: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     val text = LocalText.current
@@ -155,6 +156,7 @@ fun HomeScreen(
                 }
             }
         }
+        ConnectionPanel(model, onShare)
         if (backgroundHint) {
             Column(
                 modifier = Modifier

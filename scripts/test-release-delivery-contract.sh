@@ -7,6 +7,25 @@ export PATH="${HOME}/.cargo/bin:${PATH}"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aegis-release-delivery.XXXXXX")"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
+# Keep diagnostics visible even when a refusal fixture captures stderr.
+exec 3>&2
+deadline_tool="$(command -v timeout || command -v gtimeout)" || {
+  echo "release delivery contract requires GNU timeout or gtimeout" >&2
+  exit 1
+}
+bounded() {
+  local seconds="$1" step="$2" rc=0 start=$SECONDS
+  shift 2
+  echo "release delivery: starting ${step} (limit ${seconds}s)" >&3
+  "${deadline_tool}" --kill-after=5s "${seconds}s" "$@" 3>&- || rc=$?
+  if (( rc == 124 || rc == 137 )); then
+    echo "release delivery: ${step} timed out or was killed after $((SECONDS - start))s (exit ${rc})" >&3
+    exit "${rc}"
+  fi
+  echo "release delivery: ${step} finished in $((SECONDS - start))s (exit ${rc})" >&3
+  return "${rc}"
+}
+
 # Refuse an output below an operator-owned but group-writable ancestor before
 # copying release inputs or entering Cargo.  The administrative manifest later
 # applies the same fail-closed ancestry rule; exercising it here prevents an
@@ -37,7 +56,7 @@ AEGIS_FAKE_RUSTC_VERSION="$(sed -n 's/^channel = "\([0-9][0-9.]*\)"$/\1/p' "${RO
 AEGIS_BUILD_GIT_SHA="$(git -C "${ROOT}" rev-parse HEAD)" \
 AEGIS_BUILD_TIMESTAMP="2026-11-11T00:00:00Z" \
 AEGIS_CARGO_SENTINEL="${PREFLIGHT_SENTINEL}" \
-  "${ROOT}/scripts/build-release-delivery.sh" \
+  bounded 15 untrusted-output "${ROOT}/scripts/build-release-delivery.sh" \
   "${PREFLIGHT_BAD_PARENT}/delivery" \
   >"${TMP_DIR}/preflight-bad.stdout" 2>"${TMP_DIR}/preflight-bad.stderr"
 preflight_bad_status=$?
@@ -60,7 +79,7 @@ AEGIS_FAKE_RUSTC_VERSION="$(sed -n 's/^channel = "\([0-9][0-9.]*\)"$/\1/p' "${RO
 AEGIS_BUILD_GIT_SHA="$(git -C "${ROOT}" rev-parse HEAD)" \
 AEGIS_BUILD_TIMESTAMP="2026-11-11T00:00:00Z" \
 AEGIS_CARGO_SENTINEL="${PREFLIGHT_SENTINEL}" \
-  "${ROOT}/scripts/build-release-delivery.sh" \
+  bounded 15 private-output "${ROOT}/scripts/build-release-delivery.sh" \
   "${PREFLIGHT_GOOD_PARENT}/delivery" \
   >"${TMP_DIR}/preflight-good.stdout" 2>"${TMP_DIR}/preflight-good.stderr"
 preflight_good_status=$?
@@ -86,7 +105,7 @@ if ! command -v dpkg-deb >/dev/null 2>&1; then
 fi
 
 if AEGIS_BUILD_GIT_SHA=unknown \
-  "${ROOT}/scripts/build-release-delivery.sh" "${TMP_DIR}/unknown" \
+  bounded 15 unknown-provenance "${ROOT}/scripts/build-release-delivery.sh" "${TMP_DIR}/unknown" \
   >"${TMP_DIR}/unknown.stdout" 2>"${TMP_DIR}/unknown.stderr"; then
   echo "release delivery accepted unknown source provenance" >&2
   exit 1
@@ -98,7 +117,10 @@ grep -Fq "release delivery requires exact source provenance" "${TMP_DIR}/unknown
 # shellcheck source=scripts/lib/test-host-release-abi.sh
 . "${ROOT}/scripts/lib/test-host-release-abi.sh"
 aegis_test_use_host_release_abi "release-delivery contract"
-"${ROOT}/scripts/build-release-delivery.sh" "${TMP_DIR}" >/dev/null
+# The temporary DEBs are unpacked for validation. Keep xz, but spend less
+# time compressing the intermediate data.tar that the packager rewrites.
+AEGIS_PARALLEL_DEB_PACKAGING=1 DPKG_DEB_COMPRESSOR_LEVEL=1 \
+  bounded 780 build-release-delivery "${ROOT}/scripts/build-release-delivery.sh" "${TMP_DIR}" >/dev/null
 
 # CI already builds a real release client with the production feature set.
 # Its host-ABI compiler/linker layout differs from the pinned portable builder,
@@ -106,26 +128,13 @@ aegis_test_use_host_release_abi "release-delivery contract"
 # reviewed places. The portable container separately requires every class PASS.
 CRED_ARCH="$(jq -er '.arch' "${TMP_DIR}/release.manifest.json")"
 CRED_VERSION="$(jq -er '.version' "${TMP_DIR}/release.manifest.json")"
-CRED_TOOL="${TMP_DIR}/aegis-${CRED_VERSION}-linux-${CRED_ARCH}/bin/aegis-measure"
+CRED_TOOL="${TMP_DIR}/frivane-${CRED_VERSION}-linux-${CRED_ARCH}/bin/aegis-measure"
 case "${CRED_ARCH}" in
   x86_64) CRED_MANIFEST="${TMP_DIR}/client-release.manifest.json" ;;
   aarch64) CRED_MANIFEST="${TMP_DIR}/client-release.manifest-aarch64.json" ;;
   *) exit 1 ;;
 esac
 CRED_ARCHIVE="$(jq -er '.artifacts.bundle.archive.path' "${CRED_MANIFEST}")"
-credential_status=0
-"${CRED_TOOL}" release-opsec-gate --input "${TMP_DIR}/${CRED_ARCHIVE}" \
-  --architecture "${CRED_ARCH}" --output-json "${TMP_DIR}/client-credential-opsec.json" \
-  || credential_status=$?
-jq -e --argjson rc "${credential_status}" '
-  .event == "release_opsec_gate" and .schema_version == 1 and .files_scanned == 1 and
-  (.hits | type) == "array" and (.reviewed_place_errors | type) == "array" and
-  all(.hits[]; .pattern != "disclosure_credential") and
-  all(.reviewed_place_errors[]; .class != "disclosure_credential") and
-  (($rc == 0 and .status == "PASS") or ($rc == 1 and .status == "FAIL"))
-' "${TMP_DIR}/client-credential-opsec.json" >/dev/null
-echo 'PASS: release client credential surface; full portable opsec remains mandatory'
-
 MANIFEST_JSON="${TMP_DIR}/release.manifest.json"
 BOOTSTRAP_SH="${TMP_DIR}/bootstrap-install.sh"
 EXPECTED_GIT_SHA="$(git -C "${ROOT}" rev-parse HEAD)"
@@ -201,14 +210,14 @@ done
 # drift between the canonical bundle and package-root used by deb/rpm.
 ARCH="$(jq -r '.arch' "${MANIFEST_JSON}")"
 VERSION="$(jq -r '.version' "${MANIFEST_JSON}")"
-BUNDLE_BIN_DIR="${TMP_DIR}/aegis-${VERSION}-linux-${ARCH}/bin"
+BUNDLE_BIN_DIR="${TMP_DIR}/frivane-${VERSION}-linux-${ARCH}/bin"
 
 # Add a second credential label to the real release executable under compression.
 # Require an actual credential-class refusal even if a host-specific byte pin
 # already made the full report fail for another class.
 REFUSAL_DIR="${TMP_DIR}/opsec-refusal"
 mkdir "${REFUSAL_DIR}"
-python3 -I -B - "${ROOT}" "${TMP_DIR}" "${REFUSAL_DIR}" "${ARCH}" <<'PY_OPSEC_REFUSAL'
+bounded 30 repack-refusal python3 -I -B - "${ROOT}" "${TMP_DIR}" "${REFUSAL_DIR}" "${ARCH}" <<'PY_OPSEC_REFUSAL'
 import io, json, sys, tarfile
 from pathlib import Path
 root, output, refusal = map(Path, sys.argv[1:4])
@@ -218,7 +227,7 @@ raw = (output / manifest).read_bytes()
 (refusal / manifest).write_bytes(raw)
 archive = json.loads(raw)['artifacts']['bundle']['archive']['path']
 changed = 0
-with tarfile.open(output / archive, 'r:gz') as source, tarfile.open(refusal / archive, 'w:gz') as target:
+with tarfile.open(output / archive, 'r:gz') as source, tarfile.open(refusal / archive, 'w:gz', compresslevel=1) as target:
     for entry in source:
         body = source.extractfile(entry).read() if entry.isfile() else None
         if entry.name.endswith('/bin/aegis-client'):
@@ -228,21 +237,41 @@ with tarfile.open(output / archive, 'r:gz') as source, tarfile.open(refusal / ar
         target.addfile(entry, io.BytesIO(body) if body is not None else None)
 assert changed == 1
 PY_OPSEC_REFUSAL
+# These immutable archives have separate reports. Wait for both scanners
+# before checking either verdict or letting the EXIT trap remove their inputs.
+bounded 150 release-opsec-gate-client "${CRED_TOOL}" release-opsec-gate --input "${TMP_DIR}/${CRED_ARCHIVE}" \
+  --architecture "${CRED_ARCH}" --output-json "${TMP_DIR}/client-credential-opsec.json" &
+client_scan=$!
+bounded 150 release-opsec-gate-refusal "${CRED_TOOL}" release-opsec-gate --input "${REFUSAL_DIR}/${CRED_ARCHIVE}" \
+  --architecture "${CRED_ARCH}" --output-json "${REFUSAL_DIR}/client-opsec.json" &
+refusal_scan=$!
+credential_status=0
 refusal_status=0
-"${CRED_TOOL}" release-opsec-gate --input "${REFUSAL_DIR}/${CRED_ARCHIVE}" \
-  --architecture "${CRED_ARCH}" --output-json "${REFUSAL_DIR}/client-opsec.json" \
-  || refusal_status=$?
+wait "${client_scan}" || credential_status=$?
+wait "${refusal_scan}" || refusal_status=$?
+(( credential_status <= 1 )) || exit "${credential_status}"
+(( refusal_status <= 1 )) || exit "${refusal_status}"
+jq -e --argjson rc "${credential_status}" '
+  .event == "release_opsec_gate" and .schema_version == 1 and .files_scanned == 1 and
+  (.hits | type) == "array" and (.reviewed_place_errors | type) == "array" and
+  all(.hits[]; .pattern != "disclosure_credential") and
+  all(.reviewed_place_errors[]; .class != "disclosure_credential") and
+  (($rc == 0 and .status == "PASS") or ($rc == 1 and .status == "FAIL"))
+' "${TMP_DIR}/client-credential-opsec.json" >/dev/null
+echo 'PASS: release client credential surface; full portable opsec remains mandatory'
+
 [[ "${refusal_status}" == 1 ]]
 jq -e '.event == "release_opsec_gate" and .status == "FAIL" and
   any(.hits[]; .pattern == "disclosure_credential")' \
   "${REFUSAL_DIR}/client-opsec.json" >/dev/null
 
-BUNDLE_BIN_DIR="${TMP_DIR}/aegis-${VERSION}-linux-${ARCH}/bin"
-PACKAGE_ROOT_BIN_DIR="${TMP_DIR}/aegis-package-root-${VERSION}-linux-${ARCH}/rootfs/usr/local/bin"
+BUNDLE_BIN_DIR="${TMP_DIR}/frivane-${VERSION}-linux-${ARCH}/bin"
+PACKAGE_ROOT_BIN_DIR="${TMP_DIR}/frivane-package-root-${VERSION}-linux-${ARCH}/rootfs/usr/local/bin"
 for binary_name in aegis-server aegis-client; do
   cmp "${BUNDLE_BIN_DIR}/${binary_name}" "${PACKAGE_ROOT_BIN_DIR}/${binary_name}"
-  "${BUNDLE_BIN_DIR}/${binary_name}" --version | grep -Fq 'cargo-lock '
-  if "${BUNDLE_BIN_DIR}/${binary_name}" --version | grep -Fq 'cargo-lock unknown'; then
+  version="$(bounded 10 "${binary_name} --version" "${BUNDLE_BIN_DIR}/${binary_name}" --version)"
+  grep -Fq 'cargo-lock ' <<<"${version}"
+  if grep -Fq 'cargo-lock unknown' <<<"${version}"; then
     echo "release ${binary_name} has unknown Cargo.lock provenance" >&2
     exit 1
   fi
