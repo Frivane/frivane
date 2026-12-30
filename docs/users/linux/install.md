@@ -110,8 +110,9 @@ layout but no initrd boot profile, so it stays refused with
 `cloud_init_switch_root_unverified`. Debian 12, Debian 13 and AlmaLinux 9.8
 have no pinned layout: use an image without cloud-init. On Debian 13 remove it
 together with what `apt purge` leaves behind, then reboot:
-`sudo apt purge cloud-init && sudo rm -rf /etc/cloud /var/lib/cloud && sudo reboot`
-(the check refuses with `cloud_init_present` while either directory exists). On AlmaLinux 9.8
+`sudo apt purge cloud-init && sudo rm -rf /etc/cloud /var/lib/cloud /var/log/cloud-init.log /var/log/cloud-init-output.log && sudo reboot`
+(the check refuses with `cloud_init_present` while either directory exists, and
+0.3.55 refuses with `cloud_path_present` while either log file exists). On AlmaLinux 9.8
 remove it (`sudo dnf remove cloud-init`; the network profile it wrote stays),
 and stop the stock portmapper listener that the host assessment refuses
 (`sudo systemctl disable --now rpcbind.socket rpcbind.service`), then reboot
