@@ -22,7 +22,7 @@ umount /mnt
 
 This puts back the start image that Debian had before Frivane. The early start protection is then off: until the VPN is up, traffic can leave outside the tunnel. Do not install kernel updates yet; the next step will be added here.
 
-We confirmed this on a test machine where the VPN itself was not set up. We have not yet tested a machine where the new kernel was removed with `apt remove`.
+We confirmed this on a test machine where the VPN itself was not set up. The same steps also brought back a machine where the new kernel had been removed with `apt remove`. On such a machine 0.3.55 then refuses to remove its boot protection, so do not update its kernel until a fixed version is out.
 
 ## Русский
 
@@ -44,7 +44,7 @@ umount /mnt
 
 Так возвращается образ запуска, который был у Debian до Frivane. Ранняя защита при запуске после этого выключена: пока VPN не поднялся, трафик может идти мимо туннеля. Обновления ядра пока не ставьте, следующий шаг появится здесь.
 
-Мы проверили это на тестовой машине, где сам VPN не был настроен. Машину, с которой новое ядро удалили через `apt remove`, мы ещё не проверяли.
+Мы проверили это на тестовой машине, где сам VPN не был настроен. Те же шаги вернули и машину, с которой новое ядро удалили через `apt remove`. На такой машине 0.3.55 потом отказывается снимать защиту запуска, поэтому не обновляйте на ней ядро до выхода исправленной версии.
 
 ## Español
 
@@ -66,4 +66,4 @@ umount /mnt
 
 Así vuelve la imagen de arranque que Debian tenía antes de Frivane. La protección temprana queda desactivada: hasta que la VPN esté activa, el tráfico puede salir fuera del túnel. No instales todavía actualizaciones del kernel; el siguiente paso aparecerá aquí.
 
-Lo confirmamos en una máquina de prueba en la que la VPN no estaba configurada. Todavía no hemos probado una máquina en la que se eliminó el kernel nuevo con `apt remove`.
+Lo confirmamos en una máquina de prueba en la que la VPN no estaba configurada. Los mismos pasos también recuperaron una máquina en la que se había eliminado el kernel nuevo con `apt remove`. En una máquina así la 0.3.55 se niega después a quitar su protección de arranque, así que no actualices su kernel hasta que salga una versión corregida.
