@@ -89,6 +89,8 @@ On AlmaLinux, skip the first line. The one-line install supports AlmaLinux 9.8. 
 **Known limits of Linux Desktop**
 
 - In whole-device mode, Linux Desktop checks the running kernel and some core system packages against a list of reviewed versions. On a newer kernel that is not on the list, setup stops with `kernel_unreviewed` until you update Frivane to a release that includes it.
+- **Do not remove 0.3.55 from a device with whole-device protection yet.** Its own full removal (`aegis-ubuntu-uninstall.sh purge`) stops with `initrd ownership manifest differs from source`. After that refusal the client, the protection, your access and the connection through the VPN keep working. We confirmed this on Ubuntu 24.04 arm64; from the code, x86_64 is probably affected too. Do not remove the package with `apt` either: it can stay half-removed. We are fixing this in the next version; please wait for it.
+- **New whole-device setup of 0.3.55 stops on Ubuntu 24.04 and 26.04 with current updates.** The packages install, but the setup then stops because this version does not know the newer system packages. The window or terminal may show only `action refused`. In our tests on x86_64 the VPN did not turn on and the ordinary internet kept working, also after a restart. Do not install older system packages; keep your updates and wait for a version that supports them.
 - On Ubuntu cloud images with cloud-init, setup stops before any change and prints the commands that turn cloud-init off; after one reboot, `frivane-desktop --no-gui resume` continues. On Debian 13 and AlmaLinux 9.8, remove cloud-init first: [cloud images](docs/users/linux/install.md#cloud-images-with-cloud-init-full-wide-only).
 
 ## How it works
