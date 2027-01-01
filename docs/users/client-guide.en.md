@@ -58,6 +58,15 @@ aegis-provision enroll-local --client-bin /trusted/aegis-client \
   --device-online-bundle "$PRIVATE/first-device/bundle"
 ```
 
+If `enroll-local` says "This device could not be connected. device", the folder
+is open to other users of this computer, which is usual on Ubuntu with its
+default settings. Close it and repeat the same `enroll-local` command. The
+invitation is still valid:
+
+```bash
+chmod -R go= "$PRIVATE"
+```
+
 Use the actual ID issued by the server. Successful enrollment removes the raw
 invitation; remove any spare `.aegis-invite` copies too. Configure each desired
 application for the local SOCKS listener and its private proxy credentials,

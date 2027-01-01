@@ -61,6 +61,15 @@ aegis-provision enroll-local --client-bin /trusted/aegis-client \
   --device-online-bundle "$PRIVATE/first-device/bundle"
 ```
 
+Если `enroll-local` пишет «This device could not be connected. device», папка
+открыта другим пользователям этого компьютера: так бывает на Ubuntu с обычными
+настройками. Закройте её и повторите ту же команду `enroll-local`. Приглашение
+ещё действует:
+
+```bash
+chmod -R go= "$PRIVATE"
+```
+
 Укажите настоящий ID из приглашения. Успешное зачисление удаляет сырой
 invitation; удалите и запасные `.aegis-invite`. Настройте нужное приложение
 на локальный SOCKS и его закрытые учётные данные, включая DNS через прокси.
